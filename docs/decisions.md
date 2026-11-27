@@ -915,6 +915,10 @@ Later the same day, while planning the step that puts every event in a take, a c
 
 While building it, a few points the design left open were settled. A plain part is written plainly only when its take covers the whole section, so a take's span is never lost by saving. A part whose only take has lost all it held becomes empty, as entering material made the take: otherwise entering a note and deleting it would leave a change behind, and an empty take there gives no choice. A range chosen for the only take covering it isn't comped time, since there's nothing else to choose; a replace recording into an empty part makes such a range. Where none is chosen, entered material starts a new take over that range, as the design gives for None, since it otherwise has no take to join.
 
+## Empty replace passes (27 November 2026)
+
+A replace pass with nothing played leaves the part as it was, as a loop pass already did, rather than making a silent take. Recording nothing over a part is more often a slip, such as forgetting to play or the wrong input, than a decision, and choosing None for a range silences it deliberately and reversibly. It's decided track by track, so recording several tracks at once changes only those played on, and a note played in the count-in and held into the record point counts as played. This replaces the earlier behaviour, accepted when punch recording was tried, of a silent punch replacing what was there.
+
 ## Loop playback (24 November 2026)
 
 Use `, L` for the current section or selection's time, and `, l L` under Labels and marks for two reusable endpoints. Song labels let a range cross a section join and survive reopening the song. The chooser preselects the previous pair in the open song so hearing it again takes two Enters. The command line accepts the same endpoints by name. At the join, known controller and program state is chased. Values without an earlier event are left as they stand, since the song supplies no value to restore. Releases at the join prevent notes and held pedals from carrying into the next pass. See [design.md](design.md#input-and-recording).

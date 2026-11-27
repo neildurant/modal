@@ -1956,8 +1956,8 @@ TEST_CASE("replacing, the track being recorded is silent from the record point; 
         return count;
     };
     CHECK(heard(U"R") == 0);
-    CHECK(p.ws.message() == "Recorded onto " + track->name); // the old notes gone
-    p.type(U"u");
+    // Nothing played, so the old notes are left as they were (decided 27 November 2026).
+    CHECK(p.ws.message() == "Nothing recorded: nothing was played");
     const auto played = heard(U" ");
     CHECK(played > 0);
     p.type(U",rm"); // overdub
@@ -2781,9 +2781,9 @@ TEST_CASE("R records the armed punch range, playing on past its end with the tak
     CHECK(p.player.playing());
     CHECK(contains(p.status(), U"▶"));
     CHECK_FALSE(contains(p.status(), U"● REC"));
-    CHECK(p.ws.message() == "Recorded onto Keys in the punch range");
-    CHECK(p.document.song().events(keys).empty()); // nothing played: the old note replaced
-    CHECK(p.document.canUndo());
+    // Nothing played: the old note is left as it was (decided 27 November 2026).
+    CHECK(p.ws.message() == "Nothing recorded: nothing was played");
+    CHECK(p.document.song().events(keys).size() == 1);
     CHECK(indicator(p, U"PUNCH") == Shown::Lit); // still armed for another take
 
     p.type(U" ");

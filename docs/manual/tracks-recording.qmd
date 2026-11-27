@@ -297,8 +297,11 @@ a passage again and again, arm a loop (@sec-loop-recording).
 
 **Replace** removes existing material in the recorded range. From the record
 point, a track actually being recorded is silent so that the replaced part
-is not heard underneath the performance. **Overdub** merges the take with
-what is there, and the existing part remains audible. `, r m` switches the
+is not heard underneath the performance. The old performance isn't lost: it
+stays as an earlier take (@sec-showing-takes). If you play nothing at all,
+the part is left as it was, so a take started by mistake costs nothing.
+**Overdub** merges the take with what is there, each note joining the take
+playing where it starts, and the existing part remains audible. `, r m` switches the
 song between them; the status line shows REPLACE or OVERDUB.
 
 Recording continues beyond the current end of the song until stopped. The
@@ -413,8 +416,8 @@ range still armed.
 
 The edges follow the same rules as any recording:
 
-- In replace mode, old material starting inside the range is removed. An old
-  note that starts before punch-in and runs into the range is shortened to end
+- In replace mode, old material starting inside the range is no longer
+  heard, though it stays as an earlier take. An old note that starts before punch-in and runs into the range is shortened to end
   at punch-in.
 - A note you are still holding at punch-out ends there, so nothing recorded
   sounds past the range.

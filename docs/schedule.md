@@ -269,7 +269,10 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — The plain file form and the fixture. Accepted on trial.
             - [x] **Done** — The take display, `]t`, `[t` and `, k c` only for parts with comped time. Accepted on trial.
             - [x] **Done** — Manual, grammar and validation. Accepted on trial.
-        - [ ] **To do** — New material goes to the take playing, replace makes a take and overdub merges. Desktop MIDI trial, including the one deferred.
+        - [ ] **Doing** — New material goes to the take playing, replace makes a take and overdub merges. Desktop MIDI trial, including the one deferred.
+            - [x] **Done** — Routing, the gap rule and overdub merging, built with step 2; tests of overdub over, past and between takes, under None, and of moving a note into another take.
+            - [ ] **Doing** — An empty replace pass leaves the part as it was, track by track (decided 27 November 2026). Built; desktop MIDI trial pending.
+            - [ ] **To do** — Desktop MIDI trial of recording into takes, including the one deferred. See [status.md](status.md).
         - [ ] **To do** — None in the chooser, the comp and the file, with entry and overdub under None starting a take, and New take and New take from a copy (`, k n`, `, k N`, keys to confirm). See [design.md](design.md#take-stacks-and-comping).
         - [ ] **To do** — `, k d` on any take, Restore take and Bake in place, after settling their keys.
         - [ ] **To do** — Manual updates and validation.

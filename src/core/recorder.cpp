@@ -301,19 +301,28 @@ Recorder Recorder::nextPass(Tick start) const
 
 bool Recorder::played(Tick stop) const
 {
-    return std::ranges::any_of(takes_,
-                               [&](const TrackTake& take)
-                               {
-                                   return std::ranges::any_of(take.events,
-                                                              [&](const TakeEvent& taken)
-                                                              {
-                                                                  return !taken.removed &&
-                                                                         !taken.carried &&
-                                                                         taken.event.tick >=
-                                                                             start_ &&
-                                                                         taken.event.tick < stop;
-                                                              });
-                               });
+    return std::ranges::any_of(takes_, [&](const TrackTake& take) { return played(take, stop); });
+}
+
+bool Recorder::played(const TrackTake& take, Tick stop) const
+{
+    return std::ranges::any_of(
+        take.events,
+        [&](const TakeEvent& taken)
+        {
+            if (taken.removed || taken.carried || taken.event.tick >= stop)
+            {
+                return false;
+            }
+            if (taken.event.tick >= start_)
+            {
+                return true;
+            }
+            // A note played in the count-in or before punch-in, still
+            // sounding at the record point, where the take has it start.
+            const auto* note = std::get_if<Note>(&taken.event.data);
+            return note != nullptr && (!taken.ended || taken.event.tick + note->duration > start_);
+        });
 }
 
 Song Recorder::finish(Song song, Tick stop) const
@@ -324,6 +333,12 @@ Song Recorder::finish(Song song, Tick stop) const
     }
     for (const auto& take : takes_)
     {
+        // Replacing with nothing played leaves the track as it was (decided 27 November 2026):
+        // more often a slip than a choice, and choosing None for the range silences it.
+        if (mode_ == RecordMode::Replace && !played(take, stop))
+        {
+            continue;
+        }
         // A take writing a ramp's controller inside its span removes the ramp, so what was
         // played is what's heard; undoing the take brings it back (decided 17 November 2026).
         const auto ramps = song.ramps(take.track);

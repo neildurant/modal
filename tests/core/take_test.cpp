@@ -133,6 +133,22 @@ TEST_CASE("moving an event into another section edits the active source at the d
     CHECK(t.tags() == Tags{{0, 3}, {3, 2}, {4, 2}, {6, 3}});
 }
 
+TEST_CASE("a note moved into another take's time joins that take")
+{
+    Takes t{MODAL_ANY_PPQN()};
+    REQUIRE(t.song.updateEvents(t.track,
+                                [&](EventList& events)
+                                {
+                                    auto moved = events[0]; // bar 1, in the entered take
+                                    events.erase(0);
+                                    moved.tick = 3 * t.bar + t.bar / 2; // into take 2's time
+                                    events.insert(moved);
+                                }));
+    CHECK(t.part().takes[0].events.empty());
+    CHECK(t.part().takes[2].events.size() == 4);
+    CHECK(t.tags() == Tags{{2, 2}, {3, 2}, {3, 2}, {4, 2}});
+}
+
 TEST_CASE("splitting a section through a take cuts it, and joining puts it back together")
 {
     Takes t{MODAL_ANY_PPQN()};

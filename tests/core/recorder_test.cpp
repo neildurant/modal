@@ -4,6 +4,7 @@
 #include "support/ppqn.hpp"
 
 #include <modal/core/recorder.hpp>
+#include <modal/core/takes.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -645,4 +646,107 @@ TEST_CASE("an overdub merges into the take there and makes no new one")
     REQUIRE(partOf(result, id).takes.size() == 1);
     CHECK(partOf(result, id).takes[0].events.size() == 2);
     REQUIRE(result.events(id).size() == 2);
+}
+
+TEST_CASE("a replace pass with nothing played leaves the part as it was")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const Tick bar = ppqn.whole();
+    const Tick q = ppqn.quarter();
+    Song song = songAt(ppqn);
+    const auto id = addTrack(song, 1);
+    song.updateEvents(id, [&](EventList& events) { events.insert(note(bar, 40, q)); });
+    const auto before = partOf(song, id);
+
+    Recorder recorder{song, kPlay, 0, RecordMode::Replace};
+    const auto silent = recorder.finish(4 * bar);
+    CHECK(partOf(silent, id) == before);
+    CHECK(silent.events(id).size() == 1);
+
+    SECTION("but a note played, however short, makes a take")
+    {
+        recorder.receive(stamped(2500ms, {0x90, 60, 100}));
+        recorder.receive(stamped(2600ms, {0x80, 60, 64}));
+        const auto played = recorder.finish(4 * bar);
+        CHECK(partOf(played, id).takes.size() == 2);
+    }
+}
+
+TEST_CASE("an overdub merges each note into the take playing where it starts")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const Tick bar = ppqn.whole();
+    const Tick q = ppqn.quarter();
+    Song song = songAt(ppqn); // eight bars of 4/4, a bar two seconds long
+    const auto id = addTrack(song, 1);
+    // Entered material, one take over the section, and a replace pass over bars 3 and 4.
+    song.updateEvents(id, [&](EventList& events) { events.insert(note(0, 40, q)); });
+    EventList pass;
+    pass.insert(note(2 * bar, 50, q));
+    song.addRecordedTake(id, 2 * bar, 4 * bar, 1000, pass);
+    const auto entered = partOf(song, id).takes[0].id;
+    const auto replaced = partOf(song, id).takes[1].id;
+    const auto owner = [&](const Song& in, Tick at) { return activeSource(partOf(in, id), at); };
+
+    SECTION("over the takes, each note joins the one playing, and no take is made")
+    {
+        Recorder recorder{song, kPlay, bar, RecordMode::Overdub};
+        recorder.receive(stamped(3000ms, {0x90, 60, 100})); // bar 2½, the entered take
+        recorder.receive(stamped(3250ms, {0x80, 60, 64}));
+        recorder.receive(stamped(6000ms, {0x90, 62, 100})); // bar 4, the pass
+        recorder.receive(stamped(6250ms, {0x80, 62, 64}));
+        recorder.receive(stamped(10000ms, {0x90, 64, 100})); // bar 6, the entered take again
+        recorder.receive(stamped(10250ms, {0x80, 64, 64}));
+        const auto result = recorder.finish(6 * bar);
+        const auto& part = partOf(result, id);
+        REQUIRE(part.takes.size() == 2);
+        CHECK(part.takes[0].events.size() == 3);
+        CHECK(part.takes[1].events.size() == 2);
+        CHECK(owner(result, 3 * bar / 2) == entered);
+        CHECK(owner(result, 3 * bar) == replaced);
+        CHECK(owner(result, 5 * bar) == entered);
+        CHECK(result.events(id).size() == 5);
+    }
+    SECTION("where none is chosen, the overdub starts a take there")
+    {
+        REQUIRE(song.updatePart(0, id, [&](TrackContent& part)
+                                { assignTake(part, {6 * bar, 7 * bar, 0}); }));
+        Recorder recorder{song, kPlay, 6 * bar, RecordMode::Overdub};
+        recorder.receive(stamped(12500ms, {0x90, 60, 100}));
+        recorder.receive(stamped(12750ms, {0x80, 60, 64}));
+        const auto result = recorder.finish(7 * bar);
+        const auto& part = partOf(result, id);
+        REQUIRE(part.takes.size() == 3);
+        CHECK(part.takes[2].from == 6 * bar);
+        CHECK(part.takes[2].to == 7 * bar);
+        CHECK(owner(result, 6 * bar + q) == part.takes[2].id);
+    }
+}
+
+TEST_CASE("an overdub past a take's end grows the take over the gap")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const Tick bar = ppqn.whole();
+    const Tick q = ppqn.quarter();
+    Song song = songAt(ppqn);
+    const auto id = addTrack(song, 1);
+    // A replace pass over bars 3 and 4 alone, the rest of the part a gap.
+    EventList pass;
+    pass.insert(note(2 * bar, 50, q));
+    song.addRecordedTake(id, 2 * bar, 4 * bar, 1000, pass);
+
+    Recorder recorder{song, kPlay, 2 * bar, RecordMode::Overdub};
+    recorder.receive(stamped(5000ms, {0x90, 60, 100}));  // bar 3½, in the take
+    recorder.receive(stamped(9000ms, {0x80, 60, 64}));   // held across its end
+    recorder.receive(stamped(10000ms, {0x90, 62, 100})); // bar 6, past it
+    recorder.receive(stamped(10250ms, {0x80, 62, 64}));
+    const auto result = recorder.finish(7 * bar);
+    const auto& part = partOf(result, id);
+    REQUIRE(part.takes.size() == 1);
+    CHECK(part.takes[0].from == 2 * bar);
+    CHECK(part.takes[0].to == 8 * bar); // grown over the gap, to the section's end
+    REQUIRE(part.takes[0].events.size() == 3);
+    // The held note keeps its length.
+    CHECK(std::get<Note>(part.takes[0].events[1].data).duration == 2 * bar);
+    CHECK_FALSE(hasComping(part));
 }

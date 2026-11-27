@@ -41,8 +41,10 @@ public:
     // Input from another play, or from none, is ignored.
     void receive(const StampedInput& input);
 
-    // Applies the recording up to stop. Replace adds a source to each affected section's
-    // stack, and overdub adds the captured events to the playing part.
+    // Applies the recording up to stop. Replace adds a take to each affected section's stack,
+    // for each track something was played on: a pass with nothing played leaves the stack as
+    // it was (decided 27 November 2026). Overdub merges the captured events into the takes
+    // playing where they start.
     Song finish(Tick stop) const;
 
     // The same, onto the song as it is when recording stops, so edits made while recording
@@ -56,8 +58,9 @@ public:
     // `start`, taking the same input onto the same tracks. Notes and pedals still held as
     // this pass ends start again there, as they would at a record point.
     Recorder nextPass(Tick start) const;
-    // Whether anything was played from the record point up to `stop`, not counting what was
-    // still held from before it.
+    // Whether anything was played from the record point up to `stop`, counting a note played
+    // before the record point and still sounding there, but not what was held over from the
+    // pass before.
     bool played(Tick stop) const;
 
 private:
@@ -103,6 +106,7 @@ private:
                 std::uint8_t velocity, Tick tick);
     void noteOff(TrackTake& take, InputId input, std::uint8_t inChannel, std::uint8_t pitch,
                  std::uint8_t releaseVelocity, Tick tick);
+    bool played(const TrackTake& take, Tick stop) const;
     EventList captured(const TrackTake& take, Tick stop, std::vector<Event>& releases) const;
     EventList overdubbed(const EventList& events, const EventList& captured,
                          const std::vector<Event>& releases, Tick stop) const;
