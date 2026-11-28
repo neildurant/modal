@@ -244,16 +244,16 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — `R` with a loop armed records it, each pass an undo step as the playhead wraps. Accepted on trial.
     - [x] **Done** — `R` while a loop plays, starting at the next pass. Accepted on trial.
     - [x] **Done** — Manual updates and final validation. Accepted on reading.
-- [ ] **Doing** — Basic take management on `main`. See [status.md](status.md) for the existing behaviour and trial.
+- [x] **Done** — Basic take management on `main`. See [status.md](status.md) for the existing behaviour and trial.
     - [x] **Done** — Takes per section and track, the take on each event, saved with the song.
     - [x] **Done** — Replace recordings make takes: Before, and each loop pass. Accepted on trial.
     - [x] **Done** — `]t` / `[t` choose a take, stopped or playing. Accepted on trial.
-    - [ ] **Doing** — `, k o` keeps only the take playing; `, k d` discards it. Desktop MIDI trial deferred. See [status.md](status.md).
+    - [x] **Done** — `, k o` keeps only the take playing; `, k d` discards it. Accepted on the take model's step 3 MIDI trial, 28 November 2026. See [status.md](status.md).
 - [ ] **Doing** — Take stacks and range comping. See [design.md](design.md#take-stacks-and-comping).
     - [x] **Done** — Record the agreed stack, editing, join and Bake design and review mock-ups.
     - [x] **Done** — Settle the file model and compatibility. Accept ordinary songs and refuse the old test take format.
     - [x] **Done** — Stack, resolved playback, chase and export with saved songs. See [status.md](status.md).
-    - [ ] **Doing** — Stack semantics for replace recording and choose, keep and discard. Being replaced by the take model below, whose recording step takes over the pending desktop MIDI trial. See [status.md](status.md).
+    - [x] **Done** — Stack semantics for replace recording and choose, keep and discard, replaced by the take model below; its desktop MIDI trial accepted 28 November 2026. See [status.md](status.md).
     - [x] **Done** — Show active ranges and the take being edited.
         - [x] **Done** — Label ranges in the arrangement and piano roll, and show the edit destination in the piano-roll header.
         - [x] **Done** — Add the section-strip count and event-list take column.
@@ -269,10 +269,10 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — The plain file form and the fixture. Accepted on trial.
             - [x] **Done** — The take display, `]t`, `[t` and `, k c` only for parts with comped time. Accepted on trial.
             - [x] **Done** — Manual, grammar and validation. Accepted on trial.
-        - [ ] **Doing** — New material goes to the take playing, replace makes a take and overdub merges. Desktop MIDI trial, including the one deferred.
+        - [x] **Done** — New material goes to the take playing, replace makes a take and overdub merges. Accepted on trial.
             - [x] **Done** — Routing, the gap rule and overdub merging, built with step 2; tests of overdub over, past and between takes, under None, and of moving a note into another take.
-            - [ ] **Doing** — An empty replace pass leaves the part as it was, track by track (decided 27 November 2026). Built; desktop MIDI trial pending.
-            - [ ] **To do** — Desktop MIDI trial of recording into takes, including the one deferred. See [status.md](status.md).
+            - [x] **Done** — An empty replace pass leaves the part as it was, track by track (decided 27 November 2026), and the punch-out message stays through the stop. Accepted on trial.
+            - [x] **Done** — Desktop MIDI trial of recording into takes, including the one deferred. See [status.md](status.md).
         - [ ] **To do** — None in the chooser, the comp and the file, with entry and overdub under None starting a take, and New take and New take from a copy (`, k n`, `, k N`, keys to confirm); the chooser offering takes covering part of its range. See [design.md](design.md#take-stacks-and-comping).
         - [ ] **To do** — `, k d` on any take (`N, k d`, and `d` in the chooser), Restore take and Bake in place, after settling their keys.
         - [ ] **To do** — Manual updates and validation.
