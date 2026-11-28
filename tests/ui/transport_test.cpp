@@ -2969,6 +2969,45 @@ TEST_CASE("R while playing punches in ahead of the playhead, and is refused past
     CHECK_FALSE(p.player.recording());
 }
 
+TEST_CASE("the message at punch-out stays through the Space that stops playback")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = punchSong(ppqn);
+    // Something at the end, so playback goes on that far.
+    song.updateEvents(song.tracks()[0]->id(), [&](core::EventList& events)
+                      { events.insert({7 * ppqn.whole(), core::Note{60, 90, ppqn.quarter()}}); });
+    Playing p{std::move(song)};
+    p.type(U"gaA]s,PP"); // B, bars 3 to 5
+    p.type(U"gg ");      // playing from the start
+    p.runFor(1s);
+    p.type(U"R");
+    REQUIRE(p.player.recording());
+    p.runFor(9100ms); // past punch-out, at 10 s, playing on
+    REQUIRE_FALSE(p.player.recording());
+    REQUIRE(p.player.playing());
+    REQUIRE(p.ws.message() == "Nothing recorded: nothing was played");
+    p.type(U" ");
+    p.runFor(10ms);
+    CHECK_FALSE(p.player.playing());
+    CHECK(p.ws.message() == "Nothing recorded: nothing was played");
+    // Only that key: the next clears it as usual.
+    p.press(Key::of(NamedKey::Escape));
+    CHECK(p.ws.message().empty());
+
+    // Another key first clears it, and the stop doesn't bring it back.
+    p.type(U"gg ");
+    p.runFor(1s);
+    p.type(U"R");
+    REQUIRE(p.player.recording());
+    p.runFor(9100ms);
+    REQUIRE_FALSE(p.player.recording());
+    p.type(U"l");
+    p.type(U" ");
+    p.runFor(10ms);
+    CHECK_FALSE(p.player.playing());
+    CHECK(p.ws.message().empty());
+}
+
 TEST_CASE("the take keys choose among a section's stack in order")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});

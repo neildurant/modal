@@ -39,6 +39,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -1243,6 +1244,11 @@ private:
     EventRegister register_;
     std::string message_;
     MessageKind messageKind_ = MessageKind::Information;
+    // A recording's outcome, said at punch-out with playback carrying on, kept through the key
+    // that next stops playback (decided 28 November 2026): it's the one thing to know about the
+    // pass, and stopping is the obvious next key. The second is the one for the key being taken.
+    std::optional<std::pair<std::string, MessageKind>> punchedOutMessage_;
+    std::optional<std::pair<std::string, MessageKind>> stopKeepsMessage_;
     LineHandler lineHandler_;
     PortFinder portFinder_;
     std::function<std::vector<std::string>()> inputPorts_;

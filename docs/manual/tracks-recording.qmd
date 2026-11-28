@@ -404,8 +404,9 @@ Metronome page, a count-in or a pre-roll ending at punch-in, so you can come
 in on time. Recording runs from punch-in to punch-out. At punch-out, recording
 stops but playback carries on: the recorded track plays its new take
 straight away, and you hear how it joins the music that follows. The take
-becomes one undoable edit as the playhead passes punch-out. Press Space when
-you've heard enough. Stopping before punch-out records only as far as the
+becomes one undoable edit as the playhead passes punch-out, and the status
+line says what was recorded. Press Space when you've heard enough: the message
+stays until your next key. Stopping before punch-out records only as far as the
 stop.
 
 For example, arm the second verse with `, P P` and set a one-bar pre-roll.

@@ -6,7 +6,15 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 27 November 2026, after step 2 of the take model.
+Updated 28 November 2026, during step 3 of the take model.
+
+### Take model, step 3: the punch-out message kept through the stop, 28 November 2026
+
+In the first step 3 trial, recording worked as expected, but `Nothing recorded: nothing was played` seemed missing: it appears at punch-out while playback carries on, and the Space that stopped playback cleared it, as any key does. That Space (or Shift-Space) now leaves a recording's punch-out message showing; any other key first clears it as before (decided 28 November 2026). The trial also settled two things for later steps, recorded in design.md and decisions.md: the take chooser offers takes covering only part of its range, choosing them over the span they cover (step 4), and `d` in the chooser and `N, k d` discard any take (step 5). None isn't in the chooser until step 4.
+
+**Validation.** A new Workspace test, at two PPQNs: the message stays through the stopping Space and goes with the next key, and a key pressed first clears it for good. MSVC Debug passed all 1,371 tests with two MIDI skips, and Clang Debug in WSL built without warnings and passed 1,372 with three. Whole-tree formatting passed. Both manual formats built. Not pushed: waiting for the trial.
+
+**To try.** Arm a punch range and `R` while playing nothing; let it pass punch-out, then Space: `Nothing recorded: nothing was played` stays after the stop, and goes with the next key. The rest of the step 3 list below stands.
 
 ### Take model, step 3: recording into takes, 27 November 2026
 

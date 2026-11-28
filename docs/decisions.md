@@ -919,6 +919,14 @@ While building it, a few points the design left open were settled. A plain part 
 
 A replace pass with nothing played leaves the part as it was, as a loop pass already did, rather than making a silent take. Recording nothing over a part is more often a slip, such as forgetting to play or the wrong input, than a decision, and choosing None for a range silences it deliberately and reversibly. It's decided track by track, so recording several tracks at once changes only those played on, and a note played in the count-in and held into the record point counts as played. This replaces the earlier behaviour, accepted when punch recording was tried, of a silent punch replacing what was there.
 
+## Takes covering part of a range, and discarding any take (28 November 2026)
+
+The take chooser offers takes covering only part of its range, choosing them over the span they cover and leaving the rest as it played. A punch shorter than a bar couldn't be chosen in the default bar range before, as a choice was limited to takes covering the whole range so as never to leave part of it undefined. Filling the uncovered part with None would silence time no one asked to silence, and growing the range would change time outside it; another span is easy to choose with a Visual selection. `d` in the chooser discards the highlighted take, as that's where takes are compared and heard, often just after playing a better one; `, k d` keeps discarding the take playing, the common case after a poor pass, and a count names a take by its number in the lanes.
+
+## The punch-out message through the stop (28 November 2026)
+
+A punch's outcome, `Recorded onto Keys` or `Nothing recorded`, appears at punch-out while playback carries on, and the obvious next key, Space to stop, cleared it before it could be read, as any key clears a message. That stop now leaves it showing. Any other key pressed first clears it as before, so it doesn't come back after something else has been done.
+
 ## Loop playback (24 November 2026)
 
 Use `, L` for the current section or selection's time, and `, l L` under Labels and marks for two reusable endpoints. Song labels let a range cross a section join and survive reopening the song. The chooser preselects the previous pair in the open song so hearing it again takes two Enters. The command line accepts the same endpoints by name. At the join, known controller and program state is chased. Values without an earlier event are left as they stand, since the song supplies no value to restore. Releases at the join prevent notes and held pedals from carrying into the next pass. See [design.md](design.md#input-and-recording).

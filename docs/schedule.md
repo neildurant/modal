@@ -273,8 +273,8 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — Routing, the gap rule and overdub merging, built with step 2; tests of overdub over, past and between takes, under None, and of moving a note into another take.
             - [ ] **Doing** — An empty replace pass leaves the part as it was, track by track (decided 27 November 2026). Built; desktop MIDI trial pending.
             - [ ] **To do** — Desktop MIDI trial of recording into takes, including the one deferred. See [status.md](status.md).
-        - [ ] **To do** — None in the chooser, the comp and the file, with entry and overdub under None starting a take, and New take and New take from a copy (`, k n`, `, k N`, keys to confirm). See [design.md](design.md#take-stacks-and-comping).
-        - [ ] **To do** — `, k d` on any take, Restore take and Bake in place, after settling their keys.
+        - [ ] **To do** — None in the chooser, the comp and the file, with entry and overdub under None starting a take, and New take and New take from a copy (`, k n`, `, k N`, keys to confirm); the chooser offering takes covering part of its range. See [design.md](design.md#take-stacks-and-comping).
+        - [ ] **To do** — `, k d` on any take (`N, k d`, and `d` in the chooser), Restore take and Bake in place, after settling their keys.
         - [ ] **To do** — Manual updates and validation.
     - [ ] **To do** — Edit focused takes and copy selections between takes.
     - [ ] **To do** — Review audition and range-choice shortcuts with take lanes visible.

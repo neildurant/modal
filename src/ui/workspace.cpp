@@ -1360,6 +1360,7 @@ bool Workspace::takeKey(const Key& key, std::int64_t now)
         message_.clear();
         return true;
     }
+    stopKeepsMessage_ = std::exchange(punchedOutMessage_, std::nullopt);
     const bool hadMessage = !std::exchange(message_, std::string{}).empty();
     // A question asked takes only its answers: y for yes, n for no, and Escape to stop a run of
     // them or give it up; any other key shows it again, rather than being taken for no (decided
@@ -1648,7 +1649,16 @@ bool Workspace::wake(std::int64_t now)
     {
         player_->poll();
         showPlayhead();
+        const bool recording = recording_.pending();
         finishRecording();
+        if (recording && !recording_.pending() && player_->playing())
+        {
+            punchedOutMessage_.emplace(message_, messageKind_);
+        }
+        else if (!player_->playing())
+        {
+            punchedOutMessage_.reset();
+        }
         changed = true;
     }
     else if (player_ != nullptr && player_->planWaiting())
@@ -3342,19 +3352,19 @@ bool Workspace::transport(std::string_view command)
     // The engine refuses only while its queue is full, for an instant; then nothing's changed,
     // and the key can be pressed again.
     bool taken = true;
-    if (command == "play-toggle")
-    {
-        taken = recording_.pending() ? recording_.stop()
-                : player_->playing() ? player_->stop()
-                                     : startPlaying();
-    }
-    else if (command == "play-stop-back")
+    if (command == "play-toggle" || command == "play-stop-back")
     {
         const bool was = player_->playing();
-        taken = recording_.pending() ? recording_.stop()
-                : player_->playing() ? player_->stop()
-                                     : startPlaying();
-        returning_ = taken ? was : returning_;
+        const bool stopping = was && !recording_.pending();
+        taken = recording_.pending() ? recording_.stop() : was ? player_->stop() : startPlaying();
+        if (command == "play-stop-back")
+        {
+            returning_ = taken ? was : returning_;
+        }
+        if (stopping && taken && stopKeepsMessage_)
+        {
+            setMessage(stopKeepsMessage_->first, stopKeepsMessage_->second);
+        }
     }
     else if (command == "play-cursor" && recording_.pending())
     {
