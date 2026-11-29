@@ -947,6 +947,10 @@ A duplicate is chosen over the whole of its span, so what's edited is heard, as 
 
 After comping, a transition from one take to the next can sound a little late or early, and choosing a new range with the chooser to fix it is roundabout. A join is the boundary between two comp ranges, so moving it is a small change to the comp, and joins being editable objects, as ramps are, makes them natural to move. It's scheduled after the join inspector, as moving a join needs its overlap choices to follow, and the inspector is where a join is focused.
 
+## Restore take and Bake comp in place (29 November 2026)
+
+`, k d` takes a count naming the take, as `, k N` does, so a take can be discarded without first making it play. Restore take is `, k r` (**r**estore) and Bake comp in place `, k b` (**b**ake), leaving `, k B` for Bake comp to track. The design said Restore clears the choices and None ranges over the take's span, but that would leave a newer overlapping take playing there; restoring is meant to bring the whole take back, so it chooses the take over all its span instead. Bake comp in place covers the section and is refused only where it would change nothing audible. Restore then Bake does what keeping only one take did, so `, k o` went, with its command, as there are no other users to keep it for. The messages now give the take's number, as the others do.
+
 ## Loop playback (24 November 2026)
 
 Use `, L` for the current section or selection's time, and `, l L` under Labels and marks for two reusable endpoints. Song labels let a range cross a section join and survive reopening the song. The chooser preselects the previous pair in the open song so hearing it again takes two Enters. The command line accepts the same endpoints by name. At the join, known controller and program state is chased. Values without an earlier event are left as they stand, since the song supplies no value to restore. Releases at the join prevent notes and held pedals from carrying into the next pass. See [design.md](design.md#input-and-recording).

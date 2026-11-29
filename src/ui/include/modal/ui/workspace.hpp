@@ -1416,7 +1416,6 @@ private:
     CommandResult togglePunch();
     // ]t and [t: the cursor's section and track's next or previous take, going round.
     CommandResult stepTake(int count, bool forward);
-    CommandResult removeTakes(bool keepOnly);
     const TakeChoice* takeChoice() const override { return takeChoice_ ? &*takeChoice_ : nullptr; }
     std::span<const core::TrackId> expandedTakeTracks() const override;
     std::map<std::uint64_t, std::vector<core::TrackId>> expandedTakeTracks_;
@@ -1433,10 +1432,25 @@ private:
     };
     std::variant<TakeTarget, CommandResult> takeTarget(bool wholeSection, std::string_view doing);
     CommandResult chooseTakeRange();
+    // The take a command works on, on the cursor's section and track: the one a count names, by
+    // its number, or else the one playing at the cursor. Fails with the reason, `doing` naming the
+    // command's work.
+    struct NamedTake
+    {
+        core::TrackId track;
+        std::size_t section;
+        std::uint32_t take;
+        std::string where; // " on Keys in A"
+    };
+    std::variant<NamedTake, CommandResult> namedTake(int count, std::string_view doing);
     // , k n, , k N and , k C: takes made by hand.
     CommandResult newTakeCommand();
     CommandResult duplicateTakeCommand(int count);
     CommandResult createTakeFromCompCommand();
+    // , k d, , k r and , k b.
+    CommandResult discardTakeCommand(int count);
+    CommandResult restoreTakeCommand(int count);
+    CommandResult bakeCompCommand();
     bool moveTakeBar(int direction);
     bool takeChoiceKey(const Key& key);
     void updateTakePreview();

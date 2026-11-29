@@ -361,49 +361,6 @@ CommandResult Workspace::stepTake(int count, bool forward)
     return {true, message};
 }
 
-CommandResult Workspace::removeTakes(bool keepOnly)
-{
-    if (recording_.pending())
-        return CommandResult::error("Recording: Space stops it first");
-    const auto track = view().cursor().track;
-    if (!track)
-        return CommandResult::error("Go to a track to manage its takes");
-    const auto& song = document_.song();
-    const auto tick = view().cursor().tick;
-    const auto index = song.sectionAt(tick);
-    const auto& section = *song.sections()[index];
-    const auto where = " on " + trackName(song, *track) + " in " + section.name();
-    const auto* part = section.content(*track);
-    if (part == nullptr || part->takes.empty())
-        return {false, "No takes" + where, false, true};
-    const auto playing = core::playingTake(*part, tick - song.sectionStart(index));
-    if (!playing)
-        return {false, "No take playing" + where, false, true};
-
-    if (keepOnly)
-    {
-        if (part->takes.size() == 1)
-            return {false, "Only one take" + where, false, true};
-        const bool changed =
-            document_.edit("Keep only this take" + where, view().place(), [&](core::Song& edited)
-                           { core::keepOnlyTake(edited, index, *track, *playing); });
-        if (changed)
-        {
-            refresh();
-        }
-        return {changed, changed ? "Kept only this take" + where : ""};
-    }
-
-    const bool lastTake = part->takes.size() == 1;
-    const bool changed =
-        document_.edit("Discard take" + where, view().place(), [&](core::Song& edited)
-                       { core::discardTake(edited, index, *track, *playing); });
-    if (!changed)
-        return {false, ""};
-    refresh();
-    return {true, "Discarded the take" + where + (lastTake ? ". No takes left" : "")};
-}
-
 // Messages begin with a word that can't be read as the verb "take" (decided 29 November 2026).
 
 CommandResult Workspace::newTakeCommand()
@@ -426,7 +383,8 @@ CommandResult Workspace::newTakeCommand()
     return {true, "New take " + std::to_string(made) + where + ", empty"};
 }
 
-CommandResult Workspace::duplicateTakeCommand(int count)
+std::variant<Workspace::NamedTake, CommandResult> Workspace::namedTake(int count,
+                                                                       std::string_view doing)
 {
     if (recording_.pending())
         return CommandResult::error("Recording: Space stops it first");
@@ -437,38 +395,106 @@ CommandResult Workspace::duplicateTakeCommand(int count)
     const auto tick = view().cursor().tick;
     const auto index = song.sectionAt(tick);
     const auto& section = *song.sections()[index];
-    const auto where = " on " + trackName(song, *track) + " in " + section.name();
+    auto where = " on " + trackName(song, *track) + " in " + section.name();
     const auto* part = section.content(*track);
     if (part == nullptr || part->takes.empty())
-        return {false, "No takes" + where, false, true};
+        return CommandResult{false, "No takes" + where, false, true};
     // A count names the take by its number, as on its lane.
-    std::uint32_t original = 0;
     if (count > 0)
     {
-        original = static_cast<std::uint32_t>(count);
-        if (!part->take(original))
-            return {false, "No take " + std::to_string(original) + where, false, true};
+        const auto named = static_cast<std::uint32_t>(count);
+        if (!part->take(named))
+            return CommandResult{false, "No take " + std::to_string(named) + where, false, true};
+        return NamedTake{*track, index, named, std::move(where)};
     }
-    else if (const auto playing = core::playingTake(*part, tick - song.sectionStart(index)))
-    {
-        original = *playing;
-    }
-    else
-    {
-        return {false, "No take playing here to duplicate" + where, false, true};
-    }
-    const auto* copied = part->take(original);
+    if (const auto playing = core::playingTake(*part, tick - song.sectionStart(index)))
+        return NamedTake{*track, index, *playing, std::move(where)};
+    return CommandResult{false, "No take playing here to " + std::string{doing} + where, false,
+                         true};
+}
+
+CommandResult Workspace::duplicateTakeCommand(int count)
+{
+    auto named = namedTake(count, "duplicate");
+    if (auto* refused = std::get_if<CommandResult>(&named))
+        return *refused;
+    const auto& [track, index, original, where] = std::get<NamedTake>(named);
+    const auto& song = document_.underlying();
+    const auto* copied = song.sections()[index]->content(track)->take(original);
     const auto start = song.sectionStart(index);
     const auto span = barsText(song, start + copied->from, start + copied->to);
     std::uint32_t made = 0;
     document_.edit("Duplicate take " + std::to_string(original), view().place(),
                    [&](core::Song& edited)
-                   { made = core::duplicateTake(edited, index, *track, original); });
+                   { made = core::duplicateTake(edited, index, track, original); });
     if (made == 0)
         return CommandResult::error("Couldn't duplicate take " + std::to_string(original));
     refresh();
     return {true, "Duplicated take " + std::to_string(original) + " as take " +
                       std::to_string(made) + where + ", " + span};
+}
+
+CommandResult Workspace::discardTakeCommand(int count)
+{
+    auto named = namedTake(count, "discard");
+    if (auto* refused = std::get_if<CommandResult>(&named))
+        return *refused;
+    const auto& [track, index, take, where] = std::get<NamedTake>(named);
+    const auto number = std::to_string(take);
+    const auto& song = document_.underlying();
+    const bool lastTake = song.sections()[index]->content(track)->takes.size() == 1;
+    const bool changed =
+        document_.edit("Discard take " + number + where, view().place(),
+                       [&](core::Song& edited) { core::discardTake(edited, index, track, take); });
+    if (!changed)
+        return {false, ""};
+    refresh();
+    return {true, "Discarded take " + number + where + (lastTake ? ". No takes left" : "")};
+}
+
+CommandResult Workspace::restoreTakeCommand(int count)
+{
+    auto named = namedTake(count, "restore");
+    if (auto* refused = std::get_if<CommandResult>(&named))
+        return *refused;
+    const auto& [track, index, take, where] = std::get<NamedTake>(named);
+    const auto& song = document_.underlying();
+    const auto* restored = song.sections()[index]->content(track)->take(take);
+    const auto start = song.sectionStart(index);
+    const auto span = barsText(song, start + restored->from, start + restored->to);
+    const auto number = std::to_string(take);
+    bool changed = false;
+    document_.edit("Restore take " + number + where, view().place(), [&](core::Song& edited)
+                   { changed = core::restoreTake(edited, index, track, take); });
+    if (!changed)
+        return {false, "Take " + number + " already plays over all its span" + where, false, true};
+    refresh();
+    return {true, "Restored take " + number + where + ", " + span};
+}
+
+CommandResult Workspace::bakeCompCommand()
+{
+    if (recording_.pending())
+        return CommandResult::error("Recording: Space stops it first");
+    const auto track = view().cursor().track;
+    if (!track)
+        return CommandResult::error("Go to a track first");
+    const auto& song = document_.underlying();
+    const auto index = song.sectionAt(view().cursor().tick);
+    const auto& section = *song.sections()[index];
+    const auto where = " on " + trackName(song, *track) + " in " + section.name();
+    const auto* part = section.content(*track);
+    if (part == nullptr || part->takes.empty())
+        return {false, "No takes" + where, false, true};
+    const auto replaced = part->takes.size();
+    std::uint32_t made = 0;
+    document_.edit("Bake comp in place" + where, view().place(),
+                   [&](core::Song& edited) { made = core::bakeComp(edited, index, *track); });
+    if (made == 0)
+        return {false, "Nothing to bake" + where + ": one take, no choices", false, true};
+    refresh();
+    return {true, "Baked the comp" + where + " into take " + std::to_string(made) + ", replacing " +
+                      std::to_string(replaced) + (replaced == 1 ? " take" : " takes")};
 }
 
 CommandResult Workspace::createTakeFromCompCommand()

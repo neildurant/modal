@@ -406,26 +406,73 @@ TEST_CASE("a saved comp feeds the scheduler, chase and MIDI export from the same
           atMidiResolution.song->events(t.track));
 }
 
-TEST_CASE("keeping only the playing take preserves the audible part")
+TEST_CASE("restoring a take makes it play wherever it covers, over choices, None and newer takes")
 {
     Takes t{MODAL_ANY_PPQN()};
-    REQUIRE(t.song.updatePart(0, t.track, [&](TrackContent& part)
-                              { assignTake(part, {3 * t.bar, 4 * t.bar, 1}); }));
-    CHECK(keepOnlyTake(t.song, 0, t.track, 2) == 2);
+    // Take 3 chosen over bar 4 and None over bar 5, inside take 1's span.
+    REQUIRE(t.song.updatePart(0, t.track,
+                              [&](TrackContent& part)
+                              {
+                                  assignTake(part, {3 * t.bar, 4 * t.bar, 3});
+                                  assignTake(part, {4 * t.bar, 5 * t.bar, 0});
+                              }));
+    // Take 1, older than take 2, plays over all its span, the rest left as it was.
+    CHECK(restoreTake(t.song, 0, t.track, 1));
+    CHECK(t.tags() == Tags{{0, 3}, {2, 1}, {3, 1}, {4, 1}});
+    CHECK(t.part().takes.size() == 3);
+    CHECK_FALSE(restoreTake(t.song, 0, t.track, 1));
+    CHECK_FALSE(restoreTake(t.song, 0, t.track, 9));
+    // Take 3 covers the section, so restoring it plays it everywhere.
+    CHECK(restoreTake(t.song, 0, t.track, 3));
+    CHECK(t.tags() == Tags{{0, 3}});
+}
+
+TEST_CASE("baking the comp in place keeps exactly what plays, as one new take")
+{
+    Takes t{MODAL_ANY_PPQN()};
+    REQUIRE(t.song.updatePart(0, t.track,
+                              [&](TrackContent& part)
+                              {
+                                  assignTake(part, {3 * t.bar, 4 * t.bar, 1});
+                                  assignTake(part, {4 * t.bar, 5 * t.bar, 0});
+                              }));
+    const auto made = bakeComp(t.song, 0, t.track);
+    CHECK(made == 4);
     REQUIRE(t.part().takes.size() == 1);
-    CHECK(t.part().takes.front().id == 2);
-    CHECK(t.part().takes.front().from == 0);
-    CHECK(t.part().takes.front().to == 8 * t.bar);
-    // What was heard from the others is now in the take kept.
-    CHECK(t.tags() == Tags{{0, 2}, {2, 2}, {3, 2}, {4, 2}});
+    const auto& baked = t.part().takes.front();
+    CHECK(baked.id == made);
+    CHECK(baked.from == 0);
+    CHECK(baked.to == 8 * t.bar);
+    CHECK(t.part().comp.empty());
+    // What was heard from each take, the silence chosen over bar 5 now empty.
+    CHECK(t.tags() == Tags{{0, 4}, {2, 4}, {3, 4}});
     std::vector<int> pitches;
     for (const auto& event : t.song.events(t.track).all())
     {
         pitches.push_back(std::get<Note>(event.data).pitch);
     }
-    CHECK(pitches == std::vector<int>{30, 60, 51, 62});
-    CHECK(keepOnlyTake(t.song, 0, t.track, 2) == 0);
-    CHECK(keepOnlyTake(t.song, 0, t.track, 1) == 0);
+    CHECK(pitches == std::vector<int>{30, 60, 51});
+    // Nothing more to bake, and numbers aren't reused.
+    CHECK(bakeComp(t.song, 0, t.track) == 0);
+    CHECK(t.song.nextTakeId() == 5);
+}
+
+TEST_CASE("a lone take with silence chosen bakes to a take with that silence")
+{
+    Takes t{MODAL_ANY_PPQN()};
+    REQUIRE(t.song.updatePart(0, t.track,
+                              [&](TrackContent& part)
+                              {
+                                  part.takes.resize(1);
+                                  assignTake(part, {0, t.bar, 0});
+                              }));
+    const auto made = bakeComp(t.song, 0, t.track);
+    CHECK(made != 0);
+    REQUIRE(t.part().takes.size() == 1);
+    CHECK(t.part().takes.front().events.empty());
+    CHECK(t.part().comp.empty());
+    CHECK(bakeComp(t.song, 0, t.track) == 0);
+    CHECK(bakeComp(t.song, 0, t.song.addTrack("Empty")) == 0);
 }
 
 TEST_CASE("discarding a take clears its whole performance and chooses a neighbouring take")

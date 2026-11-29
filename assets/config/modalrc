@@ -151,13 +151,14 @@ vmap <leader>Pd punch-clear       "Clear the punch range"
 
 " Takes: each replace recording is a take, and the comp chooses which take plays where. ]t and
 " [t choose among them in order. The Takes group chooses for a range, makes new takes by hand,
-" keeps only the playing take or discards it.
+" discards or restores the playing take (or the one a count names) and bakes the comp in place.
 keysection "Takes"
 nmap ]t         take-next         "Next take"
 nmap [t         take-previous     "Take before"
 ngroup <leader>k "Takes"
-nmap <leader>ko take-keep-only    "Keep only this take"
 nmap <leader>kd take-discard      "Discard this take"
+nmap <leader>kr take-restore      "Restore this take"
+nmap <leader>kb comp-bake         "Bake comp in place"
 nmap <leader>kk comp-choose       "Choose a take for this bar"
 nmap <leader>kn take-new          "New take over this section"
 nmap <leader>kN take-duplicate    "Duplicate this take"

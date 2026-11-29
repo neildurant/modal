@@ -407,12 +407,20 @@ constexpr std::array kSharedCommands{
     CommandInfo{.name = "take-previous",
                 .description = "Choose the take before of this section on this track, going round",
                 .count = true},
-    CommandInfo{.name = "take-keep-only",
-                .description = "Keep only the playing take of this section on this track",
-                .title = "Keep only this take"},
     CommandInfo{.name = "take-discard",
-                .description = "Discard the playing take of this section on this track",
-                .title = "Discard this take"},
+                .description = "Discard the playing take, or the take a count names, of this "
+                               "section on this track",
+                .title = "Discard this take",
+                .count = true},
+    CommandInfo{.name = "take-restore",
+                .description = "Make the playing take, or the take a count names, play wherever "
+                               "it covers again",
+                .title = "Restore this take",
+                .count = true},
+    CommandInfo{.name = "comp-bake",
+                .description = "Turn what this section plays on this track into one take, "
+                               "replacing the takes it came from",
+                .title = "Bake comp in place"},
     // Commands on a whole take are named for the take, those on what plays for the comp
     // (decided 29 November 2026).
     CommandInfo{.name = "comp-choose",

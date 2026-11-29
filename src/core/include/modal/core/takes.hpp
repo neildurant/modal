@@ -50,9 +50,15 @@ void assignTake(TrackContent& part, TakeRange range);
 // Selects a take over the span it recorded.
 bool chooseTake(Song& song, std::size_t section, TrackId track, std::uint32_t take);
 
-// Keeps one take, moving what's heard from the others into it, over the whole section. An
-// interim form, until Restore take and Bake in place replace it.
-std::size_t keepOnlyTake(Song& song, std::size_t section, TrackId track, std::uint32_t take);
+// Makes a take play wherever it covers again, over earlier choices and None (decided 29 November
+// 2026: over newer takes too, rather than only clearing the choices). Other takes are left alone.
+// False if there's no such take, or it already plays over all its span.
+bool restoreTake(Song& song, std::size_t section, TrackId track, std::uint32_t take);
+
+// Turns what the part plays into one take over the section, with a new number, replacing the
+// takes it came from; None's ranges become empty. Returns the new take's number, or zero if
+// there's no comp to bake: no takes, or one with nothing chosen silent.
+std::uint32_t bakeComp(Song& song, std::size_t section, TrackId track);
 
 // Discards a take, revealing what it covered: other takes, or silence.
 struct Discarded

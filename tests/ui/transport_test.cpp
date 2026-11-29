@@ -3073,28 +3073,44 @@ TEST_CASE("the take keys choose among a section's stack in order")
     };
     // Discard the original part, so the newest performance plays in its place.
     p.type(U",kd");
-    CHECK(p.ws.message() == "Discarded the take on Keys in A");
+    CHECK(p.ws.message() == "Discarded take 1 on Keys in A");
     CHECK(pitches() == std::vector{64});
     CHECK(takeCount() == 2);
     p.type(U"u");
     CHECK(pitches() == std::vector{50});
     CHECK(takeCount() == 3);
 
-    p.type(U"]t,ko");
-    CHECK(p.ws.message() == "Kept only this take on Keys in A");
+    // A count names the take, playing or not.
+    p.type(U"2,kd");
+    CHECK(p.ws.message() == "Discarded take 2 on Keys in A");
+    CHECK(pitches() == std::vector{50});
+    CHECK(takeCount() == 2);
+    p.type(U"u9,kd");
+    CHECK(p.ws.message() == "No take 9 on Keys in A");
+    CHECK(takeCount() == 3);
+
+    // Restore take: the playing one already plays over all of itself; another by its number.
+    p.type(U",kr");
+    CHECK(p.ws.message() == "Take 1 already plays over all its span on Keys in A");
+    p.type(U"3,kr");
+    CHECK(p.ws.message() == "Restored take 3 on Keys in A, bars 1–2");
+    CHECK(pitches() == std::vector{64});
+    p.type(U"u");
+    CHECK(pitches() == std::vector{50});
+
+    // Bake comp in place: what plays, as one new take.
+    p.type(U"]t,kb");
+    CHECK(p.ws.message() == "Baked the comp on Keys in A into take 4, replacing 3 takes");
     CHECK(pitches() == std::vector{60});
     REQUIRE(takeCount() == 1);
-    p.type(U",ko");
-    CHECK(p.ws.message() == "Only one take on Keys in A");
-    p.type(U"u");
-    CHECK(takeCount() == 3);
-    CHECK(pitches() == std::vector{60});
-    p.type(U",ko,kd");
-    CHECK(p.ws.message() == "Discarded the take on Keys in A. No takes left");
+    p.type(U",kb");
+    CHECK(p.ws.message() == "Nothing to bake on Keys in A: one take, no choices");
+    p.type(U",kd");
+    CHECK(p.ws.message() == "Discarded take 4 on Keys in A. No takes left");
     CHECK(takeCount() == 0);
     CHECK(pitches().empty());
-    p.type(U"u");
-    CHECK(takeCount() == 1);
+    p.type(U"uu");
+    CHECK(takeCount() == 3);
     CHECK(pitches() == std::vector{60});
 
     // Another section, with none.
@@ -3147,14 +3163,14 @@ TEST_CASE("discarding takes repeatedly refreshes the event list before drawing")
     CHECK_FALSE(shows(U"C5"));
     CHECK(p.view.cursor().tick == bar);
     p.type(U",kd");
-    CHECK(p.ws.message() == "Discarded the take on Keys in A");
+    CHECK(p.ws.message() == "Discarded take 1 on Keys in A");
     CHECK_FALSE(shows(U"B4"));
     CHECK(shows(U"C4"));
     CHECK(p.view.cursor().tick == bar);
 
     const auto version = p.document.version();
     p.type(U",kd");
-    CHECK(p.ws.message() == "No take playing on Keys in A");
+    CHECK(p.ws.message() == "No take playing here to discard on Keys in A");
     CHECK(p.document.version() == version);
     p.type(U"u");
     CHECK(shows(U"B4"));

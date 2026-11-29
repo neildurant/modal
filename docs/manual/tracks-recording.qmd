@@ -626,3 +626,26 @@ takes into one performance and carry on editing it, while the takes it came
 from all stay stored. For example, after choosing take 3 for bars 1 and 2,
 take 5 for bar 3 and None for bar 4, `, k C` gives a single new take that
 sounds just the same, which you can then duplicate or edit like any other.
+
+### Discarding, restoring and baking
+
+`, k d` (**d**elete, as elsewhere) discards the take playing at the cursor,
+as one undoable edit. Whatever it covered comes back: the take below it, or
+silence where no other take covers that time. A count names the take by its
+number instead, whether you can hear it or not, so `4, k d` clears out take 4
+without first choosing it. Discarding the only take empties the part.
+
+`, k r` (**r**estore) brings a whole take back after you've used only parts
+of it. It makes the take play over all its span again, over any choices,
+None silences or later takes there, and leaves the other takes stored, so
+nothing is lost. Say you comped take 3 with bits of takes 5 and 6 and
+decide the original was better after all: with the cursor in take 3,
+`, k r` gives you all of it. `6, k r` would give you all of take 6 instead.
+
+When the comp is settled, `, k b` (**b**ake) bakes it in place: what the
+part plays over the section becomes one new take, and the takes it came
+from go. None silences become empty time in the new take. It's the tidy end
+of comping, leaving a part that looks as it did before it had takes; as
+always, `u` takes it back. To keep a single take whole, restore it with
+`, k r` and then bake. To keep the takes while gathering the comp into one,
+use `, k C` instead.

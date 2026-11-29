@@ -6,7 +6,15 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 29 November 2026. Step 4 of the take model is done: 4b, new takes by hand, was accepted on trial, and 4c, its manual, on reading; both are pushed. Next: `, k d` on any take, Restore take and Bake comp in place, after settling their keys.
+Updated 29 November 2026. Step 4 of the take model is done and pushed. Step 5, `N, k d`, Restore take (`, k r`) and Bake comp in place (`, k b`), with `, k o` removed, is built and committed locally, waiting to be tried.
+
+### Take model, step 5: discarding any take, Restore take and Bake comp in place, 29 November 2026
+
+Keys agreed 29 November 2026. `, k d` takes a count naming the take (`Workspace::discardTakeCommand`), and its message now gives the number (`Discarded take 4 on Keys in A`). `, k r` (`:take-restore`, `core::restoreTake`) makes the take playing, or take N, play over all its span, over choices, None and newer takes, refusing where it already does. `, k b` (`:comp-bake`, `core::bakeComp`) replaces the part's takes with one new take of what plays over the section, refused for a lone take with nothing chosen silent. `, k o`, `:take-keep-only` and `core::keepOnlyTake` are gone. The three share `Workspace::namedTake` with Duplicate take. design.md, decisions.md, grammar.md, the modalrc's comments, the manual's new "Discarding, restoring and baking" subsection and the key reference describe it.
+
+**Validation.** MSVC Debug: 1,381 tests, all passed (2 MIDI skips). WSL Clang Debug: built with no warnings, all tests passed (3 skips). Whole-tree formatting clean. Manual built in both formats.
+
+**To try.** Record or write three takes on a part and comp it with `, k k`. Then: `, k d` and `2, k d` (discarding a take that isn't playing); `, k r` on a take you've used only parts of, and `3, k r`; `, k r` again (`already plays over all its span`); `, k b`, then `, k b` again (`Nothing to bake`); `u` after each, stopped and while playing.
 
 ### Take model, step 4c: the manual, 29 November 2026
 

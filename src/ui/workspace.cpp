@@ -142,8 +142,12 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                     return togglePunch();
                 if (name == "take-next" || name == "take-previous")
                     return stepTake(call.count, name == "take-next");
-                if (name == "take-keep-only" || name == "take-discard")
-                    return removeTakes(name == "take-keep-only");
+                if (name == "take-discard")
+                    return discardTakeCommand(call.count);
+                if (name == "take-restore")
+                    return restoreTakeCommand(call.count);
+                if (name == "comp-bake")
+                    return bakeCompCommand();
                 if (name == "comp-choose")
                     return chooseTakeRange();
                 if (name == "take-new")

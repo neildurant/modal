@@ -264,34 +264,48 @@ bool chooseTake(Song& song, std::size_t section, TrackId track, std::uint32_t ta
                                      { assignTake(edited, {chosen->from, chosen->to, take}); });
 }
 
-std::size_t keepOnlyTake(Song& song, std::size_t section, TrackId track, std::uint32_t take)
+bool restoreTake(Song& song, std::size_t section, TrackId track, std::uint32_t take)
+{
+    if (section >= song.sections().size())
+    {
+        return false;
+    }
+    const auto* part = song.sections()[section]->content(track);
+    const auto* restored = part ? part->take(take) : nullptr;
+    if (!restored)
+    {
+        return false;
+    }
+    const auto ranges = activeTakeRanges(*part, restored->from, restored->to);
+    if (std::ranges::all_of(ranges, [&](const TakeRange& range) { return range.take == take; }))
+    {
+        return false;
+    }
+    return chooseTake(song, section, track, take);
+}
+
+std::uint32_t bakeComp(Song& song, std::size_t section, TrackId track)
 {
     if (section >= song.sections().size())
     {
         return 0;
     }
     const auto* part = song.sections()[section]->content(track);
-    const auto* chosen = part ? part->take(take) : nullptr;
-    if (!chosen || part->takes.size() == 1)
+    if (!part || part->takes.empty() || (part->takes.size() == 1 && !hasNone(*part)))
     {
         return 0;
     }
-
-    const auto removed = part->takes.size() - 1;
     const auto length = song.sections()[section]->length();
-    const bool changed = song.updatePart(section, track,
-                                         [&](TrackContent& edited)
-                                         {
-                                             auto playing = playingEvents(edited);
-                                             edited.comp.clear();
-                                             std::erase_if(edited.takes, [&](const Take& other)
-                                                           { return other.id != take; });
-                                             auto& kept = edited.takes.front();
-                                             kept.from = 0;
-                                             kept.to = length;
-                                             kept.events = std::move(playing);
-                                         });
-    return changed ? removed : 0;
+    const auto id = song.nextTakeId();
+    const bool baked = song.updatePart(
+        section, track,
+        [&](TrackContent& edited)
+        {
+            Take made{id, 0, length, 0, playingEvents(edited), edited.newTakeColour()};
+            edited.comp.clear();
+            edited.takes = {std::move(made)};
+        });
+    return baked ? id : 0;
 }
 
 Discarded discardTake(Song& song, std::size_t section, TrackId track, std::uint32_t take)
