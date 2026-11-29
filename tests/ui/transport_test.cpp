@@ -3259,7 +3259,7 @@ TEST_CASE("the section strip counts local takes and the event list colours their
     CHECK_FALSE(shows(U"T2", Role::Take2));
 }
 
-TEST_CASE("a part with one take shows no takes, and the take keys say there's nothing to choose")
+TEST_CASE("a part with one take shows no takes, and only the chooser offers a choice")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
     auto song = punchSong(ppqn);
@@ -3295,8 +3295,15 @@ TEST_CASE("a part with one take shows no takes, and the take keys say there's no
     CHECK(labelled(Role::Take1) == 0); // Bass's take is in the first colour
     p.type(U"j]t");
     CHECK(p.ws.message() == "No other takes on Bass in A");
-    p.type(U",kc");
-    CHECK(p.ws.message() == "No other takes here");
+    // None to choose, so the chooser opens on its take (decided 28 November 2026).
+    p.type(U",kk");
+    REQUIRE(p.ws.takeChooser() != nullptr);
+    CHECK(
+        p.ws.takeChooser()->candidates ==
+        std::vector<std::uint32_t>{p.document.song().sections()[0]->content(bass)->takes[0].id, 0});
+    CHECK(p.ws.takeChooser()->selected == 0);
+    p.press(Key::of(NamedKey::Escape));
+    CHECK(p.ws.takeChooser() == nullptr);
     p.type(U"gr");
     CHECK_FALSE(std::ranges::any_of(p.ws.frame(),
                                     [](const Region& region)
@@ -3352,7 +3359,7 @@ TEST_CASE("the take chooser previews and applies only the chosen time in both vi
 
     const auto before = p.document.version();
     CHECK_FALSE(showsLanes());
-    p.type(U",kc");
+    p.type(U",kk");
     REQUIRE(showsLanes());
     CHECK(bottomHas(U"↑/↓"));
     CHECK(bottomHas(U"←/→"));
@@ -3390,7 +3397,7 @@ TEST_CASE("the take chooser previews and applies only the chosen time in both vi
     p.type(U"vl");
     CHECK(showsLanes());
     CHECK_FALSE(bottomHas(U"Enter Apply"));
-    p.type(U",kc");
+    p.type(U",kk");
     REQUIRE(showsLanes());
     CHECK(bottomHas(U"Enter Apply"));
     CHECK_FALSE(bottomHas(U"←/→"));
@@ -3406,6 +3413,152 @@ TEST_CASE("the take chooser previews and applies only the chosen time in both vi
     CHECK(chosen(p.document.underlying(), 0) == 2);
     p.type(U",kv");
     CHECK_FALSE(showsLanes());
+}
+
+namespace
+{
+
+// Whether the frame hatches anything, as None is drawn.
+bool hatched(const Frame& frame)
+{
+    return std::ranges::any_of(frame,
+                               [](const Region& region)
+                               {
+                                   return std::ranges::any_of(
+                                       region.under, [](const Shape& shape)
+                                       { return shape.role == Role::Dim && shape.alpha == 230; });
+                               });
+}
+
+bool lanesShow(const Frame& frame, std::u32string_view label)
+{
+    return std::ranges::any_of(frame,
+                               [&](const Region& region)
+                               {
+                                   return std::ranges::any_of(region.text, [&](const TextRun& run)
+                                                              { return run.text == label; });
+                               });
+}
+
+} // namespace
+
+TEST_CASE("None in the take chooser silences the range, hatched, and is undone")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    const bool piano = GENERATE(false, true);
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    // Entered by hand: one take over A, a note in each bar.
+    REQUIRE(song.updateEvents(keys,
+                              [&](core::EventList& events)
+                              {
+                                  events.insert({0, core::Note{60, 90, ppqn.quarter()}});
+                                  events.insert({bar, core::Note{62, 90, ppqn.quarter()}});
+                              }));
+    Playing p{std::move(song)};
+    p.ws.resize(112 * kCell.width, 32 * kCell.height, kCell);
+    p.type(piano ? U"ga4zigr" : U"ga4zi");
+    const auto part = [&] { return p.document.song().sections()[0]->content(keys); };
+    const auto at = [&](core::Tick tick) { return positionText(p.document.song().meter(), tick); };
+    CHECK_FALSE(lanesShow(p.ws.frame(), U"None"));
+    CHECK_FALSE(hatched(p.ws.frame()));
+
+    p.type(U",kk");
+    REQUIRE(p.ws.takeChooser() != nullptr);
+    CHECK(lanesShow(p.ws.frame(), U"None"));
+    p.type(U"j"); // None, the last
+    CHECK(p.ws.takeChooser()->take() == 0);
+    p.type(U"p");
+    REQUIRE(p.document.hasPreview());
+    CHECK(core::activeSource(*p.document.song().sections()[0]->content(keys), 0) == 0);
+    CHECK(core::activeSource(*p.document.underlying().sections()[0]->content(keys), 0) != 0);
+    p.press(Key::of(NamedKey::Enter));
+    CHECK_FALSE(p.document.hasPreview());
+    CHECK(p.ws.message() == "None on Keys, " + at(0) + " to " + at(bar) + ": silent there");
+    REQUIRE(part() != nullptr);
+    CHECK(core::activeSource(*part(), 0) == 0);
+    CHECK(core::activeSource(*part(), bar) != 0);
+    CHECK(core::hasNone(*part()));
+    const auto heard = p.document.song().events(keys);
+    CHECK(heard.size() == 1);
+    CHECK(heard.all().front().tick == bar);
+    // Shown with its lanes, the None lane among them, and hatched where it's chosen.
+    CHECK(hatched(p.ws.frame()));
+    p.type(U",kv");
+    CHECK(lanesShow(p.ws.frame(), U"None"));
+    p.type(U",kv");
+
+    // Kept on saving and reading.
+    const auto saved = core::writeSong(p.document.song());
+    const auto read = core::readSong(saved, ppqn);
+    REQUIRE(read.song);
+    CHECK(read.song->sections()[0]->content(keys)->comp == part()->comp);
+
+    p.type(U"u");
+    CHECK_FALSE(core::hasNone(*part()));
+    CHECK(p.document.song().events(keys).size() == 2);
+    CHECK_FALSE(hatched(p.ws.frame()));
+}
+
+TEST_CASE("a take covering part of the chooser's range is chosen where it covers")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    REQUIRE(song.updateEvents(keys,
+                              [&](core::EventList& events)
+                              {
+                                  for (const auto tick : {core::Tick{0}, 2 * beat, bar})
+                                      events.insert({tick, core::Note{60, 90, beat}});
+                              }));
+    // A punch from beat 3 of bar 1 to beat 1 of bar 2, then the typed take chosen again.
+    core::EventList punch;
+    punch.insert({2 * beat, core::Note{64, 90, beat}});
+    song.addRecordedTake(keys, 2 * beat, bar + beat, 1, punch);
+    const auto typed = song.sections()[0]->content(keys)->takes[0].id;
+    const auto punched = song.sections()[0]->content(keys)->takes[1].id;
+    REQUIRE(song.updatePart(0, keys, [&](core::TrackContent& part)
+                            { core::assignTake(part, {0, 2 * bar, typed}); }));
+    Playing p{std::move(song)};
+    p.ws.resize(112 * kCell.width, 32 * kCell.height, kCell);
+    p.type(U"ga");
+    const auto part = [&] { return p.document.song().sections()[0]->content(keys); };
+    const auto at = [&](core::Tick tick) { return positionText(p.document.song().meter(), tick); };
+
+    p.type(U",kk"); // bar 1, which the punch covers half of
+    REQUIRE(p.ws.takeChooser() != nullptr);
+    CHECK(p.ws.takeChooser()->candidates == std::vector<std::uint32_t>{typed, punched, 0});
+    CHECK(p.ws.takeChooser()->take() == typed);
+    p.type(U"jp");
+    // The preview as Enter will apply it, only where the punch covers.
+    CHECK(core::activeSource(*p.document.song().sections()[0]->content(keys), 0) == typed);
+    CHECK(core::activeSource(*p.document.song().sections()[0]->content(keys), 2 * beat) == punched);
+    CHECK(core::activeSource(*p.document.song().sections()[0]->content(keys), bar) == typed);
+    p.press(Key::of(NamedKey::Enter));
+    CHECK(p.ws.message() ==
+          "Take " + std::to_string(punched) + " on Keys, " + at(2 * beat) + " to " + at(bar));
+    CHECK(core::activeSource(*part(), beat) == typed);
+    CHECK(core::activeSource(*part(), 2 * beat) == punched);
+    CHECK(core::activeSource(*part(), bar) == typed);
+    CHECK_FALSE(core::hasNone(*part()));
+    p.type(U"u");
+    CHECK(core::activeSource(*part(), 2 * beat) == typed);
+
+    // Where no take has time, None alone is offered.
+    REQUIRE(p.document.edit("Shorten", {},
+                            [&](core::Song& edited)
+                            {
+                                edited.updatePart(0, keys, [&](core::TrackContent& content)
+                                                  { content.comp = {{bar, 2 * bar, 0}}; });
+                            }));
+    p.type(U"l,kk");
+    REQUIRE(p.ws.takeChooser() != nullptr);
+    CHECK(p.ws.takeChooser()->candidates.back() == 0);
+    CHECK(p.ws.takeChooser()->take() == 0); // None plays there
+    p.press(Key::of(NamedKey::Escape));
 }
 
 TEST_CASE("takes are labelled by their numbers across the song, gaps and all")

@@ -517,8 +517,8 @@ part across new takes.
 
 Takes only show where there is a choice: where two takes cover the same
 time. A part with a single take looks just as it would if takes didn't
-exist, so most parts never show any. On such a part, `]t` and `, k c` say
-there are no other takes.
+exist, so most parts never show any. On such a part, `]t` says there are
+no other takes, though the chooser still offers None, to silence a passage.
 
 The numbers count across the whole song and are never used again, so a take you
 remember as "take 9" keeps its number, and its colour, however many others
@@ -541,11 +541,18 @@ column is hidden.
 
 ### Choosing a take for a passage
 
-Open the take lanes with `, k c` (choose) in the arrangement or the piano
-roll. The lanes open beneath the current track in the arrangement, or below
-the piano-roll ruler. Each lane shows the stored performance, with its
-label in the take's colour. Coloured spans play, and grey spans are
-alternatives you can choose.
+Open the take lanes with `, k k` in the arrangement or the piano roll: the
+double tap, as you'll come back to it often while comping. The lanes open
+beneath the current track in the arrangement, or below the piano-roll
+ruler. Each lane shows the stored performance, with its label in the take's
+colour. Coloured spans play, and grey spans are alternatives you can choose.
+
+The last lane is **None**: choosing it silences the passage, for a part that
+should drop out for a bar or two, while every take stays stored to come back
+to. None is drawn hatched with diagonal lines, so silence you chose looks
+like nothing rather than like a take not in use, both in the lane and in the
+track's own row, where the hatching shows even with the lanes closed. A part
+with silenced time shows its None lane whenever its lanes are open.
 
 Use `, k v` (view) to keep a track's lanes visible while you mark the
 range. In the arrangement, `K` also toggles them, and the `K` indicator
@@ -557,8 +564,10 @@ or several bars at once, make a Visual time selection within one section
 before opening it. For example, to replace just bar three of a long
 performance with a punch, open the chooser in bar three and move the
 highlight to the punch with `j` or `k`, or with the arrow keys. The outline
-shows the time that would change. The highlighted take must cover that whole
-span.
+shows the time that would change. A take that covers only part of it, such
+as a short punch, is offered too, and the outline shows just its part:
+choosing it changes only that time, leaving the rest of the range as it
+played, and the message gives the exact span.
 
 With the chooser open on a single bar, move to the previous or next bar
 with `h` and `l` or the Left and Right arrow keys. Moving ends any

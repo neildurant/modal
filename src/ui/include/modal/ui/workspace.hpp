@@ -146,6 +146,8 @@ public:
     void cancelDrafts();
     PianoRollView& pianoRoll() { return *pianoRoll_; }
     const PianoRollView& pianoRoll() const { return *pianoRoll_; }
+    // The take chooser open, if one is.
+    const TakeChoice* takeChooser() const { return takeChoice_ ? &*takeChoice_ : nullptr; }
 
     core::RecordingSession& recordingSession() { return recording_; }
     const core::RecordingSession& recordingSession() const { return recording_; }

@@ -36,10 +36,30 @@ std::string takeLabel(const core::Take& take)
     return "T" + std::to_string(take.id);
 }
 
+void addHatch(std::vector<Shape>& shapes, Rect area, Role role, std::uint8_t alpha, CellSize cell)
+{
+    // Lines rising to the right, a hairline thick, stepped a hairline at a time, and placed by
+    // the region's coordinates rather than the area's, so hatched areas side by side line up.
+    const int step = hairline(cell);
+    const int spacing = std::max(cell.width * 3 / 4, 3 * step);
+    const auto wrap = [&](int value) { return ((value % spacing) + spacing) % spacing; };
+    for (int y = area.y; y < area.bottom(); y += step)
+    {
+        const int height = std::min(step, area.bottom() - y);
+        for (int x = area.x + wrap(-(area.x + y)); x < area.right(); x += spacing)
+            shapes.push_back({{x, y, std::min(step, area.right() - x), height}, role, alpha});
+    }
+}
+
+int takeLaneCount(const core::TrackContent& part, bool choosing)
+{
+    return static_cast<int>(part.takes.size()) + (choosing || core::hasNone(part) ? 1 : 0);
+}
+
 int TakeLaneDisplay::rows(int available) const
 {
     return part && available > 0 && (choice || core::hasComping(*part))
-               ? std::min(available, static_cast<int>(part->takes.size()))
+               ? std::min(available, takeLaneCount(*part, choice != nullptr))
                : 0;
 }
 
@@ -63,11 +83,17 @@ Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, C
     const auto* choice = display.choice;
     const auto selected = choice ? choice->take() : 0;
     const auto start = display.sectionStart;
-    const auto shown = static_cast<std::size_t>(bounds.height / cell.height);
+    // A lane for each take, then None's while choosing or where a range is chosen silent.
+    const auto lanes = static_cast<std::size_t>(takeLaneCount(part, choice != nullptr));
+    const auto noneLane = part.takes.size();
+    const auto shown = std::min(static_cast<std::size_t>(bounds.height / cell.height), lanes);
     const auto focused = std::ranges::find(part.takes, selected, &core::Take::id);
-    const auto index =
-        focused == part.takes.end() ? 0U : static_cast<std::size_t>(focused - part.takes.begin());
-    const auto first = std::min(index >= shown ? index - shown + 1 : 0, part.takes.size() - shown);
+    const auto index = choice && selected == 0
+                           ? noneLane
+                           : (focused == part.takes.end()
+                                  ? 0U
+                                  : static_cast<std::size_t>(focused - part.takes.begin()));
+    const auto first = std::min(index >= shown ? index - shown + 1 : 0, lanes - shown);
     const auto active = core::activeTakeRanges(part, 0, display.sectionLength);
 
     const int left = std::clamp(scale.x, 0, bounds.width);
@@ -76,8 +102,6 @@ Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, C
     const int inset = std::max(cell.height / 7, 1);
     for (std::size_t i = first; i < first + shown; ++i)
     {
-        const auto& take = part.takes[i];
-        const auto colour = takeColour(take);
         const int y = static_cast<int>(i - first) * cell.height;
         const int top = y + inset;
         const int height = cell.height - 2 * inset;
@@ -90,6 +114,44 @@ Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, C
             if (right > x)
                 panel.under.push_back({{x, top, right - x, height}, role, alpha});
         };
+        // The chosen range, or where in it the highlighted take covers.
+        const auto outline = [&](core::Tick from, core::Tick to)
+        {
+            const int x = xAt(std::max(choice->from, start + from));
+            const int w = xAt(std::min(choice->to, start + to)) - x;
+            if (w > 0 && height > 1)
+            {
+                for (const int line : {top, top + height - 1})
+                    panel.over.push_back({{x, line, w, 1}, Role::Cursor, 255});
+                for (const int side : {x, x + w - 1})
+                    panel.over.push_back({{side, top, 1, height}, Role::Cursor, 255});
+            }
+        };
+        const int labelX = (indent ? 4 : 1) * cell.width;
+        if (i == noneLane)
+        {
+            // Hatched, as nothing rather than unused (agreed 28 November 2026): faintly over the
+            // section, as None could be chosen anywhere, and plainly where it's chosen.
+            const auto hatch = [&](core::Tick from, core::Tick to, std::uint8_t alpha)
+            {
+                const int x = xAt(start + from);
+                const int right = xAt(start + to);
+                if (right > x)
+                    addHatch(panel.under, {x, top, right - x, height}, Role::Dim, alpha, cell);
+            };
+            hatch(0, display.sectionLength, 60);
+            for (const auto& range : part.comp)
+            {
+                if (range.take == 0)
+                    hatch(range.from, range.to, 230);
+            }
+            if (choice && selected == 0)
+                outline(0, display.sectionLength);
+            panel.text.push_back({labelX, y, U"None", {Role::Dim, Role::Background, kBold}});
+            continue;
+        }
+        const auto& take = part.takes[i];
+        const auto colour = takeColour(take);
         auto inactiveFrom = take.from;
         for (const auto& range : active)
         {
@@ -102,17 +164,7 @@ Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, C
         }
         band(inactiveFrom, take.to, Role::Dim, 56);
         if (choice && take.id == selected)
-        {
-            const int x = xAt(choice->from);
-            const int w = xAt(choice->to) - x;
-            if (w > 0 && height > 1)
-            {
-                for (const int line : {top, top + height - 1})
-                    panel.over.push_back({{x, line, w, 1}, Role::Cursor, 255});
-                for (const int side : {x, x + w - 1})
-                    panel.over.push_back({{side, top, 1, height}, Role::Cursor, 255});
-            }
-        }
+            outline(take.from, take.to);
         for (const auto& event : take.events.all())
         {
             const auto tick = start + event.tick;
@@ -123,10 +175,8 @@ Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, C
             const int width = note ? std::max(xAt(tick + note->duration) - x, 1) : 2;
             panel.over.push_back({{x, y + cell.height / 2, width, 2}, Role::BarText, 150});
         }
-        panel.text.push_back({(indent ? 4 : 1) * cell.width,
-                              y,
-                              decodeUtf8(takeLabel(take)),
-                              {colour, Role::Background, kBold}});
+        panel.text.push_back(
+            {labelX, y, decodeUtf8(takeLabel(take)), {colour, Role::Background, kBold}});
     }
     if (indent)
     {
@@ -158,14 +208,22 @@ void addTakeBands(Region& region, const core::Song& song, core::TrackId track,
             continue;
         }
         const auto end = std::min(to, song.sectionStart(section + 1));
+        // Chosen silent: hatched, as nothing is there (agreed 28 November 2026). A gap no take
+        // covers, which the comp doesn't choose, is left plain.
+        for (const auto& range : part->comp)
+        {
+            const int first = std::max(scale.toX(start + range.from), 0);
+            const int last = std::min(scale.toX(start + range.to), region.bounds.width);
+            if (range.take == 0 && start + range.to > from && start + range.from < end &&
+                last > first)
+            {
+                addHatch(region.under, {first, y + inset, last - first, height}, Role::Dim, 230,
+                         cell);
+            }
+        }
         for (const auto& span :
              core::activeTakeRanges(*part, std::max(from, start) - start, end - start))
         {
-            const auto take = std::ranges::find(part->takes, span.take, &core::Take::id);
-            if (take == part->takes.end())
-            {
-                continue;
-            }
             const int first = std::max(scale.toX(start + span.from), 0);
             if (first >= region.bounds.width)
             {
@@ -174,6 +232,11 @@ void addTakeBands(Region& region, const core::Song& song, core::TrackId track,
             const int last = std::clamp(scale.toX(start + span.to), first + 1, region.bounds.width);
             const int width = last - first;
             const int left = first + (width > stroke ? stroke : 0);
+            const auto take = std::ranges::find(part->takes, span.take, &core::Take::id);
+            if (take == part->takes.end())
+            {
+                continue;
+            }
             const auto colour = takeColour(*take);
             region.under.push_back({{left, y + inset, last - left, height}, colour, 100});
 

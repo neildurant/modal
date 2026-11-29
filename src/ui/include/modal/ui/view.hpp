@@ -80,6 +80,8 @@ struct TakeChoice
     std::size_t section;
     core::Tick from;
     core::Tick to;
+    // The takes with time in the range, in stack order, then 0 for None (agreed 28 November
+    // 2026).
     std::vector<std::uint32_t> candidates;
     std::size_t selected = 0;
     bool preview = false;

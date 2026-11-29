@@ -75,10 +75,15 @@ std::optional<std::uint32_t> playingTake(const TrackContent& part, Tick at)
     return source == 0 ? std::nullopt : std::optional{source};
 }
 
+bool hasNone(const TrackContent& part)
+{
+    return std::ranges::any_of(part.comp, [](const TakeRange& range) { return range.take == 0; });
+}
+
 bool hasComping(const TrackContent& part)
 {
     // A range chosen silent is a choice; one choosing a take is only where takes overlap.
-    if (std::ranges::any_of(part.comp, [](const TakeRange& range) { return range.take == 0; }))
+    if (hasNone(part))
     {
         return true;
     }

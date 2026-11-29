@@ -228,6 +228,13 @@ struct TimeScale;
 Role takeColour(const core::Take& take);
 std::string takeLabel(const core::Take& take);
 
+// Fills an area with diagonal lines, for time where nothing is chosen to play.
+void addHatch(std::vector<Shape>& shapes, Rect area, Role role, std::uint8_t alpha, CellSize cell);
+
+// The rows a part's take lanes need: one for each take, and None's while choosing or where a range
+// is chosen silent.
+int takeLaneCount(const core::TrackContent& part, bool choosing);
+
 struct TakeLaneDisplay
 {
     const core::TrackContent* part = nullptr;

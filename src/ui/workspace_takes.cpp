@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <modal/core/takes.hpp>
+#include <modal/ui/event_text.hpp>
 #include <modal/ui/workspace.hpp>
 
 #include <algorithm>
@@ -49,16 +50,37 @@ TakeChoice rangeChoice(const core::Song& song, core::TrackId track, std::size_t 
         return choice;
     const auto start = song.sectionStart(section);
     const auto active = core::activeSource(*part, from - start);
+    // A take covering only part of the range is offered too, chosen where it covers (agreed 28
+    // November 2026), and None last, always.
     for (const auto& take : part->takes)
     {
-        if (take.from <= from - start && take.to >= to - start)
-        {
-            if (take.id == active)
-                choice.selected = choice.candidates.size();
+        if (take.from < to - start && take.to > from - start)
             choice.candidates.push_back(take.id);
+    }
+    choice.candidates.push_back(0);
+    const auto found = std::ranges::find(choice.candidates, active);
+    choice.selected = found == choice.candidates.end()
+                          ? choice.candidates.size() - 1
+                          : static_cast<std::size_t>(found - choice.candidates.begin());
+    return choice;
+}
+
+// The section-relative range a choice applies to: where the take covers the chooser's range, or
+// all of it for None.
+core::TakeRange chosenRange(const core::Song& song, const TakeChoice& choice)
+{
+    const auto start = song.sectionStart(choice.section);
+    core::TakeRange range{choice.from - start, choice.to - start, choice.take()};
+    if (const auto* part = song.sections()[choice.section]->content(choice.track);
+        part && range.take != 0)
+    {
+        if (const auto* take = part->take(range.take))
+        {
+            range.from = std::max(range.from, take->from);
+            range.to = std::min(range.to, take->to);
         }
     }
-    return choice;
+    return range;
 }
 
 } // namespace
@@ -122,12 +144,10 @@ CommandResult Workspace::chooseTakeRange()
     }
     if (from >= to || from < start || to > end)
         return CommandResult::error("Choose a range within one section");
+    // With None to choose, a part with one take has a choice too.
     const auto* part = song.sections()[section]->content(*cursor.track);
     if (!part || part->takes.empty())
         return CommandResult::error("No takes here");
-    // Until None can be chosen, a part with nothing to choose between has nothing to offer.
-    if (!core::hasComping(*part))
-        return CommandResult::error("No other takes here");
 
     auto choice = rangeChoice(song, *cursor.track, section, from, to, !selection_);
     endVisual();
@@ -181,8 +201,6 @@ bool Workspace::takeChoiceKey(const Key& key)
         if (key.character == U'l' || key.named == NamedKey::Right)
             return moveTakeBar(1);
     }
-    if (choice.candidates.empty())
-        return false;
     if (key.character == U'j' || key.named == NamedKey::Down)
     {
         choice.selected = std::min(choice.selected + 1, choice.candidates.size() - 1);
@@ -200,22 +218,27 @@ bool Workspace::takeChoiceKey(const Key& key)
     {
         const auto chosen = choice;
         closeTakeChoice(false);
-        const auto start = document_.underlying().sectionStart(chosen.section);
-        document_.edit("Choose take for range", view().place(),
-                       [&](core::Song& song)
+        const auto& song = document_.underlying();
+        const auto range = chosenRange(song, chosen);
+        const auto start = song.sectionStart(chosen.section);
+        const auto& meter = song.meter(chosen.track);
+        // Where it applies, as a take may cover only part of the range.
+        const bool none = range.take == 0;
+        const auto message = (none ? std::string{"None"} : "Take " + std::to_string(range.take)) +
+                             " on " + trackName(song, chosen.track) + ", " +
+                             positionText(meter, start + range.from) + " to " +
+                             positionText(meter, start + range.to) + (none ? ": silent there" : "");
+        document_.edit(none ? "Choose None for range" : "Choose take for range", view().place(),
+                       [&](core::Song& edited)
                        {
-                           song.updatePart(chosen.section, chosen.track,
-                                           [&](core::TrackContent& part)
-                                           {
-                                               core::assignTake(part,
-                                                                {chosen.from - start,
-                                                                 chosen.to - start, chosen.take()});
-                                           });
+                           edited.updatePart(chosen.section, chosen.track,
+                                             [&](core::TrackContent& part)
+                                             { core::assignTake(part, range); });
                        });
         refresh();
         if (player_)
             player_->update(document_.underlying());
-        setMessage("Take applied", MessageKind::Information);
+        setMessage(message, MessageKind::Information);
         return true;
     }
     else
@@ -231,9 +254,7 @@ void Workspace::updateTakePreview()
     const auto& choice = *takeChoice_;
     if (choice.preview)
     {
-        const auto id = choice.take();
-        const auto start = document_.underlying().sectionStart(choice.section);
-        const core::TakeRange range{choice.from - start, choice.to - start, id};
+        const auto range = chosenRange(document_.underlying(), choice);
         document_.setPreview(
             [track = choice.track, section = choice.section, range](const core::Song& song)
             {

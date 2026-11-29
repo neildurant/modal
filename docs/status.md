@@ -6,7 +6,15 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 28 November 2026, after step 3 of the take model.
+Updated 28 November 2026, during step 4 of the take model.
+
+### Take model, step 4a: None and partial takes in the chooser, 28 November 2026
+
+The take chooser opens with `, k k` (was `, k c`; decided 28 November 2026) on any part with a take, a lone one included, as None can now be chosen. It offers every take with time in its range, in stack order, then None, the highlight starting on what plays at the range's start. A take covering part of the range is chosen, and previewed, only where it covers (`chosenRange` in workspace_takes.cpp), its outline only over that part; Enter's message gives the span (`Take 8 on Keys, 3:1:000 to 3:3:000`, `None on Keys, 4:1:000 to 5:1:000: silent there`). None is drawn hatched (`addHatch` in view_parts.cpp, diagonal lines of hairline steps, from the region's coordinates so neighbouring areas line up): its lane faintly across the section, plainly over its chosen ranges, and the comp row's None ranges. The None lane shows while choosing and with the lanes wherever a part has a None range (`takeLaneCount`, `core::hasNone`). The core already played None silent and read and wrote `comp 0`; the take-trial fixture now silences Keys' bar 4. design.md, decisions.md, grammar.md and the manual describe it, with the decisions that whole-take commands stay out of the chooser and the three new-take commands for 4b.
+
+**Validation.** New Workspace tests, at two PPQNs and in both views: choosing None silences the range, hatched, shows the None lane, is saved and read back, and is undone; a punch covering half a bar is offered, previewed and chosen only over its span, then undone; where None plays, the chooser starts on None; a part with one take opens the chooser on it, with None. The fixture test checks the None range is read and written back. The take-lanes sample renders the chooser on None. MSVC Debug passed all 1,373 tests with two MIDI skips, and Clang Debug in WSL built without warnings and passed 1,374 with three. Whole-tree formatting passed. Both manual formats built. Not pushed: waiting for the trial.
+
+**To try, without MIDI.** Open [takes.modal](../tests/fixtures/takes.modal). In the arrangement, on Keys, `K` shows its lanes, with a hatched None lane, and bar 4 hatched in Keys' row too. `, k k` on bar 4 starts on None; `k` and `p` preview T3 there; Enter chooses it, and the hatching goes. On bar 1, `, k k`, `j` down to None, `p` to hear the bar silent, Enter, then `u`. On Bass, with one take, `, k k` opens with T11 and None. For a partial take: record or arrange a punch shorter than a bar, open the chooser on its bar, and choose it: only its time changes, as the message says.
 
 ### Take model, step 3: the punch-out message kept through the stop, 28 November 2026
 

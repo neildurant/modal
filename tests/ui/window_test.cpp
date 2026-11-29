@@ -1596,4 +1596,8 @@ TEST_CASE("a sample of take lanes", "[.sample]")
     save("-take-lanes-arrangement");
     view.run("view-piano-roll", 0); // the lanes follow the track
     save("-take-lanes-piano");
+    // Choosing in bar 4, chosen silent, None highlighted.
+    view.run("view-arrangement", 0);
+    type(U"3l,kk");
+    save("-take-lanes-none-chooser");
 }

@@ -119,7 +119,7 @@ int ArrangePage::takeRows(std::size_t track) const
         return 0;
     const auto* part = song_.sections()[section]->content(id);
     return part && (choosing || core::hasComping(*part))
-               ? std::min(trackRowsInView() / 2, static_cast<int>(part->takes.size()))
+               ? std::min(trackRowsInView() / 2, takeLaneCount(*part, choosing))
                : 0;
 }
 

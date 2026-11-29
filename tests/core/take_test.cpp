@@ -688,6 +688,7 @@ TEST_CASE("the take trial fixture reads, its numbers gaps and all")
     const auto* outro = read.song->sections()[1]->content(read.song->tracks()[0]->id());
     REQUIRE(outro);
     CHECK(hasComping(*keys));
+    CHECK(hasNone(*keys)); // bar 4 chosen silent
     CHECK_FALSE(hasComping(*bass));
     REQUIRE(outro->takes.size() == 1);
     CHECK(outro->takes[0].id == 12);
@@ -695,6 +696,7 @@ TEST_CASE("the take trial fixture reads, its numbers gaps and all")
     const auto written = writeSong(*read.song);
     CHECK(written.find("  track 1 take=12 colour=1\n    1:1:0 note C4 v=80 len=1/2\n") !=
           std::string::npos);
+    CHECK(written.find("    comp 5 1:1:0 3:1:0\n    comp 0 4:1:0 5:1:0\n") != std::string::npos);
 }
 
 TEST_CASE("material entered into a part without a take makes one over the section")

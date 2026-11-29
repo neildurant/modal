@@ -308,8 +308,7 @@ Bar Workspace::messageBar(bool withMessage) const
             row.left.push_back({"Previewing  ", accent});
         if (takeChoice_->singleBar)
             row.left.push_back({"h/l ←/→ Bar  ", text});
-        row.left.push_back({!takeChoice_->take() ? "No take covers the range  Esc Close"
-                            : takeChoice_->preview
+        row.left.push_back({takeChoice_->preview
                                 ? "j/k ↑/↓ Take  p End preview  Enter Apply  Esc Cancel"
                                 : "j/k ↑/↓ Take  p Preview  Enter Apply  Esc Cancel",
                             text});

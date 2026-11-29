@@ -27,6 +27,9 @@ std::optional<std::uint32_t> playingTake(const TrackContent& part, Tick at);
 // with one take looks as it did before takes.
 bool hasComping(const TrackContent& part);
 
+// Whether a range of the part is chosen silent, None.
+bool hasNone(const TrackContent& part);
+
 // Projects the sources into one event list for the editor and playback.
 EventList playingEvents(const TrackContent& part);
 

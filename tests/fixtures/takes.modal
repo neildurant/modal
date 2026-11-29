@@ -21,6 +21,7 @@ section "Verse" bars=4
       3:1:0 note C5 v=95 len=1/8
       3:2:0 note A4 v=85 len=1/8
     comp 5 1:1:0 3:1:0
+    comp 0 4:1:0 5:1:0
   track 2
     take 11 1:1:0 3:1:0 recorded=1764095580 colour=1
       1:1:0 note C2 v=85 len=1/2

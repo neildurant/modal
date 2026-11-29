@@ -338,11 +338,11 @@ While recording or waiting for its take to finish after stopping, save, export, 
 
 `, k o` keeps only the take playing at the cursor on its section and track, moving what's still heard from the other takes into it, over the whole section. `, k d` discards the playing take and reveals the takes below it, or silence where there are none. Both keys work stopped or during playback, and `u` undoes each change.
 
-`, k c` chooses a take for the cursor's bar or the Visual time selection on the current track, within one section, on a part with takes to choose between (otherwise `No other takes here`). The take lanes open beneath the arrangement track or the piano-roll ruler. `j` and `k` or Down and Up highlight takes that cover the entire range. `p` toggles preview, Space starts or stops playback, Enter applies the highlighted take over the range in one undo step, and Escape leaves the chooser and cancels the preview.
+`, k k` chooses a take for the cursor's bar or the Visual time selection on the current track, within one section, on any part with a take (otherwise `No takes here`). The take lanes open beneath the arrangement track or the piano-roll ruler, with a None lane last. `j` and `k` or Down and Up highlight the takes with time in the range, then None; the highlight starts on what plays at the range's start. `p` toggles preview, Space starts or stops playback, and Escape leaves the chooser and cancels the preview. Enter applies the highlighted take in one undo step, where it covers the range (`Take 8 on Keys, 3:1:000 to 3:3:000`), or None over all of it (`None on Keys, 4:1:000 to 5:1:000: silent there`). None's ranges are hatched in the comp row and on the None lane, which shows with the lanes wherever a part has one.
 
 `, k v` shows or hides the current track's take lanes in the arrangement and piano roll, including while selecting a range. In the arrangement, `K` is the shortcut and the track's `K` indicator lights when expanded. Enter or Escape leaves the chooser and returns to the track's visibility setting. The chooser's hints and preview indicator are at the bottom.
 
-When `, k c` opens on the cursor's bar, `h` and `l` or Left and Right move to the adjacent bar and end any preview. A Visual time selection stays fixed.
+When `, k k` opens on the cursor's bar, `h` and `l` or Left and Right move to the adjacent bar and end any preview. A Visual time selection stays fixed.
 
 ## The Metronome page
 
