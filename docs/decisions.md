@@ -947,6 +947,10 @@ A duplicate is chosen over the whole of its span, so what's edited is heard, as 
 
 After comping, a transition from one take to the next can sound a little late or early, and choosing a new range with the chooser to fix it is roundabout. A join is the boundary between two comp ranges, so moving it is a small change to the comp, and joins being editable objects, as ramps are, makes them natural to move. It's scheduled after the join inspector, as moving a join needs its overlap choices to follow, and the inspector is where a join is focused.
 
+## Keeping JetBrains Mono, not its Nerd Font (29 November 2026)
+
+The Nerd Font build of JetBrains Mono was considered for its extra symbols and declined. Modal is drawn in text, and JetBrains Mono NL already has the box-drawing, block, arrow and shape characters it uses. The patched files are about ten times the size, bring several more icon licences, have many icons wider than a cell (or tiny in the Mono variant), put them at private-use code points another font wouldn't have, and can lag JetBrains Mono's releases. If icons are wanted later, a small fallback font of just those glyphs would serve, as the renderer already checks for missing glyphs.
+
 ## Restore take and Bake comp in place (29 November 2026)
 
 `, k d` takes a count naming the take, as `, k N` does, so a take can be discarded without first making it play. Restore take is `, k r` (**r**estore) and Bake comp in place `, k b` (**b**ake), leaving `, k B` for Bake comp to track. The design said Restore clears the choices and None ranges over the take's span, but that would leave a newer overlapping take playing there; restoring is meant to bring the whole take back, so it chooses the take over all its span instead. Bake comp in place covers the section and is refused only where it would change nothing audible. Restore then Bake does what keeping only one take did, so `, k o` went, with its command, as there are no other users to keep it for. The messages now give the take's number, as the others do.

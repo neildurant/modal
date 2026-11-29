@@ -278,7 +278,7 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — 4b: New take (`, k n`), Duplicate take (`, k N`, with a count) and Create take from comp (`, k C`); commands on a whole take named for the take, those on what plays for the comp (agreed 29 November 2026). Accepted on trial.
             - [x] **Done** — 4c: Manual, grammar and validation. Accepted on reading.
         - [x] **Done** — `, k d` on any take (`N, k d`), Restore take (`, k r`) and Bake comp in place (`, k b`); `, k o` removed (agreed 29 November 2026). Accepted on trial.
-        - [ ] **Doing** — Manual updates and validation. Take figures for the arrangement and piano roll added and the arrangement figures refreshed; waiting to be read.
+        - [x] **Done** — Manual updates and validation. Take figures for the arrangement and piano roll added and the arrangement figures refreshed. Accepted on reading.
     - [ ] **To do** — Edit focused takes and copy selections between takes.
     - [ ] **To do** — Review audition and range-choice shortcuts with take lanes visible.
     - [ ] **To do** — Resolve note overlaps, controller values and program changes in the join inspector, with offscreen previews.
