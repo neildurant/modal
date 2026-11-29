@@ -468,7 +468,7 @@ std::optional<OperatorTarget::Part> EventListView::matchesHere(const core::Event
     {
         return std::nullopt;
     }
-    return OperatorTarget::Part{*id, {row.index}};
+    return OperatorTarget::Part{core::EditTarget{*id}, {row.index}};
 }
 
 std::string EventListView::matchStatus(const core::EventQuery& query) const
@@ -784,7 +784,7 @@ std::optional<OperatorTarget> EventListView::target(std::string_view motion, int
         return std::nullopt;
     }
     const auto id = *list_.track();
-    OperatorTarget result{.parts = {{id, {}}}, .what = {}, .notesOnly = false};
+    OperatorTarget result{.parts = {{core::EditTarget{id}, {}}}, .what = {}, .notesOnly = false};
     auto& taken = result.parts.front().events;
     const auto selected = motion == "visual" ? selectedChord() : std::nullopt;
     if (motion == "object-chord" || selected)

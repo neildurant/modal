@@ -326,7 +326,7 @@ bool Workspace::onlyMatches(OperatorTarget& target)
     std::size_t count = 0;
     for (auto& part : target.parts)
     {
-        const auto& events = song.events(part.track);
+        const auto& events = core::targetEvents(song, part.target);
         std::erase_if(part.events,
                       [&](std::size_t i)
                       {
@@ -334,8 +334,8 @@ bool Workspace::onlyMatches(OperatorTarget& target)
                           {
                               const auto* note = std::get_if<core::Note>(&events[i].data);
                               return note == nullptr ||
-                                     !selection_->movedNotes->contains(part.track, events[i].tick,
-                                                                       note->pitch);
+                                     !selection_->movedNotes->contains(part.target.track,
+                                                                       events[i].tick, note->pitch);
                           }
                           return !core::matches(*selection_->filter, events[i].data, song.ppqn());
                       });
@@ -408,7 +408,8 @@ bool Workspace::operateOnMatch(std::string_view op, int amount)
     const bool taking = op == "operator-delete" || op == "operator-yank";
     if (taking)
     {
-        takeTarget(op, target, document_.song().events(part.track)[part.events.front()].tick, 0);
+        takeTarget(op, target,
+                   core::targetEvents(document_.song(), part.target)[part.events.front()].tick, 0);
     }
     else
     {

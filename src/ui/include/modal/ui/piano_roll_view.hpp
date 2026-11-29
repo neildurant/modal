@@ -37,6 +37,7 @@ namespace modal::ui
 class PianoRollView final : public View
 {
 public:
+    std::optional<core::EditTarget> editTarget() const override;
     // The commands only the piano roll has; it shares the others' names with the other views.
     static std::span<const CommandInfo> commands();
 
@@ -226,6 +227,8 @@ public:
 private:
     const core::MeterMap& meter() const;
     std::optional<core::TrackId> trackId() const;
+    // The events the view edits, in song time: its edit target's, which needs a track.
+    const core::EventList& targetEvents() const;
     // Where the track's events a query matches are, in order: a note at its time and pitch,
     // and others at their time and the cursor's pitch, which going to one keeps.
     std::vector<std::pair<core::Tick, std::uint8_t>>
@@ -304,7 +307,7 @@ private:
 
         int y(int value) const { return floor - (floor - top) * (value - low) / (high - low); }
     };
-    void addPedalRegions(const LaneDrawing& d, core::TrackId track) const;
+    void addPedalRegions(const LaneDrawing& d) const;
     void addControllerValues(const LaneDrawing& d, core::TrackId track) const;
     // The view's bar and the inspector, above the ruler.
     void addBars(Frame& frame, const Page& page) const;

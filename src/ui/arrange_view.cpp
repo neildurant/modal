@@ -168,7 +168,7 @@ std::optional<OperatorTarget::Part> ArrangeView::matchesHere(const core::EventQu
     const auto& m = meter();
     const auto bar = m.toBarBeatTick(page_.time()).bar;
     const auto& events = song.events(*id);
-    OperatorTarget::Part part{*id, {}};
+    OperatorTarget::Part part{core::EditTarget{*id}, {}};
     for (std::size_t i = 0; i < events.size(); ++i)
     {
         if (m.toBarBeatTick(events[i].tick).bar == bar &&
@@ -509,7 +509,7 @@ std::optional<OperatorTarget> ArrangeView::targetIn(const Area& area, std::strin
         const auto id = song.tracks()[i]->id();
         const auto& events = song.events(id);
         const auto inside = events.startingIn(area.from, area.to);
-        auto& part = result.parts.emplace_back(OperatorTarget::Part{id, {}});
+        auto& part = result.parts.emplace_back(OperatorTarget::Part{core::EditTarget{id}, {}});
         const auto first = static_cast<std::size_t>(inside.data() - events.all().data());
         for (std::size_t k = 0; k < inside.size(); ++k)
         {
@@ -608,10 +608,10 @@ std::optional<CutRange> ArrangeView::cutRange(std::string_view motion, int count
     {
         return std::nullopt;
     }
-    CutRange range{.tracks = {}, .from = area->from, .to = area->to, .pitches = std::nullopt};
+    CutRange range{.targets = {}, .from = area->from, .to = area->to, .pitches = std::nullopt};
     for (auto i = area->top; i <= area->bottom; ++i)
     {
-        range.tracks.push_back(document_.song().tracks()[i]->id());
+        range.targets.push_back(core::EditTarget{document_.song().tracks()[i]->id()});
     }
     return range;
 }

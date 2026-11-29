@@ -159,11 +159,15 @@ CommandResult Workspace::putEvent(const SongCursor& cursor, core::EventData data
     if (!cursor.track)
         return CommandResult::error("The conductor holds only tempo and meter changes");
     const core::Event event{cursor.tick, std::move(data)};
+    // Into what the view edits there.
+    const auto viewed = view().editTarget();
+    const auto target =
+        viewed && viewed->track == *cursor.track ? *viewed : core::EditTarget{*cursor.track};
     document_.edit("Insert an event", view().place(),
                    [&](core::Song& song)
                    {
-                       song.updateEvents(*cursor.track,
-                                         [&](core::EventList& events) { events.insert(event); });
+                       core::updateTargetEvents(song, target, [&](core::EventList& events)
+                                                { events.insert(event); });
                    });
     view().refresh();
     return {true, "Inserted at " + view().position(cursor.tick), false};

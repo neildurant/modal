@@ -306,7 +306,7 @@ PianoRollView::matchPlaces(const core::EventQuery& query) const
         return places;
     }
     const auto& song = document_.song();
-    for (const auto& event : song.events(*id).all())
+    for (const auto& event : targetEvents().all())
     {
         if (core::matches(query, event.data, song.ppqn()))
         {
@@ -336,8 +336,8 @@ std::optional<OperatorTarget::Part> PianoRollView::matchesHere(const core::Event
         return std::nullopt;
     }
     const auto& song = document_.song();
-    const auto& events = song.events(*id);
-    OperatorTarget::Part part{*id, {}};
+    const auto& events = targetEvents();
+    OperatorTarget::Part part{*editTarget(), {}};
     for (std::size_t i = 0; i < events.size(); ++i)
     {
         const auto* note = std::get_if<core::Note>(&events[i].data);
@@ -363,6 +363,17 @@ std::optional<core::TrackId> PianoRollView::trackId() const
         return std::nullopt;
     }
     return tracks[std::min(track_, tracks.size() - 1)]->id();
+}
+
+std::optional<core::EditTarget> PianoRollView::editTarget() const
+{
+    const auto id = trackId();
+    return id ? std::optional{core::EditTarget{*id}} : std::nullopt;
+}
+
+const core::EventList& PianoRollView::targetEvents() const
+{
+    return core::targetEvents(document_.song(), *editTarget());
 }
 
 const core::MeterMap& PianoRollView::meter() const
@@ -440,7 +451,8 @@ bool PianoRollView::editEvents(std::string title,
         host_.refuse(*refusal);
         return false;
     }
-    auto changed = document_.song().events(*id);
+    const auto target = *editTarget();
+    auto changed = targetEvents();
     change(changed);
     if (const auto why = rampEventEditRefusal(document_.song(), *id, changed))
     {
@@ -448,8 +460,13 @@ bool PianoRollView::editEvents(std::string title,
         return false;
     }
     const bool edited = document_.edit(
-        std::move(title), place(), [&](core::Song& song)
-        { song.updateEvents(*id, [&](core::EventList& events) { events = changed; }); }, mergeKey);
+        std::move(title), place(),
+        [&](core::Song& song)
+        {
+            core::updateTargetEvents(song, target,
+                                     [&](core::EventList& events) { events = changed; });
+        },
+        mergeKey);
     refresh();
     return edited;
 }
@@ -553,7 +570,7 @@ std::optional<CutRange> PianoRollView::cutRange(std::string_view motion, int cou
     {
         return std::nullopt;
     }
-    return CutRange{.tracks = {*id},
+    return CutRange{.targets = {*editTarget()},
                     .from = span->first,
                     .to = span->second,
                     .pitches = motion == "visual" ? selectedPitches() : std::nullopt,
@@ -622,7 +639,7 @@ std::optional<std::pair<core::Tick, core::Tick>> PianoRollView::objectSpan(std::
         return std::nullopt;
     }
     const auto& song = document_.song();
-    const auto& events = song.events(*id);
+    const auto& events = targetEvents();
     std::vector<std::size_t> taken;
     if (object == "object-note")
     {
@@ -682,7 +699,7 @@ void PianoRollView::selectObject(std::string_view object, int count, Selection& 
             // it, rather than the cursor at its last tick going on to the next note (decided
             // 14 November 2026, after use, where vib ran into the next bar); a box takes
             // every velocity they have.
-            const auto& events = document_.song().events(*trackId());
+            const auto& events = targetEvents();
             std::vector<LaneEntry> inside;
             for (const auto& entry : laneEntries())
             {
@@ -742,7 +759,7 @@ void PianoRollView::selectObject(std::string_view object, int count, Selection& 
     {
         return;
     }
-    const auto& events = document_.song().events(*id);
+    const auto& events = targetEvents();
     auto low = std::uint8_t{127};
     auto high = std::uint8_t{0};
     auto first = events[taken.front()].tick;
@@ -772,7 +789,7 @@ std::vector<std::size_t> PianoRollView::chordOfCurrent() const
         return {};
     }
     const auto& song = document_.song();
-    return chordNotes(song, song.events(*trackId()), *index, 1, chordWindow_);
+    return chordNotes(song, targetEvents(), *index, 1, chordWindow_);
 }
 
 void PianoRollView::addChord(Region& inspector) const
@@ -786,7 +803,7 @@ void PianoRollView::addChord(Region& inspector) const
     {
         return;
     }
-    const auto& events = document_.song().events(*trackId());
+    const auto& events = targetEvents();
     std::vector<std::uint8_t> pitches;
     int low = 127;
     int high = 1;
@@ -846,7 +863,7 @@ std::vector<std::size_t> PianoRollView::chordHere(int count) const
         return {};
     }
     const auto& song = document_.song();
-    return chordNotes(song, song.events(*trackId()), *index, count, chordWindow_);
+    return chordNotes(song, targetEvents(), *index, count, chordWindow_);
 }
 
 std::optional<std::size_t> PianoRollView::noteHere(std::string_view what) const
@@ -878,7 +895,7 @@ bool PianoRollView::addNote(int count, bool advance)
     const auto& track = *song.tracks()[track_];
     const auto length = std::max<core::Tick>(track.defaultLength().toTicks(song.ppqn()), 1);
     const int n = advance ? std::max(count, 1) : 1;
-    auto events = song.events(*id);
+    auto events = targetEvents();
     auto tick = time_;
     const core::Event first{tick, core::Note{pitch_, track.noteVelocity, length}};
     int added = 0;
@@ -911,8 +928,7 @@ bool PianoRollView::addNote(int count, bool advance)
 bool PianoRollView::operateOn(std::string_view op, const std::vector<std::size_t>& notes,
                               core::Tick from, core::Tick span)
 {
-    const auto id = *trackId();
-    const auto& events = document_.song().events(id);
+    const auto& events = targetEvents();
     auto& reg = host_.eventRegister();
     reg = EventRegister{};
     auto& taken = reg.tracks.emplace_back();
@@ -1160,7 +1176,7 @@ std::optional<bool> PianoRollView::runTyping(std::string_view command)
     const auto noteNow = [this]() -> std::optional<core::Event>
     {
         const auto index = currentNote();
-        return index ? std::optional{document_.song().events(*trackId())[*index]} : std::nullopt;
+        return index ? std::optional{targetEvents()[*index]} : std::nullopt;
     };
     const auto set = [&](const std::string& heading,
                          const EditResult& result) -> std::optional<std::string>
@@ -1210,9 +1226,7 @@ std::optional<std::string> PianoRollView::setNote(const std::string& heading,
     // The current note made what an inspector field says, unless it would run into another of
     // its pitch or past the song's end; the cursor stays on it.
     const auto index = currentNote();
-    const auto id = *trackId();
-    const auto& song = document_.song();
-    const auto old = song.events(id)[*index];
+    const auto old = targetEvents()[*index];
     if (changed == old)
     {
         return std::nullopt;
@@ -1221,7 +1235,7 @@ std::optional<std::string> PianoRollView::setNote(const std::string& heading,
     {
         return "That's past the song's end";
     }
-    if (auto why = overlap(song.events(id), *index, changed, meter()))
+    if (auto why = overlap(targetEvents(), *index, changed, meter()))
     {
         return why;
     }
@@ -1242,9 +1256,8 @@ std::optional<std::string> PianoRollView::setNote(const std::string& heading,
 bool PianoRollView::changeSelected(std::string_view verb,
                                    const std::function<bool(core::Event&)>& change)
 {
-    const auto id = *trackId();
     const auto& song = document_.song();
-    const auto& events = song.events(id);
+    const auto& events = targetEvents();
     const auto selection = host_.selection();
     std::vector<std::size_t> which;
     for (std::size_t i = 0; i < events.size(); ++i)
@@ -1335,14 +1348,13 @@ bool PianoRollView::changeNote(std::string_view verb,
         return true;
     }
     const auto id = *trackId();
-    const auto& song = document_.song();
-    const auto old = song.events(id)[*index];
+    const auto old = targetEvents()[*index];
     auto changed = old;
     if (!change(changed) || changed == old || changed.tick < 0 || changed.tick > lastTick())
     {
         return true;
     }
-    if (auto why = overlap(song.events(id), *index, changed, meter()))
+    if (auto why = overlap(targetEvents(), *index, changed, meter()))
     {
         host_.refuse(std::move(*why), MessageKind::Warning);
         return true;
@@ -1632,7 +1644,7 @@ const PianoRollView::PitchMask& PianoRollView::foldPitches() const
     {
         const auto from = section ? song.sectionStart(*section) : core::Tick{0};
         const auto to = section ? song.sectionStart(*section + 1) : song.end();
-        for (const auto& event : song.events(id).all())
+        for (const auto& event : targetEvents().all())
         {
             if (event.tick >= to)
                 break;
@@ -1758,7 +1770,7 @@ std::uint8_t PianoRollView::middlePitch() const
     }
     std::optional<std::uint8_t> low;
     std::optional<std::uint8_t> high;
-    for (const auto& event : document_.song().events(*id).all())
+    for (const auto& event : targetEvents().all())
     {
         if (const auto* note = std::get_if<core::Note>(&event.data))
         {
@@ -1824,7 +1836,7 @@ std::optional<std::size_t> PianoRollView::noteAt(core::Tick tick) const
     {
         return std::nullopt;
     }
-    const auto events = document_.song().events(*id).all();
+    const auto events = targetEvents().all();
     std::optional<std::size_t> found;
     for (std::size_t i = 0; i < events.size() && events[i].tick <= tick; ++i)
     {
@@ -1845,7 +1857,7 @@ core::Tick PianoRollView::stepLeft(core::Tick tick) const
     // time while selecting, where each step changes what's selected.
     if (const auto index = selecting() || inLane_ ? std::nullopt : noteAt(tick))
     {
-        return gridBefore(document_.song().events(*trackId())[*index].tick);
+        return gridBefore(targetEvents()[*index].tick);
     }
     return gridBefore(tick);
 }
@@ -1855,7 +1867,7 @@ core::Tick PianoRollView::stepRight(core::Tick tick) const
     // And to the first grid step at or after its end.
     if (const auto index = selecting() || inLane_ ? std::nullopt : noteAt(tick))
     {
-        const auto& event = document_.song().events(*trackId())[*index];
+        const auto& event = targetEvents()[*index];
         const auto end =
             event.tick + std::max<core::Tick>(std::get<core::Note>(event.data).duration, 1);
         return std::max(gridAfter(end - 1), gridAfter(tick));
@@ -1868,7 +1880,7 @@ std::pair<core::Tick, core::Tick> PianoRollView::cursorSpan() const
     const auto& song = document_.song();
     if (const auto index = currentNote())
     {
-        const auto& event = song.events(*trackId())[*index];
+        const auto& event = targetEvents()[*index];
         const auto& note = std::get<core::Note>(event.data);
         return {event.tick, event.tick + std::max<core::Tick>(note.duration, 1)};
     }
@@ -1888,7 +1900,7 @@ std::vector<core::Tick> PianoRollView::chordStarts() const
     }
     const auto& song = document_.song();
     std::optional<core::Tick> first;
-    for (const auto& event : song.events(*id).all())
+    for (const auto& event : targetEvents().all())
     {
         if (event.isNote() && (!first || !together(song, *first, event.tick, chordWindow_)))
         {
@@ -1927,7 +1939,7 @@ bool PianoRollView::isSwitchLane() const
 
 std::vector<std::size_t> PianoRollView::regionEvents(const core::PedalRegion& region) const
 {
-    return core::pedalRegionEvents(document_.song().events(*trackId()), lane().controller, region);
+    return core::pedalRegionEvents(targetEvents(), lane().controller, region);
 }
 
 std::optional<bool> PianoRollView::editPedal(std::string_view command, int n)
@@ -1935,7 +1947,7 @@ std::optional<bool> PianoRollView::editPedal(std::string_view command, int n)
     const auto& song = document_.song();
     const auto controller = lane().controller;
     const auto id = *trackId();
-    const auto& events = song.events(id);
+    const auto& events = targetEvents();
     const auto name = laneTitle(lane());
     const bool moving =
         command.starts_with("lane-event-earlier") || command.starts_with("lane-event-later");
@@ -2092,7 +2104,7 @@ std::optional<bool> PianoRollView::editPedal(std::string_view command, int n)
 std::vector<core::PedalRegion> PianoRollView::pedalRegions(std::uint8_t controller) const
 {
     const auto id = trackId();
-    return id ? core::pedalRegions(document_.song().events(*id), controller, document_.song().end())
+    return id ? core::pedalRegions(targetEvents(), controller, document_.song().end())
               : std::vector<core::PedalRegion>{};
 }
 
@@ -2102,7 +2114,7 @@ void PianoRollView::enterLane()
     // a controller's lane the cursor stays at its time, where there may be no event.
     if (const auto index = velocityLane() ? noteAt(time_) : std::nullopt)
     {
-        moveTo(document_.song().events(*trackId())[*index].tick);
+        moveTo(targetEvents()[*index].tick);
     }
     inLane_ = true;
     lanePick();
@@ -2132,7 +2144,7 @@ std::optional<std::size_t> PianoRollView::laneNote() const
     // A note at the cursor's pitch starting in its grid step; or a controller's event at its
     // time.
     const auto end = notes ? std::max(gridAfter(time_), time_ + 1) : time_ + 1;
-    const auto events = document_.song().events(*id).all();
+    const auto events = targetEvents().all();
     for (std::size_t i = 0; i < events.size() && events[i].tick < end; ++i)
     {
         if (events[i].tick < time_ || !shown.shows(events[i].data))
@@ -2156,7 +2168,7 @@ void PianoRollView::lanePick()
     }
     const auto end = std::max(gridAfter(time_), time_ + 1);
     std::optional<std::uint8_t> lowest;
-    for (const auto& event : document_.song().events(*id).all())
+    for (const auto& event : targetEvents().all())
     {
         if (event.tick >= end)
         {
@@ -2194,7 +2206,7 @@ std::vector<PianoRollView::LaneEntry> PianoRollView::laneEntries() const
         return {};
     }
     const auto& song = document_.song();
-    const auto events = song.events(*id).all();
+    const auto events = targetEvents().all();
     std::vector<LaneEntry> result;
     if (isSwitchLane())
     {
@@ -2249,7 +2261,7 @@ std::vector<int> PianoRollView::laneBarXs(const TimeScale& scale) const
         return {};
     }
     const auto& song = document_.song();
-    const auto events = song.events(*id).all();
+    const auto events = targetEvents().all();
     std::vector<int> xs(events.size(), 0);
     if (!velocityLane())
     {
@@ -2434,7 +2446,7 @@ std::optional<std::pair<int, int>> PianoRollView::boxValues() const
     int value = shown.kind == core::Lane::Kind::PitchBend ? 0 : 64;
     if (const auto index = laneNote())
     {
-        value = shown.value(document_.song().events(*trackId())[*index].data);
+        value = shown.value(targetEvents()[*index].data);
     }
     else if (!velocityLane())
     {
@@ -2465,7 +2477,7 @@ std::vector<std::size_t> PianoRollView::laneTaken() const
     const auto selection = host_.selection();
     const auto kept = values ? selection->movedNotes : nullptr;
     const auto id = *trackId();
-    const auto events = document_.song().events(id).all();
+    const auto events = targetEvents().all();
     const auto takes = [&](std::size_t i)
     {
         const auto value = shown.value(events[i].data);
@@ -2505,7 +2517,7 @@ bool PianoRollView::setLaneValues(const std::vector<std::size_t>& indices,
                                   std::string_view mergeKey)
 {
     const auto shown = lane();
-    const auto& events = document_.song().events(*trackId());
+    const auto& events = targetEvents();
     std::vector<std::pair<std::size_t, core::Event>> changed;
     for (const auto i : indices)
     {
@@ -2689,7 +2701,7 @@ std::vector<std::pair<core::Lane, std::string>> PianoRollView::laneChoices() con
     std::vector<core::Lane> own;
     if (const auto id = trackId())
     {
-        for (const auto& event : document_.song().events(*id).all())
+        for (const auto& event : targetEvents().all())
         {
             if (const auto of = laneOf(event.data))
             {
@@ -2793,7 +2805,7 @@ bool PianoRollView::stepLane(int by)
         return false;
     }
     std::vector<core::Lane> lanes{core::Lane{}};
-    for (const auto& event : document_.song().events(*id).all())
+    for (const auto& event : targetEvents().all())
     {
         if (const auto of = laneOf(event.data); of && std::ranges::find(lanes, *of) == lanes.end())
         {
@@ -2873,7 +2885,7 @@ bool PianoRollView::askValue()
         return true;
     }
     std::vector<std::pair<core::Tick, std::uint8_t>> places;
-    const auto& events = document_.song().events(*id);
+    const auto& events = targetEvents();
     for (const auto i : taken)
     {
         places.emplace_back(events[i].tick, lanePitch(events[i]));
@@ -2895,7 +2907,7 @@ bool PianoRollView::askValue()
     }
     host_.askValue(
         name + " for " + what + " " + example + ": ", now,
-        [this, id, places, what, shown, name](const std::string& answer)
+        [this, places, what, shown, name](const std::string& answer)
         {
             const auto lowest = shown.kind == core::Lane::Kind::Velocity ? 1 : shown.lowest();
             const auto change = valueChange(answer, lowest, shown.highest());
@@ -2908,7 +2920,7 @@ bool PianoRollView::askValue()
                 return;
             }
             std::vector<std::size_t> found;
-            const auto all = document_.song().events(*id).all();
+            const auto all = targetEvents().all();
             for (std::size_t i = 0; i < all.size(); ++i)
             {
                 if (shown.shows(all[i].data) &&
@@ -2932,7 +2944,7 @@ std::optional<int> PianoRollView::priorValue(core::Tick tick) const
     // The value of the lane's last event at or before a time, as it sounds there.
     const auto shown = lane();
     std::optional<int> value;
-    for (const auto& event : document_.song().events(*trackId()).all())
+    for (const auto& event : targetEvents().all())
     {
         if (event.tick > tick)
         {
@@ -2955,8 +2967,7 @@ int PianoRollView::heldValue(core::Tick tick) const
 bool PianoRollView::addLaneEvent(core::Tick tick, int value)
 {
     const auto shown = lane();
-    const auto id = *trackId();
-    for (const auto& event : document_.song().events(id).all())
+    for (const auto& event : targetEvents().all())
     {
         if (event.tick == tick && shown.shows(event.data))
         {
@@ -2987,7 +2998,7 @@ bool PianoRollView::moveLaneEvents(std::string_view command, int n)
     // moves, keeping their spacing; refused where one would land on another of the lane's or
     // go past the song's ends.
     const auto id = *trackId();
-    const auto& events = document_.song().events(id);
+    const auto& events = targetEvents();
     std::vector<std::size_t> moving;
     if (laneSelecting())
     {
@@ -3108,7 +3119,7 @@ bool PianoRollView::laneOperate(std::string_view op, std::string_view motion, in
         return true;
     }
     const auto shown = lane();
-    const auto& events = document_.song().events(*trackId());
+    const auto& events = targetEvents();
     std::vector<std::size_t> taken;
     std::pair<core::Tick, core::Tick> span{time_, time_ + 1};
     if (motion == "visual")
@@ -3315,7 +3326,6 @@ std::optional<bool> PianoRollView::runLane(std::string_view command, int count)
     {
         return false;
     }
-    const auto& song = document_.song();
     const auto shown = lane();
     const bool notes = velocityLane();
     if (command == "lane-event-next" || command == "lane-event-previous")
@@ -3387,7 +3397,7 @@ std::optional<bool> PianoRollView::runLane(std::string_view command, int count)
                 host_.refuse(laneNothing(), MessageKind::Information);
                 return true;
             }
-            const auto event = song.events(*id)[*index];
+            const auto event = targetEvents()[*index];
             auto& reg = host_.eventRegister();
             reg = EventRegister{};
             reg.tracks.emplace_back().push_back({0, event.data});
@@ -3481,7 +3491,7 @@ std::optional<bool> PianoRollView::runLane(std::string_view command, int count)
         host_.refuse(laneNothing(), MessageKind::Information);
         return true;
     }
-    const auto& event = song.events(*id)[*index];
+    const auto& event = targetEvents()[*index];
     const auto to = std::clamp(change(shown.value(event.data)), lowest, highest);
     // Steps one after another on an event undo together, as the notes area's do.
     const auto key = "lane " + std::to_string(id->value) + " " + std::to_string(event.tick) + " " +
@@ -3694,7 +3704,7 @@ std::optional<bool> PianoRollView::run(std::string_view command, int count)
     {
         if (const auto index = laneNote())
         {
-            const auto value = lane().value(document_.song().events(*trackId())[*index].data);
+            const auto value = lane().value(targetEvents()[*index].data);
             const auto anchor = selection->values ? selection->values->first : value;
             host_.setSelectionValues({anchor, value});
         }
@@ -3915,7 +3925,7 @@ std::optional<bool> PianoRollView::runNoteJump(std::string_view command, int cou
             return false;
         }
         std::vector<std::pair<core::Tick, std::uint8_t>> starts;
-        for (const auto& event : song.events(*id).all())
+        for (const auto& event : targetEvents().all())
         {
             if (const auto* note = std::get_if<core::Note>(&event.data))
             {
@@ -3964,7 +3974,7 @@ std::optional<bool> PianoRollView::runNoteJump(std::string_view command, int cou
                          MessageKind::Information);
             return true;
         }
-        const auto& events = song.events(*trackId());
+        const auto& events = targetEvents();
         std::vector<std::pair<std::uint8_t, core::Tick>> notes;
         for (const auto i : chord)
         {
@@ -3995,7 +4005,7 @@ std::optional<bool> PianoRollView::runNoteJump(std::string_view command, int cou
         }
         moveTo(*to);
         std::optional<std::uint8_t> lowest;
-        for (const auto& event : song.events(*trackId()).all())
+        for (const auto& event : targetEvents().all())
         {
             const auto* note = std::get_if<core::Note>(&event.data);
             if (note != nullptr && event.tick >= *to &&
@@ -4244,7 +4254,7 @@ std::optional<bool> PianoRollView::runNoteEdit(std::string_view command, int cou
             return true;
         }
         const auto id = *trackId();
-        auto event = song.events(id)[*index];
+        auto event = targetEvents()[*index];
         auto& note = std::get<core::Note>(event.data);
         const auto to = static_cast<std::uint8_t>(
             std::clamp(note.velocity + (command == "velocity-up" ? n : -n), 1, 127));
@@ -4275,7 +4285,7 @@ std::optional<bool> PianoRollView::runNoteEdit(std::string_view command, int cou
             host_.refuse("No note here to take as the default", MessageKind::Warning);
             return true;
         }
-        const auto note = std::get<core::Note>(song.events(*trackId())[*index].data);
+        const auto note = std::get<core::Note>(targetEvents()[*index].data);
         const auto length =
             core::NoteFraction{std::max<core::Tick>(note.duration, 1), song.ppqn().whole()};
         changeTrack("Default note " + core::toString(length) + " v" +
@@ -4400,7 +4410,7 @@ bool PianoRollView::operate(std::string_view op, std::string_view motion, int co
         if (motion == "visual")
         {
             std::vector<std::size_t> taken;
-            const auto& events = document_.song().events(*trackId());
+            const auto& events = targetEvents();
             for (const auto i : notesIn(from, to))
             {
                 if (takes(events[i].tick, std::get<core::Note>(events[i].data).pitch))
@@ -4457,7 +4467,7 @@ bool PianoRollView::operate(std::string_view op, std::string_view motion, int co
         {
             return true;
         }
-        const auto& events = document_.song().events(*id);
+        const auto& events = targetEvents();
         core::Tick end = 0;
         for (const auto i : chord)
         {
@@ -4474,7 +4484,7 @@ bool PianoRollView::operate(std::string_view op, std::string_view motion, int co
         {
             return true;
         }
-        const auto& event = document_.song().events(*id)[*index];
+        const auto& event = targetEvents()[*index];
         return operateOn(op, {*index}, event.tick,
                          std::max<core::Tick>(std::get<core::Note>(event.data).duration, 1));
     }
@@ -4531,7 +4541,7 @@ std::optional<std::pair<core::Tick, core::Tick>> PianoRollView::timeSpan(std::st
     // A find takes the note it finds too, to its end, as Vim's f does the character (dfE).
     if (motion == "cursor-find-next")
     {
-        for (const auto& event : document_.song().events(*trackId()).all())
+        for (const auto& event : targetEvents().all())
         {
             const auto* note = std::get_if<core::Note>(&event.data);
             if (note != nullptr && event.tick == landed && note->pitch == landedPitch)
@@ -4557,8 +4567,8 @@ std::optional<OperatorTarget> PianoRollView::target(std::string_view motion, int
         return std::nullopt;
     }
     const auto& song = document_.song();
-    const auto& events = song.events(*id);
-    OperatorTarget result{.parts = {{*id, {}}}, .what = {}, .notesOnly = true};
+    const auto& events = targetEvents();
+    OperatorTarget result{.parts = {{*editTarget(), {}}}, .what = {}, .notesOnly = true};
     auto& taken = result.parts.front().events;
     if (motion == "visual" && laneSelecting())
     {
@@ -4698,7 +4708,7 @@ std::optional<OperatorTarget> PianoRollView::target(std::string_view motion, int
 std::vector<std::size_t> PianoRollView::notesIn(core::Tick from, core::Tick to) const
 {
     std::vector<std::size_t> notes;
-    const auto& events = document_.song().events(*trackId());
+    const auto& events = targetEvents();
     for (std::size_t i = 0; i < events.size(); ++i)
     {
         if (events[i].isNote() && events[i].tick >= from && events[i].tick < to)
@@ -4857,8 +4867,8 @@ Inspection PianoRollView::inspection() const
         result.fields.push_back({"Position", positionText(m, time_)});
         // Between events, the value held there from the last before, as it sounds (decided
         // 15 November 2026, after use).
-        const auto held = index ? std::optional{shown.value(song.events(*trackId())[*index].data)}
-                                : priorValue(time_);
+        const auto held =
+            index ? std::optional{shown.value(targetEvents()[*index].data)} : priorValue(time_);
         if (!held)
         {
             return result;
@@ -4878,7 +4888,7 @@ Inspection PianoRollView::inspection() const
     Inspection result;
     if (const auto index = currentNote())
     {
-        const auto& event = song.events(*trackId())[*index];
+        const auto& event = targetEvents()[*index];
         result.fields.push_back({"Position", positionText(m, event.tick)});
         addNoteFields(result, song, m, event.tick, std::get<core::Note>(event.data));
         addDrumField(result, *song.track(*trackId()), std::get<core::Note>(event.data).pitch);
@@ -5023,7 +5033,7 @@ void PianoRollView::addRuler(Region& ruler, const TimeScale& scale, const Page& 
     // sounds different. Its setup isn't an event in the song, so has no place here.
     if (const auto track = trackId())
     {
-        for (const auto& event : song.events(*track).all())
+        for (const auto& event : targetEvents().all())
         {
             if (const auto* program = std::get_if<core::ProgramChange>(&event.data);
                 program != nullptr && inView(event.tick))
@@ -5326,7 +5336,7 @@ void PianoRollView::addRegions(Frame& frame) const
     }
     if (const auto id = trackId())
     {
-        const auto events = song.events(*id).all();
+        const auto events = targetEvents().all();
         const int inset = std::max(h / 8, 1);
         // A chord's bars in the lane fan out side by side, so each note's velocity shows and
         // can be reached (decided 14 November 2026).
@@ -5454,9 +5464,9 @@ void PianoRollView::addRegions(Frame& frame) const
     // were drawn with the notes.
     const LaneDrawing laneDrawing{lane,      p,       scale,    width,   laneHeight, lineWidth,
                                   shownLane, laneLow, laneHigh, laneTop, laneFloor,  laneTakes};
-    if (const auto pedals = trackId(); pedals && isSwitchLane())
+    if (trackId() && isSwitchLane())
     {
-        addPedalRegions(laneDrawing, *pedals);
+        addPedalRegions(laneDrawing);
     }
     else if (const auto id = trackId(); id && !velocityLane())
     {
@@ -5635,10 +5645,9 @@ void PianoRollView::addRegions(Frame& frame) const
 // above) a bar along the lane, like a note, with a solid start, lighter where a recorded
 // value below 127 holds it partly down, as half-pedalling does (proposed 15 November
 // 2026).
-void PianoRollView::addPedalRegions(const LaneDrawing& d, core::TrackId track) const
+void PianoRollView::addPedalRegions(const LaneDrawing& d) const
 {
-    const auto& song = document_.song();
-    const auto events = song.events(track).all();
+    const auto events = targetEvents().all();
     const int inset = std::max(d.height / 5, 1);
     const int startWidth = std::max(cell_.width / 2, 2);
     std::optional<int> held;
@@ -5712,7 +5721,7 @@ void PianoRollView::addControllerValues(const LaneDrawing& d, core::TrackId trac
 {
     const auto& song = document_.song();
     const auto search = host_.searchQuery();
-    const auto events = song.events(track).all();
+    const auto events = targetEvents().all();
     const int barWidth = std::max(2 * d.lineWidth, 2);
     const int base = d.shown.kind == core::Lane::Kind::PitchBend ? d.y(0) : d.height;
     const auto onEvent = laneNote();
@@ -6129,7 +6138,7 @@ bool PianoRollView::rampTaken() const
     const auto& song = document_.song();
     const auto ramps = song.ramps(id);
     return std::ranges::any_of(laneTaken(), [&](std::size_t index)
-                               { return core::ownedByRamp(song.events(id)[index], ramps); });
+                               { return core::ownedByRamp(targetEvents()[index], ramps); });
 }
 
 std::string PianoRollView::rampRefusal(const core::Song::RampEdit& edit,

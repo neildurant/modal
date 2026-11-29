@@ -759,8 +759,13 @@ std::optional<Workspace::Heard> Workspace::noteHeardHere() const
     {
         return std::nullopt;
     }
-    const auto id = tracks[pianoRoll_->track()]->id();
-    const auto& event = song.events(id)[*index];
+    const auto target = pianoRoll_->editTarget();
+    if (!target)
+    {
+        return std::nullopt;
+    }
+    const auto id = target->track;
+    const auto& event = core::targetEvents(song, *target)[*index];
     return Heard{.track = id, .tick = event.tick, .pitch = std::get<core::Note>(event.data).pitch};
 }
 
@@ -775,7 +780,9 @@ void Workspace::auditionHere(std::uint64_t versionBefore)
     heard_ = here;
     if (landed)
     {
-        auditionNote(here->track, document_.song().events(here->track)[*pianoRoll_->currentNote()]);
+        auditionNote(here->track,
+                     core::targetEvents(document_.song(),
+                                        *pianoRoll_->editTarget())[*pianoRoll_->currentNote()]);
     }
 }
 
@@ -1130,7 +1137,7 @@ bool Workspace::takeTarget(std::string_view op, const OperatorTarget& target, co
         auto& events = taken.tracks.emplace_back();
         for (const auto i : part.events)
         {
-            auto event = song.events(part.track)[i];
+            auto event = core::targetEvents(song, part.target)[i];
             event.tick -= from;
             events.push_back(std::move(event));
         }
@@ -1148,15 +1155,15 @@ bool Workspace::takeTarget(std::string_view op, const OperatorTarget& target, co
                        for (auto part : target.parts)
                        {
                            std::ranges::sort(part.events);
-                           edited.updateEvents(part.track,
-                                               [&](core::EventList& events)
-                                               {
-                                                   for (auto it = part.events.rbegin();
-                                                        it != part.events.rend(); ++it)
-                                                   {
-                                                       events.erase(*it);
-                                                   }
-                                               });
+                           core::updateTargetEvents(edited, part.target,
+                                                    [&](core::EventList& events)
+                                                    {
+                                                        for (auto it = part.events.rbegin();
+                                                             it != part.events.rend(); ++it)
+                                                        {
+                                                            events.erase(*it);
+                                                        }
+                                                    });
                        }
                    });
     refresh();
@@ -2814,17 +2821,17 @@ void Workspace::cutSong(const CutRange& range)
     document_.edit("Cut at the edges", view().place(),
                    [&](core::Song& song)
                    {
-                       for (const auto id : range.tracks)
+                       for (const auto& target : range.targets)
                        {
-                           song.updateEvents(id,
-                                             [&](core::EventList& events)
-                                             {
-                                                 const auto which = [&](const core::Note& note)
-                                                 { return range.takes(note); };
-                                                 events = core::cutAt(
-                                                     core::cutAt(events, range.from, which),
-                                                     range.to, which);
-                                             });
+                           core::updateTargetEvents(
+                               song, target,
+                               [&](core::EventList& events)
+                               {
+                                   const auto which = [&](const core::Note& note)
+                                   { return range.takes(note); };
+                                   events = core::cutAt(core::cutAt(events, range.from, which),
+                                                        range.to, which);
+                               });
                        }
                    });
 }
@@ -2835,7 +2842,7 @@ void Workspace::cutRegister(const CutRange& range)
     // sounding into it from before, and of those sounding on past its end.
     const auto& song = document_.song();
     const auto length = range.to - range.from;
-    for (std::size_t k = 0; k < register_.tracks.size() && k < range.tracks.size(); ++k)
+    for (std::size_t k = 0; k < register_.tracks.size() && k < range.targets.size(); ++k)
     {
         auto& taken = register_.tracks[k];
         for (auto& event : taken)
@@ -2847,7 +2854,7 @@ void Workspace::cutRegister(const CutRange& range)
                 note->releaseVelocity = core::Note{}.releaseVelocity;
             }
         }
-        for (const auto& event : song.events(range.tracks[k]).all())
+        for (const auto& event : core::targetEvents(song, range.targets[k]).all())
         {
             const auto* note = std::get_if<core::Note>(&event.data);
             if (note != nullptr && range.takes(*note) && event.tick < range.from &&

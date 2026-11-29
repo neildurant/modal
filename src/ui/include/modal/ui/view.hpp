@@ -4,6 +4,7 @@
 
 #include <modal/core/armed_range.hpp>
 #include <modal/core/document.hpp>
+#include <modal/core/edit_target.hpp>
 #include <modal/core/event.hpp>
 #include <modal/core/event_query.hpp>
 #include <modal/core/player.hpp>
@@ -216,10 +217,10 @@ struct Selection
 // to be moved in time, as in the piano roll, which shows only notes, while elsewhere what
 // moves in time moves together, controllers too.
 // Where a range's edges cut notes, when cutting at the edges (|, decided October 2026): its
-// tracks, its time, and with V or Ctrl-v in the piano roll its pitches, lowest and highest.
+// targets, its time, and with V or Ctrl-v in the piano roll its pitches, lowest and highest.
 struct CutRange
 {
-    std::vector<core::TrackId> tracks;
+    std::vector<core::EditTarget> targets;
     core::Tick from = 0;
     core::Tick to = 0;
     std::optional<std::pair<std::uint8_t, std::uint8_t>> pitches;
@@ -235,9 +236,10 @@ struct CutRange
 
 struct OperatorTarget
 {
+    // A target's events, by their indices in its list.
     struct Part
     {
-        core::TrackId track;
+        core::EditTarget target;
         std::vector<std::size_t> events;
     };
 
@@ -527,6 +529,12 @@ public:
     virtual void setCursor(const SongCursor& cursor) = 0;
     // The take whose lane the cursor is on, by its number, 0 for None's lane; none off the lanes.
     virtual std::optional<std::uint32_t> cursorTake() const { return std::nullopt; }
+    // What the view edits on the cursor's track, whose events its event indices count in.
+    virtual std::optional<core::EditTarget> editTarget() const
+    {
+        const auto track = cursor().track;
+        return track ? std::optional{core::EditTarget{*track}} : std::nullopt;
+    }
     // Puts the cursor on a take's lane, 0 for None's, where its lanes show.
     virtual void setCursorTake(std::uint32_t /*take*/) {}
 

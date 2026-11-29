@@ -10,6 +10,7 @@ add_executable(modal_tests
     core/controllers_test.cpp
     core/count_in_test.cpp
     core/document_test.cpp
+    core/edit_target_test.cpp
     core/engine_test.cpp
     core/event_query_test.cpp
     core/event_test.cpp

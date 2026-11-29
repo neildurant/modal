@@ -6,7 +6,13 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 29 November 2026. The take model's step 5 and its manual are done and pushed. Editing one take from its lane, and Copy to take, were agreed (see design.md); the first sub-step, lanes as cursor rows, was accepted on trial and pushed. Choosing from a lane (`, k c`), `c` in the chooser in place of `p`, and the chooser's highlight as the one cursor were accepted on trial and pushed. Next: Enter on a lane opens the piano roll on that take.
+Updated 29 November 2026. The take model's step 5 and its manual are done and pushed. Editing one take from its lane, and Copy to take, were agreed (see design.md); the first sub-step, lanes as cursor rows, was accepted on trial and pushed. Choosing from a lane (`, k c`), `c` in the chooser in place of `p`, and the chooser's highlight as the one cursor were accepted on trial and pushed. Enter on a lane opening the piano roll on that take is under way: its first part, an explicit edit target with no change in behaviour, is done and pushed; the take as a target is next. Agreed for it: editing a take refuses time changes made from the piano roll (`Not while editing a take`); `, k c` without a count chooses the edited take, `, k d`, `, k r` and `, k N` work on it, and `, k k` is refused (`Go back to the arrangement to choose`).
+
+### Edit target, 29 November 2026
+
+`core::EditTarget` (src/core/edit_target.hpp) names what an editor edits on a track, for now its comp, with `targetEvents` and `updateTargetEvents` to read and write it in song time (see decisions.md). `View::editTarget()` gives a view's, the cursor's track's by default; the piano roll's reads go through `PianoRollView::targetEvents()` and its edits through `editEvents`. `OperatorTarget::Part` and `CutRange` carry targets rather than tracks, so operators, cutting at the edges, searches, prompts, audition and `, e` read and write through them. Still on the track directly, for the take step to branch: putting the register (`putRegister`, with ramps and bars), deleting with ramps (`updateTrackContent`), ramps, freezing, and the arrangement and event list's own edits. No behaviour changed: the tests are unchanged, with one added for the target.
+
+**Validation.** MSVC Debug: 1,384 tests, all passed. WSL Clang Debug: no warnings, 1,385 tests passed. Whole-tree formatting clean.
 
 ### Take model: choosing from a lane, and the chooser's `c`, 29 November 2026
 

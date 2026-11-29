@@ -282,7 +282,9 @@ Deliver in this order, building on linear recording:
     - [ ] **Doing** — Edit one take from its lane and copy selections between takes (agreed 29 November 2026). See [design.md](design.md#take-stacks-and-comping).
         - [x] **Done** — Lanes as cursor rows in the arrangement; take-wide commands on a lane row's take.
         - [x] **Done** — Choosing from a lane with `, k c`; `c` in the chooser, choices kept by Enter, in place of `p`'s preview; the chooser's highlight the one cursor (agreed 29 November 2026).
-        - [ ] **To do** — Enter on a lane opens the piano roll on that take: its events alone, outside its span shaded and refused, the header saying which take, auditioning its notes.
+        - [ ] **Doing** — Enter on a lane opens the piano roll on that take: its events alone, outside its span shaded and refused, the header saying which take, auditioning its notes.
+            - [x] **Done** — An explicit edit target for the piano roll and the operators, the comp the only target, no behaviour changed.
+            - [ ] **To do** — The take as a target, and the piano roll on it.
         - [ ] **To do** — Yank and put between takes.
         - [ ] **To do** — Copy to take, by count or from a picker.
         - [ ] **To do** — Manual, grammar and validation.
