@@ -159,6 +159,13 @@ after counts multiply.
 | `, P l` | Arm a punch range between two labels (also `:punch IN OUT`) |
 | `, P d` | Clear the punch range |
 | `, P t` | Switch punching off or on, keeping the range |
+| `]t`, `[t` | Choose the next or previous take of the section on this track |
+| `, k k` | Choose a take, or None, for the bar or the Visual selection's time |
+| `, k v`, `K` in the arrangement | Show or hide the track's take lanes |
+| `, k n` | New, empty take over the section or the Visual selection's time |
+| `, k N`, `5, k N` | Duplicate the whole take playing, or take 5 |
+| `, k C` | Create a take from the comp over the section or the Visual selection's time |
+| `, k d`, `, k o` | Discard the take playing; keep only it |
 | `, l l`, `, l d`, `, l s` | Add, delete a label; section from a label |
 | `, l m`, `, l x` | List marks, delete marks by name |
 | `, m m`, `, m c`, `, m s` | Click mode, lead-in mode, Metronome page |

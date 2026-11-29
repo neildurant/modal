@@ -583,3 +583,46 @@ take and Space to start or stop playback. **Previewing** appears at the
 bottom while the temporary choice is in effect. Enter applies the
 highlighted take in one undoable edit. Escape leaves the chooser and
 returns playback to the choices you had before the preview.
+
+### Takes and the comp
+
+Two words keep the rest of this section clear. A **take** is a whole
+performance, all of it, as it was recorded or written, including the parts
+you can't currently hear. The **comp** is what actually plays: the choices
+you have made over the takes, bar by bar, None included. Choosing a take
+for a passage changes the comp and leaves every take as it was. Commands
+that work on a whole take are named for the take, and those that work on
+what you hear are named for the comp, so the name tells you which you'll
+get.
+
+### Writing a take by hand {#sec-takes-by-hand}
+
+Alternatives don't have to be played in. You might want to try a different
+bass line under the chorus, or a simpler fill, while keeping the original to
+go back to. Three commands in the Takes group make a new take, each as one
+undoable edit. The new take gets the next number and its own colour, and is
+chosen, so it's what you hear and what you edit.
+
+`, k n` (**n**ew) makes an empty take over the current section, or over the
+time of a Visual selection. The section goes silent on that track, and the
+notes you then enter go into the new take. The take that was playing is
+still there: open the chooser with `, k k` to compare the two, or to choose
+the original again. It works on an empty track too, so you can set up a few
+empty takes and fill them in one by one. An empty take stays until you
+discard it.
+
+`, k N` (a shifted **n**ew: a new take that isn't empty) duplicates the take
+playing at the cursor, so you can rework a copy without losing the
+original. The copy is the whole take, including any part of it hidden by a
+later punch, and it plays over the take's whole span. So if a punch had
+replaced bar three of the take you copied, you now hear the copy there
+instead, until you choose the punch again with `, k k`. A count names the
+take to copy by its number: `5, k N` duplicates take 5.
+
+`, k C` (**C**omp) creates a take from the comp: one new take holding exactly
+what plays over the section, or over a Visual selection's time, with any
+None silences left silent. It's a way to gather the best parts of several
+takes into one performance and carry on editing it, while the takes it came
+from all stay stored. For example, after choosing take 3 for bars 1 and 2,
+take 5 for bar 3 and None for bar 4, `, k C` gives a single new take that
+sounds just the same, which you can then duplicate or edit like any other.
