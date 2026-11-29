@@ -6,7 +6,7 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 29 November 2026. The take model's step 5 and its manual are done and pushed. Editing one take from its lane, and Copy to take, were agreed (see design.md); the first sub-step, lanes as cursor rows, was accepted on trial and pushed. Choosing from a lane (`, k c`), `c` in the chooser in place of `p`, and the chooser's highlight as the one cursor were agreed and are built, committed locally, waiting to be tried.
+Updated 29 November 2026. The take model's step 5 and its manual are done and pushed. Editing one take from its lane, and Copy to take, were agreed (see design.md); the first sub-step, lanes as cursor rows, was accepted on trial and pushed. Choosing from a lane (`, k c`), `c` in the chooser in place of `p`, and the chooser's highlight as the one cursor were accepted on trial and pushed. Next: Enter on a lane opens the piano roll on that take.
 
 ### Take model: choosing from a lane, and the chooser's `c`, 29 November 2026
 
@@ -14,7 +14,7 @@ Updated 29 November 2026. The take model's step 5 and its manual are done and pu
 
 **Validation.** MSVC Debug: 1,383 tests, all passed. WSL Clang Debug: no warnings, 1,384 tests passed. Whole-tree formatting clean. Offscreen renders of the chooser in both views were looked at. Both manual formats built.
 
-**To try.** In the arrangement, `, k k` on a comped track: only the chooser's highlight shows, no frozen cursor on the track's row. `j`/`k` alone change nothing heard; `c` chooses, `N chosen` at the bottom, heard with Space. `l` to the next bar, choose again, then Enter keeps both as one undo; Escape instead drops them. Enter with nothing chosen keeps nothing. Opened from a lane, it starts on that lane's take; leaving puts the cursor on the lane the highlight was on (or the track's row if the lanes weren't open). In the piano roll, the note cursor hides while choosing. On a lane, `, k c` chooses that take for the bar, None's lane silences it, `3, k c` from anywhere chooses take 3, and `v` then `, k c` over a selection; `u` returns to the lane.
+**Tried.** Accepted on trial, 29 November 2026: `c` in the chooser felt solid and explicit.
 
 ### Take model: lanes as cursor rows, 29 November 2026
 
