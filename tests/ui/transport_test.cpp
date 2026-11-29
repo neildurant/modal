@@ -3259,6 +3259,33 @@ TEST_CASE("the section strip counts local takes and the event list colours their
     CHECK_FALSE(shows(U"T2", Role::Take2));
 }
 
+namespace
+{
+
+// Whether the frame hatches anything, as None is drawn.
+bool hatched(const Frame& frame)
+{
+    return std::ranges::any_of(frame,
+                               [](const Region& region)
+                               {
+                                   return std::ranges::any_of(
+                                       region.under, [](const Shape& shape)
+                                       { return shape.role == Role::Dim && shape.alpha == 230; });
+                               });
+}
+
+bool lanesShow(const Frame& frame, std::u32string_view label)
+{
+    return std::ranges::any_of(frame,
+                               [&](const Region& region)
+                               {
+                                   return std::ranges::any_of(region.text, [&](const TextRun& run)
+                                                              { return run.text == label; });
+                               });
+}
+
+} // namespace
+
 TEST_CASE("a part with one take shows no takes, and only the chooser offers a choice")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
@@ -3298,12 +3325,17 @@ TEST_CASE("a part with one take shows no takes, and only the chooser offers a ch
     // None to choose, so the chooser opens on its take (decided 28 November 2026).
     p.type(U",kk");
     REQUIRE(p.ws.takeChooser() != nullptr);
-    CHECK(
-        p.ws.takeChooser()->candidates ==
-        std::vector<std::uint32_t>{p.document.song().sections()[0]->content(bass)->takes[0].id, 0});
-    CHECK(p.ws.takeChooser()->selected == 0);
+    const auto lone = p.document.song().sections()[0]->content(bass)->takes[0].id;
+    CHECK(p.ws.takeChooser()->candidates == std::vector<std::uint32_t>{0, lone});
+    CHECK(p.ws.takeChooser()->selected == 1);
     p.press(Key::of(NamedKey::Escape));
     CHECK(p.ws.takeChooser() == nullptr);
+    // K shows its lanes too, its take's and None's (decided 28 November 2026).
+    p.type(U"K");
+    CHECK(p.ws.message() == "Take lanes shown on Bass");
+    CHECK(lanesShow(p.ws.frame(), U"None"));
+    p.type(U"K");
+    CHECK_FALSE(lanesShow(p.ws.frame(), U"None"));
     p.type(U"gr");
     CHECK_FALSE(std::ranges::any_of(p.ws.frame(),
                                     [](const Region& region)
@@ -3415,33 +3447,6 @@ TEST_CASE("the take chooser previews and applies only the chosen time in both vi
     CHECK_FALSE(showsLanes());
 }
 
-namespace
-{
-
-// Whether the frame hatches anything, as None is drawn.
-bool hatched(const Frame& frame)
-{
-    return std::ranges::any_of(frame,
-                               [](const Region& region)
-                               {
-                                   return std::ranges::any_of(
-                                       region.under, [](const Shape& shape)
-                                       { return shape.role == Role::Dim && shape.alpha == 230; });
-                               });
-}
-
-bool lanesShow(const Frame& frame, std::u32string_view label)
-{
-    return std::ranges::any_of(frame,
-                               [&](const Region& region)
-                               {
-                                   return std::ranges::any_of(region.text, [&](const TextRun& run)
-                                                              { return run.text == label; });
-                               });
-}
-
-} // namespace
-
 TEST_CASE("None in the take chooser silences the range, hatched, and is undone")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
@@ -3467,7 +3472,7 @@ TEST_CASE("None in the take chooser silences the range, hatched, and is undone")
     p.type(U",kk");
     REQUIRE(p.ws.takeChooser() != nullptr);
     CHECK(lanesShow(p.ws.frame(), U"None"));
-    p.type(U"j"); // None, the last
+    p.type(U"k"); // None, the first
     CHECK(p.ws.takeChooser()->take() == 0);
     p.type(U"p");
     REQUIRE(p.document.hasPreview());
@@ -3530,7 +3535,7 @@ TEST_CASE("a take covering part of the chooser's range is chosen where it covers
 
     p.type(U",kk"); // bar 1, which the punch covers half of
     REQUIRE(p.ws.takeChooser() != nullptr);
-    CHECK(p.ws.takeChooser()->candidates == std::vector<std::uint32_t>{typed, punched, 0});
+    CHECK(p.ws.takeChooser()->candidates == std::vector<std::uint32_t>{0, typed, punched});
     CHECK(p.ws.takeChooser()->take() == typed);
     p.type(U"jp");
     // The preview as Enter will apply it, only where the punch covers.
@@ -3556,9 +3561,52 @@ TEST_CASE("a take covering part of the chooser's range is chosen where it covers
                             }));
     p.type(U"l,kk");
     REQUIRE(p.ws.takeChooser() != nullptr);
-    CHECK(p.ws.takeChooser()->candidates.back() == 0);
+    CHECK(p.ws.takeChooser()->candidates.front() == 0);
     CHECK(p.ws.takeChooser()->take() == 0); // None plays there
     p.press(Key::of(NamedKey::Escape));
+}
+
+TEST_CASE("the piano roll's take lanes cover its top rows, keeping the cursor's pitch below them")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = punchSong(ppqn);
+    const auto track = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    REQUIRE(song.updatePart(0, track,
+                            [&](core::TrackContent& part)
+                            {
+                                core::Take first{1, 0, 2 * bar, 1, {}, 0};
+                                core::Take second{2, 0, 2 * bar, 2, {}, 1};
+                                first.events.insert({0, core::Note{60, 90, ppqn.quarter()}});
+                                second.events.insert({0, core::Note{62, 90, ppqn.quarter()}});
+                                part.takes = {first, second};
+                            }));
+    Playing p{std::move(song)};
+    p.ws.resize(112 * kCell.width, 32 * kCell.height, kCell);
+    p.type(U"gagr");
+    const auto& roll = p.ws.pianoRoll();
+    const auto top = roll.topPitch();
+    const auto rows = roll.noteRows();
+    REQUIRE(roll.pitch() + 6 < top);
+
+    // Opened and closed, the notes stay where they were.
+    p.type(U",kv");
+    CHECK(roll.topPitch() == top);
+    CHECK(roll.noteRows() == rows);
+    p.type(U",kv");
+    p.type(U",kk");
+    CHECK(roll.topPitch() == top);
+    p.press(Key::of(NamedKey::Escape));
+    CHECK(roll.topPitch() == top);
+
+    // With the cursor on the top row, the view scrolls just enough to show it below the lanes:
+    // None's and the two takes'.
+    while (roll.pitch() < top)
+        p.type(U"k");
+    REQUIRE(roll.topPitch() == top);
+    p.type(U",kv");
+    CHECK(roll.topPitch() == top + 3);
+    CHECK(roll.pitch() == top);
 }
 
 TEST_CASE("takes are labelled by their numbers across the song, gaps and all")

@@ -94,8 +94,10 @@ void ArrangePage::findTakeTracks()
         if (std::ranges::any_of(song_.sections(),
                                 [&](const auto& section)
                                 {
+                                    // Any take can be compared with None, so any track
+                                    // with one can show its lanes (decided 28 November 2026).
                                     const auto* part = section->content(track->id());
-                                    return part && core::hasComping(*part);
+                                    return part && !part->takes.empty();
                                 }))
             takeTracks_.push_back(track->id());
     }
@@ -118,9 +120,7 @@ int ArrangePage::takeRows(std::size_t track) const
     if (section >= song_.sections().size())
         return 0;
     const auto* part = song_.sections()[section]->content(id);
-    return part && (choosing || core::hasComping(*part))
-               ? std::min(trackRowsInView() / 2, takeLaneCount(*part, choosing))
-               : 0;
+    return part && !part->takes.empty() ? std::min(trackRowsInView() / 2, takeLaneCount(*part)) : 0;
 }
 
 void ArrangePage::setCursor(std::size_t track, core::Tick time)

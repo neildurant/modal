@@ -51,16 +51,15 @@ void addHatch(std::vector<Shape>& shapes, Rect area, Role role, std::uint8_t alp
     }
 }
 
-int takeLaneCount(const core::TrackContent& part, bool choosing)
+int takeLaneCount(const core::TrackContent& part)
 {
-    return static_cast<int>(part.takes.size()) + (choosing || core::hasNone(part) ? 1 : 0);
+    return static_cast<int>(part.takes.size()) + 1;
 }
 
 int TakeLaneDisplay::rows(int available) const
 {
-    return part && available > 0 && (choice || core::hasComping(*part))
-               ? std::min(available, takeLaneCount(*part, choice != nullptr))
-               : 0;
+    return part && available > 0 && !part->takes.empty() ? std::min(available, takeLaneCount(*part))
+                                                         : 0;
 }
 
 TakeLaneDisplay takeLaneDisplay(const core::Song& song, SongCursor cursor, const TakeChoice* choice)
@@ -83,16 +82,15 @@ Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, C
     const auto* choice = display.choice;
     const auto selected = choice ? choice->take() : 0;
     const auto start = display.sectionStart;
-    // A lane for each take, then None's while choosing or where a range is chosen silent.
-    const auto lanes = static_cast<std::size_t>(takeLaneCount(part, choice != nullptr));
-    const auto noneLane = part.takes.size();
+    // None's lane first, as what plays before any take, under the comp row, then a lane for
+    // each take, newest last (decided 28 November 2026).
+    const auto lanes = static_cast<std::size_t>(takeLaneCount(part));
+    constexpr std::size_t noneLane = 0;
     const auto shown = std::min(static_cast<std::size_t>(bounds.height / cell.height), lanes);
     const auto focused = std::ranges::find(part.takes, selected, &core::Take::id);
-    const auto index = choice && selected == 0
+    const auto index = !choice || selected == 0 || focused == part.takes.end()
                            ? noneLane
-                           : (focused == part.takes.end()
-                                  ? 0U
-                                  : static_cast<std::size_t>(focused - part.takes.begin()));
+                           : static_cast<std::size_t>(focused - part.takes.begin()) + 1;
     const auto first = std::min(index >= shown ? index - shown + 1 : 0, lanes - shown);
     const auto active = core::activeTakeRanges(part, 0, display.sectionLength);
 
@@ -150,7 +148,7 @@ Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, C
             panel.text.push_back({labelX, y, U"None", {Role::Dim, Role::Background, kBold}});
             continue;
         }
-        const auto& take = part.takes[i];
+        const auto& take = part.takes[i - 1];
         const auto colour = takeColour(take);
         auto inactiveFrom = take.from;
         for (const auto& range : active)

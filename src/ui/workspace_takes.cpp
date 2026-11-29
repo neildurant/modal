@@ -50,17 +50,17 @@ TakeChoice rangeChoice(const core::Song& song, core::TrackId track, std::size_t 
         return choice;
     const auto start = song.sectionStart(section);
     const auto active = core::activeSource(*part, from - start);
-    // A take covering only part of the range is offered too, chosen where it covers (agreed 28
-    // November 2026), and None last, always.
+    // None first, as its lane is, always; then the takes with time in the range, a take covering
+    // only part of it chosen where it covers (agreed 28 November 2026).
+    choice.candidates.push_back(0);
     for (const auto& take : part->takes)
     {
         if (take.from < to - start && take.to > from - start)
             choice.candidates.push_back(take.id);
     }
-    choice.candidates.push_back(0);
     const auto found = std::ranges::find(choice.candidates, active);
     choice.selected = found == choice.candidates.end()
-                          ? choice.candidates.size() - 1
+                          ? 0
                           : static_cast<std::size_t>(found - choice.candidates.begin());
     return choice;
 }
@@ -101,6 +101,13 @@ CommandResult Workspace::toggleTakeLanes()
     auto& expanded = expandedTakeTracks_[song.identity()];
     const auto found = std::ranges::find(expanded, *track);
     const bool show = found == expanded.end();
+    if (show && std::ranges::none_of(song.sections(),
+                                     [&](const auto& section)
+                                     {
+                                         const auto* part = section->content(*track);
+                                         return part && !part->takes.empty();
+                                     }))
+        return {false, "No takes on " + trackName(song, *track), false, true};
     if (show)
         expanded.push_back(*track);
     else

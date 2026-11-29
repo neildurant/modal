@@ -1498,7 +1498,8 @@ int PianoRollView::rulerRows() const
                                                   const auto* part = section->content(*track);
                                                   return part && core::hasComping(*part);
                                               });
-    return kRulerRows + (hasTakes ? 1 : 0) + takeRows();
+    // The lanes cover the top of the notes rather than moving them (decided 28 November 2026).
+    return kRulerRows + (hasTakes ? 1 : 0);
 }
 
 int PianoRollView::takeRows() const
@@ -1542,7 +1543,8 @@ void PianoRollView::follow()
     }
     const int rows = noteRows();
     int top = std::clamp(int{topPitch_}, std::min(rows - 1, 127), 127);
-    top = std::max(top, int{pitch_});
+    // Below the take lanes, where they cover the top rows.
+    top = std::max(top, std::min(pitch_ + takeRows(), 127));
     top = std::min(top, pitch_ + rows - 1);
     topPitch_ = static_cast<std::uint8_t>(top);
 }
@@ -1701,8 +1703,10 @@ int PianoRollView::topRow(const PitchRows& pitches) const
     const auto at = std::lower_bound(first, first + pitches.count, topPitch_, std::greater{});
     const int cursor = pitches.index[pitch_];
     const int room = noteRows();
-    return std::clamp(static_cast<int>(at - first), std::max(cursor - room + 1, 0),
-                      std::min(cursor, std::max(pitches.count - room, 0)));
+    // Below the take lanes, where they cover the top rows.
+    const int last = std::max(std::min(cursor - takeRows(), std::max(pitches.count - room, 0)), 0);
+    return std::clamp(static_cast<int>(at - first), std::min(std::max(cursor - room + 1, 0), last),
+                      last);
 }
 
 void PianoRollView::stepPitchRows(int by, bool scroll)
@@ -5605,12 +5609,12 @@ void PianoRollView::addRegions(Frame& frame) const
         auto takeScale = scale;
         takeScale.x = keyWidth;
         const auto lanes = takeLaneDisplay(song, cursor(), host_.takeChoice());
-        frame.push_back(takeLanes(
-            lanes, {main.x, notesTop - laneRows * h, main.width, laneRows * h}, takeScale, cell_));
+        frame.push_back(
+            takeLanes(lanes, {main.x, notesTop, main.width, laneRows * h}, takeScale, cell_));
     }
-    if (rulerHeight > kRulerRows * h && notesHeight > 0)
+    if ((rulerHeight > kRulerRows * h || takeRows() > 0) && notesHeight > 0)
     {
-        frame.push_back({.bounds = {main.x, notesTop, main.width, lineWidth},
+        frame.push_back({.bounds = {main.x, notesTop + takeRows() * h, main.width, lineWidth},
                          .background = Role::BarLine,
                          .text = {},
                          .under = {},

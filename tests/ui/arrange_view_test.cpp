@@ -142,8 +142,10 @@ TEST_CASE("Ctrl-Shift-l and Ctrl-Shift-h scroll the arrangement by a page of bar
     a.press(Key::typed(U'l', kCtrl | kShift));
     CHECK(a.page().bar() == 4 + bars);
     CHECK(onScreen() == before);
+    // Back by the bars wholly in view there, which needn't be as many.
+    const auto back = a.page().barsInView();
     a.press(Key::of(NamedKey::Left, kCtrl | kShift));
-    CHECK(a.page().bar() == 4);
+    CHECK(a.page().bar() == 4 + bars - back);
     CHECK(a.page().leftTick() == 0);
     // At the start the view stops, and the cursor goes on.
     a.press(Key::typed(U'h', kCtrl | kShift));
@@ -1662,6 +1664,7 @@ TEST_CASE("the arrangement shows Mute, Solo and Arm beside the track names")
     CHECK(a.ws.message().starts_with("v selects time across every track"));
     a.press(Key::of(NamedKey::Escape));
 
-    // Names keep their width, the column widening for the buttons.
-    CHECK(a.page().headerColumns() == 4 + ArrangePage::kNameColumns + 2 + 3 * 4);
+    // Names keep their width, the column widening for the buttons, K's among them, as the demo's
+    // tracks have takes.
+    CHECK(a.page().headerColumns() == 4 + ArrangePage::kNameColumns + 2 + 4 * 4);
 }
