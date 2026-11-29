@@ -279,7 +279,12 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — 4c: Manual, grammar and validation. Accepted on reading.
         - [x] **Done** — `, k d` on any take (`N, k d`), Restore take (`, k r`) and Bake comp in place (`, k b`); `, k o` removed (agreed 29 November 2026). Accepted on trial.
         - [x] **Done** — Manual updates and validation. Take figures for the arrangement and piano roll added and the arrangement figures refreshed. Accepted on reading.
-    - [ ] **To do** — Edit focused takes and copy selections between takes.
+    - [ ] **Doing** — Edit one take from its lane and copy selections between takes (agreed 29 November 2026). See [design.md](design.md#take-stacks-and-comping).
+        - [ ] **To do** — Lanes as cursor rows in the arrangement; take-wide commands on a lane row's take.
+        - [ ] **To do** — Enter on a lane opens the piano roll on that take: its events alone, outside its span shaded and refused, the header saying which take, auditioning its notes.
+        - [ ] **To do** — Yank and put between takes.
+        - [ ] **To do** — Copy to take, by count or from a picker.
+        - [ ] **To do** — Manual, grammar and validation.
     - [ ] **To do** — Review audition and range-choice shortcuts with take lanes visible.
     - [ ] **To do** — Resolve note overlaps, controller values and program changes in the join inspector, with offscreen previews.
     - [ ] **To do** — Move a focused join earlier or later (asked for 29 November 2026). See [design.md](design.md#take-stacks-and-comping).
