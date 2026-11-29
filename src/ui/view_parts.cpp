@@ -74,7 +74,7 @@ TakeLaneDisplay takeLaneDisplay(const core::Song& song, SongCursor cursor, const
 }
 
 Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, CellSize cell,
-                 bool indent)
+                 bool indent, std::optional<TakeLaneCursor> cursor)
 {
     Region panel{
         .bounds = bounds, .background = Role::Background, .text = {}, .under = {}, .over = {}};
@@ -88,9 +88,11 @@ Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, C
     constexpr std::size_t noneLane = 0;
     const auto shown = std::min(static_cast<std::size_t>(bounds.height / cell.height), lanes);
     const auto focused = std::ranges::find(part.takes, selected, &core::Take::id);
-    const auto index = !choice || selected == 0 || focused == part.takes.end()
-                           ? noneLane
-                           : static_cast<std::size_t>(focused - part.takes.begin()) + 1;
+    auto index = !choice || selected == 0 || focused == part.takes.end()
+                     ? noneLane
+                     : static_cast<std::size_t>(focused - part.takes.begin()) + 1;
+    if (!choice && cursor)
+        index = std::min(cursor->lane, lanes - 1);
     const auto first = std::min(index >= shown ? index - shown + 1 : 0, lanes - shown);
     const auto active = core::activeTakeRanges(part, 0, display.sectionLength);
 
@@ -126,6 +128,23 @@ Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, C
             }
         };
         const int labelX = (indent ? 4 : 1) * cell.width;
+        const bool onCursor = cursor && cursor->lane == i;
+        if (onCursor)
+        {
+            // Boxed as the cursor's bar is on a track's own row.
+            const int x = xAt(cursor->from);
+            const int w = std::max(xAt(cursor->to) - x, 2);
+            const int edge = std::max(cell.height / 10, 1);
+            panel.over.push_back({{x, y, w, edge}, Role::Cursor, 255});
+            panel.over.push_back({{x, y + cell.height - edge, w, edge}, Role::Cursor, 255});
+            panel.over.push_back({{x, y, edge, cell.height}, Role::Cursor, 255});
+            panel.over.push_back({{x + w - edge, y, edge, cell.height}, Role::Cursor, 255});
+        }
+        const auto labelStyle = [&](Role colour)
+        {
+            return onCursor ? Style{Role::CursorText, Role::Cursor, kBold}
+                            : Style{colour, Role::Background, kBold};
+        };
         if (i == noneLane)
         {
             // Hatched, as nothing rather than unused (agreed 28 November 2026): faintly over the
@@ -145,7 +164,7 @@ Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, C
             }
             if (choice && selected == 0)
                 outline(0, display.sectionLength);
-            panel.text.push_back({labelX, y, U"None", {Role::Dim, Role::Background, kBold}});
+            panel.text.push_back({labelX, y, U"None", labelStyle(Role::Dim)});
             continue;
         }
         const auto& take = part.takes[i - 1];
@@ -173,8 +192,7 @@ Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, C
             const int width = note ? std::max(xAt(tick + note->duration) - x, 1) : 2;
             panel.over.push_back({{x, y + cell.height / 2, width, 2}, Role::BarText, 150});
         }
-        panel.text.push_back(
-            {labelX, y, decodeUtf8(takeLabel(take)), {colour, Role::Background, kBold}});
+        panel.text.push_back({labelX, y, decodeUtf8(takeLabel(take)), labelStyle(colour)});
     }
     if (indent)
     {

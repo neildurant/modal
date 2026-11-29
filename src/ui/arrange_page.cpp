@@ -108,6 +108,44 @@ void ArrangePage::setTakeLanes(std::span<const core::TrackId> expanded, const Ta
     expandedTakeTracks_.assign(expanded.begin(), expanded.end());
     choosingTake_ =
         choice ? std::optional{std::pair{choice->track, choice->section}} : std::nullopt;
+    follow();
+}
+
+const core::TrackContent* ArrangePage::lanePart(std::size_t track) const
+{
+    if (track >= song_.tracks().size() || takeRows(track) == 0)
+        return nullptr;
+    const auto id = song_.tracks()[track]->id();
+    const bool choosing = choosingTake_ && choosingTake_->first == id;
+    const auto section = choosing ? choosingTake_->second : song_.sectionAt(time_);
+    return song_.sections()[section]->content(id);
+}
+
+int ArrangePage::laneCount(std::size_t track) const
+{
+    const auto* part = lanePart(track);
+    return part ? takeLaneCount(*part) : 0;
+}
+
+std::optional<std::uint32_t> ArrangePage::laneTake() const
+{
+    const auto* part = lane_ ? lanePart(track_) : nullptr;
+    if (!part)
+        return std::nullopt;
+    return *lane_ == 0 ? 0 : part->takes[*lane_ - 1].id;
+}
+
+// A lane that's gone, as the lanes close or the cursor moves to a part with fewer, leaves the
+// cursor on the last there is, or on the track's own row.
+void ArrangePage::fixLane()
+{
+    if (!lane_)
+        return;
+    const auto count = stripCursor_ ? 0 : laneCount(track_);
+    if (count == 0)
+        lane_.reset();
+    else
+        lane_ = std::min(*lane_, static_cast<std::size_t>(count - 1));
 }
 
 int ArrangePage::takeRows(std::size_t track) const
@@ -126,6 +164,7 @@ int ArrangePage::takeRows(std::size_t track) const
 void ArrangePage::setCursor(std::size_t track, core::Tick time)
 {
     track_ = song_.tracks().empty() ? 0 : std::min(track, song_.tracks().size() - 1);
+    lane_.reset();
     time_ = std::clamp<core::Tick>(time, 0, std::max<core::Tick>(end_ - 1, 0));
     follow();
 }
@@ -149,6 +188,7 @@ void ArrangePage::setStripCursor(std::optional<std::size_t> section)
     stripCursor_ = section;
     if (section)
     {
+        lane_.reset();
         stripCursor_ = std::min(*section, song_.sections().size() - 1);
         time_ = song_.sectionStart(*stripCursor_);
         showTime(time_);
@@ -256,15 +296,50 @@ void ArrangePage::goToBar(std::int64_t bar)
     follow();
 }
 
-void ArrangePage::moveTracks(std::int64_t by)
+void ArrangePage::moveTracks(std::int64_t by, bool overLanes)
 {
     if (song_.tracks().empty())
     {
         return;
     }
-    const auto last = static_cast<std::int64_t>(song_.tracks().size()) - 1;
-    track_ = static_cast<std::size_t>(
-        std::clamp<std::int64_t>(static_cast<std::int64_t>(track_) + by, 0, last));
+    if (overLanes)
+    {
+        const auto last = static_cast<std::int64_t>(song_.tracks().size()) - 1;
+        track_ = static_cast<std::size_t>(
+            std::clamp<std::int64_t>(static_cast<std::int64_t>(track_) + by, 0, last));
+        lane_.reset();
+        follow();
+        return;
+    }
+    // A row at a time: a track's own row, then its lanes where they're open.
+    const auto last = song_.tracks().size() - 1;
+    for (; by > 0; --by)
+    {
+        const auto count = static_cast<std::size_t>(laneCount(track_));
+        const auto next = lane_ ? *lane_ + 1 : 0;
+        if (next < count)
+            lane_ = next;
+        else if (track_ < last)
+        {
+            ++track_;
+            lane_.reset();
+        }
+        else
+            break;
+    }
+    for (; by < 0; ++by)
+    {
+        if (lane_)
+            lane_ = *lane_ == 0 ? std::nullopt : std::optional{*lane_ - 1};
+        else if (track_ > 0)
+        {
+            --track_;
+            const auto count = laneCount(track_);
+            lane_ = count > 0 ? std::optional{static_cast<std::size_t>(count - 1)} : std::nullopt;
+        }
+        else
+            break;
+    }
     follow();
 }
 
@@ -360,8 +435,9 @@ void ArrangePage::follow()
     {
         return;
     }
+    fixLane();
     // Tracks: scroll only as far as needed to keep the cursor's track in view, and no
-    // further than the last track.
+    // further than the last track, with its lanes when the cursor's on one.
     const int rows = trackRowsInView();
     auto lastTop = song_.tracks().size() - 1;
     int used = 1 + takeRows(lastTop);
@@ -374,14 +450,15 @@ void ArrangePage::follow()
         --lastTop;
     }
     auto top = std::min({topTrack_, track_, lastTop});
-    used = 1 + (choosingTake_ ? takeRows(track_) : 0);
+    const int cursorRows = 1 + (choosingTake_ || lane_ ? takeRows(track_) : 0);
+    used = cursorRows;
     for (auto i = top; i < track_ && used <= rows; ++i)
         used += 1 + takeRows(i);
     if (used > rows)
     {
         // Walk back from the cursor to keep as many complete preceding rows as will fit.
         top = track_;
-        used = 1 + (choosingTake_ ? takeRows(track_) : 0);
+        used = cursorRows;
         while (top > 0)
         {
             const int height = 1 + takeRows(top - 1);
@@ -596,7 +673,7 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
                  Role::Selection,
                  255});
         }
-        if (!stripCursor_ && track_ >= topTrack &&
+        if (!stripCursor_ && (!lane_ || selected) && track_ >= topTrack &&
             track_ < topTrack + static_cast<std::size_t>(shownTracks))
         {
             const int y = trackLine(static_cast<int>(track_ - topTrack)) * cell_.height;
@@ -996,12 +1073,21 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
         const int count = trackLine(line + 1) - start;
         if (count <= 0)
             continue;
-        const auto id = tracks[topTrack + static_cast<std::size_t>(line)]->id();
+        const auto index = topTrack + static_cast<std::size_t>(line);
+        const auto id = tracks[index]->id();
         const auto lanes = takeLaneDisplay(song_, {id, time_, std::nullopt},
                                            choice && choice->track == id ? choice : nullptr);
+        std::optional<TakeLaneCursor> laneCursor;
+        if (lane_ && index == track_ && !selected && !stripCursor_)
+        {
+            const auto& meter = meterOf(currentTrack());
+            const auto barNumber = meter.toBarBeatTick(time_).bar;
+            laneCursor = TakeLaneCursor{*lane_, meter.barStart(barNumber),
+                                        std::min(meter.barStart(barNumber + 1), end_)};
+        }
         frame.push_back(takeLanes(
             lanes, {main_.x, main_.y + start * cell_.height, main_.width, count * cell_.height},
-            takeScale, cell_, true));
+            takeScale, cell_, true, laneCursor));
     }
 }
 

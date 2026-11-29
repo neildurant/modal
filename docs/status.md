@@ -6,7 +6,15 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 29 November 2026. Step 5 of the take model, `N, k d`, Restore take and Bake comp in place, was accepted on trial and pushed. The take model's manual updates and validation are done, accepted on reading with two new take figures. Next: editing focused takes and copying selections between takes; propose a plan first.
+Updated 29 November 2026. The take model's step 5 and its manual are done and pushed. Editing one take from its lane, and Copy to take, were agreed (see design.md); the first sub-step, lanes as cursor rows, is built and committed locally, waiting to be tried.
+
+### Take model: lanes as cursor rows, 29 November 2026
+
+`ArrangePage` keeps the lane the cursor is on (`lane_`, None's as 0; `laneTake()`), stepping onto a track's open lanes with `j` and `k` (`moveTracks`), over them with `Ctrl-PageDown` and `Ctrl-PageUp` (`track-next`, `track-previous`), and keeping it valid as the song, the lanes or the section change (`fixLane`, from `follow`). `takeLanes` boxes the cursor's bar on its lane, lights the lane's label and scrolls the lanes to show it. `View::cursorTake()` gives the lane's take, which `Workspace::namedTake` uses when there's no count, so `, k d`, `, k r` and `, k N` work on it. Enter on a lane still opens the track's piano roll for the comp until the next sub-step.
+
+**Validation.** MSVC Debug: 1,382 tests, all passed. WSL Clang Debug: no warnings, 1,383 tests passed. Whole-tree formatting clean. An offscreen render of the cursor on a lane was looked at.
+
+**To try.** In the arrangement, open a comped track's lanes with `K`. Step down onto None and the takes with `j`, and back up with `k`, past None to the track's row. From the next track's row, `k` lands on the last lane. `Ctrl-PageDown` and `Ctrl-PageUp` go over the lanes. `, k d` on a take's lane discards that take, even where another plays, and `u` brings it back; on None's lane it's refused. Try `, k r` and `, k N` on a lane, `K` while on a lane, `h`/`l` into another section, and `gg`.
 
 ### Take model: manual figures, 29 November 2026
 

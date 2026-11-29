@@ -58,6 +58,7 @@ public:
     std::optional<OperatorTarget::Part> matchesHere(const core::EventQuery& query) const override;
     std::string position(core::Tick tick) const override;
     SongCursor cursor() const override;
+    std::optional<std::uint32_t> cursorTake() const override { return page_.laneTake(); }
     const core::MeterMap& cursorMeter() const override { return meter(); }
     void setCursor(const SongCursor& cursor) override;
     core::EditPlace place() const override;

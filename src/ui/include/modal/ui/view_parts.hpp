@@ -246,8 +246,15 @@ struct TakeLaneDisplay
 
 TakeLaneDisplay takeLaneDisplay(const core::Song& song, SongCursor cursor,
                                 const TakeChoice* choice);
+// The cursor on a lane, counting None's as 0, boxing a span of time there, and its label lit.
+struct TakeLaneCursor
+{
+    std::size_t lane;
+    core::Tick from;
+    core::Tick to;
+};
 Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, CellSize cell,
-                 bool indent = false);
+                 bool indent = false, std::optional<TakeLaneCursor> cursor = std::nullopt);
 
 // Label the part of each active take that is visible on a timeline row.
 void addTakeBands(Region& region, const core::Song& song, core::TrackId track,

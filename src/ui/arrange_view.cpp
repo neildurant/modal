@@ -204,8 +204,8 @@ std::optional<bool> ArrangeView::run(std::string_view command, int count)
     {
         return runOnStrip(*section, command, count);
     }
-    if (command == "go-section-strip" ||
-        ((command == "cursor-up" || command == "track-previous") && page_.track() == 0))
+    if (command == "go-section-strip" || ((command == "cursor-up" || command == "track-previous") &&
+                                          page_.track() == 0 && !page_.lane()))
     {
         enterStrip();
         return true;
@@ -224,7 +224,7 @@ std::optional<bool> ArrangeView::run(std::string_view command, int count)
              command == "track-previous")
     {
         const bool up = command == "cursor-up" || command == "track-previous";
-        page_.moveTracks(up ? -n : n);
+        page_.moveTracks(up ? -n : n, command.starts_with("track-"));
     }
     else if (command == "cursor-left-scroll" || command == "cursor-right-scroll" ||
              command == "cursor-bar-previous-scroll" || command == "cursor-bar-next-scroll")

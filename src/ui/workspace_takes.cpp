@@ -407,6 +407,14 @@ std::variant<Workspace::NamedTake, CommandResult> Workspace::namedTake(int count
             return CommandResult{false, "No take " + std::to_string(named) + where, false, true};
         return NamedTake{*track, index, named, std::move(where)};
     }
+    // On a lane, its take.
+    if (const auto lane = view().cursorTake())
+    {
+        if (*lane == 0)
+            return CommandResult{false, "Nothing to " + std::string{doing} + " on the None lane",
+                                 false, true};
+        return NamedTake{*track, index, *lane, std::move(where)};
+    }
     if (const auto playing = core::playingTake(*part, tick - song.sectionStart(index)))
         return NamedTake{*track, index, *playing, std::move(where)};
     return CommandResult{false, "No take playing here to " + std::string{doing} + where, false,

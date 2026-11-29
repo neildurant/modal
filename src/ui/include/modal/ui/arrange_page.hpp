@@ -87,9 +87,11 @@ public:
     void resize(Rect main, CellSize cell);
 
     // The cursor moves by the current track's bars, and between tracks keeping its time, so
-    // it lands on the bar there that holds it. Each of these keeps the cursor in view.
+    // it lands on the bar there that holds it, stepping through a track's take lanes where
+    // they're open, as rows of their own (agreed 29 November 2026), unless going over them, from
+    // track to track. Each of these keeps the cursor in view.
     void moveBars(std::int64_t by);
-    void moveTracks(std::int64_t by);
+    void moveTracks(std::int64_t by, bool overLanes = false);
     void goToBar(std::int64_t bar); // on the current track, counting from 1
     void goToLastBar();
 
@@ -143,6 +145,10 @@ public:
     std::string status() const;
 
     std::size_t track() const { return track_; }
+    // The take lane the cursor is on, counting None's as 0, or none on the track's own row;
+    // and the take there, by its number, 0 for None.
+    std::optional<std::size_t> lane() const { return lane_; }
+    std::optional<std::uint32_t> laneTake() const;
     std::int64_t bar() const; // on the current track, counting from 1
     core::Tick time() const { return time_; }
     std::size_t topTrack() const { return topTrack_; }
@@ -163,6 +169,10 @@ private:
     void follow();
     int trackRowsInView() const;
     int takeRows(std::size_t track) const;
+    // The take lanes a track shows, all of them, though fewer may fit: none where closed.
+    const core::TrackContent* lanePart(std::size_t track) const;
+    int laneCount(std::size_t track) const;
+    void fixLane();
     void findTakeTracks();
     core::Tick columnTicks() const;
     int viewColumns() const;
@@ -172,6 +182,7 @@ private:
     std::optional<std::size_t> stripCursor_;
     core::Tick end_ = 0;
     std::size_t track_ = 0;
+    std::optional<std::size_t> lane_;
     core::Tick time_ = 0; // the cursor's place in time, kept as it moves between tracks
     std::size_t topTrack_ = 0;
     core::Tick leftTick_ = 0;

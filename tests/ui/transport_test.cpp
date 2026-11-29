@@ -3695,7 +3695,8 @@ TEST_CASE("arrangement take lanes belong to tracks and keep their rows while nav
     };
     const auto keys = laneHeights();
     REQUIRE(keys.size() == 1);
-    p.type(U"j");
+    // To the next track, over Keys's lanes.
+    p.press(Key::of(NamedKey::PageDown, kCtrl));
     CHECK(laneHeights() == keys);
     p.type(U"K");
     const auto both = laneHeights();
@@ -3709,6 +3710,95 @@ TEST_CASE("arrangement take lanes belong to tracks and keep their rows while nav
     CHECK(laneHeights().empty());
     p.type(U"gakgr");
     CHECK(laneHeights().size() == 1);
+}
+
+TEST_CASE("the cursor steps onto open take lanes, and take commands there work on the lane's take")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    song.addTrack("Bass");
+    const auto bar = ppqn.whole();
+    core::EventList notes;
+    notes.insert({0, core::Note{60, 90, ppqn.quarter()}});
+    song.addRecordedTake(keys, 0, bar, 1, notes);
+    song.addRecordedTake(keys, 0, bar, 2, notes);
+    Playing p{std::move(song)};
+    p.ws.resize(112 * kCell.width, 32 * kCell.height, kCell);
+    const auto lit = [&](std::u32string_view label)
+    {
+        return std::ranges::any_of(
+            p.ws.frame(),
+            [&](const Region& region)
+            {
+                return std::ranges::any_of(
+                    region.text, [&](const TextRun& run)
+                    { return run.text == label && run.style.background == Role::Cursor; });
+            });
+    };
+    const auto takes = [&]
+    {
+        std::vector<std::uint32_t> ids;
+        for (const auto& take : p.document.song().sections()[0]->content(keys)->takes)
+            ids.push_back(take.id);
+        return ids;
+    };
+    // The first pass recorded, with a take after it.
+    REQUIRE(takes().size() >= 2);
+    const auto first = takes()[takes().size() - 2];
+    REQUIRE(first < 10);
+    const auto firstLabel = U"T" + std::u32string(1, U'0' + static_cast<char32_t>(first));
+
+    p.type(U"ga");
+    // Closed, j goes on to the next track.
+    p.type(U"j,kd");
+    CHECK(p.ws.message() == "No takes on Bass in A");
+    p.type(U"kK");
+    CHECK_FALSE(lit(U"None"));
+    p.type(U"j");
+    CHECK(lit(U"None"));
+    CHECK(p.ws.arrangement().cursorTake() == std::uint32_t{0});
+    const auto version = p.document.version();
+    p.type(U",kd");
+    CHECK(p.ws.message() == "Nothing to discard on the None lane");
+    CHECK(p.document.version() == version);
+    // None, then each take in turn, as the lanes are drawn.
+    p.type(U"j");
+    REQUIRE(p.ws.arrangement().cursorTake() == takes()[0]);
+    while (p.ws.arrangement().cursorTake() != first)
+        p.type(U"j");
+    CHECK(lit(firstLabel));
+    // A take-wide command works on the lane's take, though another plays.
+    p.type(U",kd");
+    CHECK(p.ws.message() == "Discarded take " + std::to_string(first) + " on Keys in A");
+    const auto afterDiscard = takes();
+    CHECK(std::ranges::find(afterDiscard, first) == afterDiscard.end());
+    // The cursor stays on the lanes, on what's now there.
+    CHECK(p.ws.arrangement().cursorTake().has_value());
+    p.type(U"u");
+    const auto restored = takes();
+    CHECK(std::ranges::find(restored, first) != restored.end());
+
+    // Up past None to the track's row; up from the first track's row goes to the strip, but not
+    // from its lanes.
+    p.type(U"gg");
+    CHECK_FALSE(p.ws.arrangement().cursorTake().has_value());
+    p.type(U"jk");
+    CHECK_FALSE(p.ws.arrangement().cursorTake().has_value());
+    CHECK(p.ws.arrangement().cursor().track == keys);
+    // From the next track's row, up goes onto the last lane.
+    p.press(Key::of(NamedKey::PageDown, kCtrl));
+    p.type(U"k");
+    CHECK(p.ws.arrangement().cursorTake() == takes().back());
+    // Closing the lanes takes the cursor back to the track's row.
+    p.type(U"K");
+    CHECK_FALSE(p.ws.arrangement().cursorTake().has_value());
+    CHECK(p.ws.arrangement().cursor().track == keys);
+    // Into a section without Keys's takes, the cursor leaves the lanes.
+    p.type(U"Kj");
+    REQUIRE(p.ws.arrangement().cursorTake().has_value());
+    p.type(U"]s");
+    CHECK_FALSE(p.ws.arrangement().cursorTake().has_value());
 }
 
 TEST_CASE("new takes by hand: empty, duplicated and created from the comp, each undone")

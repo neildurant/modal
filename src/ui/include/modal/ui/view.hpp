@@ -518,6 +518,8 @@ public:
     // The shared cursor, and putting it somewhere, as when coming from another view.
     virtual SongCursor cursor() const = 0;
     virtual void setCursor(const SongCursor& cursor) = 0;
+    // The take whose lane the cursor is on, by its number, 0 for None's lane; none off the lanes.
+    virtual std::optional<std::uint32_t> cursorTake() const { return std::nullopt; }
 
     // Opens the view afresh at the cursor, as Enter on a bar in the arrangement opens the piano
     // roll: the same as setCursor, unless the view keeps a scroll it should start again from.
