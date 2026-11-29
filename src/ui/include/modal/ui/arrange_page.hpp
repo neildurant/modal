@@ -149,6 +149,7 @@ public:
     // and the take there, by its number, 0 for None.
     std::optional<std::size_t> lane() const { return lane_; }
     std::optional<std::uint32_t> laneTake() const;
+    void setLaneTake(std::uint32_t take);
     std::int64_t bar() const; // on the current track, counting from 1
     core::Tick time() const { return time_; }
     std::size_t topTrack() const { return topTrack_; }

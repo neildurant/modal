@@ -153,7 +153,8 @@ public:
     const core::RecordingSession& recordingSession() const { return recording_; }
     const core::Song& playbackSong() const
     {
-        return takeChoice_ && takeChoice_->preview ? document_.song() : document_.underlying();
+        return takeChoice_ && !takeChoice_->chosen.empty() ? document_.song()
+                                                           : document_.underlying();
     }
 
     TracksView& tracks() { return *tracks_; }
@@ -1432,6 +1433,11 @@ private:
     };
     std::variant<TakeTarget, CommandResult> takeTarget(bool wholeSection, std::string_view doing);
     CommandResult chooseTakeRange();
+    // , k c: the lane's take, or the one a count names, chosen for the cursor's bar or the
+    // Visual time selection.
+    CommandResult chooseTakeHere(int count);
+    // Applies what the chooser chose, or , k c, as one undo step, saying what.
+    void applyTakeChoices(core::TrackId track, std::span<const TakeChoice::Chosen> chosen);
     // The take a command works on, on the cursor's section and track: the one a count names, by
     // its number, or else the one playing at the cursor. Fails with the reason, `doing` naming the
     // command's work.
@@ -1454,6 +1460,8 @@ private:
     bool moveTakeBar(int direction);
     bool takeChoiceKey(const Key& key);
     void updateTakePreview();
+    // Leaves the chooser, the arrangement's cursor on the highlighted take's lane if its lanes
+    // stay open.
     void closeTakeChoice(bool restorePlayback = true);
     std::string armedRangeText(const core::ArmedRange& range, core::ArmedSpan span) const;
     // Says why, when a key's edit has cleared the song's punch range, as it left it nowhere: the

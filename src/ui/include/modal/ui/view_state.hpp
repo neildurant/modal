@@ -25,6 +25,8 @@ struct ArrangeState
     core::Tick leftTick = 0;
     std::size_t zoom = 0;
     std::optional<std::size_t> strip = std::nullopt;
+    // The take whose lane the cursor is on, 0 for None's, so undo goes back to it.
+    std::optional<std::uint32_t> laneTake = std::nullopt;
 
     friend bool operator==(const ArrangeState&, const ArrangeState&) = default;
 };

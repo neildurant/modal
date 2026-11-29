@@ -59,6 +59,7 @@ public:
     std::string position(core::Tick tick) const override;
     SongCursor cursor() const override;
     std::optional<std::uint32_t> cursorTake() const override { return page_.laneTake(); }
+    void setCursorTake(std::uint32_t take) override { page_.setLaneTake(take); }
     const core::MeterMap& cursorMeter() const override { return meter(); }
     void setCursor(const SongCursor& cursor) override;
     core::EditPlace place() const override;

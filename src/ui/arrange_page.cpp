@@ -135,6 +135,21 @@ std::optional<std::uint32_t> ArrangePage::laneTake() const
     return *lane_ == 0 ? 0 : part->takes[*lane_ - 1].id;
 }
 
+void ArrangePage::setLaneTake(std::uint32_t take)
+{
+    const auto* part = stripCursor_ ? nullptr : lanePart(track_);
+    lane_.reset();
+    if (part && take == 0)
+        lane_ = 0;
+    else if (part)
+    {
+        const auto found = std::ranges::find(part->takes, take, &core::Take::id);
+        if (found != part->takes.end())
+            lane_ = static_cast<std::size_t>(found - part->takes.begin()) + 1;
+    }
+    follow();
+}
+
 // A lane that's gone, as the lanes close or the cursor moves to a part with fewer, leaves the
 // cursor on the last there is, or on the track's own row.
 void ArrangePage::fixLane()
@@ -652,6 +667,12 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
         const int x1 = scale.toX(std::min(meter.barStart(barNumber + 1), end_)) + gap;
         cursorX0 = x0;
         cursorX1 = x1;
+        // While choosing a take, its range, the chooser's highlight the only cursor.
+        if (choice)
+        {
+            cursorX0 = scale.toX(choice->from);
+            cursorX1 = scale.toX(choice->to) + gap;
+        }
         if (selected)
         {
             cursorX0 = scale.toX(selected->from);
@@ -673,7 +694,7 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
                  Role::Selection,
                  255});
         }
-        if (!stripCursor_ && (!lane_ || selected) && track_ >= topTrack &&
+        if (!stripCursor_ && !choice && (!lane_ || selected) && track_ >= topTrack &&
             track_ < topTrack + static_cast<std::size_t>(shownTracks))
         {
             const int y = trackLine(static_cast<int>(track_ - topTrack)) * cell_.height;
@@ -1078,7 +1099,7 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
         const auto lanes = takeLaneDisplay(song_, {id, time_, std::nullopt},
                                            choice && choice->track == id ? choice : nullptr);
         std::optional<TakeLaneCursor> laneCursor;
-        if (lane_ && index == track_ && !selected && !stripCursor_)
+        if (lane_ && index == track_ && !selected && !stripCursor_ && !choice)
         {
             const auto& meter = meterOf(currentTrack());
             const auto barNumber = meter.toBarBeatTick(time_).bar;

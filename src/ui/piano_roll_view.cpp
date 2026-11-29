@@ -5562,8 +5562,10 @@ void PianoRollView::addRegions(Frame& frame) const
         lane.under.insert(lane.under.begin(),
                           Shape{{0, 0, width, laneHeight}, Role::Selection, kBand});
     }
-    else if (onPage && shown(pitch_))
+    else if (onPage && shown(pitch_) && !host_.takeChoice())
     {
+        // Hidden while choosing a take, the chooser's highlight the only cursor (agreed 29
+        // November 2026).
         const int y = rowOf(pitch_) * h;
         const int edge = std::max(h / 10, 1);
         const int side = std::max(lineWidth, 1);

@@ -150,6 +150,8 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                     return bakeCompCommand();
                 if (name == "comp-choose")
                     return chooseTakeRange();
+                if (name == "comp-choose-take")
+                    return chooseTakeHere(call.count);
                 if (name == "take-new")
                     return newTakeCommand();
                 if (name == "take-duplicate")

@@ -84,8 +84,15 @@ struct TakeChoice
     // 2026).
     std::vector<std::uint32_t> candidates;
     std::size_t selected = 0;
-    bool preview = false;
     bool singleBar = false;
+    // What c has chosen so far, in order, each in its section: heard, but kept only by Enter
+    // (agreed 29 November 2026).
+    struct Chosen
+    {
+        std::size_t section;
+        core::TakeRange range;
+    };
+    std::vector<Chosen> chosen;
 
     std::uint32_t take() const { return candidates.empty() ? 0 : candidates[selected]; }
 };
@@ -520,6 +527,8 @@ public:
     virtual void setCursor(const SongCursor& cursor) = 0;
     // The take whose lane the cursor is on, by its number, 0 for None's lane; none off the lanes.
     virtual std::optional<std::uint32_t> cursorTake() const { return std::nullopt; }
+    // Puts the cursor on a take's lane, 0 for None's, where its lanes show.
+    virtual void setCursorTake(std::uint32_t /*take*/) {}
 
     // Opens the view afresh at the cursor, as Enter on a bar in the arrangement opens the piano
     // roll: the same as setCursor, unless the view keeps a scroll it should start again from.

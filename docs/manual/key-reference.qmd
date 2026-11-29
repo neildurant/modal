@@ -161,6 +161,7 @@ after counts multiply.
 | `, P t` | Switch punching off or on, keeping the range |
 | `]t`, `[t` | Choose the next or previous take of the section on this track |
 | `, k k` | Choose a take, or None, for the bar or the Visual selection's time |
+| `, k c`, `5, k c` | Choose the lane's take, or take 5, for the bar or the Visual selection's time |
 | `, k v`, `K` in the arrangement | Show or hide the track's take lanes |
 | `, k n` | New, empty take over the section or the Visual selection's time |
 | `, k N`, `5, k N` | Duplicate the whole take playing, or take 5 |

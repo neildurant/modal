@@ -3362,7 +3362,7 @@ TEST_CASE("a part with one take shows no takes, and only the chooser offers a ch
                                     }));
 }
 
-TEST_CASE("the take chooser previews and applies only the chosen time in both views")
+TEST_CASE("the take chooser's choices are heard as they're made and kept only by Enter")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
     const bool piano = GENERATE(false, true);
@@ -3387,13 +3387,18 @@ TEST_CASE("the take chooser previews and applies only the chosen time in both vi
     p.type(piano ? U"ga4zigr" : U"ga4zi");
     const auto chosen = [&](const core::Song& current, core::Tick tick)
     { return core::activeSource(*current.sections()[0]->content(track), tick); };
+    // Its label in its colour, or lit for the cursor on its lane.
     const auto showsLanes = [&]
     {
         for (const auto& region : p.ws.frame())
         {
-            if (std::ranges::any_of(
-                    region.text, [](const TextRun& run)
-                    { return run.text == U"T1" && run.style.foreground == Role::Take1; }))
+            if (std::ranges::any_of(region.text,
+                                    [](const TextRun& run)
+                                    {
+                                        return run.text == U"T1" &&
+                                               (run.style.foreground == Role::Take1 ||
+                                                run.style.background == Role::Cursor);
+                                    }))
                 return true;
         }
         return false;
@@ -3411,11 +3416,14 @@ TEST_CASE("the take chooser previews and applies only the chosen time in both vi
     REQUIRE(showsLanes());
     CHECK(bottomHas(U"↑/↓"));
     CHECK(bottomHas(U"←/→"));
-    CHECK(bottomHas(U"Enter Apply"));
+    CHECK(bottomHas(U"Enter Keep"));
     p.press(Key::of(NamedKey::Up));
-    p.type(U"p");
+    // Highlighting alone changes nothing heard; c chooses (agreed 29 November 2026).
+    CHECK_FALSE(p.document.hasPreview());
+    CHECK(chosen(p.ws.playbackSong(), 0) == 2);
+    p.type(U"c");
     REQUIRE(p.document.hasPreview());
-    CHECK(bottomHas(U"Previewing"));
+    CHECK(bottomHas(U"1 chosen"));
     CHECK(p.document.version() == before);
     CHECK(chosen(p.document.underlying(), 0) == 2);
     CHECK(chosen(p.ws.playbackSong(), 0) == 1);
@@ -3426,37 +3434,53 @@ TEST_CASE("the take chooser previews and applies only the chosen time in both vi
     CHECK(std::ranges::any_of(notes, [](const auto& note) { return note.first == 60; }));
     p.type(U" ");
     p.runFor(50ms);
+    // Another bar keeps what was chosen in the first, and chooses there too.
     p.press(Key::of(NamedKey::Right));
     CHECK((piano ? p.ws.pianoRoll().cursor() : p.ws.arrangement().cursor()).tick == bar);
-    CHECK_FALSE(p.document.hasPreview());
-    CHECK(chosen(p.ws.playbackSong(), 0) == 2);
+    CHECK(p.document.hasPreview());
+    CHECK(chosen(p.ws.playbackSong(), 0) == 1);
+    CHECK(p.ws.takeChooser()->take() == 2); // what plays in bar 2
+    p.type(U"kc");
+    CHECK(bottomHas(U"2 chosen"));
+    CHECK(chosen(p.ws.playbackSong(), bar) == 1);
     p.type(U"lhh");
     CHECK((piano ? p.ws.pianoRoll().cursor() : p.ws.arrangement().cursor()).tick == 0);
-    CHECK(bottomHas(U"Enter Apply"));
+    CHECK(p.ws.takeChooser()->take() == 1); // as chosen there
+    CHECK(bottomHas(U"Enter Keep"));
     p.press(Key::of(NamedKey::Escape));
     CHECK_FALSE(showsLanes());
-    CHECK_FALSE(bottomHas(U"Enter Apply"));
+    CHECK_FALSE(bottomHas(U"Enter Keep"));
     CHECK_FALSE(p.document.hasPreview());
     CHECK(p.document.version() == before);
 
     p.type(U",kv");
     CHECK(showsLanes());
-    CHECK_FALSE(bottomHas(U"Enter Apply"));
+    CHECK_FALSE(bottomHas(U"Enter Keep"));
     p.type(U"vl");
     CHECK(showsLanes());
-    CHECK_FALSE(bottomHas(U"Enter Apply"));
+    CHECK_FALSE(bottomHas(U"Enter Keep"));
     p.type(U",kk");
     REQUIRE(showsLanes());
-    CHECK(bottomHas(U"Enter Apply"));
+    CHECK(bottomHas(U"Enter Keep"));
     CHECK_FALSE(bottomHas(U"←/→"));
     p.press(Key::of(NamedKey::Right));
     p.type(U"k");
+    // Enter with nothing chosen keeps nothing.
+    p.press(Key::of(NamedKey::Enter));
+    CHECK(p.ws.message() == "Nothing chosen: c chooses the highlighted take");
+    CHECK(p.document.version() == before);
+    p.type(U"gv,kk");
+    p.press(Key::of(NamedKey::Right));
+    p.type(U"kc");
     p.press(Key::of(NamedKey::Enter));
     CHECK(showsLanes());
-    CHECK_FALSE(bottomHas(U"Enter Apply"));
+    CHECK_FALSE(bottomHas(U"Enter Keep"));
     CHECK_FALSE(p.document.hasPreview());
     CHECK(chosen(p.document.underlying(), 0) == 1);
     CHECK(chosen(p.document.underlying(), bar) == (piano ? 2U : 1U));
+    // The arrangement's cursor is left on the lane the chooser was on, its lanes open.
+    if (!piano)
+        CHECK(p.ws.arrangement().cursorTake() == 1U);
     p.type(U"u");
     CHECK(chosen(p.document.underlying(), 0) == 2);
     p.type(U",kv");
@@ -3490,7 +3514,7 @@ TEST_CASE("None in the take chooser silences the range, hatched, and is undone")
     CHECK(lanesShow(p.ws.frame(), U"None"));
     p.type(U"k"); // None, the first
     CHECK(p.ws.takeChooser()->take() == 0);
-    p.type(U"p");
+    p.type(U"c");
     REQUIRE(p.document.hasPreview());
     CHECK(core::activeSource(*p.document.song().sections()[0]->content(keys), 0) == 0);
     CHECK(core::activeSource(*p.document.underlying().sections()[0]->content(keys), 0) != 0);
@@ -3553,7 +3577,7 @@ TEST_CASE("a take covering part of the chooser's range is chosen where it covers
     REQUIRE(p.ws.takeChooser() != nullptr);
     CHECK(p.ws.takeChooser()->candidates == std::vector<std::uint32_t>{0, typed, punched});
     CHECK(p.ws.takeChooser()->take() == typed);
-    p.type(U"jp");
+    p.type(U"jc");
     // The preview as Enter will apply it, only where the punch covers.
     CHECK(core::activeSource(*p.document.song().sections()[0]->content(keys), 0) == typed);
     CHECK(core::activeSource(*p.document.song().sections()[0]->content(keys), 2 * beat) == punched);
@@ -3778,11 +3802,16 @@ TEST_CASE("the cursor steps onto open take lanes, and take commands there work o
     p.type(U"u");
     const auto restored = takes();
     CHECK(std::ranges::find(restored, first) != restored.end());
+    // Undo goes back to the lane, as to any place.
+    CHECK(p.ws.arrangement().cursorTake() == first);
+    // gg goes to the first bar, on the lane still, as h and l keep it.
+    p.type(U"gg");
+    CHECK(p.ws.arrangement().cursorTake() == first);
 
     // Up past None to the track's row; up from the first track's row goes to the strip, but not
     // from its lanes.
-    p.type(U"gg");
-    CHECK_FALSE(p.ws.arrangement().cursorTake().has_value());
+    while (p.ws.arrangement().cursorTake().has_value())
+        p.type(U"k");
     p.type(U"jk");
     CHECK_FALSE(p.ws.arrangement().cursorTake().has_value());
     CHECK(p.ws.arrangement().cursor().track == keys);
@@ -3798,6 +3827,99 @@ TEST_CASE("the cursor steps onto open take lanes, and take commands there work o
     p.type(U"Kj");
     REQUIRE(p.ws.arrangement().cursorTake().has_value());
     p.type(U"]s");
+    CHECK_FALSE(p.ws.arrangement().cursorTake().has_value());
+}
+
+TEST_CASE("choosing a lane's take for the bar, and the chooser opening and leaving on its lane")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    core::EventList notes;
+    notes.insert({0, core::Note{60, 90, ppqn.quarter()}});
+    song.addRecordedTake(keys, 0, bar, 1, notes);
+    song.addRecordedTake(keys, 0, bar, 2, notes);
+    Playing p{std::move(song)};
+    p.ws.resize(112 * kCell.width, 32 * kCell.height, kCell);
+    const auto part = [&] { return p.document.song().sections()[0]->content(keys); };
+    const auto at = [&](core::Tick tick) { return positionText(p.document.song().meter(), tick); };
+    const auto litLabels = [&]
+    {
+        int lit = 0;
+        for (const auto& region : p.ws.frame())
+            lit += static_cast<int>(std::ranges::count_if(
+                region.text, [](const TextRun& run)
+                { return run.text.starts_with(U"T") && run.style.background == Role::Cursor; }));
+        return lit;
+    };
+    REQUIRE(part()->takes.size() >= 2);
+    const auto first = part()->takes[part()->takes.size() - 2].id;
+    const auto last = part()->takes.back().id;
+    REQUIRE(core::activeSource(*part(), 0) == last);
+    const auto number = std::to_string(first);
+
+    p.type(U"ga");
+    // On the track's row there's no lane's take to choose.
+    p.type(U",kc");
+    CHECK(p.ws.message() == "Go onto a take's lane to choose it, or give its number");
+    p.type(U"99,kc");
+    CHECK(p.ws.message() == "No take 99 on Keys in A");
+    // A count chooses from anywhere.
+    p.type(std::u32string(number.begin(), number.end()) + U",kc");
+    CHECK(p.ws.message() == "Take " + number + " on Keys, " + at(0) + " to " + at(bar));
+    CHECK(core::activeSource(*part(), 0) == first);
+    p.type(U"u");
+    CHECK(core::activeSource(*part(), 0) == last);
+
+    // On None's lane, silence for the bar.
+    p.type(U"Kj");
+    REQUIRE(p.ws.arrangement().cursorTake() == std::uint32_t{0});
+    p.type(U",kc");
+    CHECK(p.ws.message() == "None on Keys, " + at(0) + " to " + at(bar) + ": silent there");
+    CHECK(core::activeSource(*part(), 0) == 0);
+    p.type(U",kc");
+    CHECK(p.ws.message() == "None already plays there on Keys in A");
+    p.type(U"u");
+
+    // On a take's lane, that take, though another plays.
+    while (p.ws.arrangement().cursorTake() != first)
+        p.type(U"j");
+    p.type(U",kc");
+    CHECK(p.ws.message() == "Take " + number + " on Keys, " + at(0) + " to " + at(bar));
+    CHECK(core::activeSource(*part(), 0) == first);
+    CHECK(p.ws.arrangement().cursorTake() == first);
+    p.type(U"u");
+    // Where the take has no time.
+    p.type(U"l,kc");
+    CHECK(p.ws.message() == "Take " + number + " has no time in bar 2 on Keys in A");
+    // Over a Visual selection, where the take covers it.
+    p.type(U"hvl,kc");
+    CHECK(p.ws.message() == "Take " + number + " on Keys, " + at(0) + " to " + at(bar));
+    CHECK(p.ws.mode() == Mode::Normal);
+    p.type(U"uh");
+
+    // The chooser opens on the lane's take, its highlight the one cursor, and leaves the
+    // cursor on the lane it ends on.
+    p.type(U"h");
+    CHECK(litLabels() == 1);
+    p.type(U",kk");
+    REQUIRE(p.ws.takeChooser() != nullptr);
+    CHECK(p.ws.takeChooser()->take() == first);
+    CHECK(litLabels() == 1);
+    p.type(U"j");
+    CHECK(p.ws.takeChooser()->take() == last);
+    p.press(Key::of(NamedKey::Escape));
+    CHECK(p.ws.arrangement().cursorTake() == last);
+    CHECK(litLabels() == 1);
+    CHECK(core::activeSource(*part(), 0) == last);
+    // From the track's row, on what plays; the lanes opened for it close after, the cursor on
+    // the track's row.
+    p.type(U"Kgg,kk");
+    REQUIRE(p.ws.takeChooser() != nullptr);
+    CHECK(p.ws.takeChooser()->take() == last);
+    p.type(U"k");
+    p.press(Key::of(NamedKey::Escape));
     CHECK_FALSE(p.ws.arrangement().cursorTake().has_value());
 }
 
@@ -3870,7 +3992,7 @@ TEST_CASE("new takes by hand: empty, duplicated and created from the comp, each 
     {
         p.type(U",kk");
         REQUIRE(p.ws.takeChooser() != nullptr);
-        p.type(U"k"); // None, for bar 1
+        p.type(U"kc"); // None, for bar 1
         p.press(Key::of(NamedKey::Enter));
         REQUIRE(core::hasNone(*part()));
         REQUIRE(heard() == 1);

@@ -114,32 +114,31 @@ Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, C
             if (right > x)
                 panel.under.push_back({{x, top, right - x, height}, role, alpha});
         };
-        // The chosen range, or where in it the highlighted take covers.
-        const auto outline = [&](core::Tick from, core::Tick to)
+        // The cursor's span boxed as the cursor's bar is on a track's own row, the chooser's
+        // highlight drawn as the cursor is, so the two read as one (agreed 29 November 2026).
+        const auto box = [&](core::Tick from, core::Tick to)
         {
-            const int x = xAt(std::max(choice->from, start + from));
-            const int w = xAt(std::min(choice->to, start + to)) - x;
-            if (w > 0 && height > 1)
-            {
-                for (const int line : {top, top + height - 1})
-                    panel.over.push_back({{x, line, w, 1}, Role::Cursor, 255});
-                for (const int side : {x, x + w - 1})
-                    panel.over.push_back({{side, top, 1, height}, Role::Cursor, 255});
-            }
-        };
-        const int labelX = (indent ? 4 : 1) * cell.width;
-        const bool onCursor = cursor && cursor->lane == i;
-        if (onCursor)
-        {
-            // Boxed as the cursor's bar is on a track's own row.
-            const int x = xAt(cursor->from);
-            const int w = std::max(xAt(cursor->to) - x, 2);
+            const int x = xAt(from);
+            const int w = std::max(xAt(to) - x, 2);
             const int edge = std::max(cell.height / 10, 1);
             panel.over.push_back({{x, y, w, edge}, Role::Cursor, 255});
             panel.over.push_back({{x, y + cell.height - edge, w, edge}, Role::Cursor, 255});
             panel.over.push_back({{x, y, edge, cell.height}, Role::Cursor, 255});
             panel.over.push_back({{x + w - edge, y, edge, cell.height}, Role::Cursor, 255});
-        }
+        };
+        // The chosen range, or where in it the highlighted take covers.
+        const auto outline = [&](core::Tick from, core::Tick to)
+        {
+            const auto boxFrom = std::max(choice->from, start + from);
+            const auto boxTo = std::min(choice->to, start + to);
+            if (boxTo > boxFrom)
+                box(boxFrom, boxTo);
+        };
+        const int labelX = (indent ? 4 : 1) * cell.width;
+        const bool laneCursor = cursor && !choice && cursor->lane == i;
+        const bool onCursor = laneCursor || (choice && i == index);
+        if (laneCursor)
+            box(cursor->from, cursor->to);
         const auto labelStyle = [&](Role colour)
         {
             return onCursor ? Style{Role::CursorText, Role::Cursor, kBold}

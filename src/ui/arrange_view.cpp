@@ -1702,7 +1702,8 @@ core::EditPlace ArrangeView::place() const
                      ArrangeState{.topTrack = page_.topTrack(),
                                   .leftTick = page_.leftTick(),
                                   .zoom = page_.zoom(),
-                                  .strip = page_.stripCursor()});
+                                  .strip = page_.stripCursor(),
+                                  .laneTake = page_.laneTake()});
 }
 
 void ArrangeView::restore(const core::EditPlace& place)
@@ -1718,6 +1719,8 @@ void ArrangeView::restore(const core::EditPlace& place)
             enterStrip();
             page_.setStripCursor(*state->strip);
         }
+        else if (state->laneTake)
+            page_.setLaneTake(*state->laneTake);
     }
 }
 

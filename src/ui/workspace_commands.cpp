@@ -428,6 +428,13 @@ constexpr std::array kSharedCommands{
                 .title = "Choose a take for the range",
                 .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
                 .where = onlyIn({Where::Tracks, Where::PianoRoll, Where::Lane})},
+    CommandInfo{.name = "comp-choose-take",
+                .description = "Choose the take on this lane, or take N, to play over this bar "
+                               "or the selected time",
+                .title = "Choose this take here",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
+                .count = true,
+                .where = onlyIn({Where::Tracks, Where::PianoRoll, Where::Lane})},
     CommandInfo{.name = "take-new",
                 .description = "Make an empty take over the selected time or this section, "
                                "chosen to write into",

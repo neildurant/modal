@@ -319,9 +319,9 @@ TEST_CASE("render the manual's worked examples offscreen", "[.manual-images]")
     // Undone after, with the lanes hidden again, so the guides don't show it.
     m.piano();
     m.type(U",kN]b3>ib");
-    m.type(U"gg,kkk");
+    m.type(U"gg,kkkc");
     m.press(NamedKey::Enter);
-    m.type(U",kklllkk");
+    m.type(U",kklllkkc");
     m.press(NamedKey::Enter);
     m.type(U"gaggK");
     save("takes-arrangement");

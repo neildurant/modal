@@ -304,14 +304,11 @@ Bar Workspace::messageBar(bool withMessage) const
     const Style accent{Role::Accent, Role::MessageLine, kPlain};
     if (takeChoice_ && (message_.empty() || messageKind_ != MessageKind::Warning))
     {
-        if (takeChoice_->preview)
-            row.left.push_back({"Previewing  ", accent});
+        if (const auto chosen = takeChoice_->chosen.size(); chosen > 0)
+            row.left.push_back({std::to_string(chosen) + " chosen  ", accent});
         if (takeChoice_->singleBar)
             row.left.push_back({"h/l ←/→ Bar  ", text});
-        row.left.push_back({takeChoice_->preview
-                                ? "j/k ↑/↓ Take  p End preview  Enter Apply  Esc Cancel"
-                                : "j/k ↑/↓ Take  p Preview  Enter Apply  Esc Cancel",
-                            text});
+        row.left.push_back({"j/k ↑/↓ Take  c Choose  Enter Keep  Esc Cancel", text});
         return row;
     }
     // A list narrowed by typing: its label, what's typed and the cursor after it, as the :

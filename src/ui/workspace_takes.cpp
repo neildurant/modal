@@ -38,6 +38,8 @@ std::string barsText(const core::Song& song, core::Tick from, core::Tick to)
                          : "bars " + std::to_string(first) + "–" + std::to_string(last);
 }
 
+// The song given is what plays, the chooser's choices so far included, so the highlight starts
+// on what's heard.
 TakeChoice rangeChoice(const core::Song& song, core::TrackId track, std::size_t section,
                        core::Tick from, core::Tick to, bool singleBar)
 {
@@ -46,7 +48,8 @@ TakeChoice rangeChoice(const core::Song& song, core::TrackId track, std::size_t 
                       .from = from,
                       .to = to,
                       .candidates = {},
-                      .singleBar = singleBar};
+                      .singleBar = singleBar,
+                      .chosen = {}};
     const auto* part = song.sections()[section]->content(track);
     if (!part)
         return choice;
@@ -83,6 +86,17 @@ core::TakeRange chosenRange(const core::Song& song, const TakeChoice& choice)
         }
     }
     return range;
+}
+
+std::string choiceText(const core::Song& song, core::TrackId track, std::size_t section,
+                       core::TakeRange range)
+{
+    const auto start = song.sectionStart(section);
+    const auto& meter = song.meter(track);
+    const bool none = range.take == 0;
+    return (none ? std::string{"None"} : "Take " + std::to_string(range.take)) + " on " +
+           trackName(song, track) + ", " + positionText(meter, start + range.from) + " to " +
+           positionText(meter, start + range.to) + (none ? ": silent there" : "");
 }
 
 } // namespace
@@ -169,7 +183,14 @@ CommandResult Workspace::chooseTakeRange()
     if (!part || part->takes.empty())
         return CommandResult::error("No takes here");
 
-    auto choice = rangeChoice(song, track, section, from, to, !selection_);
+    auto choice = rangeChoice(document_.song(), track, section, from, to, !selection_);
+    // From a lane, on its take, if it has time here.
+    if (const auto lane = view().cursorTake())
+    {
+        if (const auto found = std::ranges::find(choice.candidates, *lane);
+            found != choice.candidates.end())
+            choice.selected = static_cast<std::size_t>(found - choice.candidates.begin());
+    }
     endVisual();
     takeChoice_ = std::move(choice);
     layOut();
@@ -189,8 +210,9 @@ bool Workspace::moveTakeBar(int direction)
     const auto from = std::max(meter.barStart(bar), song.sectionStart(section));
     const auto to = std::min(meter.barStart(bar + 1), song.sectionStart(section + 1));
     const auto track = current.track;
-    takeChoice_ = rangeChoice(song, track, section, from, to, true);
-    updateTakePreview();
+    auto chosen = std::move(takeChoice_->chosen);
+    takeChoice_ = rangeChoice(document_.song(), track, section, from, to, true);
+    takeChoice_->chosen = std::move(chosen);
     auto cursor = view().cursor();
     cursor.tick = from;
     view().setCursor(cursor);
@@ -230,57 +252,123 @@ bool Workspace::takeChoiceKey(const Key& key)
         if (choice.selected > 0)
             --choice.selected;
     }
-    else if (key.character == U'p')
+    else if (key.character == U'c')
     {
-        choice.preview = !choice.preview;
+        // Heard from now, while the chooser's open, but kept only by Enter.
+        choice.chosen.push_back({choice.section, chosenRange(document_.underlying(), choice)});
+        updateTakePreview();
     }
     else if (key.named == NamedKey::Enter)
     {
-        const auto chosen = choice;
-        closeTakeChoice(false);
-        const auto& song = document_.underlying();
-        const auto range = chosenRange(song, chosen);
-        const auto start = song.sectionStart(chosen.section);
-        const auto& meter = song.meter(chosen.track);
-        // Where it applies, as a take may cover only part of the range.
-        const bool none = range.take == 0;
-        const auto message = (none ? std::string{"None"} : "Take " + std::to_string(range.take)) +
-                             " on " + trackName(song, chosen.track) + ", " +
-                             positionText(meter, start + range.from) + " to " +
-                             positionText(meter, start + range.to) + (none ? ": silent there" : "");
-        document_.edit(none ? "Choose None for range" : "Choose take for range", view().place(),
-                       [&](core::Song& edited)
-                       {
-                           edited.updatePart(chosen.section, chosen.track,
-                                             [&](core::TrackContent& part)
-                                             { core::assignTake(part, range); });
-                       });
-        refresh();
-        if (player_)
-            player_->update(document_.underlying());
-        setMessage(message, MessageKind::Information);
+        const auto track = choice.track;
+        const auto chosen = std::move(choice.chosen);
+        closeTakeChoice(chosen.empty());
+        if (chosen.empty())
+            setMessage("Nothing chosen: c chooses the highlighted take", MessageKind::Information);
+        else
+            applyTakeChoices(track, chosen);
         return true;
     }
     else
     {
         return false;
     }
-    updateTakePreview();
     return true;
+}
+
+void Workspace::applyTakeChoices(core::TrackId track, std::span<const TakeChoice::Chosen> chosen)
+{
+    const auto& song = document_.underlying();
+    // Where each applies, as a take may cover only part of the range.
+    std::string message;
+    if (chosen.size() == 1)
+        message = choiceText(song, track, chosen.front().section, chosen.front().range);
+    else
+    {
+        auto from = song.end();
+        core::Tick to = 0;
+        for (const auto& [section, range] : chosen)
+        {
+            from = std::min(from, song.sectionStart(section) + range.from);
+            to = std::max(to, song.sectionStart(section) + range.to);
+        }
+        message = "Takes chosen in " + std::to_string(chosen.size()) + " places on " +
+                  trackName(song, track) + ", " + barsText(song, from, to);
+    }
+    const bool none = chosen.size() == 1 && chosen.front().range.take == 0;
+    document_.edit(chosen.size() > 1 ? "Choose takes"
+                   : none            ? "Choose None for range"
+                                     : "Choose take for range",
+                   view().place(),
+                   [&](core::Song& edited)
+                   {
+                       for (const auto& [section, range] : chosen)
+                           edited.updatePart(section, track, [&](core::TrackContent& part)
+                                             { core::assignTake(part, range); });
+                   });
+    refresh();
+    if (player_)
+        player_->update(document_.underlying());
+    setMessage(message, MessageKind::Information);
+}
+
+CommandResult Workspace::chooseTakeHere(int count)
+{
+    auto target = takeTarget(false, "Choose a take");
+    if (auto* refused = std::get_if<CommandResult>(&target))
+        return *refused;
+    const auto [track, section, from, to] = std::get<TakeTarget>(target);
+    const auto& song = document_.underlying();
+    const auto where = " on " + trackName(song, track) + " in " + song.sections()[section]->name();
+    const auto* part = song.sections()[section]->content(track);
+    if (!part || part->takes.empty())
+        return {false, "No takes" + where, false, true};
+    std::uint32_t take = 0;
+    if (count > 0)
+        take = static_cast<std::uint32_t>(count);
+    else if (const auto lane = view().cursorTake())
+        take = *lane;
+    else
+        return {false, "Go onto a take's lane to choose it, or give its number", false, true};
+    const auto start = song.sectionStart(section);
+    core::TakeRange range{from - start, to - start, take};
+    if (take != 0)
+    {
+        const auto* chosen = part->take(take);
+        if (!chosen)
+            return {false, "No take " + std::to_string(take) + where, false, true};
+        range.from = std::max(range.from, chosen->from);
+        range.to = std::min(range.to, chosen->to);
+        if (range.from >= range.to)
+            return {false,
+                    "Take " + std::to_string(take) + " has no time in " + barsText(song, from, to) +
+                        where,
+                    false, true};
+    }
+    endVisual();
+    const auto playing = core::activeTakeRanges(*part, range.from, range.to);
+    if (std::ranges::all_of(playing, [&](const core::TakeRange& r) { return r.take == take; }))
+    {
+        const auto already = take == 0 ? std::string{"None"} : "Take " + std::to_string(take);
+        return {false, already + " already plays there" + where, false, true};
+    }
+    const TakeChoice::Chosen chosen[] = {{section, range}};
+    applyTakeChoices(track, chosen);
+    return {true, message_};
 }
 
 void Workspace::updateTakePreview()
 {
     const auto& choice = *takeChoice_;
-    if (choice.preview)
+    if (!choice.chosen.empty())
     {
-        const auto range = chosenRange(document_.underlying(), choice);
         document_.setPreview(
-            [track = choice.track, section = choice.section, range](const core::Song& song)
+            [track = choice.track, chosen = choice.chosen](const core::Song& song)
             {
                 auto preview = song;
-                preview.updatePart(section, track, [&](core::TrackContent& part)
-                                   { core::assignTake(part, range); });
+                for (const auto& [section, range] : chosen)
+                    preview.updatePart(section, track, [&](core::TrackContent& part)
+                                       { core::assignTake(part, range); });
                 return preview;
             });
     }
@@ -301,7 +389,7 @@ void Workspace::closeTakeChoice(bool restorePlayback)
 {
     if (!takeChoice_)
         return;
-    if (takeChoice_->preview)
+    if (document_.hasPreview())
     {
         document_.setPreview({});
         if (restorePlayback)
@@ -311,8 +399,10 @@ void Workspace::closeTakeChoice(bool restorePlayback)
                 player_->update(document_.underlying());
         }
     }
+    const auto take = takeChoice_->take();
     takeChoice_.reset();
     layOut();
+    view().setCursorTake(take);
 }
 
 CommandResult Workspace::stepTake(int count, bool forward)

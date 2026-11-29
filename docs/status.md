@@ -6,7 +6,15 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 29 November 2026. The take model's step 5 and its manual are done and pushed. Editing one take from its lane, and Copy to take, were agreed (see design.md); the first sub-step, lanes as cursor rows, was accepted on trial and pushed. Choosing from a lane (`, k c`), and the chooser's `p` and cursor, are being discussed before the next sub-step.
+Updated 29 November 2026. The take model's step 5 and its manual are done and pushed. Editing one take from its lane, and Copy to take, were agreed (see design.md); the first sub-step, lanes as cursor rows, was accepted on trial and pushed. Choosing from a lane (`, k c`), `c` in the chooser in place of `p`, and the chooser's highlight as the one cursor were agreed and are built, committed locally, waiting to be tried.
+
+### Take model: choosing from a lane, and the chooser's `c`, 29 November 2026
+
+`TakeChoice` loses `preview` and gains `chosen`, the ranges `c` has chosen, each with its section; `updateTakePreview` sets the document's preview from them all, so they're heard and shown, and `moveTakeBar` keeps them, the highlight starting from what plays with them. Enter keeps them through `applyTakeChoices`, one undo step, which `, k c` (`comp-choose-take`, `chooseTakeHere`) shares; Enter with none chosen keeps nothing. The bottom row reads `j/k ↑/↓ Take  c Choose  Enter Keep  Esc Cancel`, with `N chosen` before it. The chooser opens on the lane's take (`View::cursorTake`), and `closeTakeChoice` puts the arrangement's cursor on the highlight's lane (`View::setCursorTake`, `ArrangePage::setLaneTake`). While it's open the arrangement draws no cursor of its own, its column covering the chooser's range, the piano roll no note cursor, and `takeLanes` draws the highlight as the lane cursor, box and lit label. `ArrangeState` keeps the cursor's lane's take (`laneTake`, a fifth view value, four still read), so undo goes back to the lane; `gg` keeps the lane, as `h` and `l` do. The manual's chooser paragraphs, a paragraph on `, k c` and its key-reference row are updated; the piano-roll take figure is re-rendered, without the note cursor and with the new keys. The rest of lanes as cursor rows waits for the manual sub-step.
+
+**Validation.** MSVC Debug: 1,383 tests, all passed. WSL Clang Debug: no warnings, 1,384 tests passed. Whole-tree formatting clean. Offscreen renders of the chooser in both views were looked at.
+
+**To try.** In the arrangement, `, k k` on a comped track: only the chooser's highlight shows, no frozen cursor on the track's row. `j`/`k` alone change nothing heard; `c` chooses, `N chosen` at the bottom, heard with Space. `l` to the next bar, choose again, then Enter keeps both as one undo; Escape instead drops them. Enter with nothing chosen keeps nothing. Opened from a lane, it starts on that lane's take; leaving puts the cursor on the lane the highlight was on (or the track's row if the lanes weren't open). In the piano roll, the note cursor hides while choosing. On a lane, `, k c` chooses that take for the bar, None's lane silences it, `3, k c` from anywhere chooses take 3, and `v` then `, k c` over a selection; `u` returns to the lane.
 
 ### Take model: lanes as cursor rows, 29 November 2026
 

@@ -577,16 +577,30 @@ played, and the message gives the exact span.
 
 ![The chooser open on bar 2 in the piano roll. The copy plays there, with its notes a minor third higher; the highlight outlines the original take, ready to choose it.](images/takes-piano-roll.png){#fig-takes-piano-roll fig-alt="Modal's piano roll with take lanes over the top of the notes: a comp row showing T1, T5 and hatching, then the None, T1 and T5 lanes. An outline marks bar 2 on the T1 lane, and the bottom line lists the chooser's keys."}
 
+Moving the highlight only points at a take. Press `c` (**c**hoose) to
+make the highlighted take what plays in the range: you hear it from then
+on, so with Space playing the passage you can choose, listen and choose
+again. Nothing is kept until you press Enter, which keeps every choice you
+made as one undoable edit; Escape leaves the chooser and drops them,
+leaving the comp as it was. The bottom line lists the keys and counts the
+choices made.
+
 With the chooser open on a single bar, move to the previous or next bar
-with `h` and `l` or the Left and Right arrow keys. Moving ends any
-preview, so you can compare and then choose a take for the new bar. The
+with `h` and `l` or the Left and Right arrow keys, and go on choosing
+there: the choices build up, bar by bar, until Enter keeps them all. The
 ends of a Visual time selection stay where you set them.
 
-The bottom line lists the controls. Press `p` to preview the highlighted
-take and Space to start or stop playback. **Previewing** appears at the
-bottom while the temporary choice is in effect. Enter applies the
-highlighted take in one undoable edit. Escape leaves the chooser and
-returns playback to the choices you had before the preview.
+While the chooser is open, its highlight is the only cursor, so it's
+plain where you are. When you leave, the arrangement's cursor is on the
+lane the highlight was on, if the lanes stay open.
+
+In the arrangement, with a track's lanes open, you can also choose without
+the chooser: step onto a take's lane with `j` and press `, k c` to choose
+that take for the cursor's bar, or for a Visual selection's time. On
+None's lane it silences the bar. `3, k c` chooses take 3 from anywhere,
+the piano roll included. The chooser is still the way to compare takes
+before choosing, and to choose in the piano roll, where a passage can
+start and end between bar lines.
 
 ### Takes and the comp
 

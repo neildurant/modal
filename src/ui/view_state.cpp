@@ -34,7 +34,8 @@ core::EditPlace placeWith(std::optional<core::TrackId> track, core::Tick tick,
     return {track,
             tick,
             {number(state.topTrack), state.leftTick, number(state.zoom),
-             state.strip ? number(*state.strip) : -1},
+             state.strip ? number(*state.strip) : -1,
+             state.laneTake ? static_cast<std::int64_t>(*state.laneTake) : -1},
             kArrange};
 }
 
@@ -76,14 +77,19 @@ std::optional<TracksState> tracksStateOf(const core::EditPlace& place)
 std::optional<ArrangeState> arrangeStateOf(const core::EditPlace& place)
 {
     const auto& v = place.view;
-    if (place.viewKind != kArrange || v.size() != 4)
+    // Four before the lane was kept.
+    if (place.viewKind != kArrange || (v.size() != 4 && v.size() != 5))
     {
         return std::nullopt;
     }
+    const auto lane = v.size() == 5 ? v[4] : -1;
     return ArrangeState{.topTrack = count(v[0]),
                         .leftTick = v[1],
                         .zoom = count(v[2]),
-                        .strip = v[3] >= 0 ? std::optional{count(v[3])} : std::nullopt};
+                        .strip = v[3] >= 0 ? std::optional{count(v[3])} : std::nullopt,
+                        .laneTake = lane >= 0 && lane <= std::int64_t{UINT32_MAX}
+                                        ? std::optional{static_cast<std::uint32_t>(lane)}
+                                        : std::nullopt};
 }
 
 std::optional<PianoRollState> pianoRollStateOf(const core::EditPlace& place)
