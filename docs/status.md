@@ -6,7 +6,7 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 29 November 2026. The take model's step 5 and its manual are done and pushed. Editing one take from its lane, and Copy to take, were agreed (see design.md); the first sub-step, lanes as cursor rows, is built and committed locally, waiting to be tried.
+Updated 29 November 2026. The take model's step 5 and its manual are done and pushed. Editing one take from its lane, and Copy to take, were agreed (see design.md); the first sub-step, lanes as cursor rows, was accepted on trial and pushed. Choosing from a lane (`, k c`), and the chooser's `p` and cursor, are being discussed before the next sub-step.
 
 ### Take model: lanes as cursor rows, 29 November 2026
 
@@ -14,7 +14,7 @@ Updated 29 November 2026. The take model's step 5 and its manual are done and pu
 
 **Validation.** MSVC Debug: 1,382 tests, all passed. WSL Clang Debug: no warnings, 1,383 tests passed. Whole-tree formatting clean. An offscreen render of the cursor on a lane was looked at.
 
-**To try.** In the arrangement, open a comped track's lanes with `K`. Step down onto None and the takes with `j`, and back up with `k`, past None to the track's row. From the next track's row, `k` lands on the last lane. `Ctrl-PageDown` and `Ctrl-PageUp` go over the lanes. `, k d` on a take's lane discards that take, even where another plays, and `u` brings it back; on None's lane it's refused. Try `, k r` and `, k N` on a lane, `K` while on a lane, `h`/`l` into another section, and `gg`.
+**Tried.** Accepted on trial, 29 November 2026.
 
 ### Take model: manual figures, 29 November 2026
 
