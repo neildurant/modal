@@ -314,6 +314,23 @@ TEST_CASE("render the manual's worked examples offscreen", "[.manual-images]")
     m.type(U"gg,LL");
     save("loop-range");
     m.type(U",Ld,Pd");
+    // Comping the melody: a duplicate of its take with bar 2 a minor third higher, the original
+    // chosen for bar 1 and None for bar 4, so the comp row shows both takes' colours and hatching.
+    // Undone after, with the lanes hidden again, so the guides don't show it.
+    m.piano();
+    m.type(U",kN]b3>ib");
+    m.type(U"gg,kkk");
+    m.press(NamedKey::Enter);
+    m.type(U",kklllkk");
+    m.press(NamedKey::Enter);
+    m.type(U"gaggK");
+    save("takes-arrangement");
+    // The chooser open on bar 2 in the piano roll, the original take highlighted over the copy.
+    m.piano();
+    m.type(U"]b,kkk");
+    save("takes-piano-roll");
+    m.press(NamedKey::Escape);
+    m.type(U"uuuugaggK");
     m.type(U"gagg");
     guide("arrangement-guide",
           {{viewWidth, cell.height / 2, U"1 Track / position"},

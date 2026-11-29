@@ -563,6 +563,8 @@ on every track with a take, even one with nothing else to choose, since you
 can always choose None, and lights while the track is expanded. Each track keeps its own setting between
 views. Its lanes stay visible when you leave the chooser.
 
+![The melody's take lanes open in the arrangement: take 1 plays in bar 1, its copy, take 5, in bars 2 and 3, and None, hatched, in bar 4.](images/takes-arrangement.png){#fig-takes-arrangement fig-alt="Modal's arrangement with the Melody track expanded into lanes for None, T1 and T5 beneath it. The track's own row shows T1 over bar 1, T5 over bars 2 and 3, and diagonal hatching over bar 4."}
+
 The chooser takes the cursor's bar by default. To choose a shorter phrase
 or several bars at once, make a Visual time selection within one section
 before opening it. For example, to replace just bar three of a long
@@ -572,6 +574,8 @@ shows the time that would change. A take that covers only part of it, such
 as a short punch, is offered too, and the outline shows just its part:
 choosing it changes only that time, leaving the rest of the range as it
 played, and the message gives the exact span.
+
+![The chooser open on bar 2 in the piano roll. The copy plays there, with its notes a minor third higher; the highlight outlines the original take, ready to choose it.](images/takes-piano-roll.png){#fig-takes-piano-roll fig-alt="Modal's piano roll with take lanes over the top of the notes: a comp row showing T1, T5 and hatching, then the None, T1 and T5 lanes. An outline marks bar 2 on the T1 lane, and the bottom line lists the chooser's keys."}
 
 With the chooser open on a single bar, move to the previous or next bar
 with `h` and `l` or the Left and Right arrow keys. Moving ends any

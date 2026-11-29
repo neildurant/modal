@@ -6,7 +6,13 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 29 November 2026. Step 4 of the take model is done and pushed. Step 5, `N, k d`, Restore take (`, k r`) and Bake comp in place (`, k b`), with `, k o` removed, was accepted on trial and pushed, with its manual. Next on the schedule: the take model's manual updates and validation, then editing focused takes and copying selections between takes.
+Updated 29 November 2026. Step 5 of the take model, `N, k d`, Restore take and Bake comp in place, was accepted on trial and pushed. The take model's manual updates and validation are under way: two take figures are added, waiting to be read.
+
+### Take model: manual figures, 29 November 2026
+
+The manual render (`[.manual-images]` in tests/ui/manual_test.cpp, `tools/manual-images.cmake`) gains `takes-arrangement` and `takes-piano-roll`. The melody's take is duplicated, bar 2 of the copy transposed a minor third, the original chosen for bar 1 and None for bar 4. The arrangement is shown with the lanes open, and the piano roll with the chooser open on bar 2, the original highlighted. Both are undone before the guides are drawn. They're in the chapter's "Choosing a take for a passage" (`#fig-takes-arrangement`, `#fig-takes-piano-roll`). The arrangement figures (`arrangement`, `arrangement-guide`, `punch-range`, `loop-range`) were stale, lacking the `K` indicator added in 4a, and are refreshed; the others rendered the same pixels and are left alone. Both formats built. The PDF's pages were rendered with the Ghostscript ImageMagick uses (`C:/Program Files (x86)/gs/gs9.19/bin/gswin32c.exe`) and the two figures lay out well on pages 38 and 39.
+
+**To read.** The two figures and their captions in "Choosing a take for a passage", and the refreshed arrangement figures.
 
 ### Take model, step 5: discarding any take, Restore take and Bake comp in place, 29 November 2026
 
