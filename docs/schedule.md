@@ -274,7 +274,7 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — An empty replace pass leaves the part as it was, track by track (decided 27 November 2026), and the punch-out message stays through the stop. Accepted on trial.
             - [x] **Done** — Desktop MIDI trial of recording into takes, including the one deferred. See [status.md](status.md).
         - [ ] **Doing** — None, partial takes and new takes by hand. See [design.md](design.md#take-stacks-and-comping).
-            - [ ] **Doing** — 4a: None in the chooser, hatched in the chooser, a None lane and the comp row; the chooser offering takes covering part of its range, on any part with a take, opened with `, k k`. Built; trial pending.
+            - [x] **Done** — 4a: None in the chooser, hatched in the chooser, a None lane and the comp row; the chooser offering takes covering part of its range, on any part with a take, opened with `, k k`; None's lane first, `K` on any track with a take, and the piano roll's lanes over its notes. Accepted on trial.
             - [ ] **To do** — 4b: New take (`, k n`), Duplicate take (`, k N`, with a count) and Take from comp (`, k C`).
             - [ ] **To do** — 4c: Manual, grammar and validation.
         - [ ] **To do** — `, k d` on any take (`N, k d`), Restore take and Bake in place, after settling their keys.
