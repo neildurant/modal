@@ -413,9 +413,29 @@ constexpr std::array kSharedCommands{
     CommandInfo{.name = "take-discard",
                 .description = "Discard the playing take of this section on this track",
                 .title = "Discard this take"},
-    CommandInfo{.name = "take-choose-range",
+    // Commands on a whole take are named for the take, those on what plays for the comp
+    // (decided 29 November 2026).
+    CommandInfo{.name = "comp-choose",
                 .description = "Open take lanes and choose which take plays over this range",
-                .title = "Choose take for range",
+                .title = "Choose a take for the range",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
+                .where = onlyIn({Where::Tracks, Where::PianoRoll, Where::Lane})},
+    CommandInfo{.name = "take-new",
+                .description = "Make an empty take over the selected time or this section, "
+                               "chosen to write into",
+                .title = "New take",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
+                .where = onlyIn({Where::Tracks, Where::PianoRoll, Where::Lane})},
+    CommandInfo{.name = "take-duplicate",
+                .description = "Copy the whole take playing, or take N, as a new take chosen "
+                               "over its span",
+                .title = "Duplicate take",
+                .count = true,
+                .where = onlyIn({Where::Tracks, Where::PianoRoll, Where::Lane})},
+    CommandInfo{.name = "take-create-from-comp",
+                .description = "Make one new take of what plays over the selected time or this "
+                               "section, keeping the takes it came from",
+                .title = "Create take from comp",
                 .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
                 .where = onlyIn({Where::Tracks, Where::PianoRoll, Where::Lane})},
     CommandInfo{.name = "take-lanes-toggle",

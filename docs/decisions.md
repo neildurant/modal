@@ -937,6 +937,12 @@ The take chooser offers takes covering only part of its range, choosing them ove
 
 A punch's outcome, `Recorded onto Keys` or `Nothing recorded`, appears at punch-out while playback carries on, and the obvious next key, Space to stop, cleared it before it could be read, as any key clears a message. That stop now leaves it showing. Any other key pressed first clears it as before, so it doesn't come back after something else has been done.
 
+## Takes and the comp in names; new takes by hand built (29 November 2026)
+
+Duplicate take raised whether a copy should be of the whole take or of the part of it heard, and both have uses. Rather than one command doing either, the words decide: a take is the whole performance before any comp, and the comp is what plays. Commands on a whole take are named for the take, those on what plays for the comp, so Duplicate take copies all of a take and Create take from comp copies what's heard. The chooser's command became `comp-choose`, and Bake in place Bake comp in place, as there are no other users to keep the old names for. Since "take" is a verb as well as a noun, Take from comp could be read as taking something from the comp, so it's Create take from comp, and messages start with a word that can't be read as the verb (`Created take 9 from the comp`, `Duplicated take 3 as take 8`).
+
+A duplicate is chosen over the whole of its span, so what's edited is heard, as with a new take; a punch within it is hidden until chosen again, which undo or the chooser does. New take works on an empty part as well, as takes may be made ready to fill one by one. An empty take made by hand stays through edits elsewhere in the part: the rule that empties a part whose lone take has lost all it held applies only to the edit that took it away, as entering a note and deleting it should still leave nothing behind.
+
 ## Loop playback (24 November 2026)
 
 Use `, L` for the current section or selection's time, and `, l L` under Labels and marks for two reusable endpoints. Song labels let a range cross a section join and survive reopening the song. The chooser preselects the previous pair in the open song so hearing it again takes two Enters. The command line accepts the same endpoints by name. At the join, known controller and program state is chased. Values without an earlier event are left as they stand, since the song supplies no value to restore. Releases at the join prevent notes and held pedals from carrying into the next pass. See [design.md](design.md#input-and-recording).

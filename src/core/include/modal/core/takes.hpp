@@ -62,4 +62,21 @@ struct Discarded
 };
 Discarded discardTake(Song& song, std::size_t section, TrackId track, std::uint32_t take);
 
+// Takes made by hand (agreed 27 November 2026, revised 28 and 29 November 2026), each with a new
+// number and colour and chosen where it applies. They work on the section-relative range given,
+// and return the new take's number, or zero if there's no such section, track, take or range.
+// Commands on a whole take are named for the take, those on what plays for the comp (decided 29
+// November 2026).
+
+// An empty take over the range, to write an alternative part into.
+std::uint32_t newTake(Song& song, std::size_t section, TrackId track, Tick from, Tick to);
+
+// A copy of a whole take, every event in its span whether heard or not, chosen over that span.
+std::uint32_t duplicateTake(Song& song, std::size_t section, TrackId track, std::uint32_t take);
+
+// One take of what the comp plays over the range, its silences included, keeping the takes it
+// came from.
+std::uint32_t createTakeFromComp(Song& song, std::size_t section, TrackId track, Tick from,
+                                 Tick to);
+
 } // namespace modal::core

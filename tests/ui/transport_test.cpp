@@ -3694,3 +3694,109 @@ TEST_CASE("arrangement take lanes belong to tracks and keep their rows while nav
     p.type(U"gakgr");
     CHECK(laneHeights().size() == 1);
 }
+
+TEST_CASE("new takes by hand: empty, duplicated and created from the comp, each undone")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    const bool piano = GENERATE(false, true);
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    song.addTrack("Bass");
+    const auto bar = ppqn.whole();
+    // Entered by hand: one take over A, a note in each of its two bars.
+    REQUIRE(song.updateEvents(keys,
+                              [&](core::EventList& events)
+                              {
+                                  events.insert({0, core::Note{60, 90, ppqn.quarter()}});
+                                  events.insert({bar, core::Note{62, 90, ppqn.quarter()}});
+                              }));
+    const auto typed = song.sections()[0]->content(keys)->takes[0].id;
+    Playing p{std::move(song)};
+    p.ws.resize(112 * kCell.width, 32 * kCell.height, kCell);
+    p.type(piano ? U"ga4zigr" : U"ga4zi");
+    const auto part = [&] { return p.document.song().sections()[0]->content(keys); };
+    const auto heard = [&] { return p.document.song().events(keys).startingIn(0, 2 * bar).size(); };
+    const auto number = [](std::uint32_t id) { return std::to_string(id); };
+
+    SECTION("a new take over the section, empty and heard alone")
+    {
+        const auto next = p.document.song().nextTakeId();
+        p.type(U",kn");
+        CHECK(p.ws.message() == "New take " + number(next) + " on Keys in A, bars 1–2, empty");
+        REQUIRE(part()->takes.size() == 2);
+        CHECK(core::activeSource(*part(), 0) == next);
+        CHECK(core::activeSource(*part(), bar) == next);
+        CHECK(heard() == 0);
+        p.type(U"u");
+        CHECK(part()->takes.size() == 1);
+        CHECK(heard() == 2);
+    }
+    SECTION("a new take over the selected time")
+    {
+        if (piano)
+            return; // the arrangement's Visual selection is of whole bars
+        const auto next = p.document.song().nextTakeId();
+        p.type(U"v,kn");
+        CHECK(p.ws.message() == "New take " + number(next) + " on Keys in A, bar 1, empty");
+        CHECK(core::activeSource(*part(), 0) == next);
+        CHECK(core::activeSource(*part(), bar) == typed);
+        CHECK(heard() == 1);
+    }
+    SECTION("duplicating the take playing, or one a count names")
+    {
+        const auto next = p.document.song().nextTakeId();
+        p.type(U",kN");
+        CHECK(p.ws.message() == "Duplicated take " + number(typed) + " as take " + number(next) +
+                                    " on Keys in A, bars 1–2");
+        REQUIRE(part()->takes.size() == 2);
+        CHECK(part()->takes[1].events == part()->takes[0].events);
+        CHECK(core::activeSource(*part(), 0) == next);
+        CHECK(heard() == 2);
+        p.type(U"u");
+        CHECK(part()->takes.size() == 1);
+        p.type(U"9,kN");
+        CHECK(p.ws.message() == "No take 9 on Keys in A");
+        const auto count = number(typed);
+        p.type(std::u32string(count.begin(), count.end()) + U",kN");
+        CHECK(p.ws.message().starts_with("Duplicated take " + number(typed)));
+    }
+    SECTION("a take created from the comp, a silent bar and all")
+    {
+        p.type(U",kk");
+        REQUIRE(p.ws.takeChooser() != nullptr);
+        p.type(U"k"); // None, for bar 1
+        p.press(Key::of(NamedKey::Enter));
+        REQUIRE(core::hasNone(*part()));
+        REQUIRE(heard() == 1);
+        const auto next = p.document.song().nextTakeId();
+        p.type(U",kC");
+        CHECK(p.ws.message() ==
+              "Created take " + number(next) + " from the comp on Keys in A, bars 1–2");
+        REQUIRE(part()->takes.size() == 2);
+        CHECK(part()->takes[1].events.size() == 1);
+        CHECK(core::activeSource(*part(), 0) == next);
+        CHECK_FALSE(core::hasNone(*part()));
+        CHECK(heard() == 1);
+        CHECK(part()->take(typed)->events.size() == 2); // its source kept
+        p.type(U"u");
+        CHECK(core::hasNone(*part()));
+    }
+    SECTION("on a part without takes")
+    {
+        if (piano)
+            p.type(U"ga");
+        p.type(U"j,kN");
+        CHECK(p.ws.message() == "No takes on Bass in A");
+        p.type(U",kC");
+        CHECK(p.ws.message() == "No takes here to make a comp of");
+        // New take works on an empty part, to write into.
+        p.type(U",kn");
+        CHECK(p.ws.message().starts_with("New take "));
+        const auto* bass =
+            p.document.song().sections()[0]->content(p.document.song().tracks()[1]->id());
+        REQUIRE(bass);
+        CHECK(bass->takes.size() == 1);
+        p.type(U"K");
+        CHECK(p.ws.message() == "Take lanes shown on Bass");
+    }
+}

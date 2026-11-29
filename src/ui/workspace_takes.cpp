@@ -5,8 +5,10 @@
 #include <modal/ui/workspace.hpp>
 
 #include <algorithm>
+#include <cstdint>
 #include <string>
 #include <tuple>
+#include <variant>
 
 namespace modal::ui
 {
@@ -117,15 +119,16 @@ CommandResult Workspace::toggleTakeLanes()
                       trackName(song, *track)};
 }
 
-CommandResult Workspace::chooseTakeRange()
+std::variant<Workspace::TakeTarget, CommandResult> Workspace::takeTarget(bool wholeSection,
+                                                                         std::string_view doing)
 {
     if (recording_.pending())
         return CommandResult::error("Recording: Space stops it first");
     if (shown() != ViewKind::Arrangement && shown() != ViewKind::PianoRoll)
-        return CommandResult::error("Choose a take in the arrangement or piano roll");
+        return CommandResult::error(std::string{doing} + " in the arrangement or piano roll");
     const auto cursor = view().cursor();
     if (!cursor.track)
-        return CommandResult::error("Go to a track to choose its takes");
+        return CommandResult::error("Go to a track first");
 
     const auto& song = document_.underlying();
     const auto& meter = song.meter(*cursor.track);
@@ -136,9 +139,9 @@ CommandResult Workspace::chooseTakeRange()
     {
         const auto span = view().selectionSpan();
         if (!span)
-            return CommandResult::error("Select the time to comp");
+            return CommandResult::error("Select some time first");
         if (shown() == ViewKind::Arrangement && selection_->anchor.track != cursor.track)
-            return CommandResult::error("Choose a take on one track at a time");
+            return CommandResult::error(std::string{doing} + " on one track at a time");
         std::tie(from, to) = *span;
     }
     const auto section = song.sectionAt(selection_ ? from : cursor.tick);
@@ -146,17 +149,27 @@ CommandResult Workspace::chooseTakeRange()
     const auto end = song.sectionStart(section + 1);
     if (!selection_)
     {
-        from = std::max(from, start);
-        to = std::min(to, end);
+        from = wholeSection ? start : std::max(from, start);
+        to = wholeSection ? end : std::min(to, end);
     }
     if (from >= to || from < start || to > end)
-        return CommandResult::error("Choose a range within one section");
+        return CommandResult::error(std::string{doing} + " within one section");
+    return TakeTarget{*cursor.track, section, from, to};
+}
+
+CommandResult Workspace::chooseTakeRange()
+{
+    auto target = takeTarget(false, "Choose a take");
+    if (auto* refused = std::get_if<CommandResult>(&target))
+        return *refused;
+    const auto [track, section, from, to] = std::get<TakeTarget>(target);
+    const auto& song = document_.underlying();
     // With None to choose, a part with one take has a choice too.
-    const auto* part = song.sections()[section]->content(*cursor.track);
+    const auto* part = song.sections()[section]->content(track);
     if (!part || part->takes.empty())
         return CommandResult::error("No takes here");
 
-    auto choice = rangeChoice(song, *cursor.track, section, from, to, !selection_);
+    auto choice = rangeChoice(song, track, section, from, to, !selection_);
     endVisual();
     takeChoice_ = std::move(choice);
     layOut();
@@ -389,6 +402,97 @@ CommandResult Workspace::removeTakes(bool keepOnly)
         return {false, ""};
     refresh();
     return {true, "Discarded the take" + where + (lastTake ? ". No takes left" : "")};
+}
+
+// Messages begin with a word that can't be read as the verb "take" (decided 29 November 2026).
+
+CommandResult Workspace::newTakeCommand()
+{
+    auto target = takeTarget(true, "Make a new take");
+    if (auto* refused = std::get_if<CommandResult>(&target))
+        return *refused;
+    const auto [track, section, from, to] = std::get<TakeTarget>(target);
+    const auto& song = document_.underlying();
+    const auto start = song.sectionStart(section);
+    const auto where = " on " + trackName(song, track) + " in " + song.sections()[section]->name() +
+                       ", " + barsText(song, from, to);
+    std::uint32_t made = 0;
+    document_.edit("New take", view().place(), [&](core::Song& edited)
+                   { made = core::newTake(edited, section, track, from - start, to - start); });
+    endVisual();
+    if (made == 0)
+        return CommandResult::error("Couldn't make a new take here");
+    refresh();
+    return {true, "New take " + std::to_string(made) + where + ", empty"};
+}
+
+CommandResult Workspace::duplicateTakeCommand(int count)
+{
+    if (recording_.pending())
+        return CommandResult::error("Recording: Space stops it first");
+    const auto track = view().cursor().track;
+    if (!track)
+        return CommandResult::error("Go to a track first");
+    const auto& song = document_.underlying();
+    const auto tick = view().cursor().tick;
+    const auto index = song.sectionAt(tick);
+    const auto& section = *song.sections()[index];
+    const auto where = " on " + trackName(song, *track) + " in " + section.name();
+    const auto* part = section.content(*track);
+    if (part == nullptr || part->takes.empty())
+        return {false, "No takes" + where, false, true};
+    // A count names the take by its number, as on its lane.
+    std::uint32_t original = 0;
+    if (count > 0)
+    {
+        original = static_cast<std::uint32_t>(count);
+        if (!part->take(original))
+            return {false, "No take " + std::to_string(original) + where, false, true};
+    }
+    else if (const auto playing = core::playingTake(*part, tick - song.sectionStart(index)))
+    {
+        original = *playing;
+    }
+    else
+    {
+        return {false, "No take playing here to duplicate" + where, false, true};
+    }
+    const auto* copied = part->take(original);
+    const auto start = song.sectionStart(index);
+    const auto span = barsText(song, start + copied->from, start + copied->to);
+    std::uint32_t made = 0;
+    document_.edit("Duplicate take " + std::to_string(original), view().place(),
+                   [&](core::Song& edited)
+                   { made = core::duplicateTake(edited, index, *track, original); });
+    if (made == 0)
+        return CommandResult::error("Couldn't duplicate take " + std::to_string(original));
+    refresh();
+    return {true, "Duplicated take " + std::to_string(original) + " as take " +
+                      std::to_string(made) + where + ", " + span};
+}
+
+CommandResult Workspace::createTakeFromCompCommand()
+{
+    auto target = takeTarget(true, "Create a take from the comp");
+    if (auto* refused = std::get_if<CommandResult>(&target))
+        return *refused;
+    const auto [track, section, from, to] = std::get<TakeTarget>(target);
+    const auto& song = document_.underlying();
+    const auto* part = song.sections()[section]->content(track);
+    if (!part || part->takes.empty())
+        return CommandResult::error("No takes here to make a comp of");
+    const auto start = song.sectionStart(section);
+    const auto where = " on " + trackName(song, track) + " in " + song.sections()[section]->name() +
+                       ", " + barsText(song, from, to);
+    std::uint32_t made = 0;
+    document_.edit(
+        "Create take from comp", view().place(), [&](core::Song& edited)
+        { made = core::createTakeFromComp(edited, section, track, from - start, to - start); });
+    endVisual();
+    if (made == 0)
+        return CommandResult::error("Couldn't create a take from the comp here");
+    refresh();
+    return {true, "Created take " + std::to_string(made) + " from the comp" + where};
 }
 
 } // namespace modal::ui

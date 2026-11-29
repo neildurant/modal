@@ -144,8 +144,14 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                     return stepTake(call.count, name == "take-next");
                 if (name == "take-keep-only" || name == "take-discard")
                     return removeTakes(name == "take-keep-only");
-                if (name == "take-choose-range")
+                if (name == "comp-choose")
                     return chooseTakeRange();
+                if (name == "take-new")
+                    return newTakeCommand();
+                if (name == "take-duplicate")
+                    return duplicateTakeCommand(call.count);
+                if (name == "take-create-from-comp")
+                    return createTakeFromCompCommand();
                 if (name == "take-lanes-toggle" || name == "arrangement-take-lanes-toggle")
                     return toggleTakeLanes();
                 if (name == "track-freeze")

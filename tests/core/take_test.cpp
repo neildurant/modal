@@ -864,3 +864,135 @@ TEST_CASE("a song read or imported without takes has one take for each part")
         }
     }
 }
+
+TEST_CASE("a new take is empty, numbered and coloured afresh, and chosen where it's made")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Takes t{ppqn};
+    const auto made = newTake(t.song, 0, t.track, 5 * t.bar, 7 * t.bar);
+    REQUIRE(made == 4);
+    const auto* take = t.part().take(made);
+    REQUIRE(take);
+    CHECK(take->from == 5 * t.bar);
+    CHECK(take->to == 7 * t.bar);
+    CHECK(take->events.empty());
+    CHECK(take->colour == 1); // T3 has 2 and T1 and T2 have 0
+    CHECK(activeSource(t.part(), 5 * t.bar) == made);
+    CHECK(activeSource(t.part(), 7 * t.bar) == 3);
+    CHECK(t.tags() == Tags{{0, 3}, {2, 2}, {3, 2}, {4, 2}});
+
+    // What's entered there goes into it.
+    REQUIRE(t.song.updateEvents(t.track, [&](EventList& events)
+                                { events.insert({6 * t.bar, t.note(90)}); }));
+    CHECK(t.tags() == Tags{{0, 3}, {2, 2}, {3, 2}, {4, 2}, {6, 4}});
+    CHECK(t.part().take(made)->events.size() == 1);
+
+    // Saved and read back as it is, empty or not.
+    REQUIRE(t.song.updateEvents(t.track, [&](EventList& events) { events.erase(4); }));
+    REQUIRE(t.part().take(made));
+    const auto read = readSong(writeSong(t.song), ppqn);
+    REQUIRE(read.song);
+    CHECK(*read.song->sections()[0]->content(t.track) == t.part());
+
+    // Nothing outside the section, nor an empty range.
+    CHECK(newTake(t.song, 0, t.track, 7 * t.bar, 9 * t.bar) == 0);
+    CHECK(newTake(t.song, 0, t.track, 3 * t.bar, 3 * t.bar) == 0);
+    CHECK(newTake(t.song, 1, t.track, 0, t.bar) == 0);
+}
+
+TEST_CASE("a new take on an empty part is the part's take, and stays through edits elsewhere")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const auto bar = ppqn.whole();
+    Song song{ppqn};
+    const auto track = song.addTrack("Keys");
+    REQUIRE(song.splitSection(4 * bar, "Chorus"));
+    const auto made = newTake(song, 0, track, 0, 4 * bar);
+    REQUIRE(made != 0);
+    const auto part = [&] { return song.sections()[0]->content(track); };
+    REQUIRE(part());
+    CHECK(part()->takes.size() == 1);
+
+    REQUIRE(song.updateEvents(track, [&](EventList& events)
+                              { events.insert({5 * bar, Note{60, 100, bar / 4}}); }));
+    REQUIRE(part());
+    CHECK(part()->takes.size() == 1);
+
+    // However an empty take comes to be alone with nothing chosen, an edit elsewhere leaves it:
+    // only an edit taking away what it held empties the part (decided 29 November 2026).
+    REQUIRE(song.updatePart(0, track, [](TrackContent& content) { content.comp.clear(); }));
+    REQUIRE(song.updateEvents(track, [&](EventList& events)
+                              { events.insert({6 * bar, Note{62, 100, bar / 4}}); }));
+    REQUIRE(part());
+    CHECK(part()->takes.size() == 1);
+}
+
+TEST_CASE("duplicating a take copies all of it, heard or not, and chooses the copy over its span")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Takes t{ppqn};
+
+    SECTION("a take not heard")
+    {
+        const auto made = duplicateTake(t.song, 0, t.track, 1);
+        REQUIRE(made == 4);
+        const auto* copy = t.part().take(made);
+        const auto* original = t.part().take(1);
+        REQUIRE(copy);
+        REQUIRE(original);
+        CHECK(copy->events == original->events);
+        CHECK(copy->from == original->from);
+        CHECK(copy->to == original->to);
+        CHECK(copy->colour == 1);
+        CHECK(t.part().takes.size() == 4);
+        CHECK(t.tags() == Tags{{0, 3}, {2, 4}, {3, 4}, {4, 4}});
+    }
+    SECTION("a take under a punch, the copy heard over the punch")
+    {
+        const auto made = duplicateTake(t.song, 0, t.track, 3);
+        REQUIRE(made == 4);
+        CHECK(t.part().take(made)->events.size() == 1);
+        CHECK(t.tags() == Tags{{0, 4}});
+        CHECK(t.part().take(2)); // the punch is kept, to choose again
+    }
+    SECTION("no such take")
+    {
+        CHECK(duplicateTake(t.song, 0, t.track, 9) == 0);
+        CHECK(t.part().takes.size() == 3);
+    }
+}
+
+TEST_CASE("a take created from the comp holds what plays, silences included, keeping its sources")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Takes t{ppqn};
+    REQUIRE(t.song.updatePart(0, t.track, [&](TrackContent& part)
+                              { assignTake(part, {3 * t.bar, 4 * t.bar, 0}); }));
+    REQUIRE(t.tags() == Tags{{0, 3}, {2, 2}, {4, 2}});
+    const auto before = t.part().takes;
+
+    const auto made = createTakeFromComp(t.song, 0, t.track, 0, 8 * t.bar);
+    REQUIRE(made == 4);
+    const auto* take = t.part().take(made);
+    REQUIRE(take);
+    CHECK(take->from == 0);
+    CHECK(take->to == 8 * t.bar);
+    CHECK(take->events.size() == 3); // bar 4 was silent
+    CHECK(t.tags() == Tags{{0, 4}, {2, 4}, {4, 4}});
+    CHECK_FALSE(hasNone(t.part()));
+    REQUIRE(t.part().takes.size() == 4);
+    CHECK(std::vector(t.part().takes.begin(), t.part().takes.end() - 1) == before);
+
+    SECTION("over part of the section")
+    {
+        const auto again = createTakeFromComp(t.song, 0, t.track, 2 * t.bar, 3 * t.bar);
+        REQUIRE(again == 5);
+        CHECK(t.part().take(again)->events.size() == 1);
+        CHECK(t.tags() == Tags{{0, 4}, {2, 5}, {4, 4}});
+    }
+    SECTION("nothing to make a comp of")
+    {
+        const auto other = t.song.addTrack("Keys");
+        CHECK(createTakeFromComp(t.song, 0, other, 0, t.bar) == 0);
+    }
+}

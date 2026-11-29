@@ -195,6 +195,8 @@ void replacePlayingEvents(TrackContent& part, EventList events, Tick length, con
         }
         source = std::move(hidden);
     };
+    const bool held =
+        std::ranges::any_of(part.takes, [](const Take& take) { return !take.events.empty(); });
     for (auto& take : part.takes)
     {
         hide(take.events, take.id);
@@ -205,8 +207,8 @@ void replacePlayingEvents(TrackContent& part, EventList events, Tick length, con
         takeFor(part, at, length, newId).events.insert(std::move(event));
     }
     // A part whose only take has lost all it held is empty again, as it was before entering
-    // material made the take.
-    if (part.takes.size() == 1 && part.comp.empty() && part.takes[0].events.empty())
+    // material made the take. A take made empty by hand stays, as it was asked for.
+    if (held && part.takes.size() == 1 && part.comp.empty() && part.takes[0].events.empty())
     {
         part.takes.clear();
     }
@@ -318,6 +320,71 @@ Discarded discardTake(Song& song, std::size_t section, TrackId track, std::uint3
             replacement = playingTake(edited, discarded->from);
         });
     return {changed, replacement};
+}
+
+namespace
+{
+
+// Adds a take to a part, numbered from the song's count and given the part's free colour, and
+// chooses it over its span. Returns its number, or zero if the part couldn't take it.
+std::uint32_t addChosenTake(Song& song, std::size_t section, TrackId track, Take made)
+{
+    if (section >= song.sections().size() || made.from < 0 || made.to <= made.from ||
+        made.to > song.sections()[section]->length())
+    {
+        return 0;
+    }
+    // The song raises its count past a take put in, so the next number is this one's.
+    made.id = song.nextTakeId();
+    const bool added = song.updatePart(section, track,
+                                       [&](TrackContent& part)
+                                       {
+                                           made.colour = part.newTakeColour();
+                                           part.takes.push_back(made);
+                                           assignTake(part, {made.from, made.to, made.id});
+                                       });
+    return added ? made.id : 0;
+}
+
+} // namespace
+
+std::uint32_t newTake(Song& song, std::size_t section, TrackId track, Tick from, Tick to)
+{
+    return addChosenTake(song, section, track, Take{0, from, to, 0, {}, 0});
+}
+
+std::uint32_t duplicateTake(Song& song, std::size_t section, TrackId track, std::uint32_t take)
+{
+    if (section >= song.sections().size())
+    {
+        return 0;
+    }
+    const auto* part = song.sections()[section]->content(track);
+    const auto* original = part ? part->take(take) : nullptr;
+    return original ? addChosenTake(song, section, track, *original) : 0;
+}
+
+std::uint32_t createTakeFromComp(Song& song, std::size_t section, TrackId track, Tick from, Tick to)
+{
+    if (section >= song.sections().size())
+    {
+        return 0;
+    }
+    const auto* part = song.sections()[section]->content(track);
+    if (!part || part->takes.empty())
+    {
+        return 0;
+    }
+    Take made{0, from, to, 0, {}, 0};
+    const auto playing = playingEvents(*part);
+    for (const auto& event : playing.all())
+    {
+        if (event.tick >= from && event.tick < to)
+        {
+            made.events.insert(event);
+        }
+    }
+    return addChosenTake(song, section, track, std::move(made));
 }
 
 } // namespace modal::core

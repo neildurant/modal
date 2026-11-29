@@ -1422,7 +1422,21 @@ private:
     std::map<std::uint64_t, std::vector<core::TrackId>> expandedTakeTracks_;
     std::optional<TakeChoice> takeChoice_;
     CommandResult toggleTakeLanes();
+    // The time a take command works on: the Visual selection's, within one track and section, or
+    // else the cursor's bar or section. Fails with the reason, `doing` naming the command's work.
+    struct TakeTarget
+    {
+        core::TrackId track;
+        std::size_t section;
+        core::Tick from;
+        core::Tick to;
+    };
+    std::variant<TakeTarget, CommandResult> takeTarget(bool wholeSection, std::string_view doing);
     CommandResult chooseTakeRange();
+    // , k n, , k N and , k C: takes made by hand.
+    CommandResult newTakeCommand();
+    CommandResult duplicateTakeCommand(int count);
+    CommandResult createTakeFromCompCommand();
     bool moveTakeBar(int direction);
     bool takeChoiceKey(const Key& key);
     void updateTakePreview();
