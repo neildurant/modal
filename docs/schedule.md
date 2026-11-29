@@ -282,6 +282,7 @@ Deliver in this order, building on linear recording:
     - [ ] **To do** — Edit focused takes and copy selections between takes.
     - [ ] **To do** — Review audition and range-choice shortcuts with take lanes visible.
     - [ ] **To do** — Resolve note overlaps, controller values and program changes in the join inspector, with offscreen previews.
+    - [ ] **To do** — Move a focused join earlier or later (asked for 29 November 2026). See [design.md](design.md#take-stacks-and-comping).
     - [ ] **To do** — Bake a comp to a chosen new or existing track.
     - [ ] **To do** — Palette support, manual updates and final validation.
 - [ ] **To do** — Count-in and pre-roll choices between passes.

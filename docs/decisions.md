@@ -943,6 +943,10 @@ Duplicate take raised whether a copy should be of the whole take or of the part 
 
 A duplicate is chosen over the whole of its span, so what's edited is heard, as with a new take; a punch within it is hidden until chosen again, which undo or the chooser does. New take works on an empty part as well, as takes may be made ready to fill one by one. An empty take made by hand stays through edits elsewhere in the part: the rule that empties a part whose lone take has lost all it held applies only to the edit that took it away, as entering a note and deleting it should still leave nothing behind.
 
+## Moving joins (29 November 2026)
+
+After comping, a transition from one take to the next can sound a little late or early, and choosing a new range with the chooser to fix it is roundabout. A join is the boundary between two comp ranges, so moving it is a small change to the comp, and joins being editable objects, as ramps are, makes them natural to move. It's scheduled after the join inspector, as moving a join needs its overlap choices to follow, and the inspector is where a join is focused.
+
 ## Loop playback (24 November 2026)
 
 Use `, L` for the current section or selection's time, and `, l L` under Labels and marks for two reusable endpoints. Song labels let a range cross a section join and survive reopening the song. The chooser preselects the previous pair in the open song so hearing it again takes two Enters. The command line accepts the same endpoints by name. At the join, known controller and program state is chased. Values without an earlier event are left as they stand, since the song supplies no value to restore. Releases at the join prevent notes and held pedals from carrying into the next pass. See [design.md](design.md#input-and-recording).
