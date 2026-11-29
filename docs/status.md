@@ -6,7 +6,7 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 29 November 2026. Step 4 of the take model is done and pushed. Step 5, `N, k d`, Restore take (`, k r`) and Bake comp in place (`, k b`), with `, k o` removed, is built and committed locally, waiting to be tried.
+Updated 29 November 2026. Step 4 of the take model is done and pushed. Step 5, `N, k d`, Restore take (`, k r`) and Bake comp in place (`, k b`), with `, k o` removed, was accepted on trial and pushed, with its manual. Next on the schedule: the take model's manual updates and validation, then editing focused takes and copying selections between takes.
 
 ### Take model, step 5: discarding any take, Restore take and Bake comp in place, 29 November 2026
 
@@ -14,7 +14,7 @@ Keys agreed 29 November 2026. `, k d` takes a count naming the take (`Workspace:
 
 **Validation.** MSVC Debug: 1,381 tests, all passed (2 MIDI skips). WSL Clang Debug: built with no warnings, all tests passed (3 skips). Whole-tree formatting clean. Manual built in both formats.
 
-**To try.** Record or write three takes on a part and comp it with `, k k`. Then: `, k d` and `2, k d` (discarding a take that isn't playing); `, k r` on a take you've used only parts of, and `3, k r`; `, k r` again (`already plays over all its span`); `, k b`, then `, k b` again (`Nothing to bake`); `u` after each, stopped and while playing.
+**Accepted** on trial, 29 November 2026. **Tried:** record or write three takes on a part and comp it with `, k k`. Then: `, k d` and `2, k d` (discarding a take that isn't playing); `, k r` on a take you've used only parts of, and `3, k r`; `, k r` again (`already plays over all its span`); `, k b`, then `, k b` again (`Nothing to bake`); `u` after each, stopped and while playing.
 
 ### Take model, step 4c: the manual, 29 November 2026
 

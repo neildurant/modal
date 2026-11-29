@@ -277,7 +277,7 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — 4a: None in the chooser, hatched in the chooser, a None lane and the comp row; the chooser offering takes covering part of its range, on any part with a take, opened with `, k k`; None's lane first, `K` on any track with a take, and the piano roll's lanes over its notes. Accepted on trial.
             - [x] **Done** — 4b: New take (`, k n`), Duplicate take (`, k N`, with a count) and Create take from comp (`, k C`); commands on a whole take named for the take, those on what plays for the comp (agreed 29 November 2026). Accepted on trial.
             - [x] **Done** — 4c: Manual, grammar and validation. Accepted on reading.
-        - [ ] **Doing** — `, k d` on any take (`N, k d`), Restore take (`, k r`) and Bake comp in place (`, k b`); `, k o` removed (agreed 29 November 2026). Built; waiting to be tried.
+        - [x] **Done** — `, k d` on any take (`N, k d`), Restore take (`, k r`) and Bake comp in place (`, k b`); `, k o` removed (agreed 29 November 2026). Accepted on trial.
         - [ ] **To do** — Manual updates and validation.
     - [ ] **To do** — Edit focused takes and copy selections between takes.
     - [ ] **To do** — Review audition and range-choice shortcuts with take lanes visible.
