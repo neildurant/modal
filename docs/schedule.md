@@ -273,10 +273,10 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — Routing, the gap rule and overdub merging, built with step 2; tests of overdub over, past and between takes, under None, and of moving a note into another take.
             - [x] **Done** — An empty replace pass leaves the part as it was, track by track (decided 27 November 2026), and the punch-out message stays through the stop. Accepted on trial.
             - [x] **Done** — Desktop MIDI trial of recording into takes, including the one deferred. See [status.md](status.md).
-        - [ ] **Doing** — None, partial takes and new takes by hand. See [design.md](design.md#take-stacks-and-comping).
+        - [x] **Done** — None, partial takes and new takes by hand. See [design.md](design.md#take-stacks-and-comping).
             - [x] **Done** — 4a: None in the chooser, hatched in the chooser, a None lane and the comp row; the chooser offering takes covering part of its range, on any part with a take, opened with `, k k`; None's lane first, `K` on any track with a take, and the piano roll's lanes over its notes. Accepted on trial.
             - [x] **Done** — 4b: New take (`, k n`), Duplicate take (`, k N`, with a count) and Create take from comp (`, k C`); commands on a whole take named for the take, those on what plays for the comp (agreed 29 November 2026). Accepted on trial.
-            - [ ] **Doing** — 4c: Manual, grammar and validation. Written and built; waiting to be read.
+            - [x] **Done** — 4c: Manual, grammar and validation. Accepted on reading.
         - [ ] **To do** — `, k d` on any take (`N, k d`), Restore take and Bake comp in place, after settling their keys.
         - [ ] **To do** — Manual updates and validation.
     - [ ] **To do** — Edit focused takes and copy selections between takes.

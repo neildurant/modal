@@ -6,13 +6,13 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 29 November 2026. Step 4b of the take model, new takes by hand, was accepted on trial and pushed. 4c, the manual for step 4, is written and built, waiting to be read. Then: `, k d` on any take, Restore take and Bake comp in place, after settling their keys.
+Updated 29 November 2026. Step 4 of the take model is done: 4b, new takes by hand, was accepted on trial, and 4c, its manual, on reading; both are pushed. Next: `, k d` on any take, Restore take and Bake comp in place, after settling their keys.
 
 ### Take model, step 4c: the manual, 29 November 2026
 
 The manual's take section (tracks-recording.qmd) gains **Takes and the comp**, explaining the two words and that commands are named for what they work on, and **Writing a take by hand** (`#sec-takes-by-hand`), on `, k n`, `, k N` and `, k C` with an example away from the computer. None and takes covering part of a range were already described with 4a. The key reference had no take keys; its Tracks, sections and transport table now lists `]t` / `[t`, `, k k`, `, k v` and `K`, the three new keys, and `, k d` / `, k o`. grammar.md was updated with 4b. There's no take figure to refresh. Both formats built with `tools/build-manual.cmake` (HTML and `modal-user-manual.pdf`); the PDF's pages couldn't be looked at here, as poppler isn't installed, so its layout is unchecked.
 
-**To read.** Chapter "Tracks, playback and recording", the two new subsections after "Choosing a take for a passage", and the new rows in the key reference.
+**Accepted** on reading, 29 November 2026. CI and Manual passed on `f6dfb9a`.
 
 ### Take model, step 4b: new takes by hand, 29 November 2026
 
