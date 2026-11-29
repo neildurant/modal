@@ -6,7 +6,7 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 29 November 2026, after step 4a of the take model; 4b, the three commands for new takes by hand, is next.
+Updated 29 November 2026, at the end of a session, after step 4a of the take model. Everything is pushed. Next: 4b, the three commands for new takes by hand (`, k n` New take, `, k N` Duplicate take, `, k C` Take from comp), as agreed in design.md and decisions.md; propose its details before building.
 
 ### Take model, step 4a after trial: None first, `K` on any take, lanes over the piano roll, 28 November 2026
 

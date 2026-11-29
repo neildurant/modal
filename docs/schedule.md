@@ -454,3 +454,4 @@ No milestone or implementation commitment. Keep these unchecked unless they are 
 - [ ] **Unscheduled** — Lua scripting and scripted transforms.
 - [ ] **Unscheduled** — SPG song import.
 - [ ] **Unscheduled** — macOS support; retain the existing portability practices.
+- [ ] **Unscheduled** — Closer track buttons in the arrangement: M, S, A and K nearer together, to give the timeline back some width (suggested 29 November 2026, after the `K` column began showing on most songs; not needed yet).
