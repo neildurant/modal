@@ -290,13 +290,11 @@ Deliver in this order, building on linear recording:
         - [ ] **Doing** — Yank and put between takes. Register helpers and take tests separated.
             - [x] **Done** — Move register payload and put helpers out of the drawing helpers. See the [handoff](status.md#register-payload-and-edit-helpers-30-november-2026).
             - [x] **Done** — Give editing-only take tests a focused home. See the [handoff](status.md#take-editing-tests-30-november-2026).
-            - [ ] **To do** — Fix whole-track puts bypassing take restrictions and check put applicability across command entry points.
-            - [ ] **To do** — Give registers and paste history one owner, with direct tests of register rules.
-            - [ ] **To do** — Record completed yanks and deletes explicitly, with Workspace tests for operators, prompts and replay.
-            - [ ] **To do** — Prepare and validate ordinary put before committing it.
-            - [ ] **To do** — Review and migrate Visual replacement to one commit. Check publication, undo and refusal before landing.
+            - [ ] **To do** — Atomic undo groups in the document: the player told once as the group ends, nothing when cancelled, the preview following every edit; panels' live groups unchanged. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026).
+            - [ ] **To do** — One rule for whether a register can be put at an edit target, for keys, the prompt and the palette, fixing whole-track puts bypassing take restrictions; ordinary views' puts unchanged.
+            - [ ] **To do** — Ordinary put, Visual replacement and paste-history swaps as atomic groups. Check one undo step and one publication on success, none on refusal, and undo, redo and repeat.
             - [ ] **To do** — Validate ordinary yank and put from one take to another.
-            - [ ] **To do** — Swap paste-history entries through the same commit path. Review and test refusal, undo, redo and repeat before landing.
+            - [ ] **To do** — Give registers and paste history one owner, with direct tests of register rules, and record completed yanks and deletes explicitly, with Workspace tests for operators, prompts and replay.
         - [ ] **To do** — Copy to take, by count or from a picker.
             - [ ] **To do** — Make input ownership explicit for the new picker. Review key routing and confirmation hand-off using the existing choosers before extracting shared behaviour.
             - [ ] **To do** — Use the shared put validation for count and picker destinations, preserving original ticks.
@@ -461,6 +459,8 @@ These support the milestones rather than forming a separate feature milestone. S
 - [ ] **To do** — Resolve blocking Windows SysEx delivery if needed for input/recording.
 - [ ] **To do** — Measure large-song edits and playback-plan rebuilds with milestone 10; optimise only where warranted.
 - [ ] **To do** — Improve note-off scheduling if density measurements justify it.
+- [x] **Done** — Faster tests and builds: commands found through an index, keymaps made once and when needed, the two slowest tests split by place, six compile and test jobs locally and four test jobs in CI, Windows Debug and Release in separate CI jobs. See [decisions.md](decisions.md#test-and-build-speed-30-november-2026) and [status.md](status.md).
+- [ ] **To do** — Review whether every test still serves: near-duplicates left by the take model's changes, and tests of behaviour since replaced. Remove only what no longer serves.
 - [ ] **To do** — Separate test executables when build/test costs warrant it.
 - [ ] **To do** — Reduce command-line polling where useful during polish.
 - [ ] **To do** — Further separate current specification from historical decisions during polish.

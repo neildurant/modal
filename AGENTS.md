@@ -101,6 +101,8 @@ cmake --build --preset windows-msvc-debug
 ctest --preset windows-msvc-debug
 ```
 
+The test presets run six tests at once, and MSVC compiles six files at once in each project (`MODAL_MSVC_COMPILE_JOBS`), limits chosen to keep a desktop usable; CI runs four tests at once. Tests that write files use `TempDirectory`, so they never share one.
+
 Check formatting: `git ls-files -z '*.cpp' '*.hpp' | xargs -0 clang-format --dry-run --Werror`.
 
 The `justfile` wraps these for both platforms (`just build`, `just test [debug|release] [filter]`, `just run debug --demo`, `just fmt-check`, `just check`, `just clang` for the WSL Clang build from Windows, `just samples`; `just` lists them), as described in the README. It's a convenience: the commands above work without it.

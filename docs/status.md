@@ -6,13 +6,22 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 30 November 2026. Editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix have passed their desktop trials. The register helper extraction (`7edc42e`) and the dedicated take-editing tests (`fa8730d`) are complete, with native GCC and Clang Debug passing. The manual for editing a take waits for its scheduled sub-step. See [milestone 11](schedule.md#11-loops-punch-recording-and-takes).
+Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-**Resume with the whole-track put bypass.** `Workspace::runViewCommand()` can intercept a whole-track register before the piano roll checks the edited take. Reproduce the bypass in the new take-editing fixture, make the refusal apply through the relevant keyboard, prompt and palette paths, and check that puts in ordinary views still work. Register ownership and paste-history changes follow in the schedule.
+**Resume with atomic undo groups.** `Document::changed()` tells the player after every edit, even within a group. Add groups that tell it once, as the outermost ends, and nothing when cancelled, keeping the preview refreshed after every edit, as views and a command's own later steps read it. Inspector panels keep live groups (`src/ui/inspector_edit.cpp`, the piano roll's ramps), as their edits are heard while playing. Core tests first: one publication per group, the preview during a group, a refused group publishing nothing and leaving no undo step, and an atomic group within a live one. Then the put applicability rule and the bypass, as scheduled.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
 
-**CI, 30 November 2026.** [CI](https://github.com/neildurant/modal/actions/runs/46450881154) and [Manual](https://github.com/neildurant/modal/actions/runs/46450881482) both passed on `792f66c`, which includes the take-event lifetime fix and its trial record. The register and test cleanups run in the [CI workflow on main](https://github.com/neildurant/modal/actions/workflows/ci.yml?query=branch%3Amain) and the [Manual workflow on main](https://github.com/neildurant/modal/actions/workflows/manual.yml?query=branch%3Amain) with this handoff.
+### Test and build speed, 30 November 2026
+
+In CI's Windows Debug run, two tests took 375 of the 616 seconds of testing: the hint menu's check that every offered binding does something (255 s) and Visual mode with objects (120 s). Each built a fresh Workspace for every check, which spent most of its time on keymaps: reading the built-in modalrc (35 ms in a local Debug build), making the operator keymap (21 ms) and resolving keys for each place (24 ms), with commands looked up one by one. A fresh test Workspace in the piano roll now takes about 6 ms rather than 89 ms.
+
+- `CommandRegistry` finds commands through an index of names and aliases (`d0ee623`), with a check that a command given its handler later with other aliases is found by those alone.
+- The built-in keymap is read once; the operator keymap is made when first needed; each place's keymaps are resolved separately, when first used; resolving skips keys with one binding; key lookups don't copy the keys (`ec795cc`).
+- The two tests are split by place, ten tests making the same checks; the Visual check works out the place alone and `vd` once per place (`71a1fad`). Locally in Debug the hint check went from 205 s to 22 s and the Visual check to 22 s.
+- `/MP6` for MSVC, six test jobs in the presets, four in CI, and Windows Debug and Release as separate CI jobs (`6e14856`).
+
+**Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,396 passing tests and two skipped MIDI tests in 51 seconds with six jobs, three times without a failure. A `LastTestsFailed.log` naming the take chooser test turned out to date from 29 November; that test passed 150 runs side by side. The local Release build and the WSL Clang build weren't run; CI covers both. CI timings before and after are recorded below once the run finishes.
 
 ### Take editing tests, 30 November 2026
 
