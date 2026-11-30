@@ -22,7 +22,7 @@ auto order(const Key& key)
 
 } // namespace
 
-bool Keymap::KeysLess::operator()(const std::vector<Key>& a, const std::vector<Key>& b) const
+bool Keymap::KeysLess::operator()(std::span<const Key> a, std::span<const Key> b) const
 {
     return std::ranges::lexicographical_compare(a, b, [](const Key& x, const Key& y)
                                                 { return order(x) < order(y); });
@@ -62,6 +62,10 @@ Keymap Keymap::resolved(const std::function<bool(const std::string& command)>& h
     {
         for (auto& [keys, bound] : mode)
         {
+            if (bound.size() == 1)
+            {
+                continue; // nothing to choose between
+            }
             const auto it = std::ranges::find_if(bound.rbegin(), bound.rend(),
                                                  [&](const Binding& b) { return here(b.command); });
             const Binding chosen = it != bound.rend() ? *it : bound.back();
@@ -92,7 +96,7 @@ void Keymap::group(Mode mode, std::vector<Key> keys, std::string title)
 std::string Keymap::groupTitle(Mode mode, std::span<const Key> keys) const
 {
     const auto& groups = groups_[static_cast<std::size_t>(mode)];
-    const auto it = groups.find(std::vector<Key>{keys.begin(), keys.end()});
+    const auto it = groups.find(keys);
     return it == groups.end() ? std::string{} : it->second;
 }
 
@@ -105,10 +109,10 @@ std::vector<std::pair<std::vector<Key>, std::string>> Keymap::groups(Mode mode) 
 Keymap::Match Keymap::match(Mode mode, std::span<const Key> keys) const
 {
     const auto& bindings = modes_[static_cast<std::size_t>(mode)];
-    const std::vector<Key> wanted{keys.begin(), keys.end()};
+    const auto wanted = keys;
     Match match;
     auto it = bindings.lower_bound(wanted);
-    if (it != bindings.end() && it->first == wanted)
+    if (it != bindings.end() && std::ranges::equal(it->first, wanted))
     {
         match.binding = &it->second.back();
         ++it;

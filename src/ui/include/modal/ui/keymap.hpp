@@ -89,9 +89,23 @@ public:
     friend bool operator==(const Keymap&, const Keymap&) = default;
 
 private:
+    // Compares key sequences, held or looked up, so a lookup needn't copy the keys.
     struct KeysLess
     {
-        bool operator()(const std::vector<Key>& a, const std::vector<Key>& b) const;
+        using is_transparent = void;
+        bool operator()(std::span<const Key> a, std::span<const Key> b) const;
+        bool operator()(const std::vector<Key>& a, const std::vector<Key>& b) const
+        {
+            return (*this)(std::span{a}, std::span{b});
+        }
+        bool operator()(const std::vector<Key>& a, std::span<const Key> b) const
+        {
+            return (*this)(std::span{a}, b);
+        }
+        bool operator()(std::span<const Key> a, const std::vector<Key>& b) const
+        {
+            return (*this)(a, std::span{b});
+        }
     };
     using Bindings = std::map<std::vector<Key>, std::vector<Binding>, KeysLess>;
     using Groups = std::map<std::vector<Key>, std::string, KeysLess>;

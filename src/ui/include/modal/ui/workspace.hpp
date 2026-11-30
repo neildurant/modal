@@ -644,14 +644,15 @@ private:
     std::optional<bool> runCommandLine(std::string_view command);
 
     // The keymap in operator-pending mode: the Normal mode's motions, the operator's own keys
-    // again for the cursor's place (dd), and Escape, unless omap binds those keys.
-    void buildOperatorKeymap();
+    // again for the cursor's place (dd), and Escape, unless omap binds those keys. Made when
+    // first needed and kept until the keymap changes.
+    const Keymap& operatorKeymap() const;
     // The keymaps for where the cursor is: of keys bound to several commands, the one doing
     // something here (see Keymap::resolved); kept until the place or the keymap changes.
     const Keymap& keymapHere() const;
     const Keymap& operatorKeymapHere() const;
-    void resolveKeymaps() const;
     mutable std::optional<Where> resolvedFor_;
+    mutable std::optional<Where> operatorResolvedFor_;
     mutable Keymap keymapHere_;
     mutable Keymap operatorKeymapHere_;
 
@@ -849,7 +850,7 @@ private:
     // What changing song resets, whether to a song new to the window or one returned to.
     void resetForSong();
     Keymap keymap_;
-    Keymap operatorKeymap_;
+    mutable std::optional<Keymap> operatorKeymap_;
     KeyDispatcher keys_;
     struct PendingOperator
     {

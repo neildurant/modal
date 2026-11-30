@@ -81,15 +81,20 @@ core::NoteFraction Workspace::timingUnit(core::NoteFraction grid) const
 
 Keymap Workspace::defaultKeymap()
 {
-    Config config;
-    CommandRegistry all;
-    all.add(commands());
-    all.add(windowCommands());
-    all.add(fileCommands());
-    ConfigReader reader{config, all};
-    reader.runText(builtInModalrc(), "built-in modalrc", {});
-    assert(reader.errors().empty()); // the tests run the built-in modalrc too
-    return config.keymap;
+    // Read once: the built-in modalrc and the commands it binds never change while running.
+    static const Keymap keymap = []
+    {
+        Config config;
+        CommandRegistry all;
+        all.add(commands());
+        all.add(windowCommands());
+        all.add(fileCommands());
+        ConfigReader reader{config, all};
+        reader.runText(builtInModalrc(), "built-in modalrc", {});
+        assert(reader.errors().empty()); // the tests run the built-in modalrc too
+        return config.keymap;
+    }();
+    return keymap;
 }
 
 Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap keymap,
@@ -356,7 +361,6 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                 return {runViewCommand(name, call.count)};
             });
     }
-    buildOperatorKeymap();
 }
 
 Workspace::~Workspace() = default;
@@ -364,41 +368,46 @@ Workspace::~Workspace() = default;
 void Workspace::setKeymap(Keymap keymap)
 {
     keymap_ = std::move(keymap);
-    buildOperatorKeymap();
+    operatorKeymap_.reset();
+    resolvedFor_.reset();
+    operatorResolvedFor_.reset();
 }
 
+// Keys bound to several commands mean the one that does something here (J joins sections on
+// the strip and goes down an octave in the piano roll). Each keymap is resolved when first
+// needed in a place, as many places never see an operator or Visual mode.
 const Keymap& Workspace::keymapHere() const
 {
-    resolveKeymaps();
+    const auto here = where();
+    if (resolvedFor_ != here)
+    {
+        keymapHere_ = keymap_.resolved([this](const std::string& c) { return offered(c); });
+        resolvedFor_ = here;
+    }
     return keymapHere_;
 }
 
 const Keymap& Workspace::operatorKeymapHere() const
 {
-    resolveKeymaps();
+    const auto here = where();
+    if (operatorResolvedFor_ != here)
+    {
+        operatorKeymapHere_ =
+            operatorKeymap().resolved([this](const std::string& c) { return offered(c); });
+        operatorResolvedFor_ = here;
+    }
     return operatorKeymapHere_;
 }
 
-void Workspace::resolveKeymaps() const
+const Keymap& Workspace::operatorKeymap() const
 {
-    // Keys bound to several commands mean the one that does something here (J joins sections
-    // on the strip and goes down an octave in the piano roll).
-    const auto here = where();
-    if (resolvedFor_ == here)
+    if (operatorKeymap_)
     {
-        return;
+        return *operatorKeymap_;
     }
-    const auto offeredHere = [this](const std::string& command) { return offered(command); };
-    keymapHere_ = keymap_.resolved(offeredHere);
-    operatorKeymapHere_ = operatorKeymap_.resolved(offeredHere);
-    resolvedFor_ = here;
-}
-
-void Workspace::buildOperatorKeymap()
-{
-    resolvedFor_.reset();
-    operatorKeymap_ = keymap_;
-    for (const auto& [keys, binding] : keymap_.bindings(Mode::Normal))
+    auto& made = operatorKeymap_.emplace(keymap_);
+    auto normal = keymap_.bindings(Mode::Normal);
+    for (const auto& [keys, binding] : normal)
     {
         const auto* info = commands_.find(binding.command);
         // An operator's own key again takes the cursor's bar (dd, >>); another's is refused.
@@ -406,14 +415,14 @@ void Workspace::buildOperatorKeymap()
             isOperator(binding.command) || binding.command == "cancel" || (info && info->motion);
         if (wanted && keymap_.match(Mode::OperatorPending, keys).binding == nullptr)
         {
-            operatorKeymap_.bind(Mode::OperatorPending, keys, binding);
+            made.bind(Mode::OperatorPending, keys, binding);
         }
     }
     // Visual mode's own keys, then the objects, which select what they take (vis), then
     // Normal mode's, but for keys that start an object's (i, a).
     const auto free = [&](const std::vector<Key>& keys)
     {
-        const auto match = operatorKeymap_.match(Mode::Visual, keys);
+        const auto match = made.match(Mode::Visual, keys);
         return match.binding == nullptr && !match.longer;
     };
     for (const auto& [keys, binding] : keymap_.bindings(Mode::OperatorPending))
@@ -421,20 +430,24 @@ void Workspace::buildOperatorKeymap()
         const auto* info = commands_.find(binding.command);
         if (info != nullptr && info->object && free(keys))
         {
-            operatorKeymap_.bind(Mode::Visual, keys, binding);
+            made.bind(Mode::Visual, keys, binding);
         }
     }
     // Every command a key is bound to, as in Normal mode, so the one that does something where
     // the cursor is runs (Enter opens bars on the tracks): free as Visual mode was before them.
-    const auto before = operatorKeymap_;
-    for (const auto& [keys, binding] : keymap_.bindings(Mode::Normal))
+    std::vector<std::pair<std::vector<Key>, Binding>> added;
+    for (auto& [keys, binding] : normal)
     {
-        const auto match = before.match(Mode::Visual, keys);
-        if (match.binding == nullptr && !match.longer)
+        if (free(keys))
         {
-            operatorKeymap_.bind(Mode::Visual, keys, binding);
+            added.emplace_back(std::move(keys), std::move(binding));
         }
     }
+    for (auto& [keys, binding] : added)
+    {
+        made.bind(Mode::Visual, std::move(keys), std::move(binding));
+    }
+    return made;
 }
 
 const std::vector<core::Event>& Workspace::registerEvents() const
