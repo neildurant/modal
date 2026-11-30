@@ -6,11 +6,17 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 30 November 2026. The take model's step 5 and its manual are done and pushed. Lanes as cursor rows, choosing from a lane and the chooser's single cursor were accepted on trial and pushed. Enter on a take's lane now opens the piano roll on that take. This was accepted on trial after fixing a crash when putting into a take. The section-identity and take-event lifetime fixes were accepted on desktop trial. Next is yank and put between takes, starting with separating register and put helpers from drawing helpers. The manual for editing a take waits for its scheduled sub-step. See [milestone 11](schedule.md#11-loops-punch-recording-and-takes).
+Updated 30 November 2026. The take model's step 5 and its manual are done and pushed. Lanes as cursor rows, choosing from a lane and the chooser's single cursor were accepted on trial and pushed. Enter on a take's lane now opens the piano roll on that take. This was accepted on trial after fixing a crash when putting into a take. The section-identity and take-event lifetime fixes were accepted on desktop trial and pushed. The register helper extraction is complete locally. Next is giving editing-only take tests their own home. The manual for editing a take waits for its scheduled sub-step. See [milestone 11](schedule.md#11-loops-punch-recording-and-takes).
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
 
-**CI, 30 November 2026.** [CI](https://github.com/neildurant/modal/actions/runs/46420799788) and [Manual](https://github.com/neildurant/modal/actions/runs/46420799959) both passed on `5636bd6`, which includes the section-identity fix and its trial record.
+**CI, 30 November 2026.** [CI](https://github.com/neildurant/modal/actions/runs/46450881154) and [Manual](https://github.com/neildurant/modal/actions/runs/46450881482) both passed on `792f66c`, which includes the take-event lifetime fix and its trial record.
+
+### Register payload and edit helpers, 30 November 2026
+
+`event_register` holds `EventRegister` and the existing yank, put and ripple helpers, including bar and ramp handling. `ViewHost` declares its register reference with a forward declaration. Clipboard handling, the editing views and Workspace include the register module directly where they use it. The moved definitions match the previous revision and preserve editing behaviour. Workspace still owns the active registers and paste history until their scheduled extraction.
+
+**Validation.** Whole-tree formatting passed, including the new files. Native GCC and Clang Debug each built and ran 1,388 passing tests and three skipped MIDI tests. The change is a source move, with no user-facing change requiring a manual update or desktop trial.
 
 ### Take event read lifetime, 30 November 2026
 

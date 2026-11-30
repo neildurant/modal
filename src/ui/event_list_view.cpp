@@ -7,6 +7,7 @@
 #include <modal/ui/config.hpp>
 #include <modal/ui/event_edit.hpp>
 #include <modal/ui/event_list_view.hpp>
+#include <modal/ui/event_register.hpp>
 #include <modal/ui/inspector.hpp>
 #include <modal/ui/musical_time.hpp>
 #include <modal/ui/time_motions.hpp>

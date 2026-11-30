@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <modal/ui/event_register.hpp>
 #include <modal/ui/event_text.hpp>
 #include <modal/ui/ports.hpp>
 #include <modal/ui/tracks_view.hpp>

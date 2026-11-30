@@ -3,7 +3,7 @@
 #pragma once
 
 #include <modal/core/tick.hpp>
-#include <modal/ui/view.hpp>
+#include <modal/ui/event_register.hpp>
 
 #include <optional>
 #include <string>

@@ -2,7 +2,7 @@
 
 #include <modal/core/song.hpp>
 #include <modal/ui/clipboard.hpp>
-#include <modal/ui/view_parts.hpp>
+#include <modal/ui/event_register.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>

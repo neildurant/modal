@@ -13,6 +13,7 @@
 #include <modal/ui/commands.hpp>
 #include <modal/ui/drum_maps.hpp>
 #include <modal/ui/event_list_view.hpp>
+#include <modal/ui/event_register.hpp>
 #include <modal/ui/frame.hpp>
 #include <modal/ui/key.hpp>
 #include <modal/ui/keymap.hpp>

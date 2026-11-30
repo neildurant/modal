@@ -2,7 +2,7 @@
 
 #include <modal/core/song_file.hpp>
 #include <modal/ui/clipboard.hpp>
-#include <modal/ui/view_parts.hpp>
+#include <modal/ui/event_register.hpp>
 
 #include <algorithm>
 #include <charconv>

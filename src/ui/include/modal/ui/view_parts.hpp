@@ -286,41 +286,6 @@ void addRangeBrackets(Region& region, const core::ArmedSpans& ranges, core::Tick
                       core::Tick right, const std::function<int(core::Tick)>& toX, int width,
                       int bottom, CellSize cell);
 
-// Puts the register's events into the song at a time, its first track's onto a track (counting
-// from 0) and the others onto those after it, as far as there are tracks, merging with what's
-// there (see core::merged). Returns how many it put, and onto how many tracks.
-struct Put
-{
-    std::size_t events = 0;
-    std::size_t tracks = 0;
-    std::size_t ramps = 0;
-    // A ramp that couldn't go where it would, and the track it was for, the song left as it
-    // was on that track; puts are tried on a copy first, to refuse the whole.
-    std::optional<core::Song::RampEdit> refused = std::nullopt;
-    core::TrackId refusedTrack{0};
-};
-Put putRegister(core::Song& song, const EventRegister& reg, std::size_t firstTrack, core::Tick at);
-
-// Notes the bars of the tracks a register was taken from, from the first, over its span from a
-// tick, for material taken as whole bars, which brings them.
-void takeBars(EventRegister& reg, const core::Song& song, std::size_t first, core::Tick from);
-
-// Gives the tracks a register is put on, from the first, the bars it brought, where theirs
-// differ there (putRegister does, after the events). Returns whether any track's changed.
-bool putBars(core::Song& song, const EventRegister& reg, std::size_t firstTrack, core::Tick at);
-
-// What a put there will say of the bars it brings: ", keeping its 7/8", or nothing.
-std::string keptBarsText(const core::Song& song, const EventRegister& reg, std::size_t firstTrack,
-                         core::Tick at);
-
-// Ripple, staying inside the section (see How far ripple reaches in the design). The end of
-// the section holding a time.
-core::Tick sectionEndAt(const core::Song& song, core::Tick tick);
-
-// What a put added at the song's end to hold what it put, after a song had a number of
-// sections: "; added section Section 3", or nothing.
-std::string sectionsAddedText(const core::Song& song, std::size_t before);
-
 // The sections is and as take: the one holding a time and as many after it as the count says
 // less one, as far as the last; their span of time, and their names as words ("Verse", "3
 // sections from Verse").
@@ -343,30 +308,6 @@ inline bool isSectionObject(std::string_view motion)
 {
     return motion == "object-section-contents" || motion == "object-section";
 }
-
-// Removes the events starting in a span of time on tracks (counting from 0, first to last),
-// stopping at the section's end, and moves those after it in the section earlier by its
-// length, leaving silence at the section's end. Returns what it removed, as a register holds
-// it, with the span's length.
-EventRegister rippleDelete(core::Song& song, std::size_t first, std::size_t last, core::Tick from,
-                           core::Tick to);
-
-// The time a register's events take: its span, or without one, up to the last one's end.
-core::Tick registerSpan(const EventRegister& reg);
-
-// How many whole bars the section at a time must grow by to insert the register there without
-// pushing an event on the tracks it goes onto past the section's end; 0 if it fits.
-std::int64_t barsToInsert(const core::Song& song, const EventRegister& reg, std::size_t firstTrack,
-                          core::Tick at);
-
-// Inserts the register at a time: moves the events from there to the section's end later by
-// its span, on the tracks it goes onto, then puts it there as putRegister does.
-Put rippleInsert(core::Song& song, const EventRegister& reg, std::size_t firstTrack, core::Tick at);
-
-// The events starting in a span of time on tracks (counting from 0, first to last), as a
-// register holds them, their ticks from its start, with its length.
-EventRegister takeEvents(const core::Song& song, std::size_t first, std::size_t last,
-                         core::Tick from, core::Tick to);
 
 // How a lane is named in its list and the inspector: Velocity, 74 Brightness, Pitch bend,
 // Aftertouch.
@@ -396,34 +337,10 @@ std::string shapeName(core::ControllerRamp::Shape shape);
 // its points are, as the piano roll's lane edits them and the event list shows them.
 Inspection rampInspection(const core::ControllerRamp& ramp, const core::MeterMap& meter);
 
-// A ramp on tracks (counting from 0, first to last) that a cut at a time, or either end of a
-// span, would go through, as taking time out, inserting it or taking a span does: one starting
-// before the time and ending at it or after. And a refusal naming it, saying what would cut it.
-struct RampCut
-{
-    core::TrackId track{0};
-    std::size_t index = 0;
-};
-std::optional<RampCut> rampCut(const core::Song& song, std::size_t first, std::size_t last,
-                               core::Tick at);
-std::optional<RampCut> rampCut(const core::Song& song, std::size_t first, std::size_t last,
-                               core::Tick from, core::Tick to);
-std::string rampCutText(const core::Song& song, const RampCut& cut);
 // Why shortening a section by some bars (a negative count) would be refused for a ramp it
 // would cut, if one would.
 std::optional<std::string> shorteningCuts(const core::Song& song, std::size_t section,
                                           std::int64_t bars);
-// Why a ramp couldn't go where it would, in words.
-std::string rampRefusalText(const core::Song::RampEdit& edit);
-// Why putting a register at a time, or inserting it there (the section growing by some bars
-// first), would be refused for the ramps, tried on a copy of the song: an insertion inside a
-// ramp, or a ramp that wouldn't be allowed where it would go.
-std::optional<std::string> rampPutRefusal(const core::Song& song, const EventRegister& reg,
-                                          std::size_t firstTrack, core::Tick at, bool insert,
-                                          std::int64_t bars);
-// How many ramps a register holds.
-std::size_t rampCount(const EventRegister& reg);
-
 // The bars a span of time covers, as words in a meter: "bar 3", "bars 3–5".
 std::string barsText(const core::MeterMap& meter, core::Tick from, core::Tick to);
 
@@ -433,12 +350,5 @@ std::optional<std::string> describeTimeRange(std::string_view motion);
 
 // How many events, as words: "1 event", "3 events".
 std::string eventCount(std::size_t events);
-
-// Where a register put at a time goes, for the message after a put (decided November 2026):
-// "bar 3" for one taken as bars, else its position, "3:2:120".
-std::string putPlace(const core::MeterMap& meter, core::Tick at, bool bars);
-// Where a register starts to end at a time (put-ending), or nothing if that's before the
-// song's start.
-std::optional<core::Tick> startToEnd(const EventRegister& reg, core::Tick end);
 
 } // namespace modal::ui

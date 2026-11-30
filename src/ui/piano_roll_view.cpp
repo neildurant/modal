@@ -8,6 +8,7 @@
 #include <modal/ui/bar_lines.hpp>
 #include <modal/ui/cell_grid.hpp>
 #include <modal/ui/event_edit.hpp>
+#include <modal/ui/event_register.hpp>
 #include <modal/ui/event_text.hpp>
 #include <modal/ui/musical_time.hpp>
 #include <modal/ui/piano_roll_view.hpp>

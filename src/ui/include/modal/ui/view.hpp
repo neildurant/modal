@@ -32,6 +32,7 @@ namespace modal::ui
 {
 
 class PortTable;
+struct EventRegister;
 
 // A message in the status line: information in the message colour, or a warning.
 enum class MessageKind : std::uint8_t
@@ -97,55 +98,6 @@ struct TakeChoice
 
     std::uint32_t take() const { return candidates.empty() ? 0 : candidates[selected]; }
 };
-
-// The unnamed register, shared by the views (decided for milestone 5): what was yanked or
-// deleted. Either an area's events, a list for each of its tracks from the top down, their
-// ticks from the area's start, and the area's length, which P makes room for (0 if it has
-// none, as from the event list's rows); or whole sections, from the section strip.
-struct EventRegister
-{
-    std::vector<std::vector<core::Event>> tracks;
-    std::vector<std::shared_ptr<const core::Section>> sections;
-    core::Tick span = 0;
-    // Taken as bars (ib, ab, dd, or the arrangement's bars), its ticks from a bar line, so it's
-    // put at the start of the cursor's bar rather than at the cursor (decided October 2026).
-    bool bars = false;
-    // The cursor's pitch when it was taken in the piano roll, which Alt-p puts at the cursor's
-    // pitch then, the notes keeping their intervals to it (decided November 2026); taken
-    // elsewhere, the lowest note is.
-    std::optional<std::uint8_t> pitch = std::nullopt;
-
-    std::vector<core::TrackCopy> wholeTracks = {};
-    // Controller ramps taken with the events, for each track as tracks has them, their starts
-    // from the register's start (decided 17 November 2026).
-    std::vector<std::vector<core::ControllerRamp>> ramps = {};
-
-    // Taken as whole bars (yy, dd, ab, as, it, ie, the arrangement's bars), each track's bars
-    // over it, from its start, which a put keeps where the destination's differ (decided
-    // 20 November 2026); none for a bar's or section's events (ib, is), which are notes in time.
-    std::vector<core::MeterMap> meters = {};
-
-    // For sections, the song they were taken from and its tracks then, so a put in another
-    // song can give their content to its tracks of the same names (decided 20 November 2026).
-    std::uint64_t fromSong = 0;
-    std::vector<std::shared_ptr<const core::Track>> fromTracks = {};
-
-    bool empty() const
-    {
-        return wholeTracks.empty() && sections.empty() &&
-               std::ranges::all_of(tracks, [](const auto& events) { return events.empty(); }) &&
-               std::ranges::all_of(ramps, [](const auto& each) { return each.empty(); });
-    }
-
-    friend bool operator==(const EventRegister&, const EventRegister&) = default;
-};
-
-// Notes the song a register's sections were taken from.
-inline void takeSectionsFrom(EventRegister& reg, const core::Song& song)
-{
-    reg.fromSong = song.identity();
-    reg.fromTracks.assign(song.tracks().begin(), song.tracks().end());
-}
 
 // A Visual selection (milestone 6): where it started, the cursor being its other end, and its
 // kind: v a time range, V whole rows, Ctrl-v a box. Where the view counts in rows a time can't

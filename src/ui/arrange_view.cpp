@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <modal/ui/arrange_view.hpp>
+#include <modal/ui/event_register.hpp>
 #include <modal/ui/event_text.hpp>
 #include <modal/ui/inspector.hpp>
 #include <modal/ui/time_motions.hpp>

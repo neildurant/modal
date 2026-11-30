@@ -34,6 +34,7 @@ add_library(modal_ui STATIC
     track_import.cpp
     demo_song.cpp
     event_list.cpp
+    event_register.cpp
     event_text.cpp
     file_commands.cpp
     inspector.cpp

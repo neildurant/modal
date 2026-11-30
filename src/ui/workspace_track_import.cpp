@@ -2,10 +2,10 @@
 
 #include <modal/core/tempo_map.hpp>
 #include <modal/ui/config.hpp>
+#include <modal/ui/event_register.hpp>
 #include <modal/ui/file_commands.hpp>
 #include <modal/ui/frame.hpp>
 #include <modal/ui/track_import.hpp>
-#include <modal/ui/view_parts.hpp>
 #include <modal/ui/workspace.hpp>
 
 #include <algorithm>

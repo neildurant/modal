@@ -8,6 +8,7 @@
 #include <modal/ui/completion.hpp>
 #include <modal/ui/config.hpp>
 #include <modal/ui/event_edit.hpp>
+#include <modal/ui/event_register.hpp>
 #include <modal/ui/event_text.hpp>
 #include <modal/ui/file_commands.hpp>
 #include <modal/ui/inspector.hpp>
