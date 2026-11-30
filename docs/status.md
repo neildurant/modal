@@ -6,11 +6,13 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 30 November 2026. The take model's step 5 and its manual are done and pushed. Lanes as cursor rows, choosing from a lane and the chooser's single cursor were accepted on trial and pushed. Enter on a take's lane now opens the piano roll on that take. This was accepted on trial after fixing a crash when putting into a take. The section-identity and take-event lifetime fixes were accepted on desktop trial and pushed. The register helper extraction and the dedicated take-editing tests are complete locally. Next is the whole-track put bypass. The manual for editing a take waits for its scheduled sub-step. See [milestone 11](schedule.md#11-loops-punch-recording-and-takes).
+Updated 30 November 2026. Editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix have passed their desktop trials. The register helper extraction (`7edc42e`) and the dedicated take-editing tests (`fa8730d`) are complete, with native GCC and Clang Debug passing. The manual for editing a take waits for its scheduled sub-step. See [milestone 11](schedule.md#11-loops-punch-recording-and-takes).
+
+**Resume with the whole-track put bypass.** `Workspace::runViewCommand()` can intercept a whole-track register before the piano roll checks the edited take. Reproduce the bypass in the new take-editing fixture, make the refusal apply through the relevant keyboard, prompt and palette paths, and check that puts in ordinary views still work. Register ownership and paste-history changes follow in the schedule.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
 
-**CI, 30 November 2026.** [CI](https://github.com/neildurant/modal/actions/runs/46450881154) and [Manual](https://github.com/neildurant/modal/actions/runs/46450881482) both passed on `792f66c`, which includes the take-event lifetime fix and its trial record.
+**CI, 30 November 2026.** [CI](https://github.com/neildurant/modal/actions/runs/46450881154) and [Manual](https://github.com/neildurant/modal/actions/runs/46450881482) both passed on `792f66c`, which includes the take-event lifetime fix and its trial record. The register and test cleanups run in the [CI workflow on main](https://github.com/neildurant/modal/actions/workflows/ci.yml?query=branch%3Amain) and the [Manual workflow on main](https://github.com/neildurant/modal/actions/workflows/manual.yml?query=branch%3Amain) with this handoff.
 
 ### Take editing tests, 30 November 2026
 
