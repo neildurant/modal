@@ -315,8 +315,11 @@ TEST_CASE("A refused Visual put preserves notes, registers and undo history")
         s.type(U"vin");
     }
     const auto at = s.ws.pianoRoll().place();
+    int heard = 0;
+    s.document.setListener([&](const core::Song&) { ++heard; });
     s.type(put);
     CHECK(s.ws.refused());
+    CHECK(heard == 0); // neither the deletion nor putting it back
     CHECK(s.ws.message().find("C4") != std::string::npos);
     CHECK_FALSE(s.ws.message().starts_with("Put "));
     CHECK(s.document.song() == song);
@@ -329,14 +332,34 @@ TEST_CASE("A refused Visual put preserves notes, registers and undo history")
     CHECK(s.document.song() == redone);
 }
 
+TEST_CASE("A Visual put is heard once, and a refused one not at all")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    {
+        // Over bars on the tracks, and over a section on the strip: a delete then a put.
+        const auto keys = GENERATE(as<std::u32string>{}, U"yy3lvlp", U"yy3lvlP", U"gsYlvp");
+        Selecting s{ppqn};
+        int heard = 0;
+        s.document.setListener([&](const core::Song&) { ++heard; });
+        s.type(keys);
+        CHECK(s.ws.message().starts_with("Put "));
+        CHECK(heard == 1);
+        REQUIRE(s.document.undo());
+        CHECK_FALSE(s.document.canUndo());
+    }
+}
+
 TEST_CASE("A Visual put stops if its deletion is refused")
 {
     Selecting s;
     const auto before = s.document.song();
     s.type(U"gsY");
     const auto reg = s.ws.registerArea();
+    int heard = 0;
+    s.document.setListener([&](const core::Song&) { ++heard; });
     s.type(U"viep"); // deleting every section would leave no section
     CHECK(s.ws.refused());
+    CHECK(heard == 0);
     CHECK(s.ws.message() == "A song keeps at least one section");
     CHECK(s.document.song() == before);
     CHECK(s.ws.registerArea() == reg);
@@ -1724,4 +1747,34 @@ TEST_CASE("The leader's Sections group works on the cursor's section from any vi
     // And Select is on , S.
     s.type(U",Sb");
     CHECK(s.ws.mode() == Mode::Visual);
+}
+
+TEST_CASE("A put is heard once, as one undo step, and a refused put not at all")
+{
+    // Playback is handed each song the document's listener hears, so it never hears a put
+    // half made.
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    // Bars on the tracks, in the piano roll and the event list; sections; whole tracks.
+    const auto keys =
+        GENERATE(as<std::u32string>{}, U"yylp", U"gryy]bp", U"geyy4jp", U"gsYp", U",typ");
+    Selecting s{ppqn};
+    int heard = 0;
+    s.document.setListener([&](const core::Song&) { ++heard; });
+    s.type(keys);
+    CHECK(s.ws.message().starts_with("Put "));
+    CHECK(heard == 1);
+    REQUIRE(s.document.undo());
+    CHECK_FALSE(s.document.canUndo());
+
+    // Running into a note of its pitch, refused.
+    s.type(U"gr");
+    const auto bass = s.document.song().tracks()[0]->id();
+    s.ws.pianoRoll().setCursor({.track = bass, .tick = 0, .pitch = 40});
+    s.type(U"Y");
+    s.ws.pianoRoll().setCursor({.track = bass, .tick = s.bar / 8, .pitch = 40});
+    heard = 0;
+    s.type(U"p");
+    CHECK(s.ws.refused());
+    CHECK(heard == 0);
+    CHECK_FALSE(s.document.canUndo());
 }

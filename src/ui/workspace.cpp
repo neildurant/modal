@@ -3266,13 +3266,12 @@ bool Workspace::putOverSelection()
         return true;
     }
     const auto saved = register_;
-    const auto before = document_.underlying();
     const auto place = view().place();
     const auto selected = SavedSelection{*selection_, view().cursor(), beforeObject_};
     const auto first = span ? document_.song().sectionAt(span->first) : 0;
     const auto cut = selection_->cut ? view().cutRange("visual", 0) : std::nullopt;
-    const auto title = "Put over " + what;
-    document_.beginGroup(title, place);
+    // The deletion and the put heard as one change, or not at all if refused.
+    core::Document::AtomicGroup group{document_, "Put over " + what, place};
     if (cut)
     {
         cutSong(*cut);
@@ -3297,16 +3296,15 @@ bool Workspace::putOverSelection()
     }
     if (refused_)
     {
-        // Deleting or cutting may already have changed the song. Restore it within the
-        // group, so a refused replacement leaves no undo step and keeps any redo history.
-        document_.edit(title, place, [&](core::Song& song) { song = before; });
-        document_.endGroup();
+        // Deleting or cutting may already have changed the song: cancelling puts it back,
+        // leaving no undo step and keeping any redo history.
+        group.cancel();
         refresh();
         view().restore(place);
         lastSelection_ = selected;
         return true;
     }
-    document_.endGroup();
+    group.keep();
     refresh();
     std::size_t total = 0;
     for (const auto& events : saved.tracks)
