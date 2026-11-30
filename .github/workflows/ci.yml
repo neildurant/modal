@@ -69,10 +69,17 @@ jobs:
         if: matrix.preset == 'linux-clang-tsan'
         run: sudo sysctl vm.mmap_rnd_bits=28
 
+      # The bootstrap downloads vcpkg's tool, which now and then fails for a moment on
+      # GitHub's side (HTTP 618, three times on 30 November 2026), so it's tried three times.
       - name: Bootstrap vcpkg
         run: |
           mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
-          if [ "$RUNNER_OS" = Windows ]; then ./vcpkg/bootstrap-vcpkg.bat -disableMetrics; else ./vcpkg/bootstrap-vcpkg.sh -disableMetrics; fi
+          for attempt in 1 2 3; do
+            if [ "$RUNNER_OS" = Windows ]; then ./vcpkg/bootstrap-vcpkg.bat -disableMetrics && break; else ./vcpkg/bootstrap-vcpkg.sh -disableMetrics && break; fi
+            [ "$attempt" = 3 ] && exit 1
+            echo "Bootstrap failed; trying again in 20 seconds"
+            sleep 20
+          done
 
       - uses: actions/cache@v4
         with:
