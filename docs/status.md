@@ -6,7 +6,7 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 30 November 2026. The take model's step 5 and its manual are done and pushed. Lanes as cursor rows, choosing from a lane and the chooser's single cursor were accepted on trial and pushed. Enter on a take's lane now opens the piano roll on that take. This was accepted on trial after fixing a crash when putting into a take. The section-identity fix was accepted on desktop trial and pushed. The take-event lifetime fix is implemented. After its trial, the next work is yank and put between takes. The manual for editing a take waits for its scheduled sub-step. See [milestone 11](schedule.md#11-loops-punch-recording-and-takes).
+Updated 30 November 2026. The take model's step 5 and its manual are done and pushed. Lanes as cursor rows, choosing from a lane and the chooser's single cursor were accepted on trial and pushed. Enter on a take's lane now opens the piano roll on that take. This was accepted on trial after fixing a crash when putting into a take. The section-identity and take-event lifetime fixes were accepted on desktop trial. Next is yank and put between takes, starting with separating register and put helpers from drawing helpers. The manual for editing a take waits for its scheduled sub-step. See [milestone 11](schedule.md#11-loops-punch-recording-and-takes).
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
 
@@ -18,9 +18,9 @@ Updated 30 November 2026. The take model's step 5 and its manual are done and pu
 
 The core regression holds a take's read and an event span through five other reads, edits in a second snapshot, a section move and release of both songs. It also checks that the comp read shares the current list and survives an edit. The Workspace regression checks that piano-roll reads are reused and then refreshed when the take is edited or its section moves. Both run at 960 and 96 PPQN.
 
-**Validation.** All six native Linux configurations passed, including AddressSanitizer with UBSan and ThreadSanitizer. Each suite had 1,388 passes and three MIDI skips. Whole-tree formatting passed with clang-format 22.1.8. The take-lane sample rendered offscreen and both Debug executables are newer than the changed application sources. Desktop trial is pending.
+**Validation.** All six native Linux configurations passed, including AddressSanitizer with UBSan and ThreadSanitizer. Each suite had 1,388 passes and three MIDI skips. Whole-tree formatting passed with clang-format 22.1.8. The take-lane sample rendered offscreen and both Debug executables are newer than the changed application sources.
 
-**To try, without MIDI.** Open [takes.modal](../tests/fixtures/takes.modal). On Keys in Outro, open the lanes with `K` and press Enter on T12. The piano roll should show its C4 at the start of Outro. Press `]b` to go to the second bar, `o` to add a note, then `u` to remove it. The first note should stay at the start of Outro throughout.
+**Accepted on trial, 30 November 2026.** In [takes.modal](../tests/fixtures/takes.modal), the piano roll showed T12's C4 at the start of Outro. The C4 stayed in place while `]b` moved into the second bar, `o` added a note there and `u` removed it.
 
 ### Section identity in take commands, 30 November 2026
 

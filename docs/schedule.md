@@ -286,7 +286,7 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — An explicit edit target for the piano roll and the operators, the comp the only target, no behaviour changed.
             - [x] **Done** — The take as a target, and the piano roll on it.
         - [x] **Done** — Fix section identity in commands on the edited take. Accepted on trial. See the [handoff](status.md#section-identity-in-take-commands-30-november-2026).
-        - [ ] **Doing** — Replace the static take-event cache with reads whose lifetime is explicit. Implemented and awaiting desktop trial. See the [handoff](status.md#take-event-read-lifetime-30-november-2026).
+        - [x] **Done** — Replace the static take-event cache with reads whose lifetime is explicit. Accepted on trial. See the [handoff](status.md#take-event-read-lifetime-30-november-2026).
         - [ ] **To do** — Yank and put between takes.
             - [ ] **To do** — Move register payload and put helpers out of the drawing helpers.
             - [ ] **To do** — Give editing-only take tests a focused home.
