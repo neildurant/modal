@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <memory>
-#include <vector>
 
 namespace modal::core
 {
@@ -12,15 +11,16 @@ namespace modal::core
 namespace
 {
 
-// A take's events in song time, as last made, and what they were made from: the section, as it
-// was (sections don't change, so the same one alive means the same take), and where it started.
-struct TakeView
+EventList shiftedEvents(const EventList& source, Tick offset)
 {
-    EditTarget target;
-    std::weak_ptr<const Section> section;
-    Tick start = 0;
     EventList events;
-};
+    for (auto event : source.all())
+    {
+        event.tick += offset;
+        events.insert(std::move(event));
+    }
+    return events;
+}
 
 } // namespace
 
@@ -55,41 +55,18 @@ std::optional<std::pair<Tick, Tick>> targetSpan(const Song& song, const EditTarg
     return std::pair{start + found->take->from, start + found->take->to};
 }
 
-const EventList& targetEvents(const Song& song, const EditTarget& target)
+std::shared_ptr<const EventList> targetEvents(const Song& song, const EditTarget& target)
 {
     if (!target.take)
-        return song.events(target.track);
-    static const EventList kNone;
+        return song.eventSnapshot(target.track);
+    static const auto kNone = std::make_shared<const EventList>();
     const auto found = targetTake(song, target);
     if (!found)
         return kNone;
-    // A few kept, one for each target asked for lately, so what one call returns stays as it is
-    // while another target is read.
-    static std::vector<std::unique_ptr<TakeView>> views;
-    const auto& section = song.sections()[found->section];
     const auto start = song.sectionStart(found->section);
-    auto it = std::ranges::find_if(views, [&](const auto& view) { return view->target == target; });
-    if (it == views.end())
-    {
-        if (views.size() >= 4)
-            views.erase(views.begin());
-        views.push_back(std::make_unique<TakeView>(TakeView{target, {}, 0, {}}));
-        it = views.end() - 1;
-    }
-    auto& view = **it;
-    if (view.section.lock() != section || view.start != start)
-    {
-        EventList events;
-        for (auto event : found->take->events.all())
-        {
-            event.tick += start;
-            events.insert(event);
-        }
-        view.section = section;
-        view.start = start;
-        view.events = std::move(events);
-    }
-    return view.events;
+    if (start == 0)
+        return {song.sections()[found->section], &found->take->events};
+    return std::make_shared<const EventList>(shiftedEvents(found->take->events, start));
 }
 
 bool updateTargetEvents(Song& song, const EditTarget& target,
@@ -101,26 +78,21 @@ bool updateTargetEvents(Song& song, const EditTarget& target,
     if (!found)
         return false;
     const auto start = song.sectionStart(found->section);
-    auto events = targetEvents(song, target);
+    auto events = shiftedEvents(found->take->events, start);
     edit(events);
     const auto from = start + found->take->from;
     const auto to = start + found->take->to;
     if (std::ranges::any_of(events.all(), [&](const Event& event)
                             { return event.tick < from || event.tick >= to; }))
         return false;
-    EventList relative;
-    for (auto event : events.all())
-    {
-        event.tick -= start;
-        relative.insert(event);
-    }
+    auto relative = shiftedEvents(events, -start);
     return song.updatePart(found->section, target.track,
                            [&](TrackContent& part)
                            {
                                for (auto& take : part.takes)
                                {
                                    if (take.id == target.take->take)
-                                       take.events = relative;
+                                       take.events = std::move(relative);
                                }
                            });
 }

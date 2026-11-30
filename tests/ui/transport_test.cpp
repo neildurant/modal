@@ -4035,6 +4035,56 @@ TEST_CASE("Enter on a take's lane edits that take in the piano roll, heard or no
     CHECK_FALSE(heading(U"not playing here"));
 }
 
+TEST_CASE("the piano roll reuses its take read until the source or section start changes")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    REQUIRE(song.updatePart(1, keys,
+                            [&](core::TrackContent& part)
+                            {
+                                core::Take take{1, 0, 3 * bar, 0, {}, 0};
+                                take.events.insert({0, core::Note{60, 90, ppqn.quarter()}});
+                                part.takes.push_back(std::move(take));
+                            }));
+    Playing p{std::move(song)};
+    p.ws.resize(140 * kCell.width, 32 * kCell.height, kCell);
+    p.type(U"ga]sKjj");
+    p.press(Key::of(NamedKey::Enter));
+    REQUIRE(p.ws.shown() == ViewKind::PianoRoll);
+    const auto& roll = p.ws.pianoRoll();
+    const auto target = roll.editTarget();
+    REQUIRE(target);
+    REQUIRE(target->take);
+
+    const auto original = roll.targetEvents();
+    REQUIRE(original->size() == 1);
+    CHECK((*original)[0].tick == 2 * bar);
+    CHECK(roll.targetEvents() == original);
+
+    REQUIRE(
+        p.document.edit("Edit take", roll.place(),
+                        [&](core::Song& edited)
+                        {
+                            core::updateTargetEvents(
+                                edited, *target, [&](core::EventList& list)
+                                { list.insert({3 * bar, core::Note{64, 90, ppqn.quarter()}}); });
+                        }));
+    const auto changed = roll.targetEvents();
+    REQUIRE(changed->size() == 2);
+    CHECK((*changed)[1].tick == 3 * bar);
+    CHECK(roll.targetEvents() == changed);
+
+    REQUIRE(p.document.edit("Move section", roll.place(),
+                            [](core::Song& edited) { edited.moveSection(1, -1); }));
+    const auto moved = roll.targetEvents();
+    REQUIRE(moved->size() == 2);
+    CHECK((*moved)[0].tick == 0);
+    CHECK((*changed)[0].tick == 2 * bar);
+    CHECK(original->size() == 1);
+}
+
 TEST_CASE("take commands keep the edited section when the cursor moves into another")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});

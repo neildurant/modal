@@ -446,7 +446,8 @@ std::vector<std::string> Workspace::choices(Choices kind, std::string_view word)
             std::vector<std::string> streams;
             for (const auto& part : target->parts)
             {
-                const auto& events = core::targetEvents(document_.song(), part.target);
+                const auto eventRead = core::targetEvents(document_.song(), part.target);
+                const auto& events = *eventRead;
                 for (const auto index : part.events)
                 {
                     const auto& data = events[index].data;

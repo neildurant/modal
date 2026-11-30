@@ -326,7 +326,8 @@ bool Workspace::onlyMatches(OperatorTarget& target)
     std::size_t count = 0;
     for (auto& part : target.parts)
     {
-        const auto& events = core::targetEvents(song, part.target);
+        const auto eventRead = core::targetEvents(song, part.target);
+        const auto& events = *eventRead;
         std::erase_if(part.events,
                       [&](std::size_t i)
                       {
@@ -409,7 +410,8 @@ bool Workspace::operateOnMatch(std::string_view op, int amount)
     if (taking)
     {
         takeTarget(op, target,
-                   core::targetEvents(document_.song(), part.target)[part.events.front()].tick, 0);
+                   (*core::targetEvents(document_.song(), part.target))[part.events.front()].tick,
+                   0);
     }
     else
     {

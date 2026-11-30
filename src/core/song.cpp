@@ -1370,6 +1370,14 @@ const EventList& Song::events(TrackId id) const
     return index < tracks_.size() ? *flattened_[index].events : kNone;
 }
 
+std::shared_ptr<const EventList> Song::eventSnapshot(TrackId id) const
+{
+    static const auto kNone = std::make_shared<const EventList>();
+    const auto index = indexOf(id);
+    assert(index < tracks_.size());
+    return index < tracks_.size() ? flattened_[index].events : kNone;
+}
+
 const EventList& Song::sourceEvents(TrackId id) const
 {
     static const EventList kNone;

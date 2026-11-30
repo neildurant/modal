@@ -412,6 +412,8 @@ public:
     const MeterMap& meter(TrackId id) const;
     // What plays: the track's events with its ramps' in place of those they hide.
     const EventList& events(TrackId id) const;
+    // Owns the current playing events across edits and reads of other songs.
+    std::shared_ptr<const EventList> eventSnapshot(TrackId id) const;
     // The track's own events, including those its ramps hide.
     const EventList& sourceEvents(TrackId id) const;
     // Its ramps, at ticks from the song's start, in order of start.

@@ -43,6 +43,8 @@ public:
     void editTake(std::optional<core::EditTarget> take);
     // The take being edited, while it's there.
     std::optional<core::EditTarget> editedTake() const;
+    // The events the view edits and auditions, in song time. Requires a track.
+    std::shared_ptr<const core::EventList> targetEvents() const;
     std::optional<std::uint32_t> cursorTake() const override;
     // The commands only the piano roll has; it shares the others' names with the other views.
     static std::span<const CommandInfo> commands();
@@ -233,8 +235,6 @@ public:
 private:
     const core::MeterMap& meter() const;
     std::optional<core::TrackId> trackId() const;
-    // The events the view edits, in song time: its edit target's, which needs a track.
-    const core::EventList& targetEvents() const;
     // The track's ramps, as shown: none on a take, as they belong to the part.
     std::span<const core::ControllerRamp> shownRamps() const;
     // Where the track's events a query matches are, in order: a note at its time and pitch,
@@ -476,6 +476,14 @@ private:
     ViewHost& host_;
     std::size_t track_ = 0;
     std::optional<core::EditTarget> take_; // the take edited, if one is
+    // Reuse the projection while drawing and moving around the same take.
+    struct TakeEvents
+    {
+        std::weak_ptr<const core::Section> section;
+        core::Tick start;
+        std::shared_ptr<const core::EventList> events;
+    };
+    mutable std::optional<TakeEvents> takeEvents_;
     core::Tick time_ = 0;
     core::Tick viewStart_ = 0;
     // While scrolled in time, the view's length, kept so its scale stays put over bars of

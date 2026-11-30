@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -57,9 +58,9 @@ std::optional<TargetTake> targetTake(const Song& song, const EditTarget& target)
 // The time a take target's events can be in, in song time: its take's span. None for the comp.
 std::optional<std::pair<Tick, Tick>> targetSpan(const Song& song, const EditTarget& target);
 
-// The target's events, in song time: none for a take that's gone. A take's are made from it as
-// asked for and kept until it changes, so this is for the editing thread alone.
-const EventList& targetEvents(const Song& song, const EditTarget& target);
+// An immutable read of the target's events in song time, empty for a take that's gone. The
+// result owns its list, so references and spans into it last as long as the read is kept.
+std::shared_ptr<const EventList> targetEvents(const Song& song, const EditTarget& target);
 
 // Edits the target's events, in song time, as Song::updateEvents does for the comp. False if the
 // track or take is gone, or for a take, if an event would start outside its span.

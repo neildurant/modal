@@ -164,7 +164,7 @@ CommandResult Workspace::putEvent(const SongCursor& cursor, core::EventData data
     const auto viewed = view().editTarget();
     const auto target =
         viewed && viewed->track == *cursor.track ? *viewed : core::EditTarget{*cursor.track};
-    auto changed = core::targetEvents(document_.song(), target);
+    auto changed = *core::targetEvents(document_.song(), target);
     changed.insert(event);
     if (const auto why = targetEditRefusal(document_.song(), target, changed))
         return {false, *why, false, true};

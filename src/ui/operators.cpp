@@ -451,7 +451,8 @@ std::vector<std::string> Workspace::remapChoices(std::string_view type,
     std::vector<int> numbers;
     for (const auto& part : target.parts)
     {
-        const auto& events = core::targetEvents(document_.song(), part.target);
+        const auto eventRead = core::targetEvents(document_.song(), part.target);
+        const auto& events = *eventRead;
         for (const auto i : part.events)
         {
             const auto& data = events[i].data;
@@ -489,7 +490,8 @@ std::string Workspace::firstOfType(std::string_view type, const OperatorTarget& 
     std::optional<std::pair<core::Tick, int>> first;
     for (const auto& part : target.parts)
     {
-        const auto& events = core::targetEvents(document_.song(), part.target);
+        const auto eventRead = core::targetEvents(document_.song(), part.target);
+        const auto& events = *eventRead;
         for (const auto i : part.events)
         {
             std::optional<int> number;
@@ -845,7 +847,8 @@ std::string Workspace::firstPitch(const OperatorTarget& target) const
     std::optional<std::pair<core::Tick, int>> first;
     for (const auto& part : target.parts)
     {
-        const auto& events = core::targetEvents(document_.song(), part.target);
+        const auto eventRead = core::targetEvents(document_.song(), part.target);
+        const auto& events = *eventRead;
         for (const auto i : part.events)
         {
             if (const auto* note = std::get_if<core::Note>(&events[i].data))
@@ -867,7 +870,8 @@ void Workspace::askKey(const OperatorTarget& target, std::function<void(const co
     std::vector<core::Sounding> notes;
     for (const auto& part : target.parts)
     {
-        const auto& events = core::targetEvents(document_.song(), part.target);
+        const auto eventRead = core::targetEvents(document_.song(), part.target);
+        const auto& events = *eventRead;
         for (const auto i : part.events)
         {
             if (const auto* note = std::get_if<core::Note>(&events[i].data))
@@ -1125,7 +1129,8 @@ bool Workspace::applyStretch(std::string_view /*name*/, const OperatorTarget& ta
     std::optional<core::Tick> about;
     for (const auto& part : target.parts)
     {
-        const auto& events = core::targetEvents(song, part.target);
+        const auto eventRead = core::targetEvents(song, part.target);
+        const auto& events = *eventRead;
         for (const auto i : part.events)
         {
             if (!target.notesOnly || events[i].isNote())
@@ -1239,7 +1244,8 @@ bool Workspace::prepareLaneTimingTarget(std::string_view command, OperatorTarget
     }
     for (auto& part : target.parts)
     {
-        const auto& events = core::targetEvents(document_.song(), part.target);
+        const auto eventRead = core::targetEvents(document_.song(), part.target);
+        const auto& events = *eventRead;
         std::erase_if(part.events,
                       [&](std::size_t index) { return !lane.shows(events[index].data); });
     }
@@ -1486,7 +1492,7 @@ bool Workspace::transform(std::string_view op, int amount, std::string_view moti
         // are, or asking (decided October 2026; the setting November 2026).
         const bool pedalled = std::ranges::any_of(
             target->parts, [&](const OperatorTarget::Part& part)
-            { return core::hasPedals(core::targetEvents(song, part.target), part.events); });
+            { return core::hasPedals(*core::targetEvents(song, part.target), part.events); });
         if (!pedalled || quantizePedal_ != QuantizePedal::Ask)
         {
             return quantize(*target, pedalled && quantizePedal_ == QuantizePedal::Follow);
@@ -1832,7 +1838,8 @@ bool Workspace::splitAsked(std::string_view /*name*/, const OperatorTarget& targ
     std::size_t count = 0;
     for (const auto& part : target.parts)
     {
-        const auto& events = core::targetEvents(song, part.target);
+        const auto eventRead = core::targetEvents(song, part.target);
+        const auto& events = *eventRead;
         count += static_cast<std::size_t>(
             std::ranges::count_if(part.events, [&](std::size_t i) { return moves(events[i]); }));
     }
@@ -2293,7 +2300,7 @@ bool Workspace::quantizeAsked(std::string_view /*name*/, const OperatorTarget& t
         starts &&
         std::ranges::any_of(
             target.parts, [&](const OperatorTarget::Part& part)
-            { return core::hasPedals(core::targetEvents(song, part.target), part.events); });
+            { return core::hasPedals(*core::targetEvents(song, part.target), part.events); });
     if (!pedalled)
     {
         return quantize(target, false, how);
@@ -2362,7 +2369,7 @@ bool Workspace::changeEvents(std::string title, const OperatorTarget& target,
         {
             const auto which = [&](const core::Note& note) { return range->takes(note); };
             const auto cut =
-                core::cutAt(core::cutAt(core::targetEvents(song, part.target), range->from, which),
+                core::cutAt(core::cutAt(*core::targetEvents(song, part.target), range->from, which),
                             range->to, which);
             OperatorTarget::Part inside{part.target, {}};
             for (std::size_t i = 0; i < cut.size(); ++i)
@@ -2383,8 +2390,8 @@ bool Workspace::changeEvents(std::string title, const OperatorTarget& target,
             changed.push_back(std::move(std::get<core::EventList>(result)));
             continue;
         }
-        auto result = change(core::targetEvents(song, part.target),
-                             withoutRamps(core::targetEvents(song, part.target), part));
+        const auto events = core::targetEvents(song, part.target);
+        auto result = change(*events, withoutRamps(*events, part));
         if (const auto* refusal = std::get_if<core::Refusal>(&result))
         {
             refuse(refusalText(*refusal, song.meter(part.target.track)), MessageKind::Warning);
@@ -2400,7 +2407,7 @@ bool Workspace::changeEvents(std::string title, const OperatorTarget& target,
             refuse(*why, MessageKind::Warning);
             return true;
         }
-        any = any || changed[i] != core::targetEvents(song, target.parts[i].target);
+        any = any || changed[i] != *core::targetEvents(song, target.parts[i].target);
     }
     const auto ramps = skipped == 1 ? std::string{"a ramp"} : std::to_string(skipped) + " ramps";
     if (!any)

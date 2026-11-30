@@ -6,11 +6,21 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 30 November 2026. The take model's step 5 and its manual are done and pushed. Lanes as cursor rows, choosing from a lane and the chooser's single cursor were accepted on trial and pushed. Enter on a take's lane now opens the piano roll on that take. This was accepted on trial after fixing a crash when putting into a take. The section-identity fix was accepted on desktop trial. Next is the take-event lifetime fix, then yank and put between takes. The manual for editing a take waits for its scheduled sub-step. See [milestone 11](schedule.md#11-loops-punch-recording-and-takes).
+Updated 30 November 2026. The take model's step 5 and its manual are done and pushed. Lanes as cursor rows, choosing from a lane and the chooser's single cursor were accepted on trial and pushed. Enter on a take's lane now opens the piano roll on that take. This was accepted on trial after fixing a crash when putting into a take. The section-identity fix was accepted on desktop trial and pushed. The take-event lifetime fix is implemented. After its trial, the next work is yank and put between takes. The manual for editing a take waits for its scheduled sub-step. See [milestone 11](schedule.md#11-loops-punch-recording-and-takes).
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
 
-**CI, 30 November 2026.** [CI](https://github.com/neildurant/modal/actions/runs/46332580351) and [Manual](https://github.com/neildurant/modal/actions/runs/46332580406) both passed on `102684a`, which includes the take editing and put crash fix.
+**CI, 30 November 2026.** [CI](https://github.com/neildurant/modal/actions/runs/46420799788) and [Manual](https://github.com/neildurant/modal/actions/runs/46420799959) both passed on `5636bd6`, which includes the section-identity fix and its trial record.
+
+### Take event read lifetime, 30 November 2026
+
+`core::targetEvents()` now returns shared ownership of an immutable list, in song time. Comp reads reuse `Song::eventSnapshot()`. Takes at tick zero share the section's stored list, and later takes are translated on request. The piano roll keeps one read of its current take and replaces it when the source section or its start changes. Callers retain the owning read wherever they use an event reference or span. See [design.md](design.md#architecture) and [decisions.md](decisions.md#owning-reads-of-edit-target-events-30-november-2026).
+
+The core regression holds a take's read and an event span through five other reads, edits in a second snapshot, a section move and release of both songs. It also checks that the comp read shares the current list and survives an edit. The Workspace regression checks that piano-roll reads are reused and then refreshed when the take is edited or its section moves. Both run at 960 and 96 PPQN.
+
+**Validation.** All six native Linux configurations passed, including AddressSanitizer with UBSan and ThreadSanitizer. Each suite had 1,388 passes and three MIDI skips. Whole-tree formatting passed with clang-format 22.1.8. The take-lane sample rendered offscreen and both Debug executables are newer than the changed application sources. Desktop trial is pending.
+
+**To try, without MIDI.** Open [takes.modal](../tests/fixtures/takes.modal). On Keys in Outro, open the lanes with `K` and press Enter on T12. The piano roll should show its C4 at the start of Outro. Press `]b` to go to the second bar, `o` to add a note, then `u` to remove it. The first note should stay at the start of Outro throughout.
 
 ### Section identity in take commands, 30 November 2026
 
@@ -22,7 +32,7 @@ Uncounted Discard, Restore and Duplicate resolve the piano roll's full edited ta
 
 ### Take editing architecture review, 30 November 2026
 
-Findings from source inspection. The section-identity fix is recorded above. Reproductions and implementation for the other items are pending. The existing explicit `EditTarget` and the off-thread playback plan handoff give the work clear boundaries.
+Findings from source inspection. The section-identity and take-event lifetime fixes are recorded above. Reproductions and implementation for the other items are pending. The existing explicit `EditTarget` and the off-thread playback plan handoff give the work clear boundaries.
 
 - **Section identity for take commands.** The piano roll keeps the edited take's section ID and take number even when the cursor moves into another section. `Workspace::namedTake()` takes the section under the cursor, then uses `cursorTake()`, which supplies only the number. A recorded pass can use the same number in both sections, so uncounted `, k d` can discard the other piece. If the other part has takes but lacks that number, Restore and Duplicate dereference a null result from `TrackContent::take()`. Resolve uncounted whole-take commands from the complete edited target and validate it before use. Review `, k c` as well, since it takes the edited number but chooses for a time range. Cover a cursor beyond the edited section with both a same-number piece and a different set of takes. Preserve the agreed count and lane behaviour. [Piano roll](../src/ui/piano_roll_view.cpp) · [Take commands](../src/ui/workspace_takes.cpp) · [Recording across sections](../src/core/song.cpp)
 - **Lifetime of take events in song time.** `core::targetEvents()` keeps translated lists in a four-entry static cache. A fifth distinct target can destroy a previously returned list. Reading the same target from another snapshot can replace the list's contents, invalidating event references and spans even while both snapshots are alive. Use an immutable snapshot-owned list or an explicitly owned result for take reads, preserving cheap comp reads. Hold a read across other target reads and a read of the same target in a changed snapshot in the regression. Complete this before more readers use the take path, including Copy to take and any future event-list take view. [Edit targets](../src/core/edit_target.cpp)

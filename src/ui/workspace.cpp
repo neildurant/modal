@@ -782,7 +782,8 @@ std::optional<Workspace::Heard> Workspace::noteHeardHere() const
         return std::nullopt;
     }
     const auto id = target->track;
-    const auto& event = core::targetEvents(song, *target)[*index];
+    const auto events = pianoRoll_->targetEvents();
+    const auto& event = (*events)[*index];
     return Heard{.track = id, .tick = event.tick, .pitch = std::get<core::Note>(event.data).pitch};
 }
 
@@ -797,9 +798,7 @@ void Workspace::auditionHere(std::uint64_t versionBefore)
     heard_ = here;
     if (landed)
     {
-        auditionNote(here->track,
-                     core::targetEvents(document_.song(),
-                                        *pianoRoll_->editTarget())[*pianoRoll_->currentNote()]);
+        auditionNote(here->track, (*pianoRoll_->targetEvents())[*pianoRoll_->currentNote()]);
     }
 }
 
@@ -1151,10 +1150,11 @@ bool Workspace::takeTarget(std::string_view op, const OperatorTarget& target, co
     EventRegister taken;
     for (const auto& part : target.parts)
     {
+        const auto eventRead = core::targetEvents(song, part.target);
         auto& events = taken.tracks.emplace_back();
         for (const auto i : part.events)
         {
-            auto event = core::targetEvents(song, part.target)[i];
+            auto event = (*eventRead)[i];
             event.tick -= from;
             events.push_back(std::move(event));
         }
@@ -2871,7 +2871,8 @@ void Workspace::cutRegister(const CutRange& range)
                 note->releaseVelocity = core::Note{}.releaseVelocity;
             }
         }
-        for (const auto& event : core::targetEvents(song, range.targets[k]).all())
+        const auto events = core::targetEvents(song, range.targets[k]);
+        for (const auto& event : events->all())
         {
             const auto* note = std::get_if<core::Note>(&event.data);
             if (note != nullptr && range.takes(*note) && event.tick < range.from &&

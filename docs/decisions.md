@@ -971,6 +971,10 @@ The Nerd Font build of JetBrains Mono was considered for its extra symbols and d
 
 `, k d` takes a count naming the take, as `, k N` does, so a take can be discarded without first making it play. Restore take is `, k r` (**r**estore) and Bake comp in place `, k b` (**b**ake), leaving `, k B` for Bake comp to track. The design said Restore clears the choices and None ranges over the take's span, but that would leave a newer overlapping take playing there; restoring is meant to bring the whole take back, so it chooses the take over all its span instead. Bake comp in place covers the section and is refused only where it would change nothing audible. Restore then Bake does what keeping only one take did, so `, k o` went, with its command, as there are no other users to keep it for. The messages now give the take's number, as the others do.
 
+## Owning reads of edit target events (30 November 2026)
+
+The static cache could replace or evict an event list another caller still used. Returning an immutable list with shared ownership lets editors hold their reads through a later lookup or edit. The comp already has a shared list, and a take at the start of the song can share its section's stored list. Later takes are translated only on request, with the piano roll reusing the current translation across redraws. That keeps projection work on the control side and gives a caller's references the lifetime of its read.
+
 ## Workspace responsibilities (30 November 2026)
 
 Splitting Workspace methods into files has made them easier to find, while the class still owns most of their state. The register rules are the first boundary to extract, since they can be tested independently and the scheduled put work already changes how the caller reports a completed edit. Workspace keeps the coordination across keyboard input, views and the document. The StatusBar's value inputs and RecordingSession's ownership of recording are useful precedents.
