@@ -8,9 +8,17 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-**Resume with atomic undo groups.** `Document::changed()` tells the player after every edit, even within a group. Add groups that tell it once, as the outermost ends, and nothing when cancelled, keeping the preview refreshed after every edit, as views and a command's own later steps read it. Inspector panels keep live groups (`src/ui/inspector_edit.cpp`, the piano roll's ramps), as their edits are heard while playing. Core tests first: one publication per group, the preview during a group, a refused group publishing nothing and leaving no undo step, and an atomic group within a live one. Then the put applicability rule and the bypass, as scheduled.
+**Resume with the put applicability rule.** Atomic undo groups are in place (below). Next, one rule decides whether a register can be put at an edit target, used by `Workspace::runViewCommand()` and the piano roll alike, so a whole-track register can't bypass the edited take's limits. Reproduce the bypass in `takes_view_test.cpp` through keys, the prompt and the palette, with an ordinary-track case too, then move put, Visual replacement and swaps onto `Document::AtomicGroup`.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
+
+### Atomic undo groups, 30 November 2026
+
+`Document::AtomicGroup` makes several edits one undo step that the listener hears once, as it's kept, and not at all when cancelled or left unkept. The preview is made again after every edit. Nested atomic groups are heard as the outermost is kept; one inside an ordinary group as it's kept. Ordinary groups are unchanged. No command uses it yet. See [design.md](design.md#architecture) and [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026).
+
+Four core tests at 960 and 96 PPQN cover: one hearing for three edits while the preview follows each, and undo and redo heard once each; cancelling, leaving scope unkept and a refused edit heard as nothing, with no step and nothing to redo; edits that undo each other heard as nothing; and nesting in atomic and ordinary groups, including an inner group cancelled back to the outer group's unheard edit.
+
+**Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,400 passing tests and two skipped MIDI tests. The WSL Clang build is paused; CI covers Linux.
 
 ### Test and build speed, 30 November 2026
 
