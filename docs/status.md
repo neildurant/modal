@@ -6,11 +6,17 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 30 November 2026. The take model's step 5 and its manual are done and pushed. Lanes as cursor rows, choosing from a lane and the chooser's single cursor were accepted on trial and pushed. Enter on a take's lane now opens the piano roll on that take. This was accepted on trial after fixing a crash when putting into a take. The section-identity and take-event lifetime fixes were accepted on desktop trial and pushed. The register helper extraction is complete locally. Next is giving editing-only take tests their own home. The manual for editing a take waits for its scheduled sub-step. See [milestone 11](schedule.md#11-loops-punch-recording-and-takes).
+Updated 30 November 2026. The take model's step 5 and its manual are done and pushed. Lanes as cursor rows, choosing from a lane and the chooser's single cursor were accepted on trial and pushed. Enter on a take's lane now opens the piano roll on that take. This was accepted on trial after fixing a crash when putting into a take. The section-identity and take-event lifetime fixes were accepted on desktop trial and pushed. The register helper extraction and the dedicated take-editing tests are complete locally. Next is the whole-track put bypass. The manual for editing a take waits for its scheduled sub-step. See [milestone 11](schedule.md#11-loops-punch-recording-and-takes).
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
 
 **CI, 30 November 2026.** [CI](https://github.com/neildurant/modal/actions/runs/46450881154) and [Manual](https://github.com/neildurant/modal/actions/runs/46450881482) both passed on `792f66c`, which includes the take-event lifetime fix and its trial record.
+
+### Take editing tests, 30 November 2026
+
+Fifteen existing take UI cases moved from `transport_test.cpp` to `takes_view_test.cpp` with their assertions intact. Their fixture drives a Workspace directly. The transport tests retain the cases that record MIDI, hear the chooser while playing, or audition notes in the take's piano roll. Both files use the same three-section song fixture from `tests/support/punch_song.hpp`.
+
+**Validation.** CTest discovered the same 1,391 test names before and after. Native GCC and Clang Debug each built and ran 1,388 passing tests and three skipped MIDI tests. Whole-tree formatting passed, including the new files. The application source is unchanged.
 
 ### Register payload and edit helpers, 30 November 2026
 

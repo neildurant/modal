@@ -287,9 +287,9 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — The take as a target, and the piano roll on it.
         - [x] **Done** — Fix section identity in commands on the edited take. Accepted on trial. See the [handoff](status.md#section-identity-in-take-commands-30-november-2026).
         - [x] **Done** — Replace the static take-event cache with reads whose lifetime is explicit. Accepted on trial. See the [handoff](status.md#take-event-read-lifetime-30-november-2026).
-        - [ ] **Doing** — Yank and put between takes. Register helper extraction complete.
+        - [ ] **Doing** — Yank and put between takes. Register helpers and take tests separated.
             - [x] **Done** — Move register payload and put helpers out of the drawing helpers. See the [handoff](status.md#register-payload-and-edit-helpers-30-november-2026).
-            - [ ] **To do** — Give editing-only take tests a focused home.
+            - [x] **Done** — Give editing-only take tests a focused home. See the [handoff](status.md#take-editing-tests-30-november-2026).
             - [ ] **To do** — Fix whole-track puts bypassing take restrictions and check put applicability across command entry points.
             - [ ] **To do** — Give registers and paste history one owner, with direct tests of register rules.
             - [ ] **To do** — Record completed yanks and deletes explicitly, with Workspace tests for operators, prompts and replay.
