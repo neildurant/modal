@@ -6,7 +6,9 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 29 November 2026. The take model's step 5 and its manual are done and pushed. Editing one take from its lane, and Copy to take, were agreed (see design.md); the first sub-step, lanes as cursor rows, was accepted on trial and pushed. Choosing from a lane (`, k c`), `c` in the chooser in place of `p`, and the chooser's highlight as the one cursor were accepted on trial and pushed. Enter on a lane opening the piano roll on that take is under way: its first part, an explicit edit target with no change in behaviour, is done and pushed; the second, the take as a target and the piano roll on it, is built and committed locally, waiting to be tried. The manual for editing a take waits for the manual sub-step. Agreed for it: editing a take refuses time changes made from the piano roll (`Not while editing a take`); `, k c` without a count chooses the edited take, `, k d`, `, k r` and `, k N` work on it, and `, k k` is refused (`Go back to the arrangement to choose`).
+Updated 29 November 2026. The take model's step 5 and its manual are done and pushed. Editing one take from its lane, and Copy to take, were agreed (see design.md); the first sub-step, lanes as cursor rows, was accepted on trial and pushed. Choosing from a lane (`, k c`), `c` in the chooser in place of `p`, and the chooser's highlight as the one cursor were accepted on trial and pushed. Enter on a lane opening the piano roll on that take is under way: its first part, an explicit edit target with no change in behaviour, is done and pushed; the second, the take as a target and the piano roll on it, was accepted on trial (after a crash putting into a take was fixed) and pushed. Next: yank and put between takes. The manual for editing a take waits for the manual sub-step.
+
+**Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back. Agreed for it: editing a take refuses time changes made from the piano roll (`Not while editing a take`); `, k c` without a count chooses the edited take, `, k d`, `, k r` and `, k N` work on it, and `, k k` is refused (`Go back to the arrangement to choose`).
 
 ### Editing one take, 29 November 2026
 
@@ -14,7 +16,7 @@ Updated 29 November 2026. The take model's step 5 and its manual are done and pu
 
 **Validation.** MSVC Debug: 1,387 tests, all passed. WSL Clang Debug: no warnings, 1,388 tests passed. Whole-tree formatting clean. Putting into a take crashed on trial, the message read from the song's meter after the edit had replaced the song; fixed, with a test of bars yanked from the comp or the arrangement put into a take. Offscreen renders of a take's piano roll in the dark and light themes were looked at.
 
-**To try.** In the arrangement, open a comped track's lanes with `K`, `j` onto a take that's heard only in part, and Enter: its notes alone, `Editing: Take N` in the header, `, not playing here` where it isn't heard, its label lit, and the time outside its span shaded. Tab through its notes: each is heard, chosen or not, while Space plays the comp. Add, move and delete notes; try `o` outside the span, `P`, `, k k`, `, k c`, `dab`, `yab` then `p` on another take, `u`, and `, c r` in a controller lane. Backspace goes back to the arrangement on the take's lane; Enter on None's lane, and on the track's row for the comp as before.
+**Tried.** Accepted on trial, 30 November 2026.
 
 ### Edit target, 29 November 2026
 
