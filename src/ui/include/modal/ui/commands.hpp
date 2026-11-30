@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
+#include <map>
 #include <span>
 #include <string>
 #include <string_view>
@@ -182,8 +183,12 @@ private:
 
     const Entry* entry(std::string_view name) const;
     CommandResult call(const Entry& entry, const CommandCall& call, Mode mode) const;
+    void index(std::size_t at);
+    void reindex();
 
     std::vector<Entry> entries_;
+    // Each name and alias to the first entry it names, as lookups run on every key and binding.
+    std::map<std::string, std::size_t, std::less<>> byName_;
 };
 
 } // namespace modal::ui

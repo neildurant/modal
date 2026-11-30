@@ -35,26 +35,6 @@ std::string_view trimmed(std::string_view text)
     return text;
 }
 
-// Whether a name is the command's or one of its aliases.
-bool names(const CommandInfo& info, std::string_view name)
-{
-    if (info.name == name)
-    {
-        return true;
-    }
-    std::string_view aliases = info.aliases;
-    while (!aliases.empty())
-    {
-        const auto space = aliases.find(' ');
-        if (aliases.substr(0, space) == name)
-        {
-            return true;
-        }
-        aliases.remove_prefix(space == std::string_view::npos ? aliases.size() : space + 1);
-    }
-    return false;
-}
-
 } // namespace
 
 std::string titleOf(const CommandInfo& info)
@@ -74,16 +54,63 @@ std::string titleOf(const CommandInfo& info)
 
 void CommandRegistry::add(const CommandInfo& info, CommandHandler handler)
 {
-    const auto it =
-        std::ranges::find(entries_, info.name, [](const Entry& e) { return e.info.name; });
-    if (it != entries_.end() && !it->handler && handler)
+    // The command described already by this name, perhaps without a handler; searched for
+    // only when the name is taken, by it or as another's alias.
+    Entry* it = nullptr;
+    if (byName_.contains(info.name))
     {
+        const auto found =
+            std::ranges::find(entries_, info.name, [](const Entry& e) { return e.info.name; });
+        it = found == entries_.end() ? nullptr : &*found;
+    }
+    if (it != nullptr && !it->handler && handler)
+    {
+        const bool renamed = it->info.aliases != info.aliases;
         it->info = info;
         it->handler = std::move(handler);
+        if (renamed)
+        {
+            reindex();
+        }
         return;
     }
     assert(entry(info.name) == nullptr);
     entries_.push_back({info, std::move(handler)});
+    index(entries_.size() - 1);
+}
+
+void CommandRegistry::index(std::size_t at)
+{
+    const auto& info = entries_[at].info;
+    const auto name = [&](std::string_view word)
+    {
+        // The first entry added with a name or alias keeps it, as a search in order finds it.
+        if (const auto found = byName_.find(word); found == byName_.end())
+        {
+            byName_.emplace(word, at);
+        }
+        else if (at < found->second)
+        {
+            found->second = at;
+        }
+    };
+    name(info.name);
+    std::string_view aliases = info.aliases;
+    while (!aliases.empty())
+    {
+        const auto space = aliases.find(' ');
+        name(aliases.substr(0, space));
+        aliases.remove_prefix(space == std::string_view::npos ? aliases.size() : space + 1);
+    }
+}
+
+void CommandRegistry::reindex()
+{
+    byName_.clear();
+    for (std::size_t at = 0; at < entries_.size(); ++at)
+    {
+        index(at);
+    }
 }
 
 void CommandRegistry::add(std::span<const CommandInfo> infos)
@@ -162,9 +189,8 @@ CommandResult CommandRegistry::runLine(std::string_view line, Mode mode) const
 
 const CommandRegistry::Entry* CommandRegistry::entry(std::string_view name) const
 {
-    const auto it =
-        std::ranges::find_if(entries_, [name](const Entry& e) { return names(e.info, name); });
-    return it == entries_.end() ? nullptr : &*it;
+    const auto it = byName_.find(name);
+    return it == byName_.end() ? nullptr : &entries_[it->second];
 }
 
 CommandResult CommandRegistry::call(const Entry& entry, const CommandCall& call, Mode mode) const

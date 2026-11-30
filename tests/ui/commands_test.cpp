@@ -72,6 +72,17 @@ TEST_CASE("a command can be described first, and given its handler later")
     CHECK(r.registry.run("described", 0, Mode::Normal) == CommandResult{true, "ran", false});
     CHECK(r.registry.find("described")->description == "Now it runs");
     CHECK(r.registry.all().size() == 5);
+
+    // Given with aliases of its own, it's found by those, and only those.
+    r.registry.add({.name = "late", .description = "Described", .aliases = "old"});
+    REQUIRE(r.registry.find("old"));
+    r.registry.add({.name = "late", .description = "Runs", .aliases = "new newer"},
+                   [](const CommandCall&) { return CommandResult{true, "late", false}; });
+    CHECK(r.registry.find("old") == nullptr);
+    CHECK(r.registry.find("new") == r.registry.find("late"));
+    CHECK(r.registry.find("newer") == r.registry.find("late"));
+    CHECK(r.registry.run("newer", 0, Mode::Normal) == CommandResult{true, "late", false});
+    CHECK(r.registry.find("q") == r.registry.find("quit")); // the others as they were
 }
 
 TEST_CASE("a command's title comes from its name unless it has one")
