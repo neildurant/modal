@@ -168,6 +168,7 @@ public:
     // goes back to (decided for milestone 5).
     void show(ViewKind kind) override;
     void open(ViewKind kind) override;
+    void openTake(core::EditTarget take) override;
     ViewKind shown() const;
 
     // Fits the views to the window, scrolling if the cursor would be out of view.
@@ -1433,6 +1434,9 @@ private:
     };
     std::variant<TakeTarget, CommandResult> takeTarget(bool wholeSection, std::string_view doing);
     CommandResult chooseTakeRange();
+    // Whether the view edits one take, which changes to the song's time, its part's ramps and
+    // freezing aren't made from (agreed 29 November 2026).
+    bool editingTake() const;
     // , k c: the lane's take, or the one a count names, chosen for the cursor's bar or the
     // Visual time selection.
     CommandResult chooseTakeHere(int count);

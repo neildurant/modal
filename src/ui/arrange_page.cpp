@@ -178,8 +178,11 @@ int ArrangePage::takeRows(std::size_t track) const
 
 void ArrangePage::setCursor(std::size_t track, core::Tick time)
 {
-    track_ = song_.tracks().empty() ? 0 : std::min(track, song_.tracks().size() - 1);
-    lane_.reset();
+    // On the same track, on the same lane, as returning from a take's piano roll is.
+    const auto to = song_.tracks().empty() ? 0 : std::min(track, song_.tracks().size() - 1);
+    if (to != track_)
+        lane_.reset();
+    track_ = to;
     time_ = std::clamp<core::Tick>(time, 0, std::max<core::Tick>(end_ - 1, 0));
     follow();
 }

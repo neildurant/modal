@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <modal/core/edit_target.hpp>
 #include <modal/core/meter_map.hpp>
 #include <modal/core/song.hpp>
 #include <modal/core/tick.hpp>
@@ -246,7 +247,8 @@ struct TakeLaneDisplay
 
 TakeLaneDisplay takeLaneDisplay(const core::Song& song, SongCursor cursor,
                                 const TakeChoice* choice);
-// The cursor on a lane, counting None's as 0, boxing a span of time there, and its label lit.
+// The cursor on a lane, counting None's as 0, boxing a span of time there, if it has one, and its
+// label lit.
 struct TakeLaneCursor
 {
     std::size_t lane;
@@ -369,6 +371,12 @@ EventRegister takeEvents(const core::Song& song, std::size_t first, std::size_t 
 // How a lane is named in its list and the inspector: Velocity, 74 Brightness, Pitch bend,
 // Aftertouch.
 // Why an ordinary event edit would disturb a ramp's owned points, if it would.
+// Why a target's events can't be changed to these: for a take, an event outside its span
+// (`Outside take 5, bars 3–4`, agreed 29 November 2026); for the comp, a ramp's point changed.
+std::optional<std::string> targetEditRefusal(const core::Song& song, const core::EditTarget& target,
+                                             const core::EventList& changed);
+// Why editing a take refuses what changes the song's time, or its part's ramps.
+std::string takeEditRefusal(const core::Song& song, const core::EditTarget& target);
 std::optional<std::string> rampEventEditRefusal(const core::Song& song, core::TrackId track,
                                                 const core::EventList& changed);
 

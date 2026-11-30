@@ -38,6 +38,12 @@ class PianoRollView final : public View
 {
 public:
     std::optional<core::EditTarget> editTarget() const override;
+    // Edits one take of the track at the cursor, from its lane in the arrangement, or the comp
+    // again with none (agreed 29 November 2026). Leaving the view leaves the take.
+    void editTake(std::optional<core::EditTarget> take);
+    // The take being edited, while it's there.
+    std::optional<core::EditTarget> editedTake() const;
+    std::optional<std::uint32_t> cursorTake() const override;
     // The commands only the piano roll has; it shares the others' names with the other views.
     static std::span<const CommandInfo> commands();
 
@@ -229,6 +235,8 @@ private:
     std::optional<core::TrackId> trackId() const;
     // The events the view edits, in song time: its edit target's, which needs a track.
     const core::EventList& targetEvents() const;
+    // The track's ramps, as shown: none on a take, as they belong to the part.
+    std::span<const core::ControllerRamp> shownRamps() const;
     // Where the track's events a query matches are, in order: a note at its time and pitch,
     // and others at their time and the cursor's pitch, which going to one keeps.
     std::vector<std::pair<core::Tick, std::uint8_t>>
@@ -308,7 +316,7 @@ private:
         int y(int value) const { return floor - (floor - top) * (value - low) / (high - low); }
     };
     void addPedalRegions(const LaneDrawing& d) const;
-    void addControllerValues(const LaneDrawing& d, core::TrackId track) const;
+    void addControllerValues(const LaneDrawing& d) const;
     // The view's bar and the inspector, above the ruler.
     void addBars(Frame& frame, const Page& page) const;
 
@@ -444,7 +452,7 @@ private:
     // Alt-h, Alt-l and their fine forms move a ramp, = - + _ move its end, the curve stretched
     // over its new length (decided 17 November 2026); steps one after another undo together.
     bool retimeRamp(std::size_t index, std::string_view command, int n);
-    void addRamps(const LaneDrawing& d, core::TrackId track) const;
+    void addRamps(const LaneDrawing& d) const;
 
     // The commands run in the notes area, and in the lane, moves in time.
     std::optional<bool> runNotes(std::string_view command, int count);
@@ -467,6 +475,7 @@ private:
     core::Document& document_;
     ViewHost& host_;
     std::size_t track_ = 0;
+    std::optional<core::EditTarget> take_; // the take edited, if one is
     core::Tick time_ = 0;
     core::Tick viewStart_ = 0;
     // While scrolled in time, the view's length, kept so its scale stays put over bars of

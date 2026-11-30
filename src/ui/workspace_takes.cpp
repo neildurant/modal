@@ -171,8 +171,17 @@ std::variant<Workspace::TakeTarget, CommandResult> Workspace::takeTarget(bool wh
     return TakeTarget{*cursor.track, section, from, to};
 }
 
+bool Workspace::editingTake() const
+{
+    const auto target = current_->editTarget();
+    return target && target->take;
+}
+
 CommandResult Workspace::chooseTakeRange()
 {
+    // Editing a take hides the comp the chooser chooses for.
+    if (editingTake())
+        return {false, "Go back to the arrangement to choose", false, true};
     auto target = takeTarget(false, "Choose a take");
     if (auto* refused = std::get_if<CommandResult>(&target))
         return *refused;

@@ -284,7 +284,7 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — Choosing from a lane with `, k c`; `c` in the chooser, choices kept by Enter, in place of `p`'s preview; the chooser's highlight the one cursor (agreed 29 November 2026).
         - [ ] **Doing** — Enter on a lane opens the piano roll on that take: its events alone, outside its span shaded and refused, the header saying which take, auditioning its notes.
             - [x] **Done** — An explicit edit target for the piano roll and the operators, the comp the only target, no behaviour changed.
-            - [ ] **To do** — The take as a target, and the piano roll on it.
+            - [ ] **Doing** — The take as a target, and the piano roll on it. Built; waiting to be tried.
         - [ ] **To do** — Yank and put between takes.
         - [ ] **To do** — Copy to take, by count or from a picker.
         - [ ] **To do** — Manual, grammar and validation.

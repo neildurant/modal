@@ -334,6 +334,8 @@ public:
     // arrangement does (see View::open).
     virtual void show(ViewKind kind) = 0;
     virtual void open(ViewKind kind) = 0;
+    // Opens the piano roll on one take, as Enter on its lane does.
+    virtual void openTake(core::EditTarget take) = 0;
 
     // Opens the : prompt with a line in it to edit, as renaming a section does.
     virtual void openPrompt(std::string line) = 0;

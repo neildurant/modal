@@ -2395,7 +2395,7 @@ bool Workspace::changeEvents(std::string title, const OperatorTarget& target,
     bool any = false;
     for (std::size_t i = 0; i < changed.size(); ++i)
     {
-        if (const auto why = rampEventEditRefusal(song, target.parts[i].target.track, changed[i]))
+        if (const auto why = targetEditRefusal(song, target.parts[i].target, changed[i]))
         {
             refuse(*why, MessageKind::Warning);
             return true;

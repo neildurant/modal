@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <modal/core/song_file.hpp>
+#include <modal/ui/view_parts.hpp>
 #include <modal/ui/workspace.hpp>
 
 #include <array>
@@ -163,6 +164,10 @@ CommandResult Workspace::putEvent(const SongCursor& cursor, core::EventData data
     const auto viewed = view().editTarget();
     const auto target =
         viewed && viewed->track == *cursor.track ? *viewed : core::EditTarget{*cursor.track};
+    auto changed = core::targetEvents(document_.song(), target);
+    changed.insert(event);
+    if (const auto why = targetEditRefusal(document_.song(), target, changed))
+        return {false, *why, false, true};
     document_.edit("Insert an event", view().place(),
                    [&](core::Song& song)
                    {

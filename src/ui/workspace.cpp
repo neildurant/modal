@@ -112,6 +112,14 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
             info,
             [this, name = info.name](const CommandCall& call) -> CommandResult
             {
+                // Editing a take, the song's time and sections stay as they are, as a take's
+                // span would move under it (agreed 29 November 2026).
+                if (editingTake() &&
+                    (name == "bar-insert" || name == "bar-delete" || name == "rebar" ||
+                     name == "visual-delete-time" || name == "label-to-section" ||
+                     (name.starts_with("section-") && name != "section-rename" &&
+                      name != "section-play")))
+                    return {false, "Not while editing a take", false, true};
                 if (name == "port")
                 {
                     return port(call.arguments);
@@ -649,6 +657,12 @@ void Workspace::open(ViewKind kind)
              true, true);
 }
 
+void Workspace::openTake(core::EditTarget take)
+{
+    pianoRoll_->editTake(take);
+    open(ViewKind::PianoRoll);
+}
+
 void Workspace::switchTo(View& view, bool remember, bool fresh)
 {
     if (&view == current_)
@@ -661,6 +675,9 @@ void Workspace::switchTo(View& view, bool remember, bool fresh)
         return;
     }
     closeTakeChoice();
+    // Leaving the piano roll leaves the take it edits (agreed 29 November 2026).
+    if (current_ == pianoRoll_.get())
+        pianoRoll_->editTake(std::nullopt);
     const auto cursor = current_->cursor();
     recordJump(here()); // changing view is a jump, for Ctrl-o
     if (selection_)

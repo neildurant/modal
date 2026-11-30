@@ -137,7 +137,7 @@ Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, C
         const int labelX = (indent ? 4 : 1) * cell.width;
         const bool laneCursor = cursor && !choice && cursor->lane == i;
         const bool onCursor = laneCursor || (choice && i == index);
-        if (laneCursor)
+        if (laneCursor && cursor->to > cursor->from)
             box(cursor->from, cursor->to);
         const auto labelStyle = [&](Role colour)
         {
@@ -1218,6 +1218,31 @@ std::optional<std::string> rampEventEditRefusal(const core::Song& song, core::Tr
                song.track(track)->name + "; , c R makes it ordinary events first";
     }
     return std::nullopt;
+}
+
+std::optional<std::string> targetEditRefusal(const core::Song& song, const core::EditTarget& target,
+                                             const core::EventList& changed)
+{
+    const auto span = core::targetSpan(song, target);
+    if (!target.take)
+        return rampEventEditRefusal(song, target.track, changed);
+    if (!span)
+        return "That take is gone";
+    const auto [from, to] = *span;
+    if (std::ranges::all_of(changed.all(), [&](const core::Event& event)
+                            { return event.tick >= from && event.tick < to; }))
+        return std::nullopt;
+    const auto& meter = song.meter(target.track);
+    const auto first = meter.toBarBeatTick(from).bar;
+    const auto last = meter.toBarBeatTick(to - 1).bar;
+    return "Outside take " + std::to_string(target.take->take) + ", " +
+           (first == last ? "bar " + std::to_string(first)
+                          : "bars " + std::to_string(first) + "–" + std::to_string(last));
+}
+
+std::string takeEditRefusal(const core::Song&, const core::EditTarget&)
+{
+    return "Not while editing a take";
 }
 
 std::string laneTitle(const core::Lane& lane)

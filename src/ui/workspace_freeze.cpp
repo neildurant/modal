@@ -80,6 +80,8 @@ const std::array<std::optional<std::string>, 5>& Workspace::freezeReasons() cons
 
 CommandResult Workspace::trackFreeze(std::string_view arguments)
 {
+    if (editingTake())
+        return {false, "Freeze the comp, not a take: go back to the arrangement", false, true};
     const auto id = view().cursor().track;
     if (!id || where() == Where::Strip)
         return CommandResult::error("Freeze needs a track, not the conductor or section strip");

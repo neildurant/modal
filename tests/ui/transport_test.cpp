@@ -3469,9 +3469,14 @@ TEST_CASE("the take chooser's choices are heard as they're made and kept only by
     p.press(Key::of(NamedKey::Enter));
     CHECK(p.ws.message() == "Nothing chosen: c chooses the highlighted take");
     CHECK(p.document.version() == before);
+    // Opened again on the lane the cursor was left on, or on what plays.
     p.type(U"gv,kk");
+    REQUIRE(p.ws.takeChooser() != nullptr);
+    CHECK(p.ws.takeChooser()->take() == (piano ? 2U : 1U));
     p.press(Key::of(NamedKey::Right));
-    p.type(U"kc");
+    if (piano)
+        p.type(U"k");
+    p.type(U"c");
     p.press(Key::of(NamedKey::Enter));
     CHECK(showsLanes());
     CHECK_FALSE(bottomHas(U"Enter Keep"));
@@ -3921,6 +3926,113 @@ TEST_CASE("choosing a lane's take for the bar, and the chooser opening and leavi
     p.type(U"k");
     p.press(Key::of(NamedKey::Escape));
     CHECK_FALSE(p.ws.arrangement().cursorTake().has_value());
+}
+
+TEST_CASE("Enter on a take's lane edits that take in the piano roll, heard or not")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    // In A: take 1 over both bars, a note in each, and take 2 over bar 1, playing there, so
+    // take 1 is heard only in bar 2.
+    REQUIRE(song.updatePart(0, keys,
+                            [&](core::TrackContent& part)
+                            {
+                                core::Take first{1, 0, 2 * bar, 1, {}, 0};
+                                first.events.insert({0, core::Note{60, 90, beat}});
+                                first.events.insert({bar, core::Note{64, 90, beat}});
+                                core::Take second{2, 0, bar, 2, {}, 1};
+                                second.events.insert({0, core::Note{62, 90, beat}});
+                                part.takes = {first, second};
+                            }));
+    Playing p{std::move(song)};
+    p.ws.resize(140 * kCell.width, 32 * kCell.height, kCell);
+    const auto part = [&] { return p.document.song().sections()[0]->content(keys); };
+    const auto heading = [&](std::u32string_view text)
+    {
+        return std::ranges::any_of(p.ws.frame(),
+                                   [&](const Region& region)
+                                   {
+                                       return std::ranges::any_of(
+                                           region.text, [&](const TextRun& run)
+                                           { return contains(run.text, text); });
+                                   });
+    };
+    const auto& roll = p.ws.pianoRoll();
+    const auto editing = [&]
+    {
+        const auto target = roll.editTarget();
+        return target && target->take ? target->take->take : 0U;
+    };
+
+    p.type(U"gaK");
+    // Nothing to edit on None's lane.
+    p.type(U"j");
+    p.press(Key::of(NamedKey::Enter));
+    CHECK(p.ws.message() == "Nothing to edit on the None lane");
+    CHECK(p.ws.shown() == ViewKind::Arrangement);
+
+    // On take 1's lane, its piano roll, though take 2 plays in bar 1.
+    p.type(U"j");
+    REQUIRE(p.ws.arrangement().cursorTake() == 1U);
+    p.press(Key::of(NamedKey::Enter));
+    REQUIRE(p.ws.shown() == ViewKind::PianoRoll);
+    CHECK(editing() == 1U);
+    CHECK(heading(U"Take 1, not playing here"));
+    // Its notes alone, the unheard one auditioned as the cursor lands on it.
+    REQUIRE(p.ws.audition());
+    notesSent(p);
+    // From the note in bar 1 the cursor opened on, to bar 2's, which is heard, and back.
+    p.press(Key::of(NamedKey::Tab));
+    REQUIRE(roll.currentNote());
+    CHECK(notesSent(p) == std::vector<std::pair<int, int>>{{64, 0}});
+    CHECK_FALSE(heading(U"not playing here"));
+    p.press(Key::of(NamedKey::Tab, kShift));
+    CHECK(notesSent(p) == std::vector<std::pair<int, int>>{{60, 0}});
+    CHECK(heading(U"not playing here"));
+
+    // Entering a note goes into the take, where it isn't heard, leaving the comp as it was.
+    const auto heard = p.document.song().events(keys);
+    p.type(U"ko"); // a semitone above the note there
+    INFO(p.ws.message());
+    REQUIRE(part()->take(1)->events.size() == 3);
+    CHECK(part()->take(2)->events.size() == 1);
+    CHECK(p.document.song().events(keys) == heard);
+    p.type(U"u");
+    CHECK(part()->take(1)->events.size() == 2);
+
+    // Outside the take's span, refused.
+    p.type(U"]b]b");
+    REQUIRE(p.ws.pianoRoll().cursor().tick >= 2 * bar);
+    p.type(U"ko");
+    CHECK(p.ws.message() == "Outside take 1, bars 1–2");
+    CHECK(part()->take(1)->events.size() == 2);
+    // The chooser is the arrangement's while a take is edited; , k c chooses the take.
+    p.type(U",kk");
+    CHECK(p.ws.message() == "Go back to the arrangement to choose");
+    CHECK(p.ws.takeChooser() == nullptr);
+    p.type(U"gg,kc");
+    CHECK(core::activeSource(*part(), 0) == 1U);
+    p.type(U"u");
+    CHECK(core::activeSource(*part(), 0) == 2U);
+    // Changes to the song's time aren't made from a take.
+    p.ws.report(p.registry.runLine("bar-insert 1"));
+    CHECK(p.ws.message() == "Not while editing a take");
+
+    // Going back leaves the take, the cursor on its lane.
+    p.press(Key::of(NamedKey::Backspace));
+    REQUIRE(p.ws.shown() == ViewKind::Arrangement);
+    CHECK(p.ws.arrangement().cursorTake() == 1U);
+    CHECK(editing() == 0U);
+    // From the track's row, the comp as before.
+    while (p.ws.arrangement().cursorTake().has_value())
+        p.type(U"k");
+    p.press(Key::of(NamedKey::Enter));
+    REQUIRE(p.ws.shown() == ViewKind::PianoRoll);
+    CHECK(editing() == 0U);
+    CHECK_FALSE(heading(U"not playing here"));
 }
 
 TEST_CASE("new takes by hand: empty, duplicated and created from the comp, each undone")

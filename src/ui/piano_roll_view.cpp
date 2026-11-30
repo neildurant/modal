@@ -367,8 +367,37 @@ std::optional<core::TrackId> PianoRollView::trackId() const
 
 std::optional<core::EditTarget> PianoRollView::editTarget() const
 {
+    if (const auto take = editedTake())
+        return take;
     const auto id = trackId();
     return id ? std::optional{core::EditTarget{*id}} : std::nullopt;
+}
+
+void PianoRollView::editTake(std::optional<core::EditTarget> take)
+{
+    take_ = std::move(take);
+}
+
+std::optional<core::EditTarget> PianoRollView::editedTake() const
+{
+    // On its track, and while it's there: undo can take it away.
+    if (!take_ || trackId() != take_->track || !core::targetTake(document_.song(), *take_))
+        return std::nullopt;
+    return take_;
+}
+
+std::span<const core::ControllerRamp> PianoRollView::shownRamps() const
+{
+    // Ramps belong to the part, not to a take, so a take's events are shown without them.
+    if (editedTake())
+        return {};
+    return document_.song().ramps(*trackId());
+}
+
+std::optional<std::uint32_t> PianoRollView::cursorTake() const
+{
+    const auto take = editedTake();
+    return take ? std::optional{take->take->take} : std::nullopt;
 }
 
 const core::EventList& PianoRollView::targetEvents() const
@@ -454,7 +483,7 @@ bool PianoRollView::editEvents(std::string title,
     const auto target = *editTarget();
     auto changed = targetEvents();
     change(changed);
-    if (const auto why = rampEventEditRefusal(document_.song(), *id, changed))
+    if (const auto why = targetEditRefusal(document_.song(), target, changed))
     {
         host_.refuse(*why, MessageKind::Warning);
         return false;
@@ -1060,6 +1089,44 @@ bool PianoRollView::put(bool insert, bool ending, bool atPitch)
         return true;
     }
     const auto at = *starts;
+    // Into a take being edited: one track's events, over what's there and within its span, as
+    // inserting would move the song's time (agreed 29 November 2026).
+    if (const auto take = editedTake())
+    {
+        if (insert)
+        {
+            host_.refuse(takeEditRefusal(song, *take), MessageKind::Information);
+            return true;
+        }
+        if (reg.tracks.size() != 1 ||
+            std::ranges::any_of(reg.ramps, [](const auto& ramps) { return !ramps.empty(); }))
+        {
+            host_.refuse("Only one track's events, without ramps, go into a take",
+                         MessageKind::Information);
+            return true;
+        }
+        std::vector<core::Event> added;
+        for (auto event : reg.tracks.front())
+        {
+            event.tick += at;
+            if (const auto why = overlap(targetEvents(), std::nullopt, event, m))
+            {
+                host_.refuse(*why, MessageKind::Warning);
+                return true;
+            }
+            added.push_back(event);
+        }
+        const auto into = "take " + std::to_string(take->take->take);
+        const auto what = eventCount(added.size());
+        if (editEvents("Put " + what + " in " + into,
+                       [&](core::EventList& events) { events = core::merged(events, added); }))
+        {
+            host_.setMessage("Put " + what + " in " + into + " at " + putPlace(m, at, reg.bars) +
+                                 ", over what's there",
+                             MessageKind::Information);
+        }
+        return true;
+    }
     std::size_t total = 0;
     for (std::size_t i = 0; i < reg.tracks.size() && track_ + i < tracks.size(); ++i)
     {
@@ -3107,7 +3174,7 @@ bool PianoRollView::laneOperate(std::string_view op, std::string_view motion, in
         {
             return deleteRamp(*ramp);
         }
-        auto taken = document_.song().ramps(*trackId())[*ramp];
+        auto taken = shownRamps()[*ramp];
         auto& reg = host_.eventRegister();
         reg = EventRegister{};
         reg.tracks.emplace_back();
@@ -3167,7 +3234,7 @@ bool PianoRollView::laneOperate(std::string_view op, std::string_view motion, in
     // hides, which stay where they are; a span cutting through one is refused (decided 17
     // November 2026). Its points aren't taken as events, being made from it.
     std::vector<std::size_t> rampsTaken;
-    const auto ramps = document_.song().ramps(*trackId());
+    const auto ramps = shownRamps();
     if (!isSwitchLane() && !velocityLane() && !ramps.empty())
     {
         auto times = span;
@@ -4434,6 +4501,11 @@ bool PianoRollView::operate(std::string_view op, std::string_view motion, int co
             host_.refuse(rampCutText(song, *cut));
             return true;
         }
+        if (const auto take = editedTake())
+        {
+            host_.refuse(takeEditRefusal(song, *take), MessageKind::Information);
+            return true;
+        }
         document_.edit("Delete " + *selectionStatus() + ", closing the gap", place(),
                        [&](core::Song& s)
                        { host_.eventRegister() = rippleDelete(s, track_, track_, from, end); });
@@ -4735,6 +4807,31 @@ bool PianoRollView::operateOnBars(std::string_view op, int count, bool time)
         host_.eventRegister().bars = true;
         return done;
     }
+    // On a take, its events in the bars are yanked, but deleting them as time would move the
+    // song's time, which isn't done from a take.
+    if (const auto take = editedTake())
+    {
+        if (op != "operator-yank")
+        {
+            host_.refuse(takeEditRefusal(song, *take), MessageKind::Information);
+            return true;
+        }
+        auto& reg = host_.eventRegister();
+        reg = EventRegister{};
+        auto& taken = reg.tracks.emplace_back();
+        for (auto event : targetEvents().startingIn(from, to))
+        {
+            event.tick -= from;
+            taken.push_back(event);
+        }
+        reg.span = to - from;
+        reg.bars = true;
+        auto what = barsText(m, from, to);
+        what[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(what[0])));
+        host_.setMessage(what + " yanked (" + eventCount(taken.size()) + ")",
+                         MessageKind::Information);
+        return true;
+    }
     if (const auto cut =
             rampCut(song, track_, track_, from,
                     op == "operator-yank" ? to : std::min(to, sectionEndAt(song, from))))
@@ -4853,7 +4950,7 @@ Inspection PianoRollView::inspection() const
     }
     if (const auto ramp = currentRamp())
     {
-        return rampInspection(song.ramps(*trackId())[*ramp]);
+        return rampInspection(shownRamps()[*ramp]);
     }
     if (inLane_ && !velocityLane())
     {
@@ -5206,6 +5303,29 @@ void PianoRollView::addRegions(Frame& frame) const
             notes.under.push_back({{0, row * h, width, h}, Role::Panel, kBlackKeys});
         }
     }
+    // Editing a take, the time outside its span shaded, where nothing can be entered (agreed
+    // 29 November 2026).
+    if (const auto take = editedTake())
+    {
+        const auto [from, to] = *core::targetSpan(song, *take);
+        const auto shade = [&](core::Tick start, core::Tick end)
+        {
+            const int x = scale.toX(std::clamp(start, p.start, p.end));
+            const int right = scale.toX(std::clamp(end, p.start, p.end));
+            if (right > x)
+            {
+                // Dimming the grid there, and tinted, so it reads as out of bounds in any theme.
+                for (auto* region : {&notes, &lane})
+                {
+                    const int height = region == &notes ? notesHeight : laneHeight;
+                    region->over.push_back({{x, 0, right - x, height}, Role::Background, 150});
+                    region->over.push_back({{x, 0, right - x, height}, Role::Dim, 45});
+                }
+            }
+        };
+        shade(p.start, from);
+        shade(to, p.end);
+    }
     // The crosshair: a faint band along the cursor's row, and down the time it covers through
     // the lane, under the notes.
     const bool onPage = time_ >= p.start && time_ < p.end;
@@ -5468,9 +5588,9 @@ void PianoRollView::addRegions(Frame& frame) const
     {
         addPedalRegions(laneDrawing);
     }
-    else if (const auto id = trackId(); id && !velocityLane())
+    else if (trackId() && !velocityLane())
     {
-        addControllerValues(laneDrawing, *id);
+        addControllerValues(laneDrawing);
     }
 
     // The lane's selection, from its first note's bar to its last's, and in a Ctrl-v box between
@@ -5621,8 +5741,17 @@ void PianoRollView::addRegions(Frame& frame) const
         auto takeScale = scale;
         takeScale.x = keyWidth;
         const auto lanes = takeLaneDisplay(song, cursor(), host_.takeChoice());
-        frame.push_back(
-            takeLanes(lanes, {main.x, notesTop, main.width, laneRows * h}, takeScale, cell_));
+        // The edited take's label lit, where its lane shows.
+        std::optional<TakeLaneCursor> edited;
+        if (const auto take = editedTake(); take && lanes.part && !host_.takeChoice())
+        {
+            const auto& takes = lanes.part->takes;
+            const auto found = std::ranges::find(takes, take->take->take, &core::Take::id);
+            if (found != takes.end() && &*found == core::targetTake(song, *take)->take)
+                edited = TakeLaneCursor{static_cast<std::size_t>(found - takes.begin()) + 1, 0, 0};
+        }
+        frame.push_back(takeLanes(lanes, {main.x, notesTop, main.width, laneRows * h}, takeScale,
+                                  cell_, false, edited));
     }
     if ((rulerHeight > kRulerRows * h || takeRows() > 0) && notesHeight > 0)
     {
@@ -5717,7 +5846,7 @@ void PianoRollView::addPedalRegions(const LaneDrawing& d) const
 // A controller's lane: a bar for each event, up from the bottom, or for pitch bend up or
 // down from the middle, as bright as velocity's, and a faint line joining them at the value
 // each holds until the next, as it sounds (decided 15 November 2026).
-void PianoRollView::addControllerValues(const LaneDrawing& d, core::TrackId track) const
+void PianoRollView::addControllerValues(const LaneDrawing& d) const
 {
     const auto& song = document_.song();
     const auto search = host_.searchQuery();
@@ -5725,8 +5854,8 @@ void PianoRollView::addControllerValues(const LaneDrawing& d, core::TrackId trac
     const int barWidth = std::max(2 * d.lineWidth, 2);
     const int base = d.shown.kind == core::Lane::Kind::PitchBend ? d.y(0) : d.height;
     const auto onEvent = laneNote();
-    addRamps(d, track);
-    const auto ramps = song.ramps(track);
+    addRamps(d);
+    const auto ramps = shownRamps();
     std::optional<int> held; // the value before, and where it was set
     int heldX = 0;
     const auto hold = [&](int to)
@@ -5814,13 +5943,31 @@ void PianoRollView::addBars(Frame& frame, const Page& p) const
         // After the output, before what comes and goes from track to track.
         left.insert(left.begin() + std::min<std::ptrdiff_t>(3, std::ssize(left)),
                     BarPair{"Grid:", padText(core::toString(grid()), 5, false), kDropGrid});
-        if (const auto* part = song.sections()[p.section]->content(*track);
-            part && core::hasComping(*part) && !host_.takeChoice())
+        const auto nameWidth = static_cast<int>(decodeUtf8(left.front().value).size());
+        const bool compact = width_ / cell_.width < 92 + nameWidth;
+        if (const auto edited = editedTake())
+        {
+            // The take edited, and whether it's what's heard at the cursor.
+            const auto number = std::to_string(edited->take->take);
+            const auto found = core::targetTake(song, *edited);
+            const auto* part = song.sections()[found->section]->content(*track);
+            const auto at = time_ - song.sectionStart(found->section);
+            const bool heard = found->section == song.sectionAt(time_) &&
+                               core::activeSource(*part, at) == edited->take->take;
+            left[1].drop = kDropSection;      // channel
+            left[2].drop = kDropQuantise + 1; // output
+            left.insert(
+                left.begin() + (compact ? 0 : 1),
+                BarPair{compact ? "Edit:" : "Editing:", (compact ? "T" : "Take ") + number +
+                                                            (heard     ? ""
+                                                             : compact ? " unheard"
+                                                                       : ", not playing here")});
+        }
+        else if (const auto* part = song.sections()[p.section]->content(*track);
+                 part && core::hasComping(*part) && !host_.takeChoice())
         {
             const auto source = core::activeSource(*part, time_ - song.sectionStart(p.section));
             const auto take = std::ranges::find(part->takes, source, &core::Take::id);
-            const auto nameWidth = static_cast<int>(decodeUtf8(left.front().value).size());
-            const bool compact = width_ / cell_.width < 92 + nameWidth;
             const auto target = take == part->takes.end()
                                     ? std::string{"Part"}
                                     : (compact ? "T" : "Take ") + std::to_string(take->id);
@@ -6004,6 +6151,8 @@ void PianoRollView::refresh()
     foldCache_.reset();
     const auto tracks = document_.song().tracks();
     track_ = tracks.empty() ? 0 : std::min(track_, tracks.size() - 1);
+    if (!editedTake())
+        take_.reset();
     moveTo(time_);
     follow();
 }
@@ -6011,6 +6160,7 @@ void PianoRollView::refresh()
 void PianoRollView::showSong()
 {
     track_ = 0;
+    take_.reset();
     time_ = 0;
     viewStart_ = 0;
     viewLength_.reset();
@@ -6096,7 +6246,7 @@ std::optional<std::size_t> PianoRollView::currentRamp() const
         return std::nullopt;
     }
     const auto shown = lane();
-    const auto ramps = document_.song().ramps(*id);
+    const auto ramps = shownRamps();
     for (std::size_t i = 0; i < ramps.size(); ++i)
     {
         if (sameStream(ramps[i].lane, shown) && ramps[i].start <= time_ && time_ <= ramps[i].end())
@@ -6134,9 +6284,7 @@ bool PianoRollView::rampTaken() const
     {
         return false;
     }
-    const auto id = *trackId();
-    const auto& song = document_.song();
-    const auto ramps = song.ramps(id);
+    const auto ramps = shownRamps();
     return std::ranges::any_of(laneTaken(), [&](std::size_t index)
                                { return core::ownedByRamp(targetEvents()[index], ramps); });
 }
@@ -6175,6 +6323,12 @@ bool PianoRollView::makeRamp()
     if (!id)
     {
         return false;
+    }
+    if (const auto take = editedTake())
+    {
+        host_.refuse("Ramps belong to the part, not a take: make them on the comp",
+                     MessageKind::Information);
+        return true;
     }
     const auto shown = lane();
     if (velocityLane() || isSwitchLane() || !core::rampable(shown))
@@ -6248,7 +6402,7 @@ bool PianoRollView::makeRamp()
 bool PianoRollView::openRamp(std::size_t index, bool created)
 {
     const auto id = *trackId();
-    const auto ramps = document_.song().ramps(id);
+    const auto ramps = shownRamps();
     if (index >= ramps.size())
     {
         if (created)
@@ -6518,7 +6672,7 @@ bool PianoRollView::deleteRamp(std::size_t index)
         host_.refuse(*refusal);
         return true;
     }
-    auto ramp = document_.song().ramps(id)[index];
+    auto ramp = shownRamps()[index];
     auto& reg = host_.eventRegister();
     reg = EventRegister{};
     reg.tracks.emplace_back();
@@ -6540,7 +6694,7 @@ bool PianoRollView::retimeRamp(std::size_t index, std::string_view command, int 
         host_.refuse(*refusal);
         return true;
     }
-    const auto old = document_.song().ramps(id)[index];
+    const auto old = shownRamps()[index];
     auto ramp = old;
     const bool fine = command.ends_with("-fine");
     const bool moving = command.starts_with("lane-event-");
@@ -6610,11 +6764,11 @@ bool PianoRollView::convertRamp()
     return true;
 }
 
-void PianoRollView::addRamps(const LaneDrawing& d, core::TrackId track) const
+void PianoRollView::addRamps(const LaneDrawing& d) const
 {
     // Each ramp of the lane's controller: a light tint across its span, its ends marked, and
     // its curve, its points being drawn as the lane's events are (decided 17 November 2026).
-    const auto ramps = document_.song().ramps(track);
+    const auto ramps = shownRamps();
     const auto current = rampDraft_ ? std::optional{rampDraft_->index} : currentRamp();
     const int cap = std::max(2 * d.lineWidth, 2);
     const int dot = std::max(d.lineWidth, 2);

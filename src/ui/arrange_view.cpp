@@ -351,10 +351,22 @@ std::optional<bool> ArrangeView::run(std::string_view command, int count)
     }
     else if (command == "bar-open")
     {
-        // Enter opens the bar in the piano roll, the cursor at its start.
+        // Enter opens the bar in the piano roll, the cursor at its start; on a take's lane, on
+        // that take, as Enter on the track opens it on the comp (agreed 29 November 2026).
+        const auto lane = page_.laneTake();
+        if (lane == std::uint32_t{0})
+        {
+            host_.refuse("Nothing to edit on the None lane", MessageKind::Information);
+            return true;
+        }
+        const auto& here = document_.song();
+        const auto section = here.sections()[here.sectionAt(page_.time())]->id();
         const auto& m = meter();
         page_.setCursor(page_.track(), m.barStart(m.toBarBeatTick(page_.time()).bar));
-        host_.open(ViewKind::PianoRoll);
+        if (lane)
+            host_.openTake(core::EditTarget{*trackId(), core::TakeRef{section, *lane}});
+        else
+            host_.open(ViewKind::PianoRoll);
     }
     else
     {
