@@ -37,6 +37,15 @@ struct TakeWorkspace
     {
         registry.add(windowCommands());
         ws.resize(80 * kCell.width, 24 * kCell.height, kCell);
+        // Lines from the : prompt run through the registry, as the window runs them.
+        ws.setLineHandler(
+            [this](const std::string& line)
+            {
+                const auto result = registry.runLine(line);
+                if (!result.message.empty())
+                    ws.setMessage(result.message,
+                                  result.warning ? MessageKind::Warning : MessageKind::Information);
+            });
     }
 
     void press(const Key& key) { ws.handle(key, 100); }
@@ -981,4 +990,63 @@ TEST_CASE("bars yanked from the comp or the arrangement are put into a take")
     CHECK(std::get<core::Note>(part()->take(1)->events[1].data).pitch == 62);
     p.type(U"u");
     CHECK(part()->take(1)->events.size() == 2);
+}
+
+TEST_CASE("whole tracks don't go into a take, though , t p still puts them as new tracks")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    // p and P, Alt-p at the cursor's pitch, at the prompt, and from the palette.
+    const auto put = GENERATE(as<std::string>{}, "p", "P", "alt-p", ":put-merge", ":put-insert",
+                              ":put-ending", "palette");
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    REQUIRE(
+        song.updatePart(0, keys, [&](core::TrackContent& part)
+                        { part.takes = {{1, 0, 2 * bar, 0, {}, 0}, {2, 0, 2 * bar, 0, {}, 1}}; }));
+    TakeWorkspace p{std::move(song)};
+    p.ws.resize(140 * kCell.width, 32 * kCell.height, kCell);
+    const auto tracks = [&] { return p.document.song().tracks().size(); };
+    const auto before = tracks();
+    const auto run = [&]
+    {
+        if (put == "palette")
+        {
+            p.press(Key::typed(U'p', kCtrl));
+            p.type(U"put-merge");
+            p.press(Key::of(NamedKey::Enter));
+        }
+        else if (put == "alt-p")
+            p.press(Key::typed(U'p', kAlt));
+        else if (put.starts_with(':'))
+        {
+            p.type(std::u32string(put.begin(), put.end()));
+            p.press(Key::of(NamedKey::Enter));
+        }
+        else
+            p.press(Key::typed(static_cast<char32_t>(put.front())));
+    };
+
+    p.type(U"ga,ty");
+    p.type(U"Kjj");
+    p.press(Key::of(NamedKey::Enter));
+    REQUIRE(p.ws.pianoRoll().editTarget()->take);
+    const auto version = p.document.version();
+    run();
+    INFO(put + ": " + p.ws.message());
+    CHECK(tracks() == before);
+    CHECK(p.document.version() == version);
+    CHECK(p.ws.message() == "Only one track's events, without ramps, go into a take");
+
+    // Asked for by name, new tracks don't touch the take (agreed 30 November 2026).
+    p.type(U",tp");
+    CHECK(tracks() == before + 1);
+    p.type(U"u");
+
+    // Away from a take, p in the piano roll puts them as new tracks, as before.
+    p.press(Key::of(NamedKey::Backspace));
+    p.type(U"gr");
+    REQUIRE_FALSE(p.ws.pianoRoll().editTarget()->take);
+    run();
+    CHECK(tracks() == before + 1);
 }

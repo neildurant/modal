@@ -1955,15 +1955,26 @@ bool Workspace::runViewCommand(std::string_view command, int count)
 {
     // p and P with whole tracks in the register put them as new tracks after or before the
     // cursor's, in any view with tracks, as , t p and , t P do (decided 17 November 2026,
-    // after use); the Tracks view puts them as rows itself.
+    // after use); the Tracks view puts them as rows itself. Not into a take, which takes one
+    // track's events (decided 30 November 2026).
     if (!register_.wholeTracks.empty() && mode_ != Mode::Visual &&
         (where() == Where::Tracks || where() == Where::PianoRoll || where() == Where::Lane ||
          where() == Where::EventList) &&
         (command == "put-merge" || command == "put-insert" || command == "put-ending" ||
          command == "put-merge-at-pitch" || command == "put-insert-at-pitch"))
     {
-        report(putTracks(register_.wholeTracks,
-                         command == "put-insert" || command == "put-insert-at-pitch", count));
+        const bool insert = command == "put-insert" || command == "put-insert-at-pitch";
+        const auto as = putAs(register_, view().editTarget(),
+                              insert                    ? PutKind::Insert
+                              : command == "put-ending" ? PutKind::Ending
+                                                        : PutKind::Merge);
+        if (const auto* refused = std::get_if<PutRefusal>(&as))
+        {
+            refuse(refused->why,
+                   refused->warning ? MessageKind::Warning : MessageKind::Information);
+            return true;
+        }
+        report(putTracks(register_.wholeTracks, insert, count));
         return true;
     }
     // In the lane, only what's offered there, so a key it leaves out (Alt-k, moving a note

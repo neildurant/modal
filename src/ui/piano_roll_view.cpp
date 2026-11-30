@@ -1074,20 +1074,20 @@ bool PianoRollView::put(bool insert, bool ending, bool atPitch)
         }
     }
     const auto& reg = moved;
-    if (reg.empty())
+    const auto as = putAs(reg, editTarget(),
+                          insert   ? PutKind::Insert
+                          : ending ? PutKind::Ending
+                                   : PutKind::Merge);
+    if (const auto* refused = std::get_if<PutRefusal>(&as))
     {
-        host_.refuse("Nothing yanked or deleted to put", MessageKind::Warning);
+        host_.refuse(refused->why,
+                     refused->warning ? MessageKind::Warning : MessageKind::Information);
         return true;
     }
-    if (!reg.wholeTracks.empty())
+    if (std::get<PutAs>(as) == PutAs::NewTracks)
     {
+        // Workspace puts whole tracks as new tracks before the view is asked.
         host_.refuse("Put whole tracks in the tracks view");
-        return true;
-    }
-    if (!reg.sections.empty())
-    {
-        host_.refuse("The register holds sections: put them on the section strip",
-                     MessageKind::Warning);
         return true;
     }
     // At the cursor's time, or taken as bars at the start of the cursor's bar, at the notes'
@@ -1110,18 +1110,6 @@ bool PianoRollView::put(bool insert, bool ending, bool atPitch)
     // inserting would move the song's time (agreed 29 November 2026).
     if (const auto take = editedTake())
     {
-        if (insert)
-        {
-            host_.refuse(takeEditRefusal(song, *take), MessageKind::Information);
-            return true;
-        }
-        if (reg.tracks.size() != 1 ||
-            std::ranges::any_of(reg.ramps, [](const auto& ramps) { return !ramps.empty(); }))
-        {
-            host_.refuse("Only one track's events, without ramps, go into a take",
-                         MessageKind::Information);
-            return true;
-        }
         std::vector<core::Event> added;
         const auto events = targetEvents();
         for (auto event : reg.tracks.front())

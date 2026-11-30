@@ -11,6 +11,25 @@
 namespace modal::ui
 {
 
+std::variant<PutAs, PutRefusal> putAs(const EventRegister& reg,
+                                      const std::optional<core::EditTarget>& target, PutKind kind)
+{
+    if (reg.empty())
+        return PutRefusal{"Nothing yanked or deleted to put", true};
+    if (!reg.sections.empty())
+        return PutRefusal{"The register holds sections: put them on the section strip", true};
+    const bool intoTake = target && target->take;
+    const PutRefusal oneTrack{"Only one track's events, without ramps, go into a take"};
+    if (!reg.wholeTracks.empty())
+        return intoTake ? std::variant<PutAs, PutRefusal>{oneTrack} : PutAs::NewTracks;
+    if (intoTake && kind == PutKind::Insert)
+        return PutRefusal{"Not while editing a take"};
+    if (intoTake && (reg.tracks.size() != 1 || std::ranges::any_of(reg.ramps, [](const auto& ramps)
+                                                                   { return !ramps.empty(); })))
+        return oneTrack;
+    return PutAs::Events;
+}
+
 Put putRegister(core::Song& song, const EventRegister& reg, std::size_t firstTrack, core::Tick at)
 {
     // Into each track's own events, so what goes under a ramp is kept beneath it, with the

@@ -73,6 +73,7 @@ add_executable(modal_tests
     ui/demo_song_test.cpp
     ui/event_edit_test.cpp
     ui/event_list_test.cpp
+    ui/event_register_test.cpp
     ui/event_text_test.cpp
     ui/file_commands_test.cpp
     ui/file_picker_test.cpp

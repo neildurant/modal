@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <modal/core/edit_target.hpp>
 #include <modal/core/song.hpp>
 
 #include <algorithm>
@@ -10,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace modal::ui
@@ -56,6 +58,33 @@ struct EventRegister
 
     friend bool operator==(const EventRegister&, const EventRegister&) = default;
 };
+
+// How a put of the register lands where it's edited, decided from the register, the edit
+// target and the kind of put alone, so keys, the prompt and the palette agree (decided 30
+// November 2026): its events go in, whole tracks go in as new tracks, or it's refused, saying
+// why. Into a take, only one track's events, without ramps, over what's there, as inserting
+// would move the song's time (agreed 29 November 2026). Where the events land, and whether
+// they fit there, is for the view putting them.
+enum class PutKind : std::uint8_t
+{
+    Merge,  // p, over what's there
+    Insert, // P, moving what's after it later
+    Ending, // ending at the cursor
+};
+enum class PutAs : std::uint8_t
+{
+    Events,
+    NewTracks,
+};
+struct PutRefusal
+{
+    std::string why;
+    bool warning = false;
+
+    friend bool operator==(const PutRefusal&, const PutRefusal&) = default;
+};
+std::variant<PutAs, PutRefusal> putAs(const EventRegister& reg,
+                                      const std::optional<core::EditTarget>& target, PutKind kind);
 
 // Notes the song a register's sections were taken from.
 inline void takeSectionsFrom(EventRegister& reg, const core::Song& song)
