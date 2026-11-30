@@ -526,3 +526,132 @@ TEST_CASE("breaking a merge leaves an explicit outer undo group intact")
     CHECK(e.document.song() == original);
     CHECK_FALSE(e.document.canUndo());
 }
+
+TEST_CASE("an atomic group is heard once, as it's kept, while what's shown follows every edit")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Edited e{ppqn};
+    std::vector<std::size_t> heard;
+    e.document.setListener([&](const Song& song)
+                           { heard.push_back(song.events(e.bass()).size()); });
+    // What's shown is a preview, as while recording, made again after every edit.
+    e.document.setPreview([](const Song& song) { return song; });
+    {
+        Document::AtomicGroup group{e.document, "Add notes", {}};
+        for (const int beat : {1, 2, 3})
+        {
+            REQUIRE(e.addNote(beat * ppqn.quarter()));
+            CHECK(e.notes() == static_cast<std::size_t>(beat));
+        }
+        CHECK(heard.empty());
+        group.keep();
+    }
+    CHECK(heard == std::vector<std::size_t>{3});
+
+    // One step, undone and redone, each heard once.
+    REQUIRE(e.document.undo());
+    CHECK_FALSE(e.document.canUndo());
+    REQUIRE(e.document.redo());
+    CHECK(heard == std::vector<std::size_t>{3, 0, 3});
+}
+
+TEST_CASE("an atomic group cancelled, or given up, is heard as nothing and leaves no step")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Edited e{ppqn};
+    std::vector<std::size_t> heard;
+    e.document.setListener([&](const Song& song)
+                           { heard.push_back(song.events(e.bass()).size()); });
+    REQUIRE(e.addNote(0));
+    const auto version = e.document.version();
+    {
+        Document::AtomicGroup group{e.document, "Add notes", {}};
+        REQUIRE(e.addNote(ppqn.quarter()));
+        REQUIRE(e.addNote(2 * ppqn.quarter()));
+        CHECK(group.cancel());
+    }
+    {
+        // Out of scope unkept, as a command returning part way through.
+        const Document::AtomicGroup group{e.document, "Add a note", {}};
+        REQUIRE(e.addNote(3 * ppqn.quarter()));
+    }
+    CHECK(heard == std::vector<std::size_t>{1});
+    CHECK(e.notes() == 1);
+    CHECK(e.document.version() == version);
+    CHECK_FALSE(e.document.canRedo());
+    REQUIRE(e.document.undo()); // the first note's step, the only one
+    CHECK_FALSE(e.document.canUndo());
+
+    // An edit the guard refuses in the group changes nothing, and cancelling is heard as
+    // nothing too.
+    e.document.setGuard([](const Song&, const Song&) -> std::optional<std::string>
+                        { return "Not now"; });
+    {
+        Document::AtomicGroup group{e.document, "Add a note", {}};
+        CHECK_FALSE(e.addNote(0));
+        CHECK(group.cancel());
+    }
+    CHECK(heard == std::vector<std::size_t>{1, 0});
+    CHECK(e.document.takeRefusal() == "Not now");
+}
+
+TEST_CASE("an atomic group whose edits undo each other is heard as nothing")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Edited e{ppqn};
+    std::vector<std::size_t> heard;
+    e.document.setListener([&](const Song& song)
+                           { heard.push_back(song.events(e.bass()).size()); });
+    Document::AtomicGroup group{e.document, "Add and remove a note", {}};
+    REQUIRE(e.addNote(ppqn.quarter()));
+    REQUIRE(
+        e.document.edit("Remove notes", {}, [&](Song& song)
+                        { song.updateEvents(e.bass(), [](EventList& events) { events = {}; }); }));
+    group.keep();
+    CHECK(heard.empty());
+    CHECK_FALSE(e.document.canUndo());
+}
+
+TEST_CASE("an atomic group within another is heard as the outermost is kept, and within an "
+          "ordinary group as it's kept")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Edited e{ppqn};
+    std::vector<std::size_t> heard;
+    e.document.setListener([&](const Song& song)
+                           { heard.push_back(song.events(e.bass()).size()); });
+    {
+        Document::AtomicGroup outer{e.document, "Add notes", {}};
+        REQUIRE(e.addNote(0));
+        {
+            Document::AtomicGroup inner{e.document, {}, {}};
+            REQUIRE(e.addNote(ppqn.quarter()));
+            inner.keep();
+        }
+        {
+            // Cancelled, back to the outer group's note, which is still to be heard.
+            Document::AtomicGroup inner{e.document, {}, {}};
+            REQUIRE(e.addNote(2 * ppqn.quarter()));
+            REQUIRE(inner.cancel());
+        }
+        CHECK(e.notes() == 2);
+        CHECK(heard.empty());
+        outer.keep();
+    }
+    CHECK(heard == std::vector<std::size_t>{2});
+
+    // In an ordinary group, as a macro makes, its own edits are heard as they're made, and an
+    // atomic group's as it's kept; all of them one step.
+    e.document.beginGroup("Macro", {});
+    REQUIRE(e.addNote(3 * ppqn.quarter()));
+    {
+        Document::AtomicGroup inner{e.document, {}, {}};
+        REQUIRE(e.addNote(4 * ppqn.quarter()));
+        REQUIRE(e.addNote(5 * ppqn.quarter()));
+        inner.keep();
+    }
+    e.document.endGroup();
+    CHECK(heard == std::vector<std::size_t>{2, 3, 5});
+    REQUIRE(e.document.undo());
+    CHECK(e.notes() == 2);
+}

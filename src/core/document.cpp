@@ -40,6 +40,8 @@ void Document::replace(Song song, std::optional<std::filesystem::path> file,
     groupDepth_ = 0;
     group_.reset();
     groupStarts_.clear();
+    atomicDepth_ = 0;
+    unpublished_ = false;
     mergeKey_.clear();
     changed();
 }
@@ -160,7 +162,13 @@ void Document::breakMerge() noexcept
 
 void Document::beginGroup(std::string title, const EditPlace& place)
 {
-    groupStarts_.emplace_back(song_.parts(), songId_);
+    beginGroup(std::move(title), place, false);
+}
+
+void Document::beginGroup(std::string title, const EditPlace& place, bool atomic)
+{
+    groupStarts_.push_back({song_.parts(), songId_, atomic, unpublished_});
+    atomicDepth_ += atomic ? 1 : 0;
     if (groupDepth_++ == 0)
     {
         group_ = EditStep{std::move(title), place, std::chrono::system_clock::now()};
@@ -173,7 +181,8 @@ bool Document::cancelGroup()
     {
         return false;
     }
-    auto [parts, id] = groupStarts_.back();
+    const auto& start = groupStarts_.back();
+    auto parts = start.parts;
     // Track and take IDs are never reused, even for one added in the group.
     parts.nextTrackId = std::max(parts.nextTrackId, song_.parts().nextTrackId);
     parts.nextTakeId = std::max(parts.nextTakeId, song_.nextTakeId());
@@ -186,22 +195,45 @@ bool Document::cancelGroup()
         }
         song_ = std::move(restored);
     }
+    const bool atomic = start.atomic;
+    const bool unpublished = start.unpublished;
+    songId_ = start.id;
     groupStarts_.pop_back();
-    songId_ = id;
     if (--groupDepth_ == 0)
     {
         group_.reset();
         lastInGroup_.clear();
         mergeKey_.clear();
     }
-    changed();
+    if (!atomic)
+    {
+        changed();
+        return true;
+    }
+    // Back to what the listener had heard when the group began, or had yet to.
+    --atomicDepth_;
+    refreshPreview();
+    unpublished_ = unpublished;
     return true;
 }
 
 void Document::endGroup()
 {
     assert(groupDepth_ > 0);
+    const auto start = std::move(groupStarts_.back());
     groupStarts_.pop_back();
+    if (start.atomic && --atomicDepth_ == 0 && unpublished_)
+    {
+        // Heard once, unless its edits left the song as the listener last heard it.
+        if (!start.unpublished && Song{start.parts} == song_)
+        {
+            unpublished_ = false;
+        }
+        else
+        {
+            publish();
+        }
+    }
     if (--groupDepth_ > 0)
     {
         return;
@@ -312,10 +344,54 @@ void Document::trim()
 void Document::changed()
 {
     refreshPreview();
+    if (atomicDepth_ > 0)
+    {
+        unpublished_ = true;
+        return;
+    }
+    publish();
+}
+
+void Document::publish()
+{
+    unpublished_ = false;
     if (listener_)
     {
         listener_(song_);
     }
+}
+
+Document::AtomicGroup::AtomicGroup(Document& document, std::string title, const EditPlace& place)
+    : document_(&document)
+{
+    document.beginGroup(std::move(title), place, true);
+    depth_ = document.groupDepth_;
+}
+
+Document::AtomicGroup::~AtomicGroup()
+{
+    if (document_ != nullptr && !cancel())
+    {
+        keep();
+    }
+}
+
+void Document::AtomicGroup::keep()
+{
+    assert(document_ != nullptr && document_->groupDepth_ == depth_);
+    document_->endGroup();
+    document_ = nullptr;
+}
+
+bool Document::AtomicGroup::cancel()
+{
+    assert(document_ != nullptr && document_->groupDepth_ == depth_);
+    if (!document_->cancelGroup())
+    {
+        return false;
+    }
+    document_ = nullptr;
+    return true;
 }
 
 } // namespace modal::core

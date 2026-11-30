@@ -127,6 +127,32 @@ public:
     // redo. False, changing nothing, if there's no group or the guard refuses.
     bool cancelGroup();
 
+    // A group the listener hears once, as it's kept, rather than edit by edit, so playback
+    // never hears a command half done; and not at all if it's cancelled, as nothing of it was
+    // heard (decided 30 November 2026). The song shown, and any preview, follow every edit,
+    // as views and the command's own later steps read them. Inspector panels keep ordinary
+    // groups, whose edits are heard as they're made. Within another atomic group, the
+    // outermost is heard as it's kept. Cancelled as it goes out of scope unless kept, so a
+    // command that gives up part way leaves the song as it was.
+    class AtomicGroup
+    {
+    public:
+        AtomicGroup(Document& document, std::string title, const EditPlace& place);
+        ~AtomicGroup();
+        AtomicGroup(const AtomicGroup&) = delete;
+        AtomicGroup& operator=(const AtomicGroup&) = delete;
+
+        // Ends the group as one undo step, heard once.
+        void keep();
+        // Ends it with the song as it began, heard as no change. False, the group still open,
+        // if the guard refuses; going out of scope then keeps it rather than leave it open.
+        bool cancel();
+
+    private:
+        Document* document_; // none once kept or cancelled
+        int depth_ = 0;      // the document's group depth with this group open
+    };
+
     // Undoes or redoes a step, returning it, to say what was done and go back to where; or
     // nothing if there's no step to undo or redo.
     std::optional<EditStep> undo();
@@ -174,7 +200,11 @@ private:
     // Whether the guard lets the song become `after`, keeping its reason if not.
     bool allowed(const Song& after);
     void trim();
+    // After every change: the preview made again, and the listener told, unless an atomic
+    // group is open, which tells it as the outermost is kept.
     void changed();
+    void publish();
+    void beginGroup(std::string title, const EditPlace& place, bool atomic);
 
     Song song_;
     Preview preview_;
@@ -190,10 +220,19 @@ private:
     std::size_t undoLevels_ = kDefaultUndoLevels;
     int groupDepth_ = 0;
     std::optional<EditStep> group_; // the step being grouped
-    // The song as each open group began, innermost last, and its version then.
-    std::vector<std::pair<Song::Parts, std::uint64_t>> groupStarts_;
-    std::string lastInGroup_; // the title of its last edit, for a group without one
-    std::string mergeKey_;    // the latest step's, while it can be merged into
+    // As each open group began, innermost last.
+    struct GroupStart
+    {
+        Song::Parts parts; // the song
+        std::uint64_t id;  // and its version
+        bool atomic;       // whether the group is heard once, as it's kept
+        bool unpublished;  // whether the listener had yet to hear the song
+    };
+    std::vector<GroupStart> groupStarts_;
+    int atomicDepth_ = 0;      // the atomic groups open
+    bool unpublished_ = false; // a change the listener has yet to hear, in an atomic group
+    std::string lastInGroup_;  // the title of its last edit, for a group without one
+    std::string mergeKey_;     // the latest step's, while it can be merged into
     Listener listener_;
 };
 
