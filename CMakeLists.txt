@@ -13,6 +13,13 @@ set(CMAKE_COMPILE_WARNING_AS_ERROR ON)
 option(MODAL_BUILD_TESTS "Build the unit tests" ON)
 set(MODAL_SANITIZE "" CACHE STRING "Sanitizers to enable, e.g. address,undefined (GCC/Clang only)")
 
+# The Visual Studio generator compiles a project's files one at a time unless told otherwise.
+# A few at once speeds the build, leaving the rest of the machine and its memory usable.
+set(MODAL_MSVC_COMPILE_JOBS 6 CACHE STRING "Files MSVC compiles at once within each project")
+if(MSVC AND CMAKE_GENERATOR MATCHES "Visual Studio")
+    add_compile_options(/MP${MODAL_MSVC_COMPILE_JOBS})
+endif()
+
 include(cmake/ModalWarnings.cmake)
 include(cmake/EmbedFile.cmake)
 

@@ -24,7 +24,7 @@ jobs:
         run: git ls-files -z '*.cpp' '*.hpp' | xargs -0 --no-run-if-empty clang-format --dry-run --Werror
 
   build:
-    name: ${{ matrix.preset }}
+    name: ${{ matrix.name || matrix.preset }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -34,7 +34,9 @@ jobs:
           - { os: ubuntu-24.04, preset: linux-clang, configs: "debug release" }
           - { os: ubuntu-24.04, preset: linux-clang-asan, configs: "" }
           - { os: ubuntu-24.04, preset: linux-clang-tsan, configs: "" }
-          - { os: windows-2022, preset: windows-msvc, configs: "debug release" }
+          # Debug and Release in jobs of their own, as Windows builds are the slowest.
+          - { os: windows-2022, preset: windows-msvc, configs: "debug", name: windows-msvc-debug }
+          - { os: windows-2022, preset: windows-msvc, configs: "release", name: windows-msvc-release }
     env:
       VCPKG_ROOT: ${{ github.workspace }}/vcpkg
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
@@ -81,20 +83,21 @@ jobs:
       - name: Configure
         run: cmake --preset ${{ matrix.preset }}
 
+      # The runners have four cores; the presets' six test jobs suit a desktop.
       - name: Build and test
         run: |
           if [ -z "${{ matrix.configs }}" ]; then
             cmake --build --preset ${{ matrix.preset }}
-            ctest --preset ${{ matrix.preset }}
+            ctest --preset ${{ matrix.preset }} --parallel 4
           else
             for c in ${{ matrix.configs }}; do
               cmake --build --preset ${{ matrix.preset }}-$c
-              ctest --preset ${{ matrix.preset }}-$c
+              ctest --preset ${{ matrix.preset }}-$c --parallel 4
             done
           fi
 
       - name: List MIDI ports
-        if: matrix.configs != ''
+        if: contains(matrix.configs, 'release')
         run: |
           exe=$(find build -name 'modal-ports' -o -name 'modal-ports.exe' | grep -i release | head -1)
           "$exe" || true
