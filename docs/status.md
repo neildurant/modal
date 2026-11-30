@@ -8,7 +8,7 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-**Awaiting trial: the put applicability rule** (below), committed locally and not pushed. After it's accepted, push it, then move put, Visual replacement and swaps onto `Document::AtomicGroup`.
+**Resume with put on atomic groups.** The put applicability rule (below) was accepted on trial. Next, ordinary put, Visual replacement and paste-history swaps each make their edits in a `Document::AtomicGroup`: one undo step and one hearing on success, none on refusal, with undo, redo and repeat as before.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
 
@@ -20,7 +20,9 @@ The Workspace regression in `takes_view_test.cpp` runs each of those seven ways 
 
 **Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,402 passing tests and two skipped MIDI tests.
 
-**To try.** Open `tests/fixtures/takes.modal`. On the arrangement, `, t y` to yank a whole track, then `K`, `j` onto a take's lane and Enter. In the take's piano roll, `p`, `P`, `:put-merge` and the palette's Put each say `Only one track's events, without ramps, go into a take` and change nothing. `, t p` still adds the track (`u` to undo). Backspace, then `gr`: `p` there puts the whole track as a new track, as before.
+**Accepted on trial, 30 November 2026.** In a take, `p`, `P`, `:put-merge` and the palette's Put refused whole tracks and changed nothing; `, t p` added the track; `p` in an ordinary piano roll put it as a new track.
+
+**Trial steps.** Open `tests/fixtures/takes.modal`. On the arrangement, `, t y` to yank a whole track, then `K`, `j` onto a take's lane and Enter. In the take's piano roll, `p`, `P`, `:put-merge` and the palette's Put each say `Only one track's events, without ramps, go into a take` and change nothing. `, t p` still adds the track (`u` to undo). Backspace, then `gr`: `p` there puts the whole track as a new track, as before.
 
 ### Atomic undo groups, 30 November 2026
 
