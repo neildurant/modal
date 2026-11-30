@@ -21,7 +21,9 @@ In CI's Windows Debug run, two tests took 375 of the 616 seconds of testing: the
 - The two tests are split by place, ten tests making the same checks; the Visual check works out the place alone and `vd` once per place (`71a1fad`). Locally in Debug the hint check went from 205 s to 22 s and the Visual check to 22 s.
 - `/MP6` for MSVC, six test jobs in the presets, four in CI, and Windows Debug and Release as separate CI jobs (`6e14856`).
 
-**Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,396 passing tests and two skipped MIDI tests in 51 seconds with six jobs, three times without a failure. A `LastTestsFailed.log` naming the take chooser test turned out to date from 29 November; that test passed 150 runs side by side. The local Release build and the WSL Clang build weren't run; CI covers both. CI timings before and after are recorded below once the run finishes.
+**Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,396 passing tests and two skipped MIDI tests in 51 seconds with six jobs, three times without a failure. A `LastTestsFailed.log` naming the take chooser test turned out to date from 29 November; that test passed 150 runs side by side. The local Release build and the WSL Clang build weren't run; CI covers both.
+
+**CI, 30 November 2026.** [CI](https://github.com/neildurant/modal/actions/runs/46524143037) and [Manual](https://github.com/neildurant/modal/actions/runs/46524143107) passed on `8881e30`. The run took 12½ minutes rather than 41½. Windows Debug took 8 minutes rather than doing both configurations in 37: its build took about 3½ minutes rather than 11, and its tests 51 seconds rather than 616. Windows Release, now the longest job, took 12½ minutes, about 8 of them building. The Linux jobs took 4 to 10 minutes rather than 12 to 15.
 
 ### Take editing tests, 30 November 2026
 
