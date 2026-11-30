@@ -6,7 +6,7 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 30 November 2026. The take model's step 5 and its manual are done and pushed. Lanes as cursor rows, choosing from a lane and the chooser's single cursor were accepted on trial and pushed. Enter on a take's lane now opens the piano roll on that take. This was accepted on trial after fixing a crash when putting into a take. The section-identity fix is ready for desktop trial. Next is the take-event lifetime fix, then yank and put between takes. The manual for editing a take waits for its scheduled sub-step. See [milestone 11](schedule.md#11-loops-punch-recording-and-takes).
+Updated 30 November 2026. The take model's step 5 and its manual are done and pushed. Lanes as cursor rows, choosing from a lane and the chooser's single cursor were accepted on trial and pushed. Enter on a take's lane now opens the piano roll on that take. This was accepted on trial after fixing a crash when putting into a take. The section-identity fix was accepted on desktop trial. Next is the take-event lifetime fix, then yank and put between takes. The manual for editing a take waits for its scheduled sub-step. See [milestone 11](schedule.md#11-loops-punch-recording-and-takes).
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
 
@@ -18,7 +18,7 @@ Uncounted Discard, Restore and Duplicate resolve the piano roll's full edited ta
 
 **Validation.** Native GCC and Clang Debug built and each CTest suite completed with 1,386 passes and three MIDI skips. Whole-tree formatting passed with clang-format 22.1.8. Both Linux executables are newer than the changed application sources. The user manual update is due with the scheduled take-editing manual sub-step.
 
-**To try, without MIDI.** Open [takes.modal](../tests/fixtures/takes.modal). On Keys in Verse, open the lanes with `K` and press Enter on T3. Move the piano-roll cursor to Outro, for example with `]s`. Try `, k c`, which should say that take 3 has no time there. Then `, k N` should duplicate take 3 in Verse and `u` should undo it. Desktop trial is pending.
+**Accepted on trial, 30 November 2026.** In [takes.modal](../tests/fixtures/takes.modal), opened T3 on Keys in Verse and moved the piano-roll cursor into Outro. `, k c` reported that T3 had no time there, `, k N` duplicated T3 in Verse, and `u` undid it. Restore, Discard and count handling were covered by the automated regression.
 
 ### Take editing architecture review, 30 November 2026
 
