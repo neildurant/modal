@@ -285,11 +285,26 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — Enter on a lane opens the piano roll on that take: its events alone, outside its span shaded and refused, the header saying which take, auditioning its notes.
             - [x] **Done** — An explicit edit target for the piano roll and the operators, the comp the only target, no behaviour changed.
             - [x] **Done** — The take as a target, and the piano roll on it.
+        - [ ] **Doing** — Fix section identity in commands on the edited take. See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).
+        - [ ] **To do** — Replace the static take-event cache with reads whose lifetime is explicit. See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).
         - [ ] **To do** — Yank and put between takes.
+            - [ ] **To do** — Move register payload and put helpers out of the drawing helpers.
+            - [ ] **To do** — Give editing-only take tests a focused home.
+            - [ ] **To do** — Fix whole-track puts bypassing take restrictions and check put applicability across command entry points.
+            - [ ] **To do** — Give registers and paste history one owner, with direct tests of register rules.
+            - [ ] **To do** — Record completed yanks and deletes explicitly, with Workspace tests for operators, prompts and replay.
+            - [ ] **To do** — Prepare and validate ordinary put before committing it.
+            - [ ] **To do** — Review and migrate Visual replacement to one commit. Check publication, undo and refusal before landing.
+            - [ ] **To do** — Validate ordinary yank and put from one take to another.
+            - [ ] **To do** — Swap paste-history entries through the same commit path. Review and test refusal, undo, redo and repeat before landing.
         - [ ] **To do** — Copy to take, by count or from a picker.
+            - [ ] **To do** — Make input ownership explicit for the new picker. Review key routing and confirmation hand-off using the existing choosers before extracting shared behaviour.
+            - [ ] **To do** — Use the shared put validation for count and picker destinations, preserving original ticks.
         - [ ] **To do** — Manual, grammar and validation.
     - [ ] **To do** — Review audition and range-choice shortcuts with take lanes visible.
     - [ ] **To do** — Resolve note overlaps, controller values and program changes in the join inspector, with offscreen previews.
+        - [ ] **To do** — Share the core comp resolver and its source information across playback, views and Bake. See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).
+        - [ ] **To do** — Make preview ownership and the playback source explicit before adding the inspector's audition. See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).
     - [ ] **To do** — Move a focused join earlier or later (asked for 29 November 2026). See [design.md](design.md#take-stacks-and-comping).
     - [ ] **To do** — Bake a comp to a chosen new or existing track.
     - [ ] **To do** — Palette support, manual updates and final validation.
@@ -344,6 +359,12 @@ Build on milestone 8's input and monitoring. Settle the Insert-mode palette/step
 - [ ] **To do** — Ghost notes, with remembered per-track choices.
 - [ ] **To do** — Open selected arrangement tracks as one editable track plus ghosts.
 - [ ] **To do** — Split piano-roll panes synchronised in time, with independent pitch scrolling.
+- [ ] **To do** — Extract the piano roll's controller lane before adding simultaneous lanes. See the [maintainability review](status.md#maintainability-review-30-november-2026).
+    - [ ] **To do** — Extract lane drawing with explicit inputs. Compare offscreen renders before and after.
+    - [ ] **To do** — Review the ownership boundary for lane editing and ramp drafts against the shared cursor, selection, edit target, undo and playback.
+    - [ ] **To do** — Extract ramp draft state and lifecycle. Validate keep, cancel and audition.
+    - [ ] **To do** — Extract lane value and event editing. Validate cursor, selection and undo.
+    - [ ] **To do** — Extract pedal and ramp command handling. Validate each path before adding simultaneous lanes.
 - [ ] **To do** — Several controller lanes displayed simultaneously, and tempo lanes.
 - [ ] **To do** — Outline view sharing the section strip's editing operations.
 - [ ] **To do** — Section cueing, cue slots and queued jumps, available from existing views as well as the outline.
@@ -362,6 +383,10 @@ Resolve the related [design questions](design.md#to-decide) before implementatio
 - [ ] **To do** — Port aliases and reusable instrument/program-name tables.
 - [ ] **To do** — MIDI-device connection/disconnection during a session.
 - [ ] **To do** — Windows MIDI Services and owned Windows ports, subject to backend feasibility.
+- [ ] **To do** — Consolidate command applicability before adding another invocation path. See the [maintainability review](status.md#maintainability-review-30-november-2026).
+    - [ ] **To do** — Review existing applicability and refusal paths. Record intentional differences and agree the first command family to migrate.
+    - [ ] **To do** — Migrate one command family. Compare keys, palette, prompt and macro behaviour before widening the change.
+    - [ ] **To do** — Review the first migration before moving remaining duplicated policy in small groups.
 - [ ] **To do** — Hideable conventional menu bar, using registry commands and their current bindings.
 - [ ] **To do** — MIDI-export marker options, including labels as markers for programs that ignore cue points.
 - [ ] **To do** — Remaining settings, performance review and necessary improvements.
@@ -413,6 +438,11 @@ Each is a substantial, separately reviewed step:
 ## Engineering work as needed
 
 These support the milestones rather than forming a separate feature milestone. Start them when the related feature or a measurement justifies the work.
+
+- [ ] **To do** — Capture open-song view state as typed values. Take this up with the next change to song switching or saved view state, or review its scope in milestone 16. See the [maintainability review](status.md#maintainability-review-30-november-2026).
+    - [ ] **To do** — Inventory what each view and the navigation history retain. Add switch-away-and-back coverage before changing ownership.
+    - [ ] **To do** — Introduce typed capture and restore one view at a time, with the existing switch path still in use.
+    - [ ] **To do** — Review and migrate song switching to typed state, then remove the live view transfer. Validate cross-song navigation and playback.
 
 - [x] **Done** — Extract status-bar presentation from Workspace into an independent UI component supplied with a value snapshot. Preserve indicators, styling and width priorities; add direct tests and retain Workspace integration coverage. All six Linux configurations pass; publication before the visual trial was explicitly requested 16 November 2026. The deferred visual trial was accepted 17 November 2026. See status.md.
 
