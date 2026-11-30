@@ -4035,6 +4035,58 @@ TEST_CASE("Enter on a take's lane edits that take in the piano roll, heard or no
     CHECK_FALSE(heading(U"not playing here"));
 }
 
+TEST_CASE("take commands keep the edited section when the cursor moves into another")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    const bool sameNumber = GENERATE(false, true);
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    REQUIRE(
+        song.updatePart(0, keys, [&](core::TrackContent& part)
+                        { part.takes = {{1, 0, 2 * bar, 0, {}, 0}, {2, 0, 2 * bar, 0, {}, 1}}; }));
+    REQUIRE(song.updatePart(1, keys,
+                            [&](core::TrackContent& part)
+                            {
+                                if (sameNumber)
+                                    part.takes.push_back({1, 0, 3 * bar, 0, {}, 0});
+                                part.takes.push_back({3, 0, 3 * bar, 0, {}, 1});
+                            }));
+    const auto secondPart = *song.sections()[1]->content(keys);
+    Playing p{std::move(song)};
+    p.ws.resize(140 * kCell.width, 32 * kCell.height, kCell);
+    const auto part = [&](std::size_t section)
+    { return p.document.song().sections()[section]->content(keys); };
+
+    p.type(U"gaKjj");
+    p.press(Key::of(NamedKey::Enter));
+    p.type(U"]b]b");
+    REQUIRE(p.document.song().sectionAt(p.ws.pianoRoll().cursor().tick) == 1);
+    const auto target = p.ws.pianoRoll().editTarget();
+    REQUIRE(target);
+    REQUIRE(target->take == core::TakeRef{p.document.song().sections()[0]->id(), 1});
+
+    p.type(U",kc");
+    CHECK(p.ws.message() == "Take 1 has no time in bar 3 on Keys in B");
+    p.type(U"99,kd");
+    CHECK(p.ws.message() == "No take 99 on Keys in B");
+    CHECK_FALSE(p.document.canUndo());
+
+    p.type(U",kr");
+    CHECK(p.ws.message().starts_with("Restored take 1 on Keys in A"));
+    CHECK(core::activeSource(*part(0), 0) == 1);
+    p.type(U",kN");
+    CHECK(p.ws.message().starts_with("Duplicated take 1 as take 4 on Keys in A"));
+    CHECK(part(0)->take(4) != nullptr);
+    p.type(U",kd");
+    CHECK(part(0)->take(1) == nullptr);
+    REQUIRE(part(1));
+    CHECK(*part(1) == secondPart);
+
+    p.type(U"3,kd");
+    CHECK(p.ws.message().starts_with("Discarded take 3 on Keys in B"));
+}
+
 TEST_CASE("new takes by hand: empty, duplicated and created from the comp, each undone")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});

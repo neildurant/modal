@@ -285,7 +285,7 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — Enter on a lane opens the piano roll on that take: its events alone, outside its span shaded and refused, the header saying which take, auditioning its notes.
             - [x] **Done** — An explicit edit target for the piano roll and the operators, the comp the only target, no behaviour changed.
             - [x] **Done** — The take as a target, and the piano roll on it.
-        - [ ] **Doing** — Fix section identity in commands on the edited take. See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).
+        - [ ] **Doing** — Fix section identity in commands on the edited take. Implemented and awaiting desktop trial. See the [handoff](status.md#section-identity-in-take-commands-30-november-2026).
         - [ ] **To do** — Replace the static take-event cache with reads whose lifetime is explicit. See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).
         - [ ] **To do** — Yank and put between takes.
             - [ ] **To do** — Move register payload and put helpers out of the drawing helpers.

@@ -329,6 +329,15 @@ CommandResult Workspace::chooseTakeHere(int count)
     const auto [track, section, from, to] = std::get<TakeTarget>(target);
     const auto& song = document_.underlying();
     const auto where = " on " + trackName(song, track) + " in " + song.sections()[section]->name();
+    if (const auto edited = view().editTarget();
+        count <= 0 && edited && edited->take &&
+        edited->take->section != song.sections()[section]->id())
+    {
+        return {false,
+                "Take " + std::to_string(edited->take->take) + " has no time in " +
+                    barsText(song, from, to) + where,
+                false, true};
+    }
     const auto* part = song.sections()[section]->content(track);
     if (!part || part->takes.empty())
         return {false, "No takes" + where, false, true};
@@ -491,6 +500,15 @@ std::variant<Workspace::NamedTake, CommandResult> Workspace::namedTake(int count
     if (!track)
         return CommandResult::error("Go to a track first");
     const auto& song = document_.underlying();
+    if (const auto edited = view().editTarget(); count <= 0 && edited && edited->take)
+    {
+        const auto found = core::targetTake(song, *edited);
+        if (!found)
+            return CommandResult::error("That take is gone");
+        const auto where = " on " + trackName(song, edited->track) + " in " +
+                           song.sections()[found->section]->name();
+        return NamedTake{edited->track, found->section, found->take->id, where};
+    }
     const auto tick = view().cursor().tick;
     const auto index = song.sectionAt(tick);
     const auto& section = *song.sections()[index];

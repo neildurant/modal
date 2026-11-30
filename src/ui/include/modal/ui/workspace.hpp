@@ -1442,9 +1442,8 @@ private:
     CommandResult chooseTakeHere(int count);
     // Applies what the chooser chose, or , k c, as one undo step, saying what.
     void applyTakeChoices(core::TrackId track, std::span<const TakeChoice::Chosen> chosen);
-    // The take a command works on, on the cursor's section and track: the one a count names, by
-    // its number, or else the one playing at the cursor. Fails with the reason, `doing` naming the
-    // command's work.
+    // The edited take, or in the cursor's part the take named by a count, the lane or playback.
+    // A count takes precedence. Fails with the reason, `doing` naming the command's work.
     struct NamedTake
     {
         core::TrackId track;
