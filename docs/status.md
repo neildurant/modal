@@ -8,9 +8,19 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-**Resume with the put applicability rule.** Atomic undo groups are in place (below). Next, one rule decides whether a register can be put at an edit target, used by `Workspace::runViewCommand()` and the piano roll alike, so a whole-track register can't bypass the edited take's limits. Reproduce the bypass in `takes_view_test.cpp` through keys, the prompt and the palette, with an ordinary-track case too, then move put, Visual replacement and swaps onto `Document::AtomicGroup`.
+**Awaiting trial: the put applicability rule** (below), committed locally and not pushed. After it's accepted, push it, then move put, Visual replacement and swaps onto `Document::AtomicGroup`.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
+
+### Put applicability, 30 November 2026
+
+`putAs()`, in the register module, decides from the register, the edit target and the kind of put alone whether the register's events go in, whole tracks go in as new tracks, or the put is refused, and why. `Workspace::runViewCommand()` asks it before putting whole tracks as new tracks, and the piano roll asks it in place of its own register and take checks; overlaps and the take's span are still checked where the put lands. In a take, whole tracks are now refused by `p`, `P`, `Alt-p`, `:put-merge`, `:put-insert`, `:put-ending` and the palette (`Only one track's events, without ramps, go into a take`), where they used to add tracks. `, t p` and `, t P` still add them (agreed 30 November 2026). Every other message is unchanged. See [decisions.md](decisions.md#whole-tracks-and-takes-30-november-2026).
+
+The Workspace regression in `takes_view_test.cpp` runs each of those seven ways at 960 and 96 PPQN: refused in a take, leaving the song and its version as they were; `, t p` adding a track there; and `p` in an ordinary piano roll still putting whole tracks as new tracks. It failed in all seven before the change. The take test fixture now runs `:` lines through the registry, as the window does. `event_register_test.cpp` tests the rule directly: an empty register and sections wherever the put is, events by each kind of put on the comp and a take, and whole tracks, two tracks' events and ramps.
+
+**Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,402 passing tests and two skipped MIDI tests.
+
+**To try.** Open `tests/fixtures/takes.modal`. On the arrangement, `, t y` to yank a whole track, then `K`, `j` onto a take's lane and Enter. In the take's piano roll, `p`, `P`, `:put-merge` and the palette's Put each say `Only one track's events, without ramps, go into a take` and change nothing. `, t p` still adds the track (`u` to undo). Backspace, then `gr`: `p` there puts the whole track as a new track, as before.
 
 ### Atomic undo groups, 30 November 2026
 
