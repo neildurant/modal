@@ -1486,45 +1486,70 @@ TEST_CASE("after an operator the hint menu lists its ranges and objects, with wh
     CHECK(title("ib") == "(none)");
 }
 
-TEST_CASE("the hint menu offers only the commands that do something where the cursor is")
+namespace
 {
-    // Every binding offered in each place, run there afresh, does something there rather than
-    // saying it's for somewhere else; and gs, say, isn't offered in the piano roll.
-    const std::array<std::pair<std::u32string_view, Where>, 6> places{{
-        {U"", Where::PianoRoll},
-        {U"gl", Where::Lane},
-        {U"ga", Where::Tracks},
-        {U"gags", Where::Strip},
-        {U"ge", Where::EventList},
-        {U"gt", Where::TrackList},
-    }};
+
+// Every binding offered in a place, run there afresh, does something there rather than saying
+// it's for somewhere else. Each place is its own test, so they can run side by side.
+void checkOfferedDoSomething(std::u32string_view to, Where where)
+{
     const auto keymap = Workspace::defaultKeymap();
-    for (const auto& [to, where] : places)
+    Rolling place;
+    place.type(to);
+    REQUIRE(place.ws.where() == where);
+    for (const auto& [keys, binding] : keymap.bindings(Mode::Normal))
     {
-        Rolling place;
-        place.type(to);
-        REQUIRE(place.ws.where() == where);
-        for (const auto& [keys, binding] : keymap.bindings(Mode::Normal))
+        if (!place.ws.offered(binding.command))
         {
-            if (!place.ws.offered(binding.command))
-            {
-                continue;
-            }
-            Rolling r;
-            r.type(to);
-            for (const auto& key : keys)
-            {
-                r.press(key.named == NamedKey::Leader ? Key::typed(U',') : key);
-            }
-            CAPTURE(static_cast<int>(where), binding.command, formatKeys(keys));
-            CHECK(r.ws.message().find(" is for ") == std::string::npos);
-            CHECK(r.ws.message().find(" does nothing here") == std::string::npos);
+            continue;
         }
+        Rolling r;
+        r.type(to);
+        for (const auto& key : keys)
+        {
+            r.press(key.named == NamedKey::Leader ? Key::typed(U',') : key);
+        }
+        CAPTURE(static_cast<int>(where), binding.command, formatKeys(keys));
+        CHECK(r.ws.message().find(" is for ") == std::string::npos);
+        CHECK(r.ws.message().find(" does nothing here") == std::string::npos);
     }
+}
+
+} // namespace
+
+TEST_CASE("the hint menu offers only the commands that do something in the piano roll")
+{
+    checkOfferedDoSomething(U"", Where::PianoRoll);
+    // And gs, for the arrangement, isn't offered there.
     Rolling r;
     CHECK_FALSE(r.ws.offered("go-section-strip"));
     r.type(U"ga");
     CHECK(r.ws.offered("go-section-strip"));
+}
+
+TEST_CASE("the hint menu offers only the commands that do something on a controller lane")
+{
+    checkOfferedDoSomething(U"gl", Where::Lane);
+}
+
+TEST_CASE("the hint menu offers only the commands that do something on the tracks")
+{
+    checkOfferedDoSomething(U"ga", Where::Tracks);
+}
+
+TEST_CASE("the hint menu offers only the commands that do something on the section strip")
+{
+    checkOfferedDoSomething(U"gags", Where::Strip);
+}
+
+TEST_CASE("the hint menu offers only the commands that do something in the event list")
+{
+    checkOfferedDoSomething(U"ge", Where::EventList);
+}
+
+TEST_CASE("the hint menu offers only the commands that do something in the track list")
+{
+    checkOfferedDoSomething(U"gt", Where::TrackList);
 }
 
 TEST_CASE("the hint menu shows after an operator once it has waited, its keys ignoring case")
