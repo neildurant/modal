@@ -1118,13 +1118,12 @@ bool PianoRollView::put(bool insert, bool ending, bool atPitch)
         }
         const auto into = "take " + std::to_string(take->take->take);
         const auto what = eventCount(added.size());
+        // Said before the edit, which replaces the song the meter belongs to.
+        const auto said = "Put " + what + " in " + into + " at " + putPlace(m, at, reg.bars) +
+                          ", over what's there";
         if (editEvents("Put " + what + " in " + into,
                        [&](core::EventList& events) { events = core::merged(events, added); }))
-        {
-            host_.setMessage("Put " + what + " in " + into + " at " + putPlace(m, at, reg.bars) +
-                                 ", over what's there",
-                             MessageKind::Information);
-        }
+            host_.setMessage(said, MessageKind::Information);
         return true;
     }
     std::size_t total = 0;

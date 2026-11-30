@@ -4140,3 +4140,45 @@ TEST_CASE("new takes by hand: empty, duplicated and created from the comp, each 
         CHECK(p.ws.message() == "Take lanes shown on Bass");
     }
 }
+
+TEST_CASE("bars yanked from the comp or the arrangement are put into a take")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    const bool fromArrangement = GENERATE(false, true);
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    REQUIRE(song.updatePart(0, keys,
+                            [&](core::TrackContent& part)
+                            {
+                                core::Take first{1, 0, 2 * bar, 1, {}, 0};
+                                first.events.insert({0, core::Note{60, 90, beat}});
+                                first.events.insert({bar, core::Note{64, 90, beat}});
+                                core::Take second{2, 0, bar, 2, {}, 1};
+                                second.events.insert({0, core::Note{62, 90, beat}});
+                                part.takes = {first, second};
+                            }));
+    Playing p{std::move(song)};
+    p.ws.resize(140 * kCell.width, 32 * kCell.height, kCell);
+    const auto part = [&] { return p.document.song().sections()[0]->content(keys); };
+    // Bar 1 as heard, take 2's note, yanked from the arrangement or the comp's piano roll.
+    if (fromArrangement)
+        p.type(U"gayab");
+    else
+    {
+        p.type(U"ga");
+        p.press(Key::of(NamedKey::Enter));
+        p.type(U"yab");
+        p.press(Key::of(NamedKey::Backspace));
+    }
+    p.type(U"Kjj");
+    p.press(Key::of(NamedKey::Enter));
+    REQUIRE(p.ws.pianoRoll().editTarget()->take);
+    p.type(U"p");
+    CHECK(p.ws.message() == "Put 1 event in take 1 at bar 1, over what's there");
+    REQUIRE(part()->take(1)->events.size() == 3);
+    CHECK(std::get<core::Note>(part()->take(1)->events[1].data).pitch == 62);
+    p.type(U"u");
+    CHECK(part()->take(1)->events.size() == 2);
+}
