@@ -8,7 +8,7 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-The take-editing manual (below) was accepted on reading, 1 December 2026. Copy to take from the event list (below) was accepted on trial. Copying from the arrangement needs a design decision first. Next on the schedule: reviewing audition and range-choice shortcuts with take lanes visible.
+The take-editing manual (below) was accepted on reading, 1 December 2026. Copy to take from the event list (below) was accepted on trial. Copy to take in the arrangement was agreed the same day (see [design.md](design.md#take-stacks-and-comping)) and is next; then reviewing audition and range-choice shortcuts with take lanes visible.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
 
