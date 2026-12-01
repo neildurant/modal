@@ -103,7 +103,8 @@ TEST_CASE("a new song has one empty track on channel 1, and isn't modified")
 TEST_CASE("file commands consult the recording session independently of the preview")
 {
     Files f;
-    f.document.setPreview([](const core::Song& song) { return song; });
+    const auto hold = f.document.holdPreview(core::Document::PreviewKind::Audition,
+                                             [](const core::Song& song) { return song; });
     REQUIRE(f.document.hasPreview());
     CHECK_FALSE(f.recording.pending());
     CHECK(f.run("w idle-preview").message == "Saved idle-preview.modal");

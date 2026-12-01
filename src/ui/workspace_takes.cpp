@@ -280,11 +280,12 @@ bool Workspace::takeChoiceKey(const Key& key)
     {
         const auto track = choice.track;
         const auto chosen = std::move(choice.chosen);
-        closeTakeChoice(chosen.empty());
+        // Kept before the audition ends, so playback hears the choices once, as kept.
+        if (!chosen.empty())
+            applyTakeChoices(track, chosen);
+        closeTakeChoice();
         if (chosen.empty())
             setMessage("Nothing chosen: c chooses the highlighted take", MessageKind::Information);
-        else
-            applyTakeChoices(track, chosen);
         return true;
     }
     else
@@ -325,8 +326,6 @@ void Workspace::applyTakeChoices(core::TrackId track, std::span<const TakeChoice
                                              { core::assignTake(part, range); });
                    });
     refresh();
-    if (player_)
-        player_->update(document_.underlying());
     setMessage(message, MessageKind::Information);
 }
 
@@ -389,42 +388,41 @@ void Workspace::updateTakePreview()
     const auto& choice = *takeChoice_;
     if (!choice.chosen.empty())
     {
-        document_.setPreview(
-            [track = choice.track, chosen = choice.chosen](const core::Song& song)
-            {
-                auto preview = song;
-                for (const auto& [section, range] : chosen)
-                    preview.updatePart(section, track, [&](core::TrackContent& part)
-                                       { core::assignTake(part, range); });
-                return preview;
-            });
+        // Heard through the document's listener, as every change is.
+        auto preview = [track = choice.track, chosen = choice.chosen](const core::Song& song)
+        {
+            auto shown = song;
+            for (const auto& [section, range] : chosen)
+                shown.updatePart(section, track,
+                                 [&](core::TrackContent& part) { core::assignTake(part, range); });
+            return shown;
+        };
+        if (choicePreview_)
+            choicePreview_.change(std::move(preview));
+        else
+            choicePreview_ =
+                document_.holdPreview(core::Document::PreviewKind::Audition, std::move(preview));
     }
-    else if (document_.hasPreview())
+    else if (choicePreview_)
     {
-        document_.setPreview({});
+        choicePreview_.reset();
     }
     else
     {
         return;
     }
     refresh();
-    if (player_)
-        player_->update(document_.song());
 }
 
-void Workspace::closeTakeChoice(bool restorePlayback)
+void Workspace::closeTakeChoice()
 {
     if (!takeChoice_)
         return;
-    if (document_.hasPreview())
+    // Committed playback heard again, unless the choices were just kept.
+    if (choicePreview_)
     {
-        document_.setPreview({});
-        if (restorePlayback)
-        {
-            refresh();
-            if (player_)
-                player_->update(document_.underlying());
-        }
+        choicePreview_.reset();
+        refresh();
     }
     const auto take = takeChoice_->take();
     takeChoice_.reset();

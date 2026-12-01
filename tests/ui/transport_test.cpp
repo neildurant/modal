@@ -3126,6 +3126,15 @@ TEST_CASE("the take chooser's choices are heard as they're made and kept only by
     p.type(piano ? U"ga4zigr" : U"ga4zi");
     const auto chosen = [&](const core::Song& current, core::Tick tick)
     { return core::activeSource(*current.sections()[0]->content(track), tick); };
+    // Playback hears what the document publishes, as the application wires it: what's chosen in
+    // bar 1 each time.
+    std::vector<std::uint32_t> heard;
+    p.document.setListener(
+        [&](const core::Song& current)
+        {
+            p.player.update(current);
+            heard.push_back(chosen(current, 0));
+        });
     // Its label in its colour, or lit for the cursor on its lane.
     const auto showsLanes = [&]
     {
@@ -3162,6 +3171,7 @@ TEST_CASE("the take chooser's choices are heard as they're made and kept only by
     CHECK(chosen(p.ws.playbackSong(), 0) == 2);
     p.type(U"c");
     REQUIRE(p.document.hasPreview());
+    CHECK(heard == std::vector<std::uint32_t>{1});
     CHECK(bottomHas(U"1 chosen"));
     CHECK(p.document.version() == before);
     CHECK(chosen(p.document.underlying(), 0) == 2);
@@ -3191,6 +3201,9 @@ TEST_CASE("the take chooser's choices are heard as they're made and kept only by
     CHECK_FALSE(bottomHas(U"Enter Keep"));
     CHECK_FALSE(p.document.hasPreview());
     CHECK(p.document.version() == before);
+    // Each choice heard as it was made, then what was kept before.
+    CHECK(heard == std::vector<std::uint32_t>{1, 1, 2});
+    heard.clear();
 
     p.type(U",kv");
     CHECK(showsLanes());
@@ -3216,7 +3229,12 @@ TEST_CASE("the take chooser's choices are heard as they're made and kept only by
     if (piano)
         p.type(U"k");
     p.type(U"c");
+    CHECK(heard == std::vector<std::uint32_t>{1});
     p.press(Key::of(NamedKey::Enter));
+    // Kept as one step, heard once more, as kept, and not again as the audition ends.
+    CHECK(heard == std::vector<std::uint32_t>{1, 1});
+    CHECK(p.document.version() != before);
+    CHECK(p.document.latestStep()->title == "Choose take for range");
     CHECK(showsLanes());
     CHECK_FALSE(bottomHas(U"Enter Keep"));
     CHECK_FALSE(p.document.hasPreview());

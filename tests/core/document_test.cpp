@@ -304,8 +304,8 @@ TEST_CASE("the listener hears every change to the song")
     CHECK(heard == std::vector<std::size_t>{1, 2, 1, 2});
 }
 
-TEST_CASE("a preview is what's shown, made again as the song changes, while edits, undo and the "
-          "listener keep to the song beneath")
+TEST_CASE("a recording's preview is what's shown, made again as the song changes, while edits, "
+          "undo and the listener keep to the song beneath")
 {
     const auto ppqn = MODAL_ANY_PPQN();
     Edited e{ppqn};
@@ -314,15 +314,16 @@ TEST_CASE("a preview is what's shown, made again as the song changes, while edit
     e.document.setListener([&](const Song& song) { heard.push_back(song.events(bass).size()); });
     int made = 0;
     Tick at = 0;
-    e.document.setPreview(
-        [&](const Song& song)
-        {
-            ++made;
-            Song shown = song;
-            shown.updateEvents(bass,
-                               [&](EventList& events) { events.insert({at, Note{50, 90, 1}}); });
-            return shown;
-        });
+    auto hold =
+        e.document.holdPreview(Document::PreviewKind::Recording,
+                               [&](const Song& song)
+                               {
+                                   ++made;
+                                   Song shown = song;
+                                   shown.updateEvents(bass, [&](EventList& events)
+                                                      { events.insert({at, Note{50, 90, 1}}); });
+                                   return shown;
+                               });
     CHECK(e.notes() == 1);
     CHECK(e.document.underlying().events(bass).empty());
     CHECK(made == 1);
@@ -335,15 +336,71 @@ TEST_CASE("a preview is what's shown, made again as the song changes, while edit
     CHECK(heard == std::vector<std::size_t>{1});
 
     at = ppqn.quarter() * 2;
-    e.document.refreshPreview();
+    hold.refresh();
     CHECK(e.document.song().events(bass).all().back().tick == at);
     CHECK(e.document.undo());
     CHECK(e.notes() == 1);
     CHECK(e.document.underlying().events(bass).empty());
 
-    e.document.setPreview({});
+    hold.reset();
     CHECK(e.notes() == 0);
     CHECK(&e.document.song() == &e.document.underlying());
+    CHECK(heard == std::vector<std::size_t>{1, 0}); // never the preview
+}
+
+TEST_CASE("an audition is shown and heard, one preview is held at a time, and only its holder "
+          "ends it")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Edited e{ppqn};
+    const auto bass = e.bass();
+    std::vector<std::size_t> heard;
+    e.document.setListener([&](const Song& song) { heard.push_back(song.events(bass).size()); });
+    const auto withNote = [&](Tick at)
+    {
+        return [&, at](const Song& song)
+        {
+            Song shown = song;
+            shown.updateEvents(bass,
+                               [&](EventList& events) { events.insert({at, Note{50, 90, 1}}); });
+            return shown;
+        };
+    };
+
+    auto audition = e.document.holdPreview(Document::PreviewKind::Audition, withNote(0));
+    REQUIRE(audition);
+    CHECK(e.document.previewKind() == Document::PreviewKind::Audition);
+    CHECK(e.notes() == 1);
+    CHECK(e.document.playbackSong().events(bass).size() == 1);
+    CHECK(heard == std::vector<std::size_t>{1});
+
+    // Another can't take its place, or end it.
+    {
+        auto other = e.document.holdPreview(Document::PreviewKind::Recording,
+                                            [](const Song& song) { return song; });
+        CHECK_FALSE(other);
+    }
+    CHECK(e.document.previewKind() == Document::PreviewKind::Audition);
+
+    // Changing it is heard, and so is an edit beneath it, with the audition on it.
+    audition.change(withNote(ppqn.quarter()));
+    REQUIRE(e.addNote(2 * ppqn.quarter()));
+    CHECK(heard == std::vector<std::size_t>{1, 1, 2});
+
+    // Ending it is heard as the song itself, and a moved hold ends it once.
+    auto moved = std::move(audition);
+    CHECK_FALSE(audition);
+    audition.reset();
+    CHECK(heard.size() == 3);
+    moved.reset();
+    CHECK_FALSE(e.document.hasPreview());
+    CHECK(heard == std::vector<std::size_t>{1, 1, 2, 1});
+
+    // Ended where it made no difference to what's heard, nothing more is heard.
+    auto same = e.document.holdPreview(Document::PreviewKind::Audition,
+                                       [](const Song& song) { return song; });
+    same.reset();
+    CHECK(heard == std::vector<std::size_t>{1, 1, 2, 1, 1});
 }
 
 TEST_CASE("a guard refuses edits, undo and redo it objects to, leaving the song and its history")
@@ -535,7 +592,8 @@ TEST_CASE("an atomic group is heard once, as it's kept, while what's shown follo
     e.document.setListener([&](const Song& song)
                            { heard.push_back(song.events(e.bass()).size()); });
     // What's shown is a preview, as while recording, made again after every edit.
-    e.document.setPreview([](const Song& song) { return song; });
+    const auto hold = e.document.holdPreview(Document::PreviewKind::Recording,
+                                             [](const Song& song) { return song; });
     {
         Document::AtomicGroup group{e.document, "Add notes", {}};
         for (const int beat : {1, 2, 3})

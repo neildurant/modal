@@ -2350,9 +2350,9 @@ std::optional<bool> Workspace::runToggleCommand(std::string_view command)
             return true;
         }
         player_->setBypassQuantize(!player_->bypassQuantize());
-        // The song beneath: during a take the one shown has the take so far, which would be
-        // played again (found in a code review, November 2026).
-        player_->update(document_.underlying());
+        // What's heard: during a take the song shown has the take so far, which would be played
+        // again (found in a code review, November 2026).
+        player_->update(document_.playbackSong());
         setMessage(player_->bypassQuantize() ? "Quantise bypassed: every track plays as stored"
                                              : "Quantise back on, for the tracks that have it",
                    MessageKind::Information);

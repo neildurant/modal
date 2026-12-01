@@ -55,25 +55,73 @@ public:
 
     explicit Document(Song song = Song{}, std::optional<std::filesystem::path> file = std::nullopt);
 
-    // The song as the views show it: the song, or while recording, the song with the take so
-    // far (see setPreview).
+    // The song as the views show it: the song, or a preview of it (see holdPreview).
     const Song& song() const;
 
-    // The song itself, beneath any preview: what edits change, undo goes back through, saving
-    // writes and the listener hears.
+    // The song itself, beneath any preview: what edits change, undo goes back through and
+    // saving writes.
     const Song& underlying() const { return song_; }
 
-    // While recording, the views are shown the song with the take so far, as it would be if
-    // recording stopped now (decided November 2026), while edits, undo and saving keep to the
-    // song beneath. `preview` makes what's shown from the song, at once, again whenever the
-    // song changes, and when refreshPreview() is called, as the take grows. Empty to show the
-    // song again.
-    using Preview = std::function<Song(const Song&)>;
-    void setPreview(Preview preview);
-    void refreshPreview();
+    // What playback hears, and so the listener: an audition's preview while there is one, and
+    // otherwise the song itself, a recording's preview included (decided 1 December 2026).
+    const Song& playbackSong() const;
 
-    // Whether the song shown is a preview, independently of recording-session liveness.
+    // A preview shows the views the song as something would leave it, made from the song at
+    // once, again whenever the song changes and when its holder refreshes it, while edits, undo
+    // and saving keep to the song beneath. Who it's for decides whether it's heard:
+    // - Recording: the song with the take so far, as it would be if recording stopped now
+    //   (decided November 2026), shown only, as playback is playing the take itself;
+    // - Audition: the take chooser's choices before they're kept (agreed 29 November 2026),
+    //   shown and heard.
+    // One is shown at a time, held by a PreviewHold, which alone changes or ends it, so neither
+    // can end the other's (decided 1 December 2026).
+    using Preview = std::function<Song(const Song&)>;
+    enum class PreviewKind : std::uint8_t
+    {
+        Recording,
+        Audition,
+    };
+    class PreviewHold
+    {
+    public:
+        PreviewHold() = default;
+        ~PreviewHold() { reset(); }
+        PreviewHold(PreviewHold&& other) noexcept
+            : document_(std::exchange(other.document_, nullptr))
+        {
+        }
+        PreviewHold& operator=(PreviewHold&& other) noexcept;
+        PreviewHold(const PreviewHold&) = delete;
+        PreviewHold& operator=(const PreviewHold&) = delete;
+
+        // Whether it holds the preview.
+        explicit operator bool() const { return document_ != nullptr; }
+
+        // Makes the preview again, as a take grows, or from another maker, as choices change.
+        void refresh();
+        void change(Preview preview);
+        // Shows the song again; heard, if what was heard changes.
+        void reset();
+
+    private:
+        friend class Document;
+        explicit PreviewHold(Document& document)
+            : document_(&document)
+        {
+        }
+        Document* document_ = nullptr;
+    };
+    // The hold on a new preview, made and shown at once, and an audition heard; empty, changing
+    // nothing, while another is held.
+    [[nodiscard]] PreviewHold holdPreview(PreviewKind kind, Preview preview);
+
+    // Whether the song shown is a preview, and whose, independently of recording-session
+    // liveness.
     bool hasPreview() const { return static_cast<bool>(preview_); }
+    std::optional<PreviewKind> previewKind() const
+    {
+        return preview_ ? std::optional{previewKind_} : std::nullopt;
+    }
 
     // While set, an edit, undo or redo whose result the guard objects to isn't made: the song
     // and its history stay as they were, and the guard's reason is kept for takeRefusal(), as
@@ -197,8 +245,8 @@ public:
     // that can be redone don't count.
     void setUndoLevels(std::size_t levels);
 
-    // Called after every change to the song, by an edit, undo, redo or replace, as when
-    // handing the engine each new snapshot.
+    // Called with playbackSong() after every change to it, by an edit, undo, redo or replace, or
+    // an audition beginning, changing or ending, as when handing the engine each new snapshot.
     using Listener = std::function<void(const Song&)>;
     void setListener(Listener listener) { listener_ = std::move(listener); }
 
@@ -223,6 +271,11 @@ private:
     // group is open, which tells it as the outermost is kept.
     void changed();
     void publish();
+    void refreshPreview();
+    // After an audition changes what's heard: the listener told, or told as an atomic group's
+    // kept.
+    void auditionChanged();
+    void releasePreview();
     void beginGroup(std::string title, const EditPlace& place, bool atomic);
     // Opens an atomic group from the song before the latest step, for it to replace; false,
     // changing nothing, if it can't.
@@ -230,6 +283,7 @@ private:
 
     Song song_;
     Preview preview_;
+    PreviewKind previewKind_ = PreviewKind::Recording;
     std::optional<Song> shown_; // the preview, while there is one
     Guard guard_;
     std::optional<std::string> refusal_;

@@ -91,6 +91,9 @@ TEST_CASE("a recording session keeps its take pending until one acknowledged und
     REQUIRE(r.document.song().events(r.lead()).size() == 1);
     CHECK(r.document.underlying() == before);
     CHECK_FALSE(r.document.modified());
+    // Shown, but never heard, as playback is playing the take itself.
+    CHECK(r.document.previewKind() == Document::PreviewKind::Recording);
+    CHECK(&r.document.playbackSong() == &r.document.underlying());
     REQUIRE(r.session.stop());
     CHECK(r.session.state() == RecordingSession::State::Finishing);
     CHECK(r.session.fileOperationRefusal() == "Finishing the take: try again in a moment");
@@ -304,7 +307,6 @@ TEST_CASE("recording session destruction removes its document callbacks")
         CHECK(r.document.hasPreview());
     }
     CHECK_FALSE(r.document.hasPreview());
-    r.document.refreshPreview();
     REQUIRE(r.document.edit("After session destruction", {},
                             [&](Song& song)
                             {
@@ -316,7 +318,8 @@ TEST_CASE("recording session destruction removes its document callbacks")
 TEST_CASE("an idle recording session does not treat an unrelated preview as a pending take")
 {
     Recording r{MODAL_ANY_PPQN()};
-    r.document.setPreview([](const Song& song) { return song; });
+    const auto hold = r.document.holdPreview(Document::PreviewKind::Audition,
+                                             [](const Song& song) { return song; });
     CHECK(r.document.hasPreview());
     CHECK_FALSE(r.session.pending());
     CHECK_FALSE(r.session.fileOperationRefusal());
@@ -329,7 +332,8 @@ TEST_CASE("an idle recording session does not treat an unrelated preview as a pe
 TEST_CASE("a failed recording-session start preserves hooks it does not own")
 {
     Recording r{MODAL_ANY_PPQN()};
-    r.document.setPreview([](const Song& song) { return song; });
+    const auto hold = r.document.holdPreview(Document::PreviewKind::Audition,
+                                             [](const Song& song) { return song; });
     r.document.setGuard([](const Song&, const Song&) -> std::optional<std::string>
                         { return "Existing guard"; });
     REQUIRE(r.player.play(r.document.underlying()));

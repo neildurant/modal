@@ -94,6 +94,7 @@ private:
 
     Document& document_;
     std::optional<Take> take_;
+    Document::PreviewHold preview_; // the take so far, shown while recording
 };
 
 } // namespace modal::core

@@ -36,7 +36,8 @@ std::span<const TrackId> RecordingSession::tracks() const
 bool RecordingSession::start(Player& player, std::optional<ArmedSpan> punch,
                              std::optional<ArmedSpan> loop)
 {
-    if (pending() || player.stopping())
+    // Not over another's preview, such as an audition, which would hide the take.
+    if (pending() || player.stopping() || document_.hasPreview())
         return false;
     // Playing, a punch can start on the fly, or a loop being played be recorded.
     const auto& song = document_.underlying();
@@ -47,7 +48,8 @@ bool RecordingSession::start(Player& player, std::optional<ArmedSpan> punch,
     if (!started)
         return false;
     take_ = Take{&player, player.recordingTracks(), player.inputLost()};
-    document_.setPreview([this](const Song& song) { return take_->player->previewTake(song); });
+    preview_ = document_.holdPreview(Document::PreviewKind::Recording, [this](const Song& song)
+                                     { return take_->player->previewTake(song); });
     setGuard();
     return true;
 }
@@ -87,7 +89,7 @@ bool RecordingSession::refreshPreview()
     {
         return false;
     }
-    document_.refreshPreview();
+    preview_.refresh();
     return true;
 }
 
@@ -158,7 +160,7 @@ std::optional<std::string> RecordingSession::eventEditRefusal(TrackId id) const
 
 void RecordingSession::clearHooks()
 {
-    document_.setPreview({});
+    preview_.reset();
     document_.setGuard({});
 }
 

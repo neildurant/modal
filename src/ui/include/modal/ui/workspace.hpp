@@ -154,11 +154,7 @@ public:
 
     core::RecordingSession& recordingSession() { return recording_; }
     const core::RecordingSession& recordingSession() const { return recording_; }
-    const core::Song& playbackSong() const
-    {
-        return takeChoice_ && !takeChoice_->chosen.empty() ? document_.song()
-                                                           : document_.underlying();
-    }
+    const core::Song& playbackSong() const { return document_.playbackSong(); }
 
     TracksView& tracks() { return *tracks_; }
     const TracksView& tracks() const { return *tracks_; }
@@ -1424,6 +1420,8 @@ private:
     std::span<const core::TrackId> expandedTakeTracks() const override;
     std::map<std::uint64_t, std::vector<core::TrackId>> expandedTakeTracks_;
     std::optional<TakeChoice> takeChoice_;
+    // The chooser's choices, shown and heard until kept or cancelled.
+    core::Document::PreviewHold choicePreview_;
     CommandResult toggleTakeLanes();
     // The time a take command works on: the Visual selection's, within one track and section, or
     // else the cursor's bar or section. Fails with the reason, `doing` naming the command's work.
@@ -1475,7 +1473,7 @@ private:
     void updateTakePreview();
     // Leaves the chooser, the arrangement's cursor on the highlighted take's lane if its lanes
     // stay open.
-    void closeTakeChoice(bool restorePlayback = true);
+    void closeTakeChoice();
     std::string armedRangeText(const core::ArmedRange& range, core::ArmedSpan span) const;
     // Says why, when a key's edit has cleared the song's punch range, as it left it nowhere: the
     // song it had before the key, and its range then.

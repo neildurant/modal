@@ -78,11 +78,86 @@ const Song& Document::song() const
     return shown_ ? *shown_ : song_;
 }
 
-void Document::setPreview(Preview preview)
+const Song& Document::playbackSong() const
 {
+    return shown_ && previewKind_ == PreviewKind::Audition ? *shown_ : song_;
+}
+
+Document::PreviewHold Document::holdPreview(PreviewKind kind, Preview preview)
+{
+    if (preview_ || !preview)
+    {
+        return {};
+    }
     preview_ = std::move(preview);
-    shown_.reset();
+    previewKind_ = kind;
     refreshPreview();
+    if (kind == PreviewKind::Audition)
+    {
+        auditionChanged();
+    }
+    return PreviewHold{*this};
+}
+
+void Document::auditionChanged()
+{
+    if (atomicDepth_ > 0)
+    {
+        unpublished_ = true;
+        return;
+    }
+    publish();
+}
+
+void Document::releasePreview()
+{
+    // Heard only if the audition differed from the song, which it doesn't once kept.
+    const bool heard = previewKind_ == PreviewKind::Audition && shown_ && !(*shown_ == song_);
+    preview_ = {};
+    shown_.reset();
+    if (heard)
+    {
+        auditionChanged();
+    }
+}
+
+Document::PreviewHold& Document::PreviewHold::operator=(PreviewHold&& other) noexcept
+{
+    if (this != &other)
+    {
+        reset();
+        document_ = std::exchange(other.document_, nullptr);
+    }
+    return *this;
+}
+
+void Document::PreviewHold::refresh()
+{
+    if (document_ != nullptr)
+    {
+        document_->refreshPreview();
+        if (document_->previewKind_ == PreviewKind::Audition)
+        {
+            document_->auditionChanged();
+        }
+    }
+}
+
+void Document::PreviewHold::change(Preview preview)
+{
+    if (document_ != nullptr && preview)
+    {
+        document_->preview_ = std::move(preview);
+        refresh();
+    }
+}
+
+void Document::PreviewHold::reset()
+{
+    if (auto* document = std::exchange(document_, nullptr))
+    {
+        document->releasePreview();
+    }
 }
 
 void Document::refreshPreview()
@@ -388,7 +463,7 @@ void Document::publish()
     unpublished_ = false;
     if (listener_)
     {
-        listener_(song_);
+        listener_(playbackSong());
     }
 }
 

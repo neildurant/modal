@@ -470,7 +470,7 @@ public:
     {
         view_.returnToSong(std::move(kept));
         playback_.songReplaced();
-        if (auto missing = playback_.update(document_.underlying()); !missing.empty())
+        if (auto missing = playback_.update(document_.playbackSong()); !missing.empty())
         {
             missing_ = std::move(missing);
         }
@@ -569,7 +569,7 @@ std::string apply(ui::Settings& settings, ui::sdl::Window& window, ui::Workspace
     {
         error = std::move(inputs);
     }
-    if (auto missing = playback.update(document.underlying()); error.empty())
+    if (auto missing = playback.update(document.playbackSong()); error.empty())
     {
         error = std::move(missing);
     }
