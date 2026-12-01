@@ -8,9 +8,19 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-**Resume with put on atomic groups.** The put applicability rule (below) was accepted on trial. Next, ordinary put, Visual replacement and paste-history swaps each make their edits in a `Document::AtomicGroup`: one undo step and one hearing on success, none on refusal, with undo, redo and repeat as before.
+**Awaiting trial: puts on atomic groups** (below), committed locally and not pushed, with the CI bootstrap retry. After it's accepted, push, then validate ordinary yank and put from one take to another, as scheduled.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
+
+### Puts on atomic groups, 1 December 2026
+
+Ordinary puts were already one edit in every view, heard once; a test now holds them to it, with a refused put heard not at all. Visual replacement (`putOverSelection`) makes its deletion and put in a `Document::AtomicGroup`, cancelled when the put is refused, instead of an ordinary group undone by a further edit: playback had heard the deletion, and on refusal its undoing too. A paste-history swap (`swapPut`) amends the put's undo step through `Document::amendLatest` instead of undoing it: a successful swap is heard once, and a refused one leaves the put, cursor, selection, registers and undo history as they were, where it used to lose the put. See [decisions.md](decisions.md#puts-heard-once-and-swaps-that-keep-the-put-30-november-2026).
+
+Core tests cover amending: kept in the step's place, heard once, with the last edit's title; cancelled or left unkept, the step unchanged and unheard; and not opened with no step, in a group, or with the guard refusing. Workspace tests count what the document's listener hears: a put in each view; Visual replacement over bars and sections, and refused after deleting; and swaps, the refused one leaving `]p` and `u` working on the put. The refused swap test failed seven checks against the old swap.
+
+**Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,407 passing tests and two skipped MIDI tests. `modal.exe` was then rebuilt for the trial.
+
+**To try.** Open the demo (`modal --demo`), stopped, in the piano roll (`gr`). A refused swap: `Y` on a note, then `Y` on a note of another pitch, move the cursor a little after the first note on the second note's pitch row, and `p`; then `[p`, which should say it would overlap and leave the put in place; `]p` says there's no newer copy, and `u` takes the put back in one step. While playing, a Visual put over a bar (`yy`, then `v`, `l`, `p` elsewhere) and `[p` after a put should sound only their result, with no gap where the deleted notes were.
 
 ### Put applicability, 30 November 2026
 

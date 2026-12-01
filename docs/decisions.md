@@ -981,6 +981,10 @@ Splitting Workspace methods into files has made them easier to find, while the c
 
 The put bypass and Copy to take picker give specific cases for command applicability and input ownership. Wider command changes are staged before the menu bar, when another invocation path will depend on the same rules. Controller-lane drawing can move before the editing and draft state, giving a stable starting point for simultaneous lanes. Open-song view state is deferred until song switching or saved view state gives the work a reason to happen, with a scope review in milestone 16 if still pending. Each change that moves editing, command routing or song state gets its own review and validation. See [schedule.md](schedule.md) and the [maintainability review](status.md#maintainability-review-30-november-2026).
 
+## Puts heard once, and swaps that keep the put (30 November 2026)
+
+An ordinary put was already one edit in every view, so only Visual replacement and paste-history swaps needed atomic groups. A swap replaced the put by undoing it, which playback heard and which lost the put when the other copy was refused. An atomic group can't undo, so it can instead amend the latest step, chosen by a constructor tag, `Document::amendLatest`, rather than a guard class of its own, as it's the same guard from a different starting point. A swap that can't amend, in a macro's group or with the recording guard refusing, still does nothing, as the undo it replaced did.
+
 ## Whole tracks and takes (30 November 2026)
 
 `p` and `P` with whole tracks were turned into new tracks before the piano roll could check the take being edited, so they added tracks from inside a take. In a take, `p` means into it, and only one track's events go there, so whole tracks are refused there by key, prompt and palette alike, through one rule (`putAs`) that both Workspace and the piano roll use. `, t p` and `, t P` still add the tracks while a take is edited: they ask for tracks by name, and a new track leaves the take as it is, even if it's a little out of place there.
