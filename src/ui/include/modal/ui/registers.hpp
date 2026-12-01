@@ -68,13 +68,17 @@ public:
     };
     Stored store(char32_t name);
 
-    // Once a key's done: if the unnamed register holds something new, a yank or delete has
-    // taken it, a yank if the song's unchanged, which "0 keeps; the history keeps either.
-    void noteSeen(bool songUnchanged);
+    // A yank or delete has filled the unnamed register, which may yet be finished, as with an
+    // operator's bars; a delete if either was. settle() keeps it once the key's done: "0 a
+    // yank, the history either, unless it's the newest there already. forgetTake() is for
+    // what's put back as it was, as the black hole and a put over a selection do.
+    void took(Taken taken);
+    void forgetTake() { taken_.reset(); }
+    void settle();
 
-    // Puts a copy from the history in the unnamed register, as swapping a put does, as if put
+    // Puts a copy from the history in the unnamed register, as swapping a put does: put
     // rather than taken.
-    void takeFromHistory(std::size_t index);
+    void takeFromHistory(std::size_t index) { unnamed_ = history_[index]; }
 
     // Which copy in the history the unnamed register is, if it is one: the one a put came
     // from, if given and still the same, or else the newest that is.
@@ -102,8 +106,8 @@ private:
     std::map<char32_t, EventRegister> named_;
     EventRegister yanked_;
     std::deque<EventRegister> history_;
-    EventRegister seen_;        // the unnamed register as last seen, to tell when it's taken more
-    EventRegister beforeNamed_; // the unnamed register as a register was named
+    std::optional<Taken> taken_; // what filled the unnamed register in this key, to settle
+    EventRegister beforeNamed_;  // the unnamed register as a register was named
 };
 
 // Laid end to end (decided October 2026): after the span what's there took, its rests kept, or

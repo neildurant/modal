@@ -33,6 +33,7 @@ namespace modal::ui
 
 class PortTable;
 struct EventRegister;
+enum class Taken : std::uint8_t;
 
 // A message in the status line: information in the message colour, or a warning.
 enum class MessageKind : std::uint8_t
@@ -239,8 +240,11 @@ public:
     virtual void startTyping() = 0;
     virtual void stopTyping() = 0;
 
-    // The unnamed register, shared by the views.
+    // The unnamed register, shared by the views. A yank or delete that fills it says so with
+    // took(), so the paste history and "0 keep it once the key's done (decided 1 December
+    // 2026), its kind told where it's made rather than guessed from the song.
     virtual EventRegister& eventRegister() = 0;
+    virtual void took(Taken taken) = 0;
 
     // The player, for the play-from marker, if there is one.
     virtual const core::Player* player() const = 0;

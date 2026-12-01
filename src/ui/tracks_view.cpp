@@ -901,6 +901,7 @@ bool TracksView::operate(std::string_view op, std::string_view motion, int count
         go(at);
     }
     host_.eventRegister() = std::move(taken);
+    host_.took(op == "operator-yank" ? Taken::Yank : Taken::Delete);
     host_.setMessage(std::string{op == "operator-yank" ? "Yanked " : "Deleted "} +
                          std::to_string(ids.size()) +
                          (ids.size() == 1 ? " whole track" : " whole tracks"),

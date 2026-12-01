@@ -1080,6 +1080,7 @@ bool EventListView::operateEvents(std::string_view op, const std::vector<std::si
     const auto first = bar.value_or(events[indices.front()].tick);
     auto& reg = host_.eventRegister();
     reg = EventRegister{};
+    host_.took(op == "operator-yank" ? Taken::Yank : Taken::Delete);
     reg.bars = bar.has_value();
     reg.span = span;
     reg.tracks.assign(1, {});

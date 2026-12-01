@@ -454,6 +454,7 @@ bool ArrangeView::deleteTime()
              }
          });
     host_.eventRegister() = std::move(taken);
+    host_.took(Taken::Delete);
     page_.setCursor(area->top, area->from);
     return true;
 }
@@ -886,6 +887,7 @@ bool ArrangeView::operateOn(std::string_view op, const Area& given, bool time, s
         total += events.size();
     }
     host_.eventRegister() = taken;
+    host_.took(op == "operator-yank" ? Taken::Yank : Taken::Delete);
     auto what = named.empty() ? describe(area) : std::move(named);
     if (ripple)
     {
@@ -1375,6 +1377,7 @@ bool ArrangeView::operateOnStrip(std::size_t section, std::string_view op, std::
     }
     takeSectionsFrom(taken, song);
     reg = std::move(taken);
+    host_.took(op == "operator-yank" ? Taken::Yank : Taken::Delete);
     if (op == "operator-yank")
     {
         host_.setMessage(what + " yanked", MessageKind::Information);

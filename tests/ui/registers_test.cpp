@@ -26,11 +26,13 @@ EventRegister note(std::uint8_t pitch)
     return reg;
 }
 
-// Fills the unnamed register as a yank or delete does, then notes it as the key ends.
+// Fills the unnamed register as a yank or delete does, saying which, then settles it as the
+// key ends.
 void take(Registers& registers, const EventRegister& reg, bool yank)
 {
     registers.unnamed() = reg;
-    registers.noteSeen(yank);
+    registers.took(yank ? Taken::Yank : Taken::Delete);
+    registers.settle();
 }
 
 std::variant<EventRegister, RegisterRefusal> refused(std::string why, bool warning = true)
@@ -59,8 +61,9 @@ TEST_CASE("Yanks and deletes fill the paste history newest first, and yanks fill
     CHECK(registers.forPut(U'2') == std::variant<EventRegister, RegisterRefusal>{note(40)});
     CHECK(registers.forPut(U'3') == refused("Register 3 is empty: the paste history holds 2"));
 
-    // Seen again, or taken again straight after, it isn't added; nine at most, the oldest going.
-    registers.noteSeen(true);
+    // Settled with nothing taken, or taken again straight after, it isn't added; nine at most,
+    // the oldest going.
+    registers.settle();
     take(registers, note(41), false);
     CHECK(registers.history().size() == 2);
     for (std::uint8_t pitch = 50; pitch < 60; ++pitch)
@@ -118,7 +121,7 @@ TEST_CASE("A copy from the history put in a put's place isn't a take, and :regis
     take(registers, note(40), true);
     take(registers, note(41), true);
     registers.takeFromHistory(1);
-    registers.noteSeen(true);
+    registers.settle();
     CHECK(registers.history().size() == 2); // not taken again
     CHECK(registers.unnamed() == note(40));
     CHECK(registers.unnamedInHistory(std::nullopt) == 1);
@@ -155,4 +158,33 @@ TEST_CASE("A snapshot puts back the unnamed and named registers, leaving the his
     CHECK(registers.unnamed() == note(40));
     CHECK(registers.forPut(U'a') == std::variant<EventRegister, RegisterRefusal>{note(40)});
     CHECK(registers.history().size() == 2);
+}
+
+TEST_CASE("A take is kept as the key ends, a delete if either was, or not if forgotten")
+{
+    Registers registers;
+    // Filled, then finished, as an operator's bars are, before the key ends.
+    registers.unnamed() = note(40);
+    registers.took(Taken::Delete);
+    registers.unnamed().bars = true;
+    registers.took(Taken::Yank);
+    CHECK(registers.history().empty());
+    registers.settle();
+    REQUIRE(registers.history().size() == 1);
+    CHECK(registers.history().front().bars);
+    CHECK(registers.forPut(U'0') == refused("Register 0 is empty: it holds the last yank"));
+
+    // Put back as it was, as the black hole does: nothing kept.
+    registers.unnamed() = note(41);
+    registers.took(Taken::Yank);
+    registers.unnamed() = note(40);
+    registers.forgetTake();
+    registers.settle();
+    CHECK(registers.history().size() == 1);
+
+    // Nothing taken, nothing kept.
+    registers.unnamed() = EventRegister{};
+    registers.took(Taken::Yank);
+    registers.settle();
+    CHECK(registers.history().size() == 1);
 }

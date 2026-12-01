@@ -741,7 +741,7 @@ bool Workspace::handle(const Key& key, std::int64_t now)
     const auto loop = document_.song().loop;
     const bool changed = recordChange(key, now);
     auditionHere(version);
-    notePasteHistory(version);
+    registers_.settle(); // what a yank or delete took in the key, the history and "0 keeping it
     noteRanges(identity, punch, loop);
     followLoop();
     return changed;
@@ -760,11 +760,6 @@ std::optional<std::string> Workspace::heldClipboard() const
     if (clipboard_ && clipboard_->read)
         return clipboard_->read();
     return ownClipboard_;
-}
-
-void Workspace::notePasteHistory(std::uint64_t version)
-{
-    registers_.noteSeen(document_.version() == version);
 }
 
 std::optional<Workspace::Heard> Workspace::noteHeardHere() const
@@ -1053,6 +1048,7 @@ bool Workspace::takeTarget(std::string_view op, const OperatorTarget& target, co
     }
     taken.span = span;
     registers_.unnamed() = std::move(taken);
+    registers_.took(op == "operator-yank" ? Taken::Yank : Taken::Delete);
     if (op == "operator-yank")
     {
         setMessage(target.what + " yanked", MessageKind::Information);
@@ -1734,7 +1730,10 @@ CommandResult Workspace::run(std::string_view command, int count)
     auto result = commands_.run(command, count, mode_);
     report(result);
     if (keep)
+    {
         registers_.unnamed() = std::move(*keep);
+        registers_.forgetTake();
+    }
     if (put && document_.version() != versionBefore)
     {
         notePut(command, count, modeBefore, selectionBefore, registers_.unnamed());
@@ -3113,7 +3112,9 @@ bool Workspace::putOverSelection()
         cutSong(*cut);
     }
     view().operate("operator-delete", "visual", 0);
+    // The register keeps what it had, the delete taking nothing into it.
     registers_.unnamed() = saved;
+    registers_.forgetTake();
     endVisual();
     if (!refused_ && strip)
     {
@@ -3182,6 +3183,7 @@ bool Workspace::operateOnSections(std::string_view op, int count)
         registers_.unnamed().sections.push_back(song.sections()[i]);
     }
     takeSectionsFrom(registers_.unnamed(), song);
+    registers_.took(op == "operator-yank" ? Taken::Yank : Taken::Delete);
     if (op == "operator-yank")
     {
         setMessage(what + " yanked; p on the section strip puts it back", MessageKind::Information);
@@ -4318,6 +4320,7 @@ CommandResult Workspace::deleteBars(core::Tick from, core::Tick to)
     registers_.unnamed() = EventRegister{};
     registers_.unnamed().sections = edit.removed;
     takeSectionsFrom(registers_.unnamed(), song);
+    registers_.took(Taken::Delete);
     refresh();
     return {true,
             "Deleted " + bars +
@@ -4911,6 +4914,7 @@ CommandResult Workspace::deleteTracks()
                        }
                    });
     registers_.unnamed() = std::move(taken);
+    registers_.took(Taken::Delete);
     endVisual();
     refresh();
     // The track after them, or the last.
@@ -4981,6 +4985,7 @@ CommandResult Workspace::yankTracks(bool duplicate, int count)
     EventRegister taken;
     taken.wholeTracks = std::move(copies);
     registers_.unnamed() = std::move(taken);
+    registers_.took(Taken::Yank);
     return {false, "Yanked " + names + (ids->size() == 1 ? ", the whole track" : ", whole tracks"),
             false};
 }

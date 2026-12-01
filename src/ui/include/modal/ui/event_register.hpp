@@ -59,6 +59,14 @@ struct EventRegister
     friend bool operator==(const EventRegister&, const EventRegister&) = default;
 };
 
+// What filled the unnamed register: a yank, which leaves the song as it is, or a delete, which
+// takes what it fills the register with out of the song.
+enum class Taken : std::uint8_t
+{
+    Yank,
+    Delete,
+};
+
 // How a put of the register lands where it's edited, decided from the register, the edit
 // target and the kind of put alone, so keys, the prompt and the palette agree (decided 30
 // November 2026): its events go in, whole tracks go in as new tracks, or it's refused, saying

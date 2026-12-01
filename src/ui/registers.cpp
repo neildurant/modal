@@ -97,26 +97,24 @@ Registers::Stored Registers::store(char32_t name)
     return {true, registerAbout(into)};
 }
 
-void Registers::noteSeen(bool songUnchanged)
+void Registers::took(Taken taken)
 {
-    // Whatever filled the unnamed register, a yank or delete in any view, by key or at the
-    // prompt, seen once the key's done; a named put has put it back as it was by then.
-    if (unnamed_ == seen_)
+    if (taken_ != Taken::Delete)
+        taken_ = taken;
+}
+
+void Registers::settle()
+{
+    const auto taken = std::exchange(taken_, std::nullopt);
+    if (!taken || unnamed_.empty())
         return;
-    seen_ = unnamed_;
-    if (!unnamed_.empty() && songUnchanged)
-        yanked_ = unnamed_; // a yank, as the song's unchanged
-    if (unnamed_.empty() || (!history_.empty() && history_.front() == unnamed_))
+    if (*taken == Taken::Yank)
+        yanked_ = unnamed_;
+    if (!history_.empty() && history_.front() == unnamed_)
         return;
     history_.push_front(unnamed_);
     if (history_.size() > kHistory)
         history_.pop_back();
-}
-
-void Registers::takeFromHistory(std::size_t index)
-{
-    unnamed_ = history_[index];
-    seen_ = unnamed_;
 }
 
 std::optional<std::size_t> Registers::unnamedInHistory(std::optional<std::size_t> put) const

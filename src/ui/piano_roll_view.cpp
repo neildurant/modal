@@ -977,6 +977,7 @@ bool PianoRollView::operateOn(std::string_view op, const std::vector<std::size_t
     const auto& events = *eventRead;
     auto& reg = host_.eventRegister();
     reg = EventRegister{};
+    host_.took(op == "operator-yank" ? Taken::Yank : Taken::Delete);
     auto& taken = reg.tracks.emplace_back();
     for (const auto i : notes)
     {
@@ -3195,6 +3196,7 @@ bool PianoRollView::laneOperate(std::string_view op, std::string_view motion, in
         auto taken = shownRamps()[*ramp];
         auto& reg = host_.eventRegister();
         reg = EventRegister{};
+        host_.took(Taken::Yank);
         reg.tracks.emplace_back();
         reg.span = taken.length + 1;
         taken.start = 0;
@@ -3315,6 +3317,7 @@ bool PianoRollView::laneOperate(std::string_view op, std::string_view motion, in
     }
     auto& reg = host_.eventRegister();
     reg = EventRegister{};
+    host_.took(op == "operator-yank" ? Taken::Yank : Taken::Delete);
     auto& kept = reg.tracks.emplace_back();
     for (const auto i : taken)
     {
@@ -3486,6 +3489,7 @@ std::optional<bool> PianoRollView::runLane(std::string_view command, int count)
             const auto event = (*targetEvents())[*index];
             auto& reg = host_.eventRegister();
             reg = EventRegister{};
+            host_.took(Taken::Delete);
             reg.tracks.emplace_back().push_back({0, event.data});
             reg.span = 1;
             editEvents("Delete " + laneLabel() + " " + std::to_string(shown.value(event.data)) +
@@ -4531,6 +4535,7 @@ bool PianoRollView::operate(std::string_view op, std::string_view motion, int co
         document_.edit("Delete " + *selectionStatus() + ", closing the gap", place(),
                        [&](core::Song& s)
                        { host_.eventRegister() = rippleDelete(s, track_, track_, from, end); });
+        host_.took(Taken::Delete);
         refresh();
         moveTo(from);
         return true;
@@ -4844,6 +4849,7 @@ bool PianoRollView::operateOnBars(std::string_view op, int count, bool time)
         }
         auto& reg = host_.eventRegister();
         reg = EventRegister{};
+        host_.took(Taken::Yank);
         auto& taken = reg.tracks.emplace_back();
         for (const auto events = targetEvents(); auto event : events->startingIn(from, to))
         {
@@ -4869,6 +4875,7 @@ bool PianoRollView::operateOnBars(std::string_view op, int count, bool time)
     {
         host_.eventRegister() = takeEvents(song, track_, track_, from, to);
         host_.eventRegister().bars = true;
+        host_.took(Taken::Yank);
         auto what = barsText(m, from, to);
         what[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(what[0])));
         host_.setMessage(what + " yanked (" +
@@ -4884,6 +4891,7 @@ bool PianoRollView::operateOnBars(std::string_view op, int count, bool time)
                        host_.eventRegister() = rippleDelete(s, track_, track_, from, to);
                        host_.eventRegister().bars = true;
                    });
+    host_.took(Taken::Delete);
     refresh();
     moveTo(from);
     return true;
@@ -6705,6 +6713,7 @@ bool PianoRollView::deleteRamp(std::size_t index)
     auto ramp = shownRamps()[index];
     auto& reg = host_.eventRegister();
     reg = EventRegister{};
+    host_.took(Taken::Delete);
     reg.tracks.emplace_back();
     reg.span = ramp.length + 1;
     ramp.start = 0;

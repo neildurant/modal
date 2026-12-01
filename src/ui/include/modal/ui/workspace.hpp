@@ -584,6 +584,7 @@ private:
         mode_ = selection_ && where() == Where::TrackList ? Mode::Visual : Mode::Normal;
     }
     EventRegister& eventRegister() override { return registers_.unnamed(); }
+    void took(Taken taken) override { registers_.took(taken); }
     const core::Player* player() const override { return player_; }
     std::vector<core::TrackId> movingTracks() const override;
     bool quantizeMarks() const override { return quantizeMarks_; }
@@ -1050,7 +1051,6 @@ private:
     std::string ownClipboard_;
     void writeClipboard(const std::string& text);
     std::optional<std::string> heldClipboard() const;
-    void notePasteHistory(std::uint64_t version);
     // The last put, for [p and ]p to put another copy in its place: the command and count,
     // the mode and selection it was put in, which copy in the history it put (none for one
     // not in it), and the song's version, the view and the cursor it left.
