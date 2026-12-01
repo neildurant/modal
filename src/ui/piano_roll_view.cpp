@@ -6123,7 +6123,33 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
         held = value;
         heldX = x;
     };
-    const int dot = std::max(3 * d.lineWidth, 4);
+    // A dot at each value: twice the size it was where its neighbours are far enough apart,
+    // as most hand-placed events are, but shrinking towards the smaller where they're closer,
+    // as in a recorded sweep, so the line's shape still shows (decided after trial, 1 December
+    // 2026).
+    const int smallDot = std::max(3 * d.lineWidth, 4);
+    const int largeDot = 2 * smallDot;
+    const auto dotSizes = [&](std::span<const core::Event> list)
+    {
+        std::vector<int> sizes(list.size(), smallDot);
+        std::vector<std::pair<std::size_t, int>> shown; // index and x, of those on the page
+        for (std::size_t i = 0; i < list.size() && list[i].tick < d.page.end; ++i)
+        {
+            if (list[i].tick >= d.page.start && d.shown.shows(list[i].data))
+                shown.emplace_back(i, d.scale.toX(list[i].tick));
+        }
+        for (std::size_t j = 0; j < shown.size(); ++j)
+        {
+            int gap = largeDot;
+            if (j > 0)
+                gap = std::min(gap, shown[j].second - shown[j - 1].second);
+            if (j + 1 < shown.size())
+                gap = std::min(gap, shown[j + 1].second - shown[j].second);
+            sizes[shown[j].first] = std::clamp(gap, smallDot, largeDot);
+        }
+        return sizes;
+    };
+    const auto dots = dotSizes(events);
     for (std::size_t i = 0; i < events.size() && events[i].tick < d.page.end; ++i)
     {
         if (!d.shown.shows(events[i].data))
@@ -6157,13 +6183,17 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
                                 here ? std::uint8_t{255} : kControllerBar});
         // A dot at its value, in the bar's colour at full strength, so even a small value's
         // event shows, and which is current (decided 15 November 2026, after use).
+        const int dot = dots[i];
         d.lane.over.push_back({{x + barWidth / 2 - dot / 2, y - dot / 2, dot, dot}, role, 255});
     }
     if (played != nullptr)
     {
         held.reset();
-        for (const auto& event : played->all())
+        const auto all = played->all();
+        const auto rings = dotSizes(all);
+        for (std::size_t i = 0; i < all.size(); ++i)
         {
+            const auto& event = all[i];
             if (event.tick >= d.page.end)
                 break;
             if (!d.shown.shows(event.data))
@@ -6178,9 +6208,9 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
             step(x, value);
             if (std::ranges::find(events, event) == events.end())
             {
-                // Twice a dot's size, cleared inside, so it reads as hollow (decided after
-                // trial, 1 December 2026).
-                const int ring = 2 * dot;
+                // A dot's size, cleared inside, so it reads as hollow (decided after trial,
+                // 1 December 2026).
+                const int ring = rings[i];
                 const Rect box{x + barWidth / 2 - ring / 2, d.y(value) - ring / 2, ring, ring};
                 const int t = std::max(d.lineWidth, 1);
                 d.lane.over.push_back(

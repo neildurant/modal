@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -943,4 +944,61 @@ TEST_CASE("the leader keys c h make the lane taller, a quarter and then half the
     l.type(U",ch,ch");
     l.type(U"u");
     CHECK(l.track().laneHeight == core::LaneHeight::Rows);
+}
+
+TEST_CASE("a controller's dots are large where its events are apart, smaller where crowded")
+{
+    Lanes l(GENERATE(core::kPpqn, core::Ppqn{96}));
+    l.line(U"lane cc1");
+    // The dots, square and at full strength, by size, left to right.
+    const auto dots = [&]
+    {
+        std::vector<std::pair<int, int>> found; // x and size
+        for (const auto& region : l.ws.frame())
+        {
+            for (const auto& shape : region.over)
+            {
+                if (shape.role == Role::Note && shape.alpha == 255 &&
+                    shape.rect.width == shape.rect.height && shape.rect.width < kCell.height)
+                {
+                    found.emplace_back(shape.rect.x, shape.rect.width);
+                }
+            }
+        }
+        std::ranges::sort(found);
+        std::vector<int> sizes;
+        for (const auto& dot : found)
+        {
+            sizes.push_back(dot.second);
+        }
+        return sizes;
+    };
+    const auto apart = dots();
+    REQUIRE(apart.size() == 3);
+    CHECK(apart[0] == apart[1]);
+    CHECK(apart[1] == apart[2]);
+    // A sweep a tick at a time in bar 1's last beat, its dots half the size; the others as
+    // they were.
+    l.document.edit(
+        "Sweep", {},
+        [&](core::Song& song)
+        {
+            song.updateEvents(
+                l.track().id(),
+                [&](core::EventList& events)
+                {
+                    for (std::uint8_t i = 0; i < 4; ++i)
+                    {
+                        events.insert({3 * l.q() + i,
+                                       core::ControlChange{1, static_cast<std::uint8_t>(90 + i)}});
+                    }
+                });
+        });
+    const auto crowded = dots();
+    REQUIRE(crowded.size() == 7);
+    CHECK(std::ranges::equal(std::vector<int>(crowded.begin(), crowded.begin() + 3), apart));
+    for (std::size_t i = 3; i < crowded.size(); ++i)
+    {
+        CHECK(2 * crowded[i] == apart[0]);
+    }
 }
