@@ -167,12 +167,36 @@ void Document::beginGroup(std::string title, const EditPlace& place)
 
 void Document::beginGroup(std::string title, const EditPlace& place, bool atomic)
 {
-    groupStarts_.push_back({song_.parts(), songId_, atomic, unpublished_});
+    groupStarts_.push_back({song_.parts(), songId_, atomic, unpublished_, false});
     atomicDepth_ += atomic ? 1 : 0;
     if (groupDepth_++ == 0)
     {
         group_ = EditStep{std::move(title), place, std::chrono::system_clock::now()};
     }
+}
+
+bool Document::beginAmending(std::string title, const EditPlace& place)
+{
+    if (groupDepth_ > 0 || current_ == 0)
+    {
+        return false;
+    }
+    auto parts = states_[current_ - 1].parts;
+    // Track and take IDs are never reused, as when undoing.
+    parts.nextTrackId = std::max(parts.nextTrackId, song_.parts().nextTrackId);
+    parts.nextTakeId = std::max(parts.nextTakeId, song_.nextTakeId());
+    Song before{std::move(parts)};
+    if (!allowed(before))
+    {
+        return false;
+    }
+    // Cancelling goes back to the step as it is.
+    beginGroup(std::move(title), place, true);
+    groupStarts_.back().amends = true;
+    song_ = std::move(before);
+    songId_ = states_[current_ - 1].id;
+    changed();
+    return true;
 }
 
 bool Document::cancelGroup()
@@ -246,6 +270,13 @@ void Document::endGroup()
         group_->title = std::move(lastInGroup_);
     }
     lastInGroup_.clear();
+    if (start.amends)
+    {
+        // In the latest step's place: it goes, with nothing after it to redo, and the group
+        // is recorded after the step before, as any group is.
+        states_.erase(states_.begin() + static_cast<std::ptrdiff_t>(current_), states_.end());
+        --current_;
+    }
     if (!(Song{states_[current_].parts} == song_))
     {
         record(std::move(*group_));
@@ -365,6 +396,13 @@ Document::AtomicGroup::AtomicGroup(Document& document, std::string title, const 
     : document_(&document)
 {
     document.beginGroup(std::move(title), place, true);
+    depth_ = document.groupDepth_;
+}
+
+Document::AtomicGroup::AtomicGroup(Document& document, std::string title, const EditPlace& place,
+                                   AmendLatest)
+    : document_(document.beginAmending(std::move(title), place) ? &document : nullptr)
+{
     depth_ = document.groupDepth_;
 }
 

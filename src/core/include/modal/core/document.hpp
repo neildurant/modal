@@ -134,13 +134,27 @@ public:
     // groups, whose edits are heard as they're made. Within another atomic group, the
     // outermost is heard as it's kept. Cancelled as it goes out of scope unless kept, so a
     // command that gives up part way leaves the song as it was.
+    //
+    // Given amendLatest, it amends the latest undo step instead, as swapping what was just put
+    // for another copy does: it starts from the song before that step, and kept, takes the
+    // step's place, still one step; cancelled, the step stays as it was. With no step to
+    // amend, a group already open, or the guard refusing to go back, it isn't opened, and
+    // tests false.
+    struct AmendLatest
+    {
+    };
+    static constexpr AmendLatest amendLatest{};
     class AtomicGroup
     {
     public:
         AtomicGroup(Document& document, std::string title, const EditPlace& place);
+        AtomicGroup(Document& document, std::string title, const EditPlace& place, AmendLatest);
         ~AtomicGroup();
         AtomicGroup(const AtomicGroup&) = delete;
         AtomicGroup& operator=(const AtomicGroup&) = delete;
+
+        // Whether it's open, to be kept or cancelled.
+        explicit operator bool() const { return document_ != nullptr; }
 
         // Ends the group as one undo step, heard once.
         void keep();
@@ -159,6 +173,11 @@ public:
     std::optional<EditStep> redo();
 
     bool canUndo() const { return current_ > 0; }
+    // The step undo would undo, if there's one.
+    const EditStep* latestStep() const
+    {
+        return current_ > 0 && states_[current_].step ? &*states_[current_].step : nullptr;
+    }
 
     // Which version of the song this is: another after every change, undo and redo included,
     // and edits in a group before it ends.
@@ -205,6 +224,9 @@ private:
     void changed();
     void publish();
     void beginGroup(std::string title, const EditPlace& place, bool atomic);
+    // Opens an atomic group from the song before the latest step, for it to replace; false,
+    // changing nothing, if it can't.
+    bool beginAmending(std::string title, const EditPlace& place);
 
     Song song_;
     Preview preview_;
@@ -223,10 +245,11 @@ private:
     // As each open group began, innermost last.
     struct GroupStart
     {
-        Song::Parts parts; // the song
-        std::uint64_t id;  // and its version
-        bool atomic;       // whether the group is heard once, as it's kept
-        bool unpublished;  // whether the listener had yet to hear the song
+        Song::Parts parts;   // the song
+        std::uint64_t id;    // and its version
+        bool atomic;         // whether the group is heard once, as it's kept
+        bool unpublished;    // whether the listener had yet to hear the song
+        bool amends = false; // whether it replaces the latest step
     };
     std::vector<GroupStart> groupStarts_;
     int atomicDepth_ = 0;      // the atomic groups open

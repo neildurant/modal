@@ -655,3 +655,76 @@ TEST_CASE("an atomic group within another is heard as the outermost is kept, and
     REQUIRE(e.document.undo());
     CHECK(e.notes() == 2);
 }
+
+TEST_CASE("an atomic group amending the latest step takes its place, or leaves it as it was")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Edited e{ppqn};
+    std::vector<std::size_t> heard;
+    e.document.setListener([&](const Song& song)
+                           { heard.push_back(song.events(e.bass()).size()); });
+    REQUIRE(e.addNote(0));
+    REQUIRE(e.addNote(ppqn.quarter())); // the step to amend
+    heard.clear();
+
+    {
+        // Begun from the song before the step, as if it were undone, unheard.
+        Document::AtomicGroup amend{e.document, {}, {}, Document::amendLatest};
+        REQUIRE(amend);
+        CHECK(e.notes() == 1);
+        REQUIRE(e.addNote(2 * ppqn.quarter()));
+        REQUIRE(e.addNote(3 * ppqn.quarter()));
+        CHECK(heard.empty());
+        amend.keep();
+    }
+    // In its place: heard once, one step after the first, its title the last edit's.
+    CHECK(heard == std::vector<std::size_t>{3});
+    CHECK_FALSE(e.document.canRedo());
+    const auto undone = e.document.undo();
+    REQUIRE(undone);
+    CHECK(undone->title == "Add a note in Bass");
+    CHECK(e.notes() == 1);
+    REQUIRE(e.document.redo());
+    CHECK(e.notes() == 3);
+
+    // Cancelled, or left unkept, the step stays as it was, unheard.
+    heard.clear();
+    const auto amended = e.document.song();
+    const auto amendedVersion = e.document.version();
+    {
+        Document::AtomicGroup amend{e.document, {}, {}, Document::amendLatest};
+        REQUIRE(amend);
+        REQUIRE(e.addNote(4 * ppqn.quarter()));
+        REQUIRE(amend.cancel());
+    }
+    {
+        const Document::AtomicGroup amend{e.document, {}, {}, Document::amendLatest};
+        REQUIRE(e.addNote(4 * ppqn.quarter()));
+    }
+    CHECK(heard.empty());
+    CHECK(e.document.song() == amended);
+    CHECK(e.document.version() == amendedVersion);
+    REQUIRE(e.document.undo());
+    REQUIRE(e.document.undo());
+    CHECK_FALSE(e.document.canUndo());
+}
+
+TEST_CASE("an atomic group can't amend with no step, in a group, or when the guard refuses")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Edited e{ppqn};
+    CHECK_FALSE(Document::AtomicGroup{e.document, {}, {}, Document::amendLatest});
+
+    REQUIRE(e.addNote(0));
+    e.document.beginGroup("Macro", {});
+    CHECK_FALSE(Document::AtomicGroup{e.document, {}, {}, Document::amendLatest});
+    e.document.endGroup();
+
+    e.document.setGuard([](const Song&, const Song&) -> std::optional<std::string>
+                        { return "Not now"; });
+    const auto before = e.document.song();
+    CHECK_FALSE(Document::AtomicGroup{e.document, {}, {}, Document::amendLatest});
+    CHECK(e.document.takeRefusal() == "Not now");
+    CHECK(e.document.song() == before);
+    CHECK(e.document.canUndo());
+}
