@@ -255,6 +255,8 @@ struct TakeLaneCursor
     std::size_t lane;
     core::Tick from;
     core::Tick to;
+    // A Visual selection's time on the cursor's lane, shaded as on a track's row.
+    std::optional<std::pair<core::Tick, core::Tick>> selection;
 };
 Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, CellSize cell,
                  bool indent = false, std::optional<TakeLaneCursor> cursor = std::nullopt);

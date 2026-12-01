@@ -527,6 +527,10 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
         lines.push_back(std::min(lines.back() + 1 + takeRows(i), rows));
     const int shownTracks = static_cast<int>(lines.size() - 1);
     const auto trackLine = [&](int line) { return lines[static_cast<std::size_t>(line)]; };
+    // A selection on the cursor's track alone, the cursor on one of its lanes: the selection is
+    // that lane's, drawn on it (decided 1 December 2026), as Copy to take copies that take.
+    const bool onLane = selected && lane_ && !stripCursor_ && !selected->sections &&
+                        selected->top == track_ && selected->bottom == track_;
 
     // The track headers, in text cells.
     CellGrid headers{columns, rows};
@@ -689,6 +693,9 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
             };
             fillTop = row(selected->top);
             fillBottom = row(selected->bottom + 1);
+            // On one track with the cursor on a lane, the selection's on that lane, drawn there.
+            if (onLane)
+                fillBottom = fillTop;
         }
         if (fillBottom > fillTop)
         {
@@ -697,7 +704,7 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
                  Role::Selection,
                  255});
         }
-        if (!stripCursor_ && !choice && (!lane_ || selected) && track_ >= topTrack &&
+        if (!stripCursor_ && !choice && (!lane_ || (selected && !onLane)) && track_ >= topTrack &&
             track_ < topTrack + static_cast<std::size_t>(shownTracks))
         {
             const int y = trackLine(static_cast<int>(track_ - topTrack)) * cell_.height;
@@ -1102,12 +1109,13 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
         const auto lanes = takeLaneDisplay(song_, {id, time_, std::nullopt},
                                            choice && choice->track == id ? choice : nullptr);
         std::optional<TakeLaneCursor> laneCursor;
-        if (lane_ && index == track_ && !selected && !stripCursor_ && !choice)
+        if (lane_ && index == track_ && (!selected || onLane) && !stripCursor_ && !choice)
         {
             const auto& meter = meterOf(currentTrack());
             const auto barNumber = meter.toBarBeatTick(time_).bar;
-            laneCursor = TakeLaneCursor{*lane_, meter.barStart(barNumber),
-                                        std::min(meter.barStart(barNumber + 1), end_)};
+            laneCursor = TakeLaneCursor{
+                *lane_, meter.barStart(barNumber), std::min(meter.barStart(barNumber + 1), end_),
+                onLane ? std::optional{std::pair{selected->from, selected->to}} : std::nullopt};
         }
         frame.push_back(takeLanes(
             lanes, {main_.x, main_.y + start * cell_.height, main_.width, count * cell_.height},

@@ -1608,6 +1608,26 @@ TEST_CASE("Copy to take in the arrangement takes one track's bars, from the comp
     p.type(U"j");
     REQUIRE(p.ws.arrangement().cursorTake() == 1u);
     box();
+    // The selection is drawn on the lane, below None's, and moves with the cursor's lane.
+    const auto laneSelection = [&]() -> std::optional<int>
+    {
+        for (const auto& region : p.ws.frame())
+        {
+            if (!lanesShow({region}, U"None"))
+                continue;
+            for (const auto& shape : region.under)
+            {
+                if (shape.role == Role::Selection)
+                    return shape.rect.y;
+            }
+        }
+        return std::nullopt;
+    };
+    CHECK(laneSelection() == kCell.height);
+    p.type(U"j");
+    CHECK(laneSelection() == 2 * kCell.height);
+    p.type(U"k");
+    REQUIRE(p.ws.arrangement().cursorTake() == 1u);
     p.type(U"1,kt");
     CHECK(p.ws.message() == "That's the take they're copied from");
     p.press(Key::of(NamedKey::Escape));

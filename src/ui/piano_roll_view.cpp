@@ -5846,7 +5846,8 @@ void PianoRollView::addRegions(Frame& frame) const
             const auto& takes = lanes.part->takes;
             const auto found = std::ranges::find(takes, take->take->take, &core::Take::id);
             if (found != takes.end() && &*found == core::targetTake(song, *take)->take)
-                edited = TakeLaneCursor{static_cast<std::size_t>(found - takes.begin()) + 1, 0, 0};
+                edited = TakeLaneCursor{static_cast<std::size_t>(found - takes.begin()) + 1, 0, 0,
+                                        std::nullopt};
         }
         frame.push_back(takeLanes(lanes, {main.x, notesTop, main.width, laneRows * h}, takeScale,
                                   cell_, false, edited));

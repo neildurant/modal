@@ -139,6 +139,13 @@ Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, C
         const int labelX = (indent ? 4 : 1) * cell.width;
         const bool laneCursor = cursor && !choice && cursor->lane == i;
         const bool onCursor = laneCursor || (choice && i == index);
+        if (laneCursor && cursor->selection)
+        {
+            const int x = xAt(cursor->selection->first);
+            const int right = xAt(cursor->selection->second);
+            if (right > x)
+                panel.under.push_back({{x, y, right - x, cell.height}, Role::Selection, 255});
+        }
         if (laneCursor && cursor->to > cursor->from)
             box(cursor->from, cursor->to);
         const auto labelStyle = [&](Role colour)

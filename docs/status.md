@@ -18,6 +18,8 @@ The take-editing manual (below) was accepted on reading, 1 December 2026. Copy t
 
 Views now describe a copy with `copySelection()`: its events, its source (the comp or a take) and the ramps left alone, or why it can't be copied, in place of `selectedEvents()`, since a lane's source isn't the view's edit target. `core::leaveOutRampPoints()` takes a ramp's points out and counts the ramps; the event list's `d` and `y` share the new `rampsLeftAlone()` wording (`3b8ddfe`, then the arrangement).
 
+**On trial, 1 December 2026.** Copying worked as described, but a selection on a lane was drawn on the track's row and stayed there as `j` and `k` moved between lanes. A one-track selection with the cursor on a lane is now drawn on that lane, its cursor too (`ArrangePage::addRegions`, `TakeLaneCursor::selection`), checked by a drawing test; awaiting a second trial.
+
 Tests: a core test of `leaveOutRampPoints()`; in `takes_view_test.cpp`, at 960 and 96 PPQN, the arrangement by number and from the list, `.`, a lane's unheard take, None's lane, the source take, `v` over two tracks and across sections refused, and `v` in a one-track song; the ramp report from the event list, the arrangement and a comp controller lane.
 
 **Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,427 passing tests and two skipped MIDI tests. The interfaces changed, but WSL is paused, so CI's Linux builds check them after pushing. `cmake -P tools/build-manual.cmake` built the HTML and PDF without warnings, and the `[manual]` and `[manual-reference]` tests passed.
