@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <string>
+#include <tuple>
 
 namespace modal::ui
 {
@@ -90,13 +91,21 @@ bool Workspace::swapPut(int count, bool older)
         return true;
     }
 
-    // The put undone, then the other copy put as it was, the two one undo step as the put
-    // was; the unnamed register holding what's there, for . and p, as if it had been put.
+    // The other copy put as the put was, in the put's undo step (decided 23 November 2026),
+    // heard once; the unnamed register holding what's there, for . and p, as if it had been
+    // put. Refused, the put stays as it was, with the cursor, selection and registers, unheard
+    // (decided 30 November 2026).
     const auto put = last;
-    const auto step = document_.undo();
+    const auto* step = document_.latestStep();
     if (!step)
         return true;
-    view().restore(step->place);
+    const auto place = step->place;
+    const auto before = std::tuple{mode_, selection_, register_, registerSeen_, lastPut_};
+    const auto cursor = view().cursor();
+    core::Document::AtomicGroup amend{document_, {}, place, core::Document::amendLatest};
+    if (!amend)
+        return true; // in a group, or the guard refusing, as undoing the put would be
+    view().restore(place);
     mode_ = put.mode;
     selection_ = put.selection;
     register_ = pasteHistory_[*target];
@@ -104,6 +113,15 @@ bool Workspace::swapPut(int count, bool older)
     swapTo_ = target;
     run(put.command, put.count); // saying what it put, and where that is in the history
     swapTo_.reset();
+    if (refused_)
+    {
+        amend.cancel();
+        std::tie(mode_, selection_, register_, registerSeen_, lastPut_) = before;
+        refresh();
+        view().setCursor(cursor);
+        return true;
+    }
+    amend.keep();
     return true;
 }
 

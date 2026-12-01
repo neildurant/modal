@@ -1227,6 +1227,56 @@ TEST_CASE("[p and ]p swap what was just put for an older or newer copy, as one u
     CHECK(s.ws.message().starts_with("[p and ]p swap what was just put"));
 }
 
+TEST_CASE("A swap with [p is heard once, and a refused one leaves the put as it was")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    Selecting s{ppqn};
+    int heard = 0;
+    s.document.setListener([&](const core::Song&) { ++heard; });
+    s.type(U"gr");
+    const auto bass = s.document.song().tracks()[0]->id();
+    // E2 at the start, then F2 in bar 2, yanked: "1 F2, "2 E2.
+    s.ws.pianoRoll().setCursor({.track = bass, .tick = 0, .pitch = 40});
+    s.type(U"Y");
+    s.ws.pianoRoll().setCursor({.track = bass, .tick = s.bar, .pitch = 41});
+    s.type(U"Y");
+    // F2 put an eighth into bar 1, where E2 would run into the E2 there.
+    s.ws.pianoRoll().setCursor({.track = bass, .tick = s.bar / 8, .pitch = 41});
+    s.type(U"p");
+    REQUIRE(s.ws.message().starts_with("Put "));
+    const auto put = s.document.song();
+    const auto reg = s.ws.registerArea();
+    const auto cursor = s.ws.pianoRoll().cursor();
+    heard = 0;
+
+    s.type(U"[p");
+    CHECK(s.ws.refused());
+    CHECK(s.ws.message().starts_with("Would overlap the E2 at 1:1:0"));
+    CHECK(heard == 0);
+    CHECK(s.document.song() == put);
+    CHECK(s.ws.registerArea() == reg);
+    CHECK(s.ws.pianoRoll().cursor() == cursor);
+    CHECK_FALSE(s.document.canRedo());
+    // Still straight after the put, so the swap can go the other way, or the put be undone
+    // in one step.
+    s.type(U"]p");
+    CHECK(s.ws.message() == "No newer copy in the paste history");
+    s.type(U"u");
+    CHECK(s.ws.message().starts_with("Undid: Put "));
+    CHECK_FALSE(s.document.canUndo()); // yanks are no steps: the song as it began
+
+    // A swap that succeeds is heard once, the put and the swap one step.
+    Selecting t{ppqn};
+    t.type(U"yylyy3lp");
+    heard = 0;
+    t.document.setListener([&](const core::Song&) { ++heard; });
+    t.type(U"[p");
+    CHECK(t.ws.message().starts_with("Put "));
+    CHECK(heard == 1);
+    t.type(U"u");
+    CHECK_FALSE(t.document.canUndo());
+}
+
 TEST_CASE(":registers says what each holds")
 {
     Selecting s;
