@@ -667,6 +667,9 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
     int cursorX1 = 0;
     int fillTop = tracksTop;
     int fillBottom = tracksBottom;
+    // The cursor's bar across the tracks is a faint guide; a selection is shown in full, so
+    // the two don't look alike (decided 1 December 2026, after use).
+    const std::uint8_t columnAlpha = selected ? 255 : kCursorColumnAlpha;
     {
         const auto& meter = meterOf(currentTrack());
         const auto barNumber = meter.toBarBeatTick(time_).bar;
@@ -702,7 +705,7 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
             timeline.under.push_back(
                 {{cursorX0, fillTop, cursorX1 - cursorX0, fillBottom - fillTop},
                  Role::Selection,
-                 255});
+                 columnAlpha});
         }
         if (!stripCursor_ && !choice && (!lane_ || (selected && !onLane)) && track_ >= topTrack &&
             track_ < topTrack + static_cast<std::size_t>(shownTracks))
@@ -1119,10 +1122,10 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
         }
         // The cursor's bar, or the selection, through the lanes of the tracks it covers.
         const int rowTop = trackLine(line) * cell_.height;
-        const auto highlight =
-            rowTop >= fillTop && rowTop < fillBottom
-                ? std::optional{std::pair{timelineX + cursorX0, timelineX + cursorX1}}
-                : std::nullopt;
+        const auto highlight = rowTop >= fillTop && rowTop < fillBottom
+                                   ? std::optional{TakeLaneColumn{
+                                         timelineX + cursorX0, timelineX + cursorX1, columnAlpha}}
+                                   : std::nullopt;
         frame.push_back(takeLanes(
             lanes, {main_.x, main_.y + start * cell_.height, main_.width, count * cell_.height},
             takeScale, cell_, true, laneCursor, highlight));

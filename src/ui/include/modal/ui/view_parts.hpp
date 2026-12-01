@@ -258,11 +258,20 @@ struct TakeLaneCursor
     // A Visual selection's time on the cursor's lane, shaded as on a track's row.
     std::optional<std::pair<core::Tick, core::Tick>> selection;
 };
-// column is the arrangement's highlight for the cursor's bar or a selection, from one x to
-// another in the lanes' bounds, run through them so it reads as one column across the tracks.
+// The arrangement's highlight for the cursor's bar or a selection, from one x to another in the
+// lanes' bounds, run through them so it reads as one column across the tracks.
+struct TakeLaneColumn
+{
+    int from;
+    int to;
+    std::uint8_t alpha;
+};
+// How strongly the cursor's bar shows across the arrangement's tracks: a faint guide, a
+// selection being drawn in full.
+inline constexpr std::uint8_t kCursorColumnAlpha = 70;
 Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, CellSize cell,
                  bool indent = false, std::optional<TakeLaneCursor> cursor = std::nullopt,
-                 std::optional<std::pair<int, int>> column = std::nullopt);
+                 std::optional<TakeLaneColumn> column = std::nullopt);
 
 // Label the part of each active take that is visible on a timeline row.
 void addTakeBands(Region& region, const core::Song& song, core::TrackId track,

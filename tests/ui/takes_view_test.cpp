@@ -9,6 +9,7 @@
 #include <modal/ui/event_list.hpp>
 #include <modal/ui/event_list_view.hpp>
 #include <modal/ui/event_text.hpp>
+#include <modal/ui/view_parts.hpp>
 #include <modal/ui/window_commands.hpp>
 #include <modal/ui/workspace.hpp>
 
@@ -1665,8 +1666,8 @@ TEST_CASE("the arrangement's cursor column runs through open take lanes")
                             { part.takes = {{1, 0, 2 * bar, 1, {}, 0}, {2, 0, bar, 2, {}, 1}}; }));
     TakeWorkspace p{std::move(song)};
     p.ws.resize(140 * kCell.width, 32 * kCell.height, kCell);
-    // The column's shapes on the lanes, by the row they're on.
-    const auto laneColumn = [&]
+    // The column's shapes on the lanes, by the row they're on, of a strength.
+    const auto laneColumn = [&](std::uint8_t alpha = kCursorColumnAlpha)
     {
         std::vector<int> rows;
         for (const auto& region : p.ws.frame())
@@ -1675,7 +1676,7 @@ TEST_CASE("the arrangement's cursor column runs through open take lanes")
                 continue;
             for (const auto& shape : region.under)
             {
-                if (shape.role == Role::Selection)
+                if (shape.role == Role::Selection && shape.alpha == alpha)
                     rows.push_back(shape.rect.y);
             }
         }
@@ -1693,4 +1694,13 @@ TEST_CASE("the arrangement's cursor column runs through open take lanes")
     // A box on Bass alone leaves Keys's lanes clear.
     p.press(Key::typed(U'v', kCtrl));
     CHECK(laneColumn().empty());
+    CHECK(laneColumn(255).empty());
+
+    // A selection over both is drawn in full through the lanes, the cursor's bar only faintly
+    // (decided 1 December 2026, after use).
+    p.press(Key::of(NamedKey::Escape));
+    p.type(U"v");
+    CHECK(laneColumn(255).size() == 3);
+    CHECK(laneColumn().empty());
+    static_assert(kCursorColumnAlpha < 128);
 }
