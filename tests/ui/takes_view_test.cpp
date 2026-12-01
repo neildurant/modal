@@ -1468,6 +1468,13 @@ TEST_CASE("Copy to take from the event list leaves out a ramp's points")
     const auto down = std::to_string(point - rows.begin());
     p.type(std::u32string(down.begin(), down.end()) + U"jv9,kt");
     CHECK(p.ws.message() == "No events but a ramp's points; a ramp left alone");
+    p.press(Key::of(NamedKey::Escape));
+
+    // In the arrangement, v takes the song's one track, and says the same.
+    p.type(U"u");
+    REQUIRE(take().empty());
+    p.type(U"gaggvl9,kt");
+    CHECK(p.ws.message() == "Copied 2 events to take 9 on Synth in Section 1; a ramp left alone");
 }
 
 TEST_CASE("Copy to take from a controller lane on the comp says it left a ramp alone")
@@ -1504,4 +1511,110 @@ TEST_CASE("Copy to take from a controller lane on the comp says it left a ramp a
     const auto copied = p.document.song().sections()[0]->content(id)->take(9)->events;
     REQUIRE(copied.size() == 1);
     CHECK(copied[0].data == core::EventData{core::ControlChange{1, 50}});
+}
+
+TEST_CASE("Copy to take in the arrangement takes one track's bars, from the comp or a lane's take")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    song.addTrack("Bass");
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    const auto offGrid = bar + beat + beat / 3;
+    // A note in B, so a selection can run across sections.
+    song.updateEvents(keys, [&](core::EventList& events)
+                      { events.insert({2 * bar, core::Note{62, 90, beat}}); });
+    REQUIRE(song.updatePart(0, keys,
+                            [&](core::TrackContent& part)
+                            {
+                                // Take 1 over bar 1, unheard: A4. Take 2 over bars 1 and 2,
+                                // empty. Take 3 over both, newest, playing: C4, and E4 off the
+                                // grid in bar 2.
+                                core::Take first{1, 0, bar, 1, {}, 0};
+                                first.events.insert({0, core::Note{69, 90, beat}});
+                                core::Take third{3, 0, 2 * bar, 3, {}, 2};
+                                third.events.insert({0, core::Note{60, 90, beat}});
+                                third.events.insert({offGrid, core::Note{64, 90, beat}});
+                                part.takes = {first, {2, 0, 2 * bar, 2, {}, 1}, third};
+                            }));
+    TakeWorkspace p{std::move(song)};
+    p.ws.resize(140 * kCell.width, 32 * kCell.height, kCell);
+    const auto take = [&](std::uint32_t number)
+    { return p.document.song().sections()[0]->content(keys)->take(number)->events; };
+    const auto has = [&](std::uint32_t number, core::Tick tick, std::uint8_t pitch)
+    {
+        return std::ranges::any_of(take(number).all(),
+                                   [&](const core::Event& event)
+                                   {
+                                       const auto* note = std::get_if<core::Note>(&event.data);
+                                       return event.tick == tick && note && note->pitch == pitch;
+                                   });
+    };
+    const auto box = [&] { p.press(Key::typed(U'v', kCtrl)); };
+    const auto at = [&](core::Tick tick)
+    { p.ws.arrangement().setCursor({.track = keys, .tick = tick}); };
+    const auto third = take(3);
+
+    p.type(U"ga");
+    REQUIRE(p.ws.where() == Where::Tracks);
+    p.type(U",kt");
+    CHECK(p.ws.message() == "Select what to copy first");
+
+    // v takes every track, Bass too: refused.
+    p.type(U"v,kt");
+    CHECK(p.ws.message() == "Copy to take from one track");
+    p.press(Key::of(NamedKey::Escape));
+
+    // A box over Keys's bars 1 and 2: what plays there, C4 and E4, into take 2 at their times.
+    at(0);
+    box();
+    p.type(U"l2,kt");
+    CHECK(p.ws.message() == "Copied 2 events to take 2 on Keys in A");
+    CHECK(p.ws.mode() == Mode::Normal);
+    CHECK(has(2, 0, 60));
+    CHECK(has(2, offGrid, 64));
+    CHECK(take(3) == third);
+    p.type(U"u");
+    CHECK(take(2).empty());
+
+    // Chosen from the list, then . with bar 1 copies C4 to the same take.
+    at(bar);
+    box();
+    p.type(U",kt"); // takes 2 and 3 cover E4; take 2 is first
+    p.press(Key::of(NamedKey::Enter));
+    CHECK(p.ws.message() == "Copied 1 event to take 2 on Keys in A");
+    CHECK(has(2, offGrid, 64));
+    at(0);
+    box();
+    p.type(U".");
+    CHECK(p.ws.message() == "Copied 1 event to take 2 on Keys in A");
+    CHECK(has(2, 0, 60));
+
+    // Across sections, from E4 in bar 2 to D4 in bar 3: refused.
+    at(bar);
+    box();
+    p.type(U"l2,kt");
+    CHECK(p.ws.message() == "Copy to take within one section");
+    p.press(Key::of(NamedKey::Escape));
+
+    // From take 1's lane, though take 3 plays over it: A4, into take 2.
+    at(0);
+    p.type(U"Kj");
+    box();
+    p.type(U",kt");
+    CHECK(p.ws.message() == "Nothing to copy from the None lane");
+    p.press(Key::of(NamedKey::Escape));
+    p.type(U"j");
+    REQUIRE(p.ws.arrangement().cursorTake() == 1u);
+    box();
+    p.type(U"1,kt");
+    CHECK(p.ws.message() == "That's the take they're copied from");
+    p.press(Key::of(NamedKey::Escape));
+    box();
+    p.type(U",kt"); // takes 2 and 3 cover bar 1; take 1 isn't offered
+    p.press(Key::of(NamedKey::Enter));
+    CHECK(p.ws.message() == "Copied 1 event to take 2 on Keys in A");
+    CHECK(has(2, 0, 69));
+    CHECK(take(3) == third);
 }

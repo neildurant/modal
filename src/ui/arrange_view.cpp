@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <modal/core/edit_target.hpp>
+#include <modal/core/ramp.hpp>
 #include <modal/ui/arrange_view.hpp>
 #include <modal/ui/event_register.hpp>
 #include <modal/ui/event_text.hpp>
@@ -569,6 +571,49 @@ std::string ArrangeView::sectionWhat(const Area& area, std::string_view motion, 
     }
     const auto& song = document_.song();
     return sectionsText(song, sectionsFrom(song, area.from, count)) + " of " + tracksText(area);
+}
+
+std::optional<std::variant<CopySelection, std::string>> ArrangeView::copySelection() const
+{
+    // One track's events starting in the selected bars, as y takes them (agreed 1 December
+    // 2026), a take's number naming a take on one track: the comp's on the track's row, without
+    // a ramp's points, or a lane's take's, heard or not.
+    const auto area = selectionArea();
+    if (!area)
+    {
+        return std::nullopt;
+    }
+    if (area->top != area->bottom)
+    {
+        return std::string{"Copy to take from one track"};
+    }
+    const auto& song = document_.song();
+    const auto track = song.tracks()[area->top]->id();
+    CopySelection copy{core::EditTarget{track}, {}, 0};
+    const auto lane = page_.stripCursor() ? std::nullopt : page_.laneTake();
+    if (lane == 0u)
+    {
+        return std::string{"Nothing to copy from the None lane"};
+    }
+    if (lane)
+    {
+        // The lanes show the takes of the section at the cursor.
+        const auto& section = *song.sections()[song.sectionAt(page_.time())];
+        copy.source = core::EditTarget{track, core::TakeRef{section.id(), *lane}};
+    }
+    const auto events = core::targetEvents(song, copy.source);
+    for (const auto& event : events->all())
+    {
+        if (event.tick >= area->from && event.tick < area->to)
+        {
+            copy.events.push_back(event);
+        }
+    }
+    if (!lane)
+    {
+        copy.rampsLeft = core::leaveOutRampPoints(copy.events, song.ramps(track));
+    }
+    return copy;
 }
 
 std::optional<ArrangeView::Area> ArrangeView::selectionArea() const

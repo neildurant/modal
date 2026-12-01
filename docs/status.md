@@ -8,9 +8,21 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-The take-editing manual (below) was accepted on reading, 1 December 2026. Copy to take from the event list (below) was accepted on trial. Copy to take in the arrangement was agreed the same day (see [design.md](design.md#take-stacks-and-comping)) and is next; then reviewing audition and range-choice shortcuts with take lanes visible.
+The take-editing manual (below) was accepted on reading, 1 December 2026. Copy to take from the event list (below) was accepted on trial. **Awaiting trial: Copy to take in the arrangement** (below), agreed and built the same day, committed locally. Next on the schedule after it: reviewing audition and range-choice shortcuts with take lanes visible.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
+
+### Copy to take in the arrangement, 1 December 2026
+
+`, k t` now works in the arrangement and on the section strip, on one track's events starting in the selected bars, as `y` takes them: the comp's on the track's row, or on a take's lane that take's, heard or not, the lane's take being in the section at the cursor. A selection over several tracks is refused (`Copy to take from one track`), and so is None's lane (`Nothing to copy from the None lane`). In every view a ramp's points are left out and the message now says so (`; a ramp left alone`, or `No events but a ramp's points; a ramp left alone`), and naming the source take says `That's the take they're copied from` in place of `That's the take being edited`. Agreed 1 December 2026; see [design.md](design.md#take-stacks-and-comping) and [decisions.md](decisions.md#copy-to-take-in-the-arrangement-1-december-2026).
+
+Views now describe a copy with `copySelection()`: its events, its source (the comp or a take) and the ramps left alone, or why it can't be copied, in place of `selectedEvents()`, since a lane's source isn't the view's edit target. `core::leaveOutRampPoints()` takes a ramp's points out and counts the ramps; the event list's `d` and `y` share the new `rampsLeftAlone()` wording (`3b8ddfe`, then the arrangement).
+
+Tests: a core test of `leaveOutRampPoints()`; in `takes_view_test.cpp`, at 960 and 96 PPQN, the arrangement by number and from the list, `.`, a lane's unheard take, None's lane, the source take, `v` over two tracks and across sections refused, and `v` in a one-track song; the ramp report from the event list, the arrangement and a comp controller lane.
+
+**Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,427 passing tests and two skipped MIDI tests. The interfaces changed, but WSL is paused, so CI's Linux builds check them after pushing. `cmake -P tools/build-manual.cmake` built the HTML and PDF without warnings, and the `[manual]` and `[manual-reference]` tests passed.
+
+**Trial steps.** Open `tests/fixtures/takes.modal`, `ga`. On a track with takes, `Ctrl-v` over a bar or two, then `, k t`: the list shows the takes the events fit in, and Enter copies there; `u` undoes it. `v`, which covers every track, then `, k t` is refused. `K`, `j` onto a take's lane, `Ctrl-v` over its bars and `N, k t`: that take's events go to take N, even where another take plays; its own number is refused, and so is None's lane. Where a track has a controller ramp (`gr`, `gl`, `, c r` makes one), copying bars over it says `a ramp left alone`.
 
 ### Copy to take from the event list, 1 December 2026
 
