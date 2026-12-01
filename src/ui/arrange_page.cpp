@@ -1117,9 +1117,15 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
                 *lane_, meter.barStart(barNumber), std::min(meter.barStart(barNumber + 1), end_),
                 onLane ? std::optional{std::pair{selected->from, selected->to}} : std::nullopt};
         }
+        // The cursor's bar, or the selection, through the lanes of the tracks it covers.
+        const int rowTop = trackLine(line) * cell_.height;
+        const auto highlight =
+            rowTop >= fillTop && rowTop < fillBottom
+                ? std::optional{std::pair{timelineX + cursorX0, timelineX + cursorX1}}
+                : std::nullopt;
         frame.push_back(takeLanes(
             lanes, {main_.x, main_.y + start * cell_.height, main_.width, count * cell_.height},
-            takeScale, cell_, true, laneCursor));
+            takeScale, cell_, true, laneCursor, highlight));
     }
 }
 

@@ -76,7 +76,8 @@ TakeLaneDisplay takeLaneDisplay(const core::Song& song, SongCursor cursor, const
 }
 
 Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, CellSize cell,
-                 bool indent, std::optional<TakeLaneCursor> cursor)
+                 bool indent, std::optional<TakeLaneCursor> cursor,
+                 std::optional<std::pair<int, int>> column)
 {
     Region panel{
         .bounds = bounds, .background = Role::Background, .text = {}, .under = {}, .over = {}};
@@ -109,6 +110,11 @@ Region takeLanes(const TakeLaneDisplay& display, Rect bounds, TimeScale scale, C
         const int height = cell.height - 2 * inset;
         panel.under.push_back(
             {{0, y, bounds.width, cell.height}, i % 2 == 0 ? Role::Panel : Role::Background, 110});
+        // The highlight through the lanes as on the tracks' rows (decided 1 December 2026).
+        if (column && column->second > column->first)
+            panel.under.push_back({{column->first, y, column->second - column->first, cell.height},
+                                   Role::Selection,
+                                   255});
         const auto band = [&](core::Tick from, core::Tick to, Role role, std::uint8_t alpha)
         {
             const int x = xAt(start + from);

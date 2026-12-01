@@ -1638,3 +1638,44 @@ TEST_CASE("Copy to take in the arrangement takes one track's bars, from the comp
     CHECK(has(2, 0, 69));
     CHECK(take(3) == third);
 }
+
+TEST_CASE("the arrangement's cursor column runs through open take lanes")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bass = song.addTrack("Bass");
+    const auto bar = ppqn.whole();
+    REQUIRE(song.updatePart(0, keys, [&](core::TrackContent& part)
+                            { part.takes = {{1, 0, 2 * bar, 1, {}, 0}, {2, 0, bar, 2, {}, 1}}; }));
+    TakeWorkspace p{std::move(song)};
+    p.ws.resize(140 * kCell.width, 32 * kCell.height, kCell);
+    // The column's shapes on the lanes, by the row they're on.
+    const auto laneColumn = [&]
+    {
+        std::vector<int> rows;
+        for (const auto& region : p.ws.frame())
+        {
+            if (!lanesShow({region}, U"None"))
+                continue;
+            for (const auto& shape : region.under)
+            {
+                if (shape.role == Role::Selection)
+                    rows.push_back(shape.rect.y);
+            }
+        }
+        return rows;
+    };
+
+    p.type(U"gaK");
+    // None's lane and two takes' lanes, each crossed by the cursor's bar, the cursor on Keys's row.
+    CHECK(laneColumn() == std::vector<int>{0, kCell.height, 2 * kCell.height});
+
+    // On Bass, below, Keys's lanes still carry it, so the column doesn't break.
+    p.ws.arrangement().setCursor({.track = bass, .tick = bar, .pitch = std::nullopt});
+    CHECK(laneColumn().size() == 3);
+
+    // A box on Bass alone leaves Keys's lanes clear.
+    p.press(Key::typed(U'v', kCtrl));
+    CHECK(laneColumn().empty());
+}
