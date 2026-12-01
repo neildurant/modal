@@ -1179,3 +1179,133 @@ TEST_CASE("a note yanked from a take is put into a take in another section")
     CHECK(inB(4)[0].data == core::EventData{core::Note{60, 90, beat}});
     CHECK(inB(3).size() == 0);
 }
+
+TEST_CASE("Copy to take sends the selection to a take by number or chosen, at the same times")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    const auto offGrid = bar + beat + beat / 3;
+    REQUIRE(song.updatePart(0, keys,
+                            [&](core::TrackContent& part)
+                            {
+                                // Take 1 over bars 1 and 2: C4 at the start, E4 off the grid
+                                // in bar 2. Take 2 over bar 1, playing: D4. Take 3 over both,
+                                // empty.
+                                core::Take first{1, 0, 2 * bar, 1, {}, 0};
+                                first.events.insert({0, core::Note{60, 90, beat}});
+                                first.events.insert({offGrid, core::Note{64, 90, beat}});
+                                core::Take second{2, 0, bar, 2, {}, 1};
+                                second.events.insert({0, core::Note{62, 90, beat}});
+                                part.takes = {first, second, {3, 0, 2 * bar, 3, {}, 2}};
+                            }));
+    TakeWorkspace p{std::move(song)};
+    p.ws.resize(140 * kCell.width, 32 * kCell.height, kCell);
+    const auto take = [&](std::uint32_t number)
+    { return p.document.song().sections()[0]->content(keys)->take(number)->events; };
+    const auto has = [&](std::uint32_t number, core::Tick tick, std::uint8_t pitch)
+    {
+        return std::ranges::any_of(
+            take(number).all(), [&](const core::Event& event)
+            { return event.tick == tick && std::get<core::Note>(event.data).pitch == pitch; });
+    };
+    const auto select = [&](core::Tick tick, std::uint8_t pitch)
+    {
+        p.ws.pianoRoll().setCursor({.track = keys, .tick = tick, .pitch = pitch});
+        p.type(U"vin");
+    };
+    const auto first = take(1);
+
+    // Editing take 1: nothing selected is refused.
+    p.type(U"gaKjj");
+    p.press(Key::of(NamedKey::Enter));
+    REQUIRE(p.ws.pianoRoll().editTarget()->take->take == 1);
+    p.type(U",kt");
+    CHECK(p.ws.message() == "Select what to copy first");
+
+    // By number: C4 into take 2, one step, the originals kept.
+    select(0, 60);
+    p.type(U"2,kt");
+    CHECK(p.ws.message() == "Copied 1 event to take 2 on Keys in A");
+    CHECK(p.ws.mode() == Mode::Normal);
+    CHECK(has(2, 0, 60));
+    CHECK(take(1) == first);
+    p.type(U"u");
+    CHECK_FALSE(has(2, 0, 60));
+
+    // Chosen: takes 2 and 3 take in C4's time; take 3 is chosen.
+    select(0, 60);
+    p.type(U",kt");
+    p.press(Key::of(NamedKey::Down));
+    p.press(Key::of(NamedKey::Enter));
+    CHECK(p.ws.message() == "Copied 1 event to take 3 on Keys in A");
+    CHECK(has(3, 0, 60));
+
+    // . copies the next selection to the same take: E4, exactly off the grid.
+    select(offGrid, 64);
+    p.type(U".");
+    CHECK(p.ws.message() == "Copied 1 event to take 3 on Keys in A");
+    CHECK(has(3, offGrid, 64));
+
+    // Refused: outside a take, over a note of its pitch, or into the take being edited.
+    select(offGrid, 64);
+    p.type(U"2,kt");
+    CHECK(p.ws.message().starts_with("Outside take 2"));
+    p.press(Key::of(NamedKey::Escape));
+    select(0, 60);
+    p.type(U"3,kt");
+    CHECK(p.ws.message().starts_with("Would overlap the C4"));
+    p.press(Key::of(NamedKey::Escape));
+    select(0, 60);
+    p.type(U"1,kt");
+    CHECK(p.ws.message() == "That's the take being edited");
+    p.press(Key::of(NamedKey::Escape));
+    select(0, 60);
+    p.type(U"9,kt");
+    CHECK(p.ws.message() == "No take 9 on Keys in A");
+    p.press(Key::of(NamedKey::Escape));
+
+    // From the comp, which plays take 3 in bar 1, the newest there: its C4 into take 2.
+    p.press(Key::of(NamedKey::Backspace));
+    p.type(U"gr");
+    REQUIRE_FALSE(p.ws.pianoRoll().editTarget()->take);
+    select(0, 60);
+    p.type(U"2,kt");
+    CHECK(p.ws.message() == "Copied 1 event to take 2 on Keys in A");
+    CHECK(has(2, 0, 60));
+}
+
+TEST_CASE("Copy to take sends a controller lane's selected events")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    REQUIRE(song.updatePart(0, keys,
+                            [&](core::TrackContent& part)
+                            {
+                                core::Take first{1, 0, 2 * bar, 1, {}, 0};
+                                first.events.insert({beat, core::ControlChange{74, 40}});
+                                first.events.insert({2 * beat, core::ControlChange{74, 80}});
+                                part.takes = {first, {2, 0, 2 * bar, 2, {}, 1}};
+                            }));
+    TakeWorkspace p{std::move(song)};
+    p.ws.resize(140 * kCell.width, 32 * kCell.height, kCell);
+    p.type(U"gaKjj");
+    p.press(Key::of(NamedKey::Enter));
+    REQUIRE(p.ws.pianoRoll().editTarget()->take->take == 1);
+    p.type(U":lane cc74");
+    p.press(Key::of(NamedKey::Enter));
+    p.type(U"gl");
+    REQUIRE(p.ws.where() == Where::Lane);
+    p.type(U"v$"); // the bar's events
+    p.type(U"2,kt");
+    CHECK(p.ws.message() == "Copied 2 events to take 2 on Keys in A");
+    const auto copied = p.document.song().sections()[0]->content(keys)->take(2)->events;
+    REQUIRE(copied.size() == 2);
+    CHECK(copied[0].tick == beat);
+    CHECK(copied[1].data == core::EventData{core::ControlChange{74, 80}});
+}

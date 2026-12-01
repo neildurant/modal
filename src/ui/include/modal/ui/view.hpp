@@ -493,6 +493,9 @@ public:
         const auto track = cursor().track;
         return track ? std::optional{core::EditTarget{*track}} : std::nullopt;
     }
+    // What Copy to take copies (agreed 29 November 2026): the events a Visual selection here
+    // takes, at their song ticks, read from editTarget(); none without a selection.
+    virtual std::optional<std::vector<core::Event>> selectedEvents() const { return std::nullopt; }
     // Puts the cursor on a take's lane, 0 for None's, where its lanes show.
     virtual void setCursorTake(std::uint32_t /*take*/) {}
 

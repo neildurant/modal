@@ -38,6 +38,7 @@ class PianoRollView final : public View
 {
 public:
     std::optional<core::EditTarget> editTarget() const override;
+    std::optional<std::vector<core::Event>> selectedEvents() const override;
     // Edits one take of the track at the cursor, from its lane in the arrangement, or the comp
     // again with none (agreed 29 November 2026). Leaving the view leaves the take.
     void editTake(std::optional<core::EditTarget> take);
@@ -216,6 +217,8 @@ public:
     // The notes a Visual selection in the lane takes: those starting in its time, and in a
     // Ctrl-v box only those whose velocities are between its values.
     std::vector<std::size_t> laneTaken() const;
+    // A pedal's whole regions, down to up, for those whose starts a selection takes.
+    std::vector<std::size_t> wholeRegions(const std::vector<std::size_t>& starts) const;
 
     // The time the cursor covers, from its start to its end (decided October 2026): the
     // current note's, or on an empty spot the default note's from the cursor, the note o would

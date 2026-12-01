@@ -170,6 +170,8 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                     return newTakeCommand();
                 if (name == "take-duplicate")
                     return duplicateTakeCommand(call.count);
+                if (name == "take-copy")
+                    return copyToTakeCommand(call.count);
                 if (name == "take-create-from-comp")
                     return createTakeFromCompCommand();
                 if (name == "take-lanes-toggle" || name == "arrangement-take-lanes-toggle")

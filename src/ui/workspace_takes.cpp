@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <modal/core/edit_target.hpp>
 #include <modal/core/takes.hpp>
 #include <modal/ui/event_text.hpp>
+#include <modal/ui/view_parts.hpp>
 #include <modal/ui/workspace.hpp>
 
 #include <algorithm>
 #include <cstdint>
+#include <iterator>
 #include <string>
 #include <tuple>
 #include <variant>
@@ -644,6 +647,109 @@ CommandResult Workspace::createTakeFromCompCommand()
         return CommandResult::error("Couldn't create a take from the comp here");
     refresh();
     return {true, "Created take " + std::to_string(made) + " from the comp" + where};
+}
+
+CommandResult Workspace::copyToTakeCommand(int count)
+{
+    // Copy to take (agreed 29 November 2026): what's selected, from the comp or a take, to
+    // another take at the same ticks, off the grid too, keeping the originals. A selection only
+    // (decided 1 December 2026), within one section, as a take is a section's.
+    const auto events = view().selectedEvents();
+    if (!events)
+        return {false, "Select what to copy first", false, true};
+    if (events->empty())
+        return {false, "Nothing selected to copy", false, true};
+    const auto source = *view().editTarget();
+    const auto& song = document_.underlying();
+    const auto [low, high] = std::ranges::minmax(*events, {}, &core::Event::tick);
+    const auto section = song.sectionAt(low.tick);
+    if (song.sectionAt(high.tick) != section)
+        return {false, "Copy to take within one section", false, true};
+    if (count > 0)
+        return copyToTake(*events, source.track, section, static_cast<std::uint32_t>(count));
+
+    // The takes the whole selection fits in, other than one it's in, to choose from (decided
+    // 1 December 2026), as one it doesn't fit would only be refused.
+    const auto& from = *song.sections()[section];
+    const auto where = " on " + trackName(song, source.track) + " in " + from.name();
+    const auto* part = from.content(source.track);
+    const auto start = song.sectionStart(section);
+    const auto own = source.take && source.take->section == from.id()
+                         ? std::optional{source.take->take}
+                         : std::nullopt;
+    std::vector<std::string> labels;
+    std::vector<std::uint32_t> takes;
+    for (std::size_t i = 0; part != nullptr && i < part->takes.size(); ++i)
+    {
+        const auto& take = part->takes[i];
+        if (take.id != own && take.from <= low.tick - start && high.tick - start < take.to)
+        {
+            labels.push_back("Take " + std::to_string(take.id));
+            takes.push_back(take.id);
+        }
+    }
+    if (takes.empty())
+        return {false, "No other take covers all of the selection" + where, false, true};
+    ChoiceList list{std::move(labels), 0, true};
+    list.name("take");
+    chooser_.emplace("Copy to take: ", std::move(list),
+                     [this, events = *events, track = source.track, section,
+                      takes = std::move(takes)](std::size_t chosen)
+                     {
+                         const auto result = copyToTake(events, track, section, takes[chosen]);
+                         report(result);
+                         if (result.refused)
+                             return;
+                         // . copies the next selection to the same take (decided 1 December
+                         // 2026), as N, k t would.
+                         repeat_.changeKeys.clear();
+                         for (const char c : std::to_string(takes[chosen]))
+                             repeat_.changeKeys.push_back(Key::typed(static_cast<char32_t>(c)));
+                         for (const auto& [keys, binding] : keymap_.bindings(Mode::Visual))
+                         {
+                             if (binding.command == "take-copy")
+                             {
+                                 std::ranges::copy(keys, std::back_inserter(repeat_.changeKeys));
+                                 break;
+                             }
+                         }
+                     });
+    return {true};
+}
+
+CommandResult Workspace::copyToTake(const std::vector<core::Event>& events, core::TrackId track,
+                                    std::size_t section, std::uint32_t take)
+{
+    const auto& song = document_.underlying();
+    const auto& in = *song.sections()[section];
+    const auto where = " on " + trackName(song, track) + " in " + in.name();
+    const auto* part = in.content(track);
+    if (!part || part->take(take) == nullptr)
+        return {false, "No take " + std::to_string(take) + where, false, true};
+    const core::EditTarget into{track, core::TakeRef{in.id(), take}};
+    if (view().editTarget() == into)
+        return {false, "That's the take being edited", false, true};
+    if (const auto refusal = eventEditRefusal(track))
+        return CommandResult::error(*refusal);
+    auto merged = addedToTake(song, into, events);
+    if (const auto* why = std::get_if<std::string>(&merged))
+        return CommandResult::error(*why);
+    const auto what = eventCount(events.size());
+    const auto title = "Copy " + what + " to take " + std::to_string(take);
+    if (!document_.edit(title, view().place(),
+                        [&](core::Song& edited)
+                        {
+                            core::updateTargetEvents(edited, into, [&](core::EventList& list)
+                                                     { list = std::get<core::EventList>(merged); });
+                        }))
+    {
+        if (auto why = document_.takeRefusal())
+            return CommandResult::error(std::move(*why));
+        return {false, "Take " + std::to_string(take) + " has those already", false, true};
+    }
+    endVisual();
+    refresh();
+    return {true, "Copied " + what + " to take " + std::to_string(take) + where, false};
 }
 
 } // namespace modal::ui

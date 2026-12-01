@@ -447,6 +447,13 @@ constexpr std::array kSharedCommands{
                 .title = "Duplicate take",
                 .count = true,
                 .where = onlyIn({Where::Tracks, Where::PianoRoll, Where::Lane})},
+    CommandInfo{.name = "take-copy",
+                .description = "Copy the selected notes or controller events to take N, or one "
+                               "chosen, at the same times",
+                .title = "Copy to take",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
+                .count = true,
+                .where = onlyIn({Where::PianoRoll, Where::Lane})},
     CommandInfo{.name = "take-create-from-comp",
                 .description = "Make one new take of what plays over the selected time or this "
                                "section, keeping the takes it came from",

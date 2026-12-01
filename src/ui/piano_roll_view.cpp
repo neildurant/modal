@@ -2544,6 +2544,63 @@ std::uint8_t PianoRollView::lanePitch(const core::Event& event) const
     return note != nullptr ? note->pitch : std::uint8_t{0};
 }
 
+std::vector<std::size_t> PianoRollView::wholeRegions(const std::vector<std::size_t>& starts) const
+{
+    std::vector<std::size_t> whole;
+    for (const auto& region : pedalRegions(lane().controller))
+    {
+        if (std::ranges::find(starts, region.index) != starts.end())
+        {
+            std::ranges::copy(regionEvents(region), std::back_inserter(whole));
+        }
+    }
+    std::ranges::sort(whole);
+    return whole;
+}
+
+std::optional<std::vector<core::Event>> PianoRollView::selectedEvents() const
+{
+    // The notes a selection takes; in a lane, its events, without those a ramp makes, which go
+    // with the ramp, and a pedal's whole regions.
+    if (!trackId() || !(inLane_ ? laneSelecting() : selecting()))
+    {
+        return std::nullopt;
+    }
+    const auto eventRead = targetEvents();
+    const auto& events = *eventRead;
+    std::vector<std::size_t> taken;
+    if (inLane_)
+    {
+        taken = laneTaken();
+        if (!velocityLane())
+        {
+            const auto ramps = shownRamps();
+            std::erase_if(taken,
+                          [&](std::size_t i) { return core::ownedByRamp(events[i], ramps); });
+        }
+        if (isSwitchLane())
+        {
+            taken = wholeRegions(taken);
+        }
+    }
+    else if (const auto span = selected())
+    {
+        for (const auto i : notesIn(span->first, span->second))
+        {
+            if (takes(events[i].tick, std::get<core::Note>(events[i].data).pitch))
+            {
+                taken.push_back(i);
+            }
+        }
+    }
+    std::vector<core::Event> chosen;
+    for (const auto i : taken)
+    {
+        chosen.push_back(events[i]);
+    }
+    return chosen;
+}
+
 std::vector<std::size_t> PianoRollView::laneTaken() const
 {
     std::vector<std::size_t> taken;
@@ -3298,16 +3355,17 @@ bool PianoRollView::laneOperate(std::string_view op, std::string_view motion, in
             span = {std::min(span.first, times.first), std::max(span.second, times.second)};
         }
     }
-    if (isSwitchLane())
+    if (isSwitchLane() && motion == "visual")
     {
-        // A pedal's whole regions: a selection's, or those starting in the range.
+        taken = wholeRegions(taken);
+    }
+    else if (isSwitchLane())
+    {
+        // A pedal's whole regions starting in the range.
         std::vector<std::size_t> whole;
         for (const auto& region : pedalRegions(shown.controller))
         {
-            const bool in = motion == "visual"
-                                ? std::ranges::find(taken, region.index) != taken.end()
-                                : region.start >= span.first && region.start < span.second;
-            if (in)
+            if (region.start >= span.first && region.start < span.second)
             {
                 std::ranges::copy(regionEvents(region), std::back_inserter(whole));
             }
