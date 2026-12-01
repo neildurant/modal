@@ -402,10 +402,14 @@ constexpr std::array kSharedCommands{
     CommandInfo{.name = "punch-toggle",
                 .description = "Switch punching off, keeping the range armed, or on again"},
     CommandInfo{.name = "take-next",
-                .description = "Choose the next take of this section on this track, going round",
+                .description = "Choose the next take over this bar or the selected time, going "
+                               "round through what played there",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
                 .count = true},
     CommandInfo{.name = "take-previous",
-                .description = "Choose the take before of this section on this track, going round",
+                .description = "Choose the take before over this bar or the selected time, going "
+                               "round through what played there",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
                 .count = true},
     CommandInfo{.name = "take-discard",
                 .description = "Discard the playing take, or the take a count names, of this "

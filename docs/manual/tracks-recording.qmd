@@ -518,7 +518,8 @@ part across new takes.
 Takes only show where there is a choice: where two takes cover the same
 time. A part with a single take looks just as it would if takes didn't
 exist, so most parts never show any. On such a part, `]t` says there are
-no other takes, though the chooser still offers None, to silence a passage.
+no other takes there, though the chooser still offers None, to silence a
+passage.
 
 The numbers count across the whole song and are never used again, so a take you
 remember as "take 9" keeps its number, and its colour, however many others
@@ -601,6 +602,33 @@ None's lane it silences the bar. `3, k c` chooses take 3 from anywhere,
 the piano roll included. The chooser is still the way to compare takes
 before choosing, and to choose in the piano roll, where a passage can
 start and end between bar lines.
+
+### Stepping through takes {#sec-stepping-takes}
+
+The quickest way to hear the alternatives for one bar is to step through
+them where you are. `]t` (next **t**ake) plays the next take over the
+cursor's bar, and `[t` the one before, without opening anything: press
+them while the song plays and each bar changes as you listen. A Visual time
+selection widens the passage to the bars you've selected. Like the chooser,
+a take that covers only part of the passage, such as a short punch, plays
+only where it covers, and the message says where.
+
+The steps go round, and how the passage was before you started is one of
+them. If one take played across the whole bar, that take is its place in
+the round; if the bar was a mix, say the original with a punch in its
+second half, the round starts with **As it was**, so stepping all the way
+round brings the punch back exactly. Takes that would sound no different
+are skipped, and None isn't in the round: silencing a passage is a
+deliberate choice, made with `, k c` on None's lane or in the chooser.
+
+The message counts your place in the round
+(`Take 2 on Keys in A, bar 3 (2 of 3)`). However many steps you take, they
+make one undoable edit, so `u` goes straight back to how the bar was, and
+stepping back round to where you began leaves nothing to undo. Moving the
+cursor, or doing anything else, ends the run; the next `]t` starts a new
+one from what plays there then. `]t` and `[t` work in the arrangement, the
+piano roll and the event list, but not while you're editing one take,
+where the comp isn't shown.
 
 ### Takes and the comp
 

@@ -159,7 +159,7 @@ after counts multiply.
 | `, P l` | Arm a punch range between two labels (also `:punch IN OUT`) |
 | `, P d` | Clear the punch range |
 | `, P t` | Switch punching off or on, keeping the range |
-| `]t`, `[t` | Choose the next or previous take of the section on this track |
+| `]t`, `[t` | Step to the next or previous take over the cursor's bar or the Visual time selection, round through how it was |
 | `, k k` | Choose a take, or None, for the bar or the Visual selection's time |
 | `, k c`, `5, k c` | Choose the lane's take, or take 5, for the bar or the Visual selection's time |
 | `, k v`, `K` in the arrangement | Show or hide the track's take lanes |

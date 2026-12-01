@@ -302,7 +302,8 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — Copy to take in the arrangement: one track's selection, from the comp or a lane's take, and ramps left out reported in every view (agreed 1 December 2026). Accepted on trial.
         - [x] **Done** — Changes after use (agreed 1 December 2026): clearer refusals for Copy to take across tracks or sections, the cursor's column through take lanes, drawn faintly, and `, k n` not choosing its take. Accepted on trial. See [status.md](status.md#changes-after-use-1-december-2026). See [status.md](status.md#copy-to-take-in-the-arrangement-1-december-2026).
         - [x] **Done** — Manual, grammar and validation. Accepted on reading, 1 December 2026. See [status.md](status.md#take-editing-manual-1-december-2026).
-    - [ ] **To do** — Review audition and range-choice shortcuts with take lanes visible.
+    - [ ] **Doing** — Review audition and range-choice shortcuts with take lanes visible.
+        - [ ] **Doing** — `]t` and `[t` step over the cursor's bar or the selected time, round through how it was, as one undo step (agreed 1 December 2026). Built, with the manual; awaiting trial. See [status.md](status.md#take-steps-over-the-cursors-bar-1-december-2026).
     - [ ] **To do** — Resolve note overlaps, controller values and program changes in the join inspector, with offscreen previews.
         - [ ] **To do** — Share the core comp resolver and its source information across playback, views and Bake. See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).
         - [ ] **To do** — Make preview ownership and the playback source explicit before adding the inspector's audition. See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).

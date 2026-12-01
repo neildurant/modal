@@ -285,7 +285,7 @@ TEST_CASE("a part with one take shows no takes, and only the chooser offers a ch
     CHECK(labelled(Role::Take2) == 1);
     CHECK(labelled(Role::Take1) == 0); // Bass's take is in the first colour
     p.type(U"j]t");
-    CHECK(p.ws.message() == "No other takes on Bass in A");
+    CHECK(p.ws.message() == "No other takes on Bass in A, bar 1");
     // None to choose, so the chooser opens on its take (decided 28 November 2026).
     p.type(U",kk");
     REQUIRE(p.ws.takeChooser() != nullptr);
@@ -505,9 +505,9 @@ TEST_CASE("takes are labelled by their numbers across the song, gaps and all")
     CHECK(shows(U"T4", Role::Take1));
     CHECK(shows(U"T9", Role::Take2));
     p.type(U"[t");
-    CHECK(p.ws.message() == "Take 4 (2 takes) on Keys in A, bars 1–2");
+    CHECK(p.ws.message() == "Take 4 on Keys in A, bar 1 (1 of 2)");
     p.type(U"[t");
-    CHECK(p.ws.message() == "Take 9 (2 takes) on Keys in A, bars 1–2");
+    CHECK(p.ws.message() == "Take 9 on Keys in A, bar 1 (2 of 2)");
 }
 
 TEST_CASE("arrangement take lanes belong to tracks and keep their rows while navigating")
@@ -1703,4 +1703,89 @@ TEST_CASE("the arrangement's cursor column runs through open take lanes")
     CHECK(laneColumn(255).size() == 3);
     CHECK(laneColumn().empty());
     static_assert(kCursorColumnAlpha < 128);
+}
+
+TEST_CASE("]t and [t step through the takes over the cursor's bar or the selected time")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    REQUIRE(song.updatePart(0, keys,
+                            [&](core::TrackContent& part)
+                            {
+                                // Take 1 over bars 1 and 2: C4 in each. Take 2 the same: D4.
+                                // Take 3, newest, a punch over the second half of bar 1: E4.
+                                core::Take first{1, 0, 2 * bar, 1, {}, 0};
+                                first.events.insert({0, core::Note{60, 90, beat}});
+                                first.events.insert({bar, core::Note{60, 90, beat}});
+                                core::Take second{2, 0, 2 * bar, 2, {}, 1};
+                                second.events.insert({0, core::Note{62, 90, beat}});
+                                second.events.insert({bar, core::Note{62, 90, beat}});
+                                core::Take punch{3, 2 * beat, bar, 3, {}, 2};
+                                punch.events.insert({2 * beat, core::Note{64, 90, beat}});
+                                part.takes = {first, second, punch};
+                            }));
+    TakeWorkspace p{std::move(song)};
+    p.ws.resize(112 * kCell.width, 28 * kCell.height, kCell);
+    const auto heard = [&]
+    {
+        std::vector<std::pair<core::Tick, int>> notes;
+        for (const auto& event : p.document.song().events(keys).all())
+            notes.emplace_back(event.tick, std::get<core::Note>(event.data).pitch);
+        return notes;
+    };
+    using Heard = std::vector<std::pair<core::Tick, int>>;
+    const auto first = heard();
+    REQUIRE(first == Heard{{0, 62}, {2 * beat, 64}, {bar, 62}});
+
+    // Bar 1 is take 2 then the punch: as it was, then takes 1 and 2, each over all of bar 1;
+    // the punch plays where it covers already, so isn't among them. Bar 2 is left alone.
+    p.type(U"ga]t");
+    CHECK(p.ws.message() == "Take 1 on Keys in A, bar 1 (2 of 3)");
+    CHECK(heard() == Heard{{0, 60}, {bar, 62}});
+    p.type(U"]t");
+    CHECK(p.ws.message() == "Take 2 on Keys in A, bar 1 (3 of 3)");
+    CHECK(heard() == Heard{{0, 62}, {bar, 62}});
+    p.type(U"]t"); // round to how it was, the punch back
+    CHECK(p.ws.message() == "As it was on Keys in A, bar 1 (1 of 3)");
+    CHECK(heard() == first);
+    CHECK_FALSE(p.document.canUndo());
+
+    // Steps one after another are one undo step.
+    p.type(U"2[t");
+    CHECK(p.ws.message() == "Take 1 on Keys in A, bar 1 (2 of 3)");
+    p.type(U"u");
+    CHECK(heard() == first);
+    CHECK_FALSE(p.document.canUndo());
+
+    // Moving starts afresh: bar 2 is take 2 alone, so take 1 is the other.
+    p.type(U"]t");
+    p.type(U"l]t");
+    CHECK(p.ws.message() == "Take 1 on Keys in A, bar 2 (1 of 2)");
+    CHECK(heard() == Heard{{0, 60}, {bar, 60}});
+    p.type(U"u");
+    CHECK(heard() == Heard{{0, 60}, {bar, 62}});
+    p.type(U"u");
+    CHECK(heard() == first);
+
+    // Over a selection: bars 1 and 2, take 1 then take 2 over both.
+    p.type(U"hvl]t");
+    CHECK(p.ws.message() == "Take 1 on Keys in A, bars 1–2 (2 of 3)");
+    CHECK(heard() == Heard{{0, 60}, {bar, 60}});
+    CHECK(p.ws.mode() == Mode::Visual);
+    p.press(Key::of(NamedKey::Escape));
+    p.type(U"u");
+    CHECK(heard() == first);
+
+    // From the event list too; not in a take's piano roll.
+    p.type(U"gegg]t");
+    CHECK(p.ws.message() == "Take 1 on Keys in A, bar 1 (2 of 3)");
+    p.type(U"u");
+    p.type(U"gaKjj");
+    p.press(Key::of(NamedKey::Enter));
+    REQUIRE(p.ws.pianoRoll().editTarget()->take);
+    p.type(U"]t");
+    CHECK(p.ws.message() == "Go back to the arrangement to choose");
 }

@@ -1398,7 +1398,27 @@ private:
     CommandResult armPunch(core::ArmedRange range);
     CommandResult clearPunch();
     CommandResult togglePunch();
-    // ]t and [t: the cursor's section and track's next or previous take, going round.
+    // ]t and [t (decided 1 December 2026): the next or previous take over the cursor's bar or
+    // the Visual time selection, where it covers, going round through what played there first.
+    // Steps one after another are one undo step, each from the song as the first found it: the
+    // range, the takes in turn, where they are among them, and the song's version, the view and
+    // the cursor they left, which tell that nothing's happened since.
+    struct TakeSteps
+    {
+        core::TrackId track;
+        std::size_t section = 0;
+        core::Tick from = 0;
+        core::Tick to = 0;
+        std::vector<std::uint32_t> cycle; // 0 for what played there, if not a take alone
+        std::size_t start = 0;            // where in it what played there is
+        std::size_t at = 0;
+        bool stepped = false; // whether the song has a step of theirs to amend
+        std::uint64_t version = 0;
+        std::uint64_t song = 0;
+        ViewKind view = ViewKind::Arrangement;
+        SongCursor after;
+    };
+    std::optional<TakeSteps> takeSteps_;
     CommandResult stepTake(int count, bool forward);
     const TakeChoice* takeChoice() const override { return takeChoice_ ? &*takeChoice_ : nullptr; }
     std::span<const core::TrackId> expandedTakeTracks() const override;
@@ -1415,6 +1435,10 @@ private:
         core::Tick to;
     };
     std::variant<TakeTarget, CommandResult> takeTarget(bool wholeSection, std::string_view doing);
+    // The same, only in the views that show take lanes, for the commands that work on them;
+    // ]t and [t work in the event list too.
+    std::variant<TakeTarget, CommandResult> takeTargetWithLanes(bool wholeSection,
+                                                                std::string_view doing);
     CommandResult chooseTakeRange();
     // Whether the view edits one take, which changes to the song's time, its part's ramps and
     // freezing aren't made from (agreed 29 November 2026).

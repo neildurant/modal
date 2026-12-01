@@ -136,13 +136,19 @@ CommandResult Workspace::toggleTakeLanes()
                       trackName(song, *track)};
 }
 
+std::variant<Workspace::TakeTarget, CommandResult>
+Workspace::takeTargetWithLanes(bool wholeSection, std::string_view doing)
+{
+    if (shown() != ViewKind::Arrangement && shown() != ViewKind::PianoRoll)
+        return CommandResult::error(std::string{doing} + " in the arrangement or piano roll");
+    return takeTarget(wholeSection, doing);
+}
+
 std::variant<Workspace::TakeTarget, CommandResult> Workspace::takeTarget(bool wholeSection,
                                                                          std::string_view doing)
 {
     if (recording_.pending())
         return CommandResult::error("Recording: Space stops it first");
-    if (shown() != ViewKind::Arrangement && shown() != ViewKind::PianoRoll)
-        return CommandResult::error(std::string{doing} + " in the arrangement or piano roll");
     const auto cursor = view().cursor();
     if (!cursor.track)
         return CommandResult::error("Go to a track first");
@@ -185,7 +191,7 @@ CommandResult Workspace::chooseTakeRange()
     // Editing a take hides the comp the chooser chooses for.
     if (editingTake())
         return {false, "Go back to the arrangement to choose", false, true};
-    auto target = takeTarget(false, "Choose a take");
+    auto target = takeTargetWithLanes(false, "Choose a take");
     if (auto* refused = std::get_if<CommandResult>(&target))
         return *refused;
     const auto [track, section, from, to] = std::get<TakeTarget>(target);
@@ -326,7 +332,7 @@ void Workspace::applyTakeChoices(core::TrackId track, std::span<const TakeChoice
 
 CommandResult Workspace::chooseTakeHere(int count)
 {
-    auto target = takeTarget(false, "Choose a take");
+    auto target = takeTargetWithLanes(false, "Choose a take");
     if (auto* refused = std::get_if<CommandResult>(&target))
         return *refused;
     const auto [track, section, from, to] = std::get<TakeTarget>(target);
@@ -428,55 +434,129 @@ void Workspace::closeTakeChoice(bool restorePlayback)
 
 CommandResult Workspace::stepTake(int count, bool forward)
 {
-    if (recording_.pending())
-        return CommandResult::error("Recording: Space stops it first");
-    const auto track = view().cursor().track;
-    if (!track)
-        return CommandResult::error("Go to a track to choose its takes");
-    const auto& song = document_.song();
-    const auto tick = view().cursor().tick;
-    const auto index = song.sectionAt(tick);
-    const auto& section = *song.sections()[index];
-    const auto name = trackName(song, *track);
-    const auto* part = section.content(*track);
+    // Editing a take hides the comp they choose for.
+    if (editingTake())
+        return {false, "Go back to the arrangement to choose", false, true};
+    auto target = takeTarget(false, "Step through takes");
+    if (auto* refused = std::get_if<CommandResult>(&target))
+        return *refused;
+    const auto [track, section, from, to] = std::get<TakeTarget>(target);
+    const auto& song = document_.underlying();
+    const auto& in = *song.sections()[section];
+    const auto where = " on " + trackName(song, track) + " in " + in.name();
+    const auto* part = in.content(track);
     if (part == nullptr || part->takes.empty())
-        return {false, "No takes on " + name + " in " + section.name(), false, true};
-    if (!core::hasComping(*part))
-        return {false, "No other takes on " + name + " in " + section.name(), false, true};
+        return {false, "No takes" + where, false, true};
+    const auto start = song.sectionStart(section);
 
-    // From the take playing, or before the first going forward (after the last going back).
-    const auto& takes = part->takes;
-    const auto size = static_cast<std::ptrdiff_t>(takes.size());
-    const auto playing = core::playingTake(*part, tick - song.sectionStart(index));
-    std::ptrdiff_t at = forward ? -1 : size;
-    if (playing)
-        at = std::ranges::find(takes, *playing, &core::Take::id) - takes.begin();
-    const auto steps = std::max(count, 1);
-    at = ((at + (forward ? steps : -steps)) % size + size) % size;
-    const auto& chosen = takes[static_cast<std::size_t>(at)];
-
-    const auto number = std::to_string(chosen.id);
-    const auto where = " on " + name + " in " + section.name();
-    const auto title = "Choose take " + number + where;
-    const auto start = song.sectionStart(index);
-    const auto span = barsText(song, start + chosen.from, start + chosen.to);
-    const auto id = chosen.id;
-    if (document_.edit(title, view().place(),
-                       [&](core::Song& edited) { core::chooseTake(edited, index, *track, id); }))
+    // Where a take covers the range, and so what choosing it there does.
+    const auto covered = [&](const core::Take& take)
     {
-        refresh();
+        return core::TakeRange{std::max(from - start, take.from), std::min(to - start, take.to),
+                               take.id};
+    };
+    const bool continuing = takeSteps_ && takeSteps_->track == track &&
+                            takeSteps_->section == section && takeSteps_->from == from &&
+                            takeSteps_->to == to && takeSteps_->version == document_.version() &&
+                            takeSteps_->song == songNumber_ && takeSteps_->view == shown() &&
+                            takeSteps_->after == view().cursor();
+    if (!continuing)
+    {
+        // What played there first, then each take with time there whose choosing would change
+        // what's heard, in stack order; what played there is that take's place if a take alone
+        // played over all of it, and else first (decided 1 December 2026). None isn't among
+        // them, as stepping into silence would surprise; , k c and the chooser choose it.
+        const auto before = core::activeTakeRanges(*part, from - start, to - start);
+        const auto alone = before.size() == 1 ? before.front().take : 0;
+        TakeSteps steps{.track = track,
+                        .section = section,
+                        .from = from,
+                        .to = to,
+                        .cycle = {},
+                        .start = 0,
+                        .at = 0,
+                        .stepped = false,
+                        .version = 0,
+                        .song = 0,
+                        .view = shown(),
+                        .after = {}};
+        if (alone == 0)
+            steps.cycle.push_back(0);
+        for (const auto& take : part->takes)
+        {
+            if (take.from >= to - start || take.to <= from - start)
+                continue;
+            auto chosen = *part;
+            core::assignTake(chosen, covered(take));
+            if (take.id == alone)
+            {
+                steps.start = steps.cycle.size();
+                steps.cycle.push_back(take.id);
+            }
+            else if (core::activeTakeRanges(chosen, from - start, to - start) != before)
+                steps.cycle.push_back(take.id);
+        }
+        if (steps.cycle.size() < 2)
+            return {false, "No other takes" + where + ", " + barsText(song, from, to), false, true};
+        steps.at = steps.start;
+        takeSteps_ = std::move(steps);
     }
-    // Numbered across the song, so its number says nothing of how many there are here.
-    const auto message = "Take " + number + " (" + std::to_string(size) +
-                         (size == 1 ? " take)" : " takes)") + where + ", " + span;
-    return {true, message};
+
+    auto& steps = *takeSteps_;
+    const auto size = static_cast<std::ptrdiff_t>(steps.cycle.size());
+    const auto by = static_cast<std::ptrdiff_t>(std::max(count, 1));
+    steps.at = static_cast<std::size_t>(
+        ((static_cast<std::ptrdiff_t>(steps.at) + (forward ? by : -by)) % size + size) % size);
+    const auto id = steps.cycle[steps.at];
+    const bool back = steps.at == steps.start;
+    const auto* take = part->take(id);
+    const auto range =
+        back || take == nullptr ? core::TakeRange{from - start, to - start, id} : covered(*take);
+    const auto title =
+        (id == 0 ? std::string{"Step back"} : "Choose take " + std::to_string(id)) + where;
+    const auto choose = [&](core::Song& edited)
+    {
+        edited.updatePart(section, track,
+                          [&](core::TrackContent& content) { core::assignTake(content, range); });
+    };
+    // Each step from the song as the first step found it, in the same undo step; back where
+    // they started, no step (decided 1 December 2026), as a put and its swaps are one.
+    if (steps.stepped)
+    {
+        const auto* latest = document_.latestStep();
+        core::Document::AtomicGroup amend{document_, title, latest ? latest->place : view().place(),
+                                          core::Document::amendLatest};
+        if (!amend)
+            return CommandResult::error("Couldn't step the take here");
+        if (!back)
+            document_.edit(title, view().place(), choose);
+        amend.keep();
+    }
+    else if (!back)
+    {
+        document_.edit(title, view().place(), choose);
+    }
+    steps.stepped = !back;
+    refresh();
+    steps.version = document_.version();
+    steps.song = songNumber_;
+    steps.after = view().cursor();
+
+    const auto& meter = song.meter(track);
+    const auto span = range.from == from - start && range.to == to - start
+                          ? barsText(song, from, to)
+                          : positionText(meter, start + range.from) + " to " +
+                                positionText(meter, start + range.to);
+    const auto what = id == 0 ? std::string{"As it was"} : "Take " + std::to_string(id);
+    return {true, what + where + ", " + span + " (" + std::to_string(steps.at + 1) + " of " +
+                      std::to_string(steps.cycle.size()) + ")"};
 }
 
 // Messages begin with a word that can't be read as the verb "take" (decided 29 November 2026).
 
 CommandResult Workspace::newTakeCommand()
 {
-    auto target = takeTarget(true, "Make a new take");
+    auto target = takeTargetWithLanes(true, "Make a new take");
     if (auto* refused = std::get_if<CommandResult>(&target))
         return *refused;
     const auto [track, section, from, to] = std::get<TakeTarget>(target);
@@ -638,7 +718,7 @@ CommandResult Workspace::bakeCompCommand()
 
 CommandResult Workspace::createTakeFromCompCommand()
 {
-    auto target = takeTarget(true, "Create a take from the comp");
+    auto target = takeTargetWithLanes(true, "Create a take from the comp");
     if (auto* refused = std::get_if<CommandResult>(&target))
         return *refused;
     const auto [track, section, from, to] = std::get<TakeTarget>(target);

@@ -3017,20 +3017,21 @@ TEST_CASE("the take keys choose among a section's stack in order")
     REQUIRE_FALSE(p.player.playing());
     REQUIRE(pitches() == std::vector{64});
 
+    // Over the cursor's bar, where every take has its note (decided 1 December 2026).
     p.type(U"[t");
-    CHECK(p.ws.message() == "Take 2 (3 takes) on Keys in A, bars 1–2");
+    CHECK(p.ws.message() == "Take 2 on Keys in A, bar 1 (2 of 3)");
     CHECK(pitches() == std::vector{60});
     p.type(U"[t");
-    CHECK(p.ws.message() == "Take 1 (3 takes) on Keys in A, bars 1–2");
+    CHECK(p.ws.message() == "Take 1 on Keys in A, bar 1 (1 of 3)");
     CHECK(pitches() == std::vector{50});
     p.type(U"[t"); // round to the last
-    CHECK(p.ws.message() == "Take 3 (3 takes) on Keys in A, bars 1–2");
+    CHECK(p.ws.message() == "Take 3 on Keys in A, bar 1 (3 of 3)");
     CHECK(pitches() == std::vector{64});
     p.type(U"2]t"); // round past Take 1
-    CHECK(p.ws.message() == "Take 2 (3 takes) on Keys in A, bars 1–2");
+    CHECK(p.ws.message() == "Take 2 on Keys in A, bar 1 (2 of 3)");
     CHECK(pitches() == std::vector{60});
 
-    // Each choice an undo step.
+    // Steps one after another are one undo step.
     p.type(U"u");
     CHECK(pitches() == std::vector{64});
 
@@ -3066,7 +3067,10 @@ TEST_CASE("the take keys choose among a section's stack in order")
     CHECK(p.ws.message() == "No take 9 on Keys in A");
     CHECK(takeCount() == 3);
 
-    // Restore take: the playing one already plays over all of itself; another by its number.
+    // Restore take: ]t chose the playing one in bar 1 alone, so it's restored over all of
+    // itself, and then plays there already; another by its number.
+    p.type(U",kr");
+    CHECK(p.ws.message() == "Restored take 1 on Keys in A, bars 1–2");
     p.type(U",kr");
     CHECK(p.ws.message() == "Take 1 already plays over all its span on Keys in A");
     p.type(U"3,kr");
