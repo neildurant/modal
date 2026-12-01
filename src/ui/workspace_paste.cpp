@@ -14,11 +14,12 @@ void Workspace::notePut(std::string_view command, int count, Mode mode,
 {
     // What [p and ]p need to put another copy in its place: the put, as it was asked for, and
     // where the song and cursor were left, which tell that nothing's happened since.
-    const auto at = std::ranges::find(pasteHistory_, put);
+    const auto& history = registers_.history();
+    const auto at = std::ranges::find(history, put);
     const auto index = swapTo_ ? swapTo_
-                       : at == pasteHistory_.end()
+                       : at == history.end()
                            ? std::nullopt
-                           : std::optional{static_cast<std::size_t>(at - pasteHistory_.begin())};
+                           : std::optional{static_cast<std::size_t>(at - history.begin())};
     lastPut_ = LastPut{.command = std::string{command},
                        .count = count,
                        .mode = mode,
@@ -30,24 +31,18 @@ void Workspace::notePut(std::string_view command, int count, Mode mode,
                        .after = view().cursor()};
     // Where the copy put is in the history, while there's another to swap it for (decided
     // 23 November 2026, as what [p, ]p and p would put was hard to picture).
-    if (index && pasteHistory_.size() > 1)
+    if (index && history.size() > 1)
     {
         setMessage(message_ + " · \"" + std::to_string(*index + 1) + " of " +
-                       std::to_string(pasteHistory_.size()) + " (" + keysOf("put-older") +
-                       " older, " + keysOf("put-newer") + " newer)",
+                       std::to_string(history.size()) + " (" + keysOf("put-older") + " older, " +
+                       keysOf("put-newer") + " newer)",
                    messageKind_);
     }
 }
 
 std::optional<std::size_t> Workspace::unnamedInHistory() const
 {
-    if (lastPut_ && lastPut_->index && *lastPut_->index < pasteHistory_.size() &&
-        pasteHistory_[*lastPut_->index] == register_)
-        return lastPut_->index;
-    const auto at = std::ranges::find(pasteHistory_, register_);
-    if (at == pasteHistory_.end())
-        return std::nullopt;
-    return static_cast<std::size_t>(at - pasteHistory_.begin());
+    return registers_.unnamedInHistory(lastPut_ ? lastPut_->index : std::nullopt);
 }
 
 bool Workspace::swapPut(int count, bool older)
@@ -74,7 +69,7 @@ bool Workspace::swapPut(int count, bool older)
     if (older)
     {
         const auto to = last.index ? *last.index + steps : steps - 1;
-        if (to < pasteHistory_.size())
+        if (to < registers_.history().size())
             target = to;
     }
     else if (last.index && *last.index >= steps)
@@ -84,7 +79,7 @@ bool Workspace::swapPut(int count, bool older)
     if (!target)
     {
         refuse(older ? "No older copy in the paste history, which holds " +
-                           std::to_string(pasteHistory_.size())
+                           std::to_string(registers_.history().size())
                      : std::string{"No newer copy in the paste history"},
                MessageKind::Information);
         macros_.failed = macros_.depth > 0;
@@ -100,7 +95,7 @@ bool Workspace::swapPut(int count, bool older)
     if (!step)
         return true;
     const auto place = step->place;
-    const auto before = std::tuple{mode_, selection_, register_, registerSeen_, lastPut_};
+    const auto before = std::tuple{mode_, selection_, registers_, lastPut_};
     const auto cursor = view().cursor();
     core::Document::AtomicGroup amend{document_, {}, place, core::Document::amendLatest};
     if (!amend)
@@ -108,15 +103,14 @@ bool Workspace::swapPut(int count, bool older)
     view().restore(place);
     mode_ = put.mode;
     selection_ = put.selection;
-    register_ = pasteHistory_[*target];
-    registerSeen_ = register_;
+    registers_.takeFromHistory(*target);
     swapTo_ = target;
     run(put.command, put.count); // saying what it put, and where that is in the history
     swapTo_.reset();
     if (refused_)
     {
         amend.cancel();
-        std::tie(mode_, selection_, register_, registerSeen_, lastPut_) = before;
+        std::tie(mode_, selection_, registers_, lastPut_) = before;
         refresh();
         view().setCursor(cursor);
         return true;

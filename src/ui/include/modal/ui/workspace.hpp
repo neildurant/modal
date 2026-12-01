@@ -22,6 +22,7 @@
 #include <modal/ui/palette.hpp>
 #include <modal/ui/piano_roll_view.hpp>
 #include <modal/ui/ports_view.hpp>
+#include <modal/ui/registers.hpp>
 #include <modal/ui/remembered.hpp>
 #include <modal/ui/tracks_view.hpp>
 #include <modal/ui/view.hpp>
@@ -441,7 +442,7 @@ public:
 
     // What the unnamed register holds: an area's events, yanked or deleted; and those of its
     // first track alone.
-    const EventRegister& registerArea() const { return register_; }
+    const EventRegister& registerArea() const { return registers_.unnamed(); }
     const std::vector<core::Event>& registerEvents() const;
 
     // Shows a message in the status line until the next key.
@@ -582,7 +583,7 @@ private:
     {
         mode_ = selection_ && where() == Where::TrackList ? Mode::Visual : Mode::Normal;
     }
-    EventRegister& eventRegister() override { return register_; }
+    EventRegister& eventRegister() override { return registers_.unnamed(); }
     const core::Player* player() const override { return player_; }
     std::vector<core::TrackId> movingTracks() const override;
     bool quantizeMarks() const override { return quantizeMarks_; }
@@ -1007,10 +1008,8 @@ private:
     {
         PendingOperator op;
         core::Song song;
-        EventRegister unnamed;
-        std::map<char32_t, EventRegister> registers;
+        Registers::Snapshot registers;
         std::optional<char32_t> registerName;
-        EventRegister registerBefore;
         bool cut = false;
     };
     struct Naming
@@ -1045,18 +1044,8 @@ private:
     // one.
     bool goToFound(bool forward, int count);
     void sayNotFound(bool forward);
-    // The named registers, a to z: the one named for the next command, the unnamed register
-    // as it was then, adding to a register, and saying what they hold.
-    std::map<char32_t, EventRegister> registers_;
-    // The paste history (decided 23 November 2026): what yanks and deletes took, newest first,
-    // as "1 to "9, and the unnamed register as last seen, to tell when one has taken something.
-    static constexpr std::size_t kPasteHistory = 9;
-    std::deque<EventRegister> pasteHistory_;
-    EventRegister registerSeen_;
-    // The yank register, "0 (decided 23 November 2026): what the last yank took, which
-    // deletes leave alone, told from them as the song is unchanged; version is the song's
-    // before the key.
-    EventRegister yanked_;
+    // The registers: unnamed, named, "0 and the paste history (see Registers).
+    Registers registers_;
     std::optional<Clipboard> clipboard_;
     std::string ownClipboard_;
     void writeClipboard(const std::string& text);
@@ -1086,9 +1075,6 @@ private:
                  const std::optional<Selection>& selection, const EventRegister& put);
     bool swapPut(int count, bool older);
     std::optional<char32_t> registerName_;
-    EventRegister registerBefore_;
-    static EventRegister appended(EventRegister to, const EventRegister& more);
-    static std::string registerAbout(const EventRegister& reg);
     // A listing over the view (:registers, :macros), a name and what it is a line, closed by
     // the next key; and drawing it.
     std::vector<std::pair<std::string, std::string>> listing_;
@@ -1247,7 +1233,6 @@ private:
     };
     void runLabels(std::shared_ptr<LabelRun> run);
     void finishLabels(const LabelRun& run);
-    EventRegister register_;
     std::string message_;
     MessageKind messageKind_ = MessageKind::Information;
     // A recording's outcome, said at punch-out with playback carrying on, kept through the key

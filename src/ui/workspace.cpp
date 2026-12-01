@@ -292,7 +292,8 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                 }
                 if (name == "track-put-after" || name == "track-put-before")
                 {
-                    return putTracks(register_.wholeTracks, name == "track-put-before", call.count);
+                    return putTracks(registers_.unnamed().wholeTracks, name == "track-put-before",
+                                     call.count);
                 }
                 if (name == "tracks-disarm")
                 {
@@ -453,7 +454,7 @@ const Keymap& Workspace::operatorKeymap() const
 const std::vector<core::Event>& Workspace::registerEvents() const
 {
     static const std::vector<core::Event> none;
-    return register_.tracks.empty() ? none : register_.tracks.front();
+    return registers_.unnamed().tracks.empty() ? none : registers_.unnamed().tracks.front();
 }
 
 std::string Workspace::pending() const
@@ -763,18 +764,7 @@ std::optional<std::string> Workspace::heldClipboard() const
 
 void Workspace::notePasteHistory(std::uint64_t version)
 {
-    // Whatever filled the register, a yank or delete in any view, by key or at the prompt,
-    // seen once the key's done; a named put has put it back as it was by then.
-    if (register_ == registerSeen_)
-        return;
-    registerSeen_ = register_;
-    if (!register_.empty() && document_.version() == version)
-        yanked_ = register_; // a yank, as the song's unchanged
-    if (register_.empty() || (!pasteHistory_.empty() && pasteHistory_.front() == register_))
-        return;
-    pasteHistory_.push_front(register_);
-    if (pasteHistory_.size() > kPasteHistory)
-        pasteHistory_.pop_back();
+    registers_.noteSeen(document_.version() == version);
 }
 
 std::optional<Workspace::Heard> Workspace::noteHeardHere() const
@@ -925,138 +915,26 @@ bool Workspace::withCharacter(std::string_view command, char32_t character, int 
     }
     if (command == "register-use")
     {
-        if (!((character >= U'a' && character <= U'z') ||
-              (character >= U'A' && character <= U'Z') ||
-              (character >= U'0' && character <= U'9') || character == U'_' || character == U'+' ||
-              character == U'*'))
+        if (!Registers::names(character))
         {
-            refuse("Registers are named by letters, \"a to \"z, a capital adding to one; \"1 to "
-                   "\"9 are the paste history, \"0 the last yank, \"_ the black hole and \"+ the "
-                   "clipboard",
-                   MessageKind::Information);
+            refuse(std::string{Registers::nameRefusal()}, MessageKind::Information);
             return true;
         }
         registerName_ = character;
-        registerBefore_ = register_;
+        registers_.beginNamed();
         return true;
     }
     return false;
 }
 
-EventRegister Workspace::appended(EventRegister to, const EventRegister& more)
-{
-    // Laid end to end (decided October 2026): after the span what's there took, its rests kept, or
-    // without one, as from the event list's rows, at its last event's time; sections after
-    // sections.
-    if (to.empty())
-    {
-        return more;
-    }
-    if (!more.wholeTracks.empty() && !to.wholeTracks.empty())
-    {
-        to.wholeTracks.insert(to.wholeTracks.end(), more.wholeTracks.begin(),
-                              more.wholeTracks.end());
-        return to;
-    }
-    if (!more.sections.empty() || !to.sections.empty())
-    {
-        if (to.sections.empty())
-        {
-            to.fromSong = more.fromSong;
-            to.fromTracks = more.fromTracks;
-        }
-        to.sections.insert(to.sections.end(), more.sections.begin(), more.sections.end());
-        return to;
-    }
-    core::Tick offset = to.span;
-    if (offset == 0)
-    {
-        for (const auto& events : to.tracks)
-        {
-            for (const auto& event : events)
-            {
-                offset = std::max(offset, event.tick);
-            }
-        }
-    }
-    to.tracks.resize(std::max(to.tracks.size(), more.tracks.size()));
-    for (std::size_t k = 0; k < more.tracks.size(); ++k)
-    {
-        for (auto event : more.tracks[k])
-        {
-            event.tick += offset;
-            to.tracks[k].push_back(std::move(event));
-        }
-    }
-    to.span = more.span > 0 ? offset + more.span : 0;
-    to.bars = to.bars && more.bars;
-    to.meters.clear(); // material joined together has no one set of bars to bring
-    return to;
-}
-
-std::string Workspace::registerAbout(const EventRegister& reg)
-{
-    if (!reg.wholeTracks.empty())
-        return std::to_string(reg.wholeTracks.size()) + " whole tracks";
-    // What a register holds: "12 events on 2 tracks", "2 sections, Verse, Chorus".
-    if (!reg.sections.empty())
-    {
-        std::string names;
-        for (const auto& section : reg.sections)
-        {
-            names += (names.empty() ? "" : ", ") + section->name();
-        }
-        return std::to_string(reg.sections.size()) +
-               (reg.sections.size() == 1 ? " section, " : " sections, ") + names;
-    }
-    std::size_t events = 0;
-    std::size_t tracks = 0;
-    for (const auto& list : reg.tracks)
-    {
-        events += list.size();
-        tracks += list.empty() ? 0 : 1;
-    }
-    return eventCount(events) + " on " + std::to_string(tracks) +
-           (tracks == 1 ? " track" : " tracks");
-}
-
 bool Workspace::sayRegisters()
 {
-    // Each holding something, the unnamed first, one a line: "a : 12 events on 2 tracks.
-    std::vector<std::pair<std::string, std::string>> lines;
-    // The unnamed register, what p puts, saying which copy in the paste history it is, that
-    // marked with > among them (decided 23 November 2026).
-    const auto inHistory = unnamedInHistory();
-    if (!register_.empty())
-    {
-        lines.emplace_back(
-            "\"\"", registerAbout(register_) +
-                        (inHistory ? ", as \"" + std::to_string(*inHistory + 1) : std::string{}));
-    }
-    if (!yanked_.empty())
-    {
-        lines.emplace_back("\"0", registerAbout(yanked_));
-    }
-    for (const auto& [name, reg] : registers_)
-    {
-        if (!reg.empty())
-        {
-            lines.emplace_back("\"" + encodeUtf8(std::u32string(1, name)), registerAbout(reg));
-        }
-    }
-    for (std::size_t i = 0; i < pasteHistory_.size(); ++i)
-    {
-        lines.emplace_back((inHistory == i ? ">\"" : "\"") + std::to_string(i + 1),
-                           registerAbout(pasteHistory_[i]));
-    }
-    // The clipboard, when it holds a copy from Modal.
+    // Each holding something, one a line, and the clipboard when it holds a copy from Modal.
+    std::optional<EventRegister> clipboard;
     if (const auto text = heldClipboard(); text && isClipboardCopy(*text))
-    {
-        if (const auto read = readClipboard(*text, document_.song().ppqn()); read.reg)
-        {
-            lines.emplace_back("\"+", registerAbout(*read.reg));
-        }
-    }
+        clipboard = readClipboard(*text, document_.song().ppqn()).reg;
+    auto lines = registers_.listing(lastPut_ ? lastPut_->index : std::nullopt,
+                                    clipboard ? &*clipboard : nullptr);
     if (lines.empty())
     {
         setMessage("The registers are empty", MessageKind::Information);
@@ -1174,7 +1052,7 @@ bool Workspace::takeTarget(std::string_view op, const OperatorTarget& target, co
         }
     }
     taken.span = span;
-    register_ = std::move(taken);
+    registers_.unnamed() = std::move(taken);
     if (op == "operator-yank")
     {
         setMessage(target.what + " yanked", MessageKind::Information);
@@ -1799,12 +1677,6 @@ CommandResult Workspace::run(std::string_view command, int count)
     const bool numbered = named >= U'0' && named <= U'9';
     const bool blackHole = named == U'_';
     const bool clip = named == U'+' || named == U'*';
-    if (blackHole && put)
-    {
-        registerName_.reset();
-        refuse("\"_ is the black hole, which keeps nothing to put", MessageKind::Information);
-        return {true};
-    }
     if (clip && put)
     {
         // A copy from Modal, in this program or another (decided 23 November 2026).
@@ -1823,65 +1695,32 @@ CommandResult Workspace::run(std::string_view command, int count)
                    MessageKind::Warning);
             return {true};
         }
-        unnamed = std::exchange(register_, std::move(*read.reg));
-    }
-    else if (named == U'0' && put)
-    {
-        if (yanked_.empty())
-        {
-            registerName_.reset();
-            refuse("Register 0 is empty: it holds the last yank", MessageKind::Warning);
-            return {true};
-        }
-        unnamed = std::exchange(register_, yanked_);
-    }
-    else if (numbered && put)
-    {
-        // The paste history, newest first.
-        const auto index = static_cast<std::size_t>(named - U'1');
-        if (index >= pasteHistory_.size())
-        {
-            registerName_.reset();
-            refuse("Register " + letterText + " is empty: the paste history holds " +
-                       std::to_string(pasteHistory_.size()),
-                   MessageKind::Warning);
-            return {true};
-        }
-        unnamed = std::exchange(register_, pasteHistory_[index]);
+        unnamed = std::exchange(registers_.unnamed(), std::move(*read.reg));
     }
     else if (named != 0 && put)
     {
-        const auto& from = registers_[letter];
-        if (from.empty())
+        auto from = registers_.forPut(named);
+        if (const auto* refused = std::get_if<RegisterRefusal>(&from))
         {
             registerName_.reset();
-            refuse("Register " + letterText + " is empty", MessageKind::Warning);
+            refuse(refused->why,
+                   refused->warning ? MessageKind::Warning : MessageKind::Information);
             return {true};
         }
-        unnamed = std::exchange(register_, from);
+        unnamed = std::exchange(registers_.unnamed(), std::move(std::get<EventRegister>(from)));
     }
     const bool taking =
         command == "track-yank" || command == "event-yank" || command == "event-delete" ||
         command == "operator-yank" || command == "operator-delete" ||
         command == "visual-delete-time" || command == "bar-delete" ||
         (operator_ && (operator_->name == "operator-yank" || operator_->name == "operator-delete"));
-    if (taking && numbered)
+    if (taking && named != 0)
     {
-        refuse(named == U'0' ? "\"0 holds the last yank, which every yank fills: name a letter "
-                               "to keep a copy"
-                             : "\"1 to \"9 are the paste history, which every yank and delete "
-                               "fills: name a letter to keep a copy");
-        registerName_.reset();
-        return {true};
-    }
-    if (taking && !blackHole && named != 0 && named != letter)
-    {
-        const auto& into = registers_[letter];
+        // Refused before a delete changes the song, or a yank changes either register.
         const bool whole = where() == Where::TrackList || command == "track-yank";
-        if (!into.empty() && whole != !into.wholeTracks.empty())
+        if (const auto refused = registers_.refuseTaking(named, whole))
         {
-            // Refuse before a delete changes the song, or a yank changes either register.
-            refuse("Cannot append whole tracks and other material to the same register");
+            refuse(refused->why);
             registerName_.reset();
             return {true};
         }
@@ -1891,18 +1730,18 @@ CommandResult Workspace::run(std::string_view command, int count)
     const auto versionBefore = document_.version();
     // "_ (decided 23 November 2026): a delete or yank that takes nothing, the unnamed register
     // and so the paste history and "0 as they were.
-    auto keep = blackHole ? std::optional{register_} : std::nullopt;
+    auto keep = blackHole ? std::optional{registers_.unnamed()} : std::nullopt;
     auto result = commands_.run(command, count, mode_);
     report(result);
     if (keep)
-        register_ = std::move(*keep);
+        registers_.unnamed() = std::move(*keep);
     if (put && document_.version() != versionBefore)
     {
-        notePut(command, count, modeBefore, selectionBefore, register_);
+        notePut(command, count, modeBefore, selectionBefore, registers_.unnamed());
     }
     if (named != 0 && put)
     {
-        register_ = std::move(*unnamed);
+        registers_.unnamed() = std::move(*unnamed);
         registerName_.reset();
     }
     else if ((numbered || blackHole) && mode_ != Mode::OperatorPending && !awaiting_ &&
@@ -1913,9 +1752,9 @@ CommandResult Workspace::run(std::string_view command, int count)
     else if (clip && mode_ != Mode::OperatorPending && !awaiting_ && !prompt_.answer)
     {
         // What was taken, onto the clipboard too, the unnamed register having it as ever.
-        if (!(register_ == registerBefore_) || (taking && !refused_))
+        if (registers_.changedSinceNamed() || (taking && !refused_))
         {
-            if (const auto text = clipboardText(register_, document_.song().ppqn()))
+            if (const auto text = clipboardText(registers_.unnamed(), document_.song().ppqn()))
             {
                 writeClipboard(*text);
                 setMessage((message_.empty() ? std::string{"Taken"} : message_) +
@@ -1927,22 +1766,19 @@ CommandResult Workspace::run(std::string_view command, int count)
     }
     else if (named != 0 && mode_ != Mode::OperatorPending && !awaiting_ && !prompt_.answer)
     {
-        if (!(register_ == registerBefore_) || (taking && !refused_))
+        if (registers_.changedSinceNamed() || (taking && !refused_))
         {
             // Saying which register, and adding, what it now holds.
-            auto& into = registers_[letter];
-            if (letter == named)
+            const auto stored = registers_.store(named);
+            if (!stored.added)
             {
-                into = register_;
                 setMessage((message_.empty() ? std::string{"Taken"} : message_) +
                                ", into register " + letterText,
                            messageKind_);
             }
             else
             {
-                into = appended(into, register_);
-                setMessage("Added to register " + letterText + ", which now holds " +
-                               registerAbout(into),
+                setMessage("Added to register " + letterText + ", which now holds " + stored.holds,
                            MessageKind::Information);
             }
         }
@@ -1957,14 +1793,14 @@ bool Workspace::runViewCommand(std::string_view command, int count)
     // cursor's, in any view with tracks, as , t p and , t P do (decided 17 November 2026,
     // after use); the Tracks view puts them as rows itself. Not into a take, which takes one
     // track's events (decided 30 November 2026).
-    if (!register_.wholeTracks.empty() && mode_ != Mode::Visual &&
+    if (!registers_.unnamed().wholeTracks.empty() && mode_ != Mode::Visual &&
         (where() == Where::Tracks || where() == Where::PianoRoll || where() == Where::Lane ||
          where() == Where::EventList) &&
         (command == "put-merge" || command == "put-insert" || command == "put-ending" ||
          command == "put-merge-at-pitch" || command == "put-insert-at-pitch"))
     {
         const bool insert = command == "put-insert" || command == "put-insert-at-pitch";
-        const auto as = putAs(register_, view().editTarget(),
+        const auto as = putAs(registers_.unnamed(), view().editTarget(),
                               insert                    ? PutKind::Insert
                               : command == "put-ending" ? PutKind::Ending
                                                         : PutKind::Merge);
@@ -1974,7 +1810,7 @@ bool Workspace::runViewCommand(std::string_view command, int count)
                    refused->warning ? MessageKind::Warning : MessageKind::Information);
             return true;
         }
-        report(putTracks(register_.wholeTracks, insert, count));
+        report(putTracks(registers_.unnamed().wholeTracks, insert, count));
         return true;
     }
     // In the lane, only what's offered there, so a key it leaves out (Alt-k, moving a note
@@ -2814,10 +2650,10 @@ bool Workspace::runOperator(std::string_view command, int count)
         // A bar's or a section's events are notes in time, landing in the bars where they're
         // put; what else is taken as bars brings them (decided 20 November 2026).
         const bool inner = command == "object-bar-contents" || command == "object-section-contents";
-        const auto before = inner ? std::optional{register_} : std::nullopt;
+        const auto before = inner ? std::optional{registers_.unnamed()} : std::nullopt;
         const bool done = view().operate(op.name, command, total);
-        if (before && !(register_ == *before))
-            register_.meters.clear();
+        if (before && !(registers_.unnamed() == *before))
+            registers_.unnamed().meters.clear();
         return done;
     };
     return cut ? cutThen(op.name, command, total, run) : run();
@@ -2884,9 +2720,9 @@ void Workspace::cutRegister(const CutRange& range)
     // sounding into it from before, and of those sounding on past its end.
     const auto& song = document_.song();
     const auto length = range.to - range.from;
-    for (std::size_t k = 0; k < register_.tracks.size() && k < range.targets.size(); ++k)
+    for (std::size_t k = 0; k < registers_.unnamed().tracks.size() && k < range.targets.size(); ++k)
     {
-        auto& taken = register_.tracks[k];
+        auto& taken = registers_.unnamed().tracks[k];
         for (auto& event : taken)
         {
             auto* note = std::get_if<core::Note>(&event.data);
@@ -3215,7 +3051,7 @@ bool Workspace::operateOnSelection(std::string_view command, int count)
     if (!byObject && selection.anchor.pitch && where() == Where::PianoRoll &&
         (op == "operator-delete" || op == "operator-yank"))
     {
-        register_.pitch = selection.anchor.pitch;
+        registers_.unnamed().pitch = selection.anchor.pitch;
     }
     // Ended once the view has taken it; while the operator asks something, at the prompt as ^
     // does or yes or no as q does about pedalling, it stays shown until the answer or Escape,
@@ -3237,7 +3073,7 @@ bool Workspace::putOverSelection()
         endVisual();
         return done;
     }
-    if (!register_.wholeTracks.empty())
+    if (!registers_.unnamed().wholeTracks.empty())
     {
         refuse("Put whole tracks in the tracks view");
         return true;
@@ -3250,14 +3086,14 @@ bool Workspace::putOverSelection()
         refuse("p puts over the selection's time, not its matches", MessageKind::Information);
         return true;
     }
-    if (register_.empty())
+    if (registers_.unnamed().empty())
     {
         endVisual();
         refuse("Nothing yanked or deleted to put", MessageKind::Warning);
         return true;
     }
     const bool strip = selection_->where == Where::Strip;
-    if (register_.sections.empty() == strip)
+    if (registers_.unnamed().sections.empty() == strip)
     {
         endVisual();
         refuse(strip ? "The register holds bars of tracks: put them on the tracks"
@@ -3265,7 +3101,7 @@ bool Workspace::putOverSelection()
                MessageKind::Warning);
         return true;
     }
-    const auto saved = register_;
+    const auto saved = registers_.unnamed();
     const auto place = view().place();
     const auto selected = SavedSelection{*selection_, view().cursor(), beforeObject_};
     const auto first = span ? document_.song().sectionAt(span->first) : 0;
@@ -3277,7 +3113,7 @@ bool Workspace::putOverSelection()
         cutSong(*cut);
     }
     view().operate("operator-delete", "visual", 0);
-    register_ = saved;
+    registers_.unnamed() = saved;
     endVisual();
     if (!refused_ && strip)
     {
@@ -3340,12 +3176,12 @@ bool Workspace::operateOnSections(std::string_view op, int count)
     const auto& song = document_.song();
     const auto range = sectionsFrom(song, view().cursor().tick, count);
     const auto what = sectionsText(song, range);
-    register_ = EventRegister{};
+    registers_.unnamed() = EventRegister{};
     for (auto i = range.first; i < range.first + range.count; ++i)
     {
-        register_.sections.push_back(song.sections()[i]);
+        registers_.unnamed().sections.push_back(song.sections()[i]);
     }
-    takeSectionsFrom(register_, song);
+    takeSectionsFrom(registers_.unnamed(), song);
     if (op == "operator-yank")
     {
         setMessage(what + " yanked; p on the section strip puts it back", MessageKind::Information);
@@ -4479,9 +4315,9 @@ CommandResult Workspace::deleteBars(core::Tick from, core::Tick to)
     }
     document_.edit("Delete " + bars + " on every track", view().place(),
                    [&](core::Song& s) { s = edited; });
-    register_ = EventRegister{};
-    register_.sections = edit.removed;
-    takeSectionsFrom(register_, song);
+    registers_.unnamed() = EventRegister{};
+    registers_.unnamed().sections = edit.removed;
+    takeSectionsFrom(registers_.unnamed(), song);
     refresh();
     return {true,
             "Deleted " + bars +
@@ -5074,7 +4910,7 @@ CommandResult Workspace::deleteTracks()
                            edited.removeTrack(id);
                        }
                    });
-    register_ = std::move(taken);
+    registers_.unnamed() = std::move(taken);
     endVisual();
     refresh();
     // The track after them, or the last.
@@ -5144,7 +4980,7 @@ CommandResult Workspace::yankTracks(bool duplicate, int count)
     }
     EventRegister taken;
     taken.wholeTracks = std::move(copies);
-    register_ = std::move(taken);
+    registers_.unnamed() = std::move(taken);
     return {false, "Yanked " + names + (ids->size() == 1 ? ", the whole track" : ", whole tracks"),
             false};
 }

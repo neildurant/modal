@@ -534,10 +534,8 @@ void Workspace::cancelNaming()
     }
     auto& redo = *naming.redo;
     document_.edit({}, view().place(), [&](core::Song& song) { song = redo.song; });
-    register_ = std::move(redo.unnamed);
-    registers_ = std::move(redo.registers);
+    registers_.restore(std::move(redo.registers));
     registerName_ = redo.registerName;
-    registerBefore_ = std::move(redo.registerBefore);
     cutNext_ = false;
     document_.endGroup();
     refresh();
@@ -589,10 +587,8 @@ bool Workspace::nameFind(std::string_view command, char32_t letter, int count)
     {
         finding_.naming->redo = Redo{.op = *operator_,
                                      .song = document_.underlying(),
-                                     .unnamed = register_,
-                                     .registers = registers_,
+                                     .registers = registers_.snapshot(),
                                      .registerName = registerName_,
-                                     .registerBefore = registerBefore_,
                                      .cut = cutNext_};
         document_.beginGroup({}, view().place());
         finding_.naming->failed = !operateToFound(forward, count);
@@ -620,10 +616,8 @@ bool Workspace::finishNaming(std::optional<char32_t> accidental)
         if (accidental)
         {
             document_.edit({}, view().place(), [&](core::Song& song) { song = redo.song; });
-            register_ = std::move(redo.unnamed);
-            registers_ = std::move(redo.registers);
+            registers_.restore(std::move(redo.registers));
             registerName_ = redo.registerName;
-            registerBefore_ = std::move(redo.registerBefore);
             cutNext_ = redo.cut;
             refresh();
             view().setCursor(naming.from);

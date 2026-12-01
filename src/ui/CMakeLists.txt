@@ -48,6 +48,7 @@ add_library(modal_ui STATIC
     operators.cpp
     transform_specs.cpp
     prompt.cpp
+    registers.cpp
     settings.cpp
     status_bar.cpp
     style.cpp
