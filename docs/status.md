@@ -22,6 +22,8 @@ Before the change, a Workspace test pinned down what reaches the registers by ev
 
 **Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,417 passing tests and two skipped MIDI tests. The WSL Clang build is paused; CI covers Linux.
 
+**Accepted on trial, 1 December 2026.** Yanks and puts, named and numbered registers and the history behaved as before.
+
 ### Yank and put between takes, 1 December 2026
 
 Two Workspace tests in `takes_view_test.cpp`, at 960 and 96 PPQN, found yank and put between takes working as designed, so no code changed. Bar 2 of one take, yanked with `yab`, goes into bar 1 of another with its off-grid note and controller at their places in the bar; the take yanked from is unchanged; the put is heard once and undone in one step; and a put past the receiving take's span is refused (`Outside take 2, bar 1`), unheard. A note yanked with `Y` from a take in section A goes into a take in section B at the cursor, stored from B's start, leaving B's other take alone.
