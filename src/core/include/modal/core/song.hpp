@@ -414,6 +414,9 @@ public:
     const EventList& events(TrackId id) const;
     // Owns the current playing events across edits and reads of other songs.
     std::shared_ptr<const EventList> eventSnapshot(TrackId id) const;
+    // The take each of events() comes from, parallel to it: zero for a ramp's points and where
+    // no take does, so the editors show what playback resolved rather than working it out again.
+    std::span<const std::uint32_t> eventTakes(TrackId id) const;
     // The track's own events, including those its ramps hide.
     const EventList& sourceEvents(TrackId id) const;
     // Its ramps, at ticks from the song's start, in order of start.
@@ -544,13 +547,19 @@ public:
 private:
     static std::uint64_t newIdentity();
 
+    using Takes = std::vector<std::uint32_t>;
     struct Flattened
     {
         MeterMap meter;
         std::shared_ptr<const EventList> events; // what plays; shared, so copying is cheap
         std::shared_ptr<const EventList> source; // the same list when there are no ramps
         std::vector<ControllerRamp> ramps;
+        std::shared_ptr<const Takes> takes;       // each event's take, parallel to events
+        std::shared_ptr<const Takes> sourceTakes; // and to source
     };
+
+    // What plays from the source and its ramps, with each event's take.
+    void playRamps(Flattened& flat) const;
 
     std::size_t indexOf(TrackId id) const;
 

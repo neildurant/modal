@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <vector>
 
 namespace modal::core
 {
@@ -30,7 +31,18 @@ bool hasComping(const TrackContent& part);
 // Whether a range of the part is chosen silent, None.
 bool hasNone(const TrackContent& part);
 
-// Projects the sources into one event list for the editor and playback.
+// What the part plays, each event with the take it comes from: where a range is chosen, that
+// choice's take, and elsewhere the newest take covering the time. Playback, the editors, Bake and
+// Take from comp all hear the part through it, so they can't disagree. `takes` is parallel to
+// `events`.
+struct ResolvedComp
+{
+    EventList events;
+    std::vector<std::uint32_t> takes;
+};
+ResolvedComp resolveComp(const TrackContent& part);
+
+// The events of resolveComp alone.
 EventList playingEvents(const TrackContent& part);
 
 // Gives a number for a new take, from the song's count.

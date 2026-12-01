@@ -448,7 +448,9 @@ TrackId Song::addTrack(std::size_t position, std::string name)
     const auto offset = static_cast<std::ptrdiff_t>(position);
     tracks_.insert(tracks_.begin() + offset, std::move(track));
     const auto none = std::make_shared<const EventList>();
-    flattened_.insert(flattened_.begin() + offset, Flattened{meter_, none, none, {}});
+    const auto noTakes = std::make_shared<const Takes>();
+    flattened_.insert(flattened_.begin() + offset,
+                      Flattened{meter_, none, none, {}, noTakes, noTakes});
     return id;
 }
 
@@ -1378,6 +1380,14 @@ std::shared_ptr<const EventList> Song::eventSnapshot(TrackId id) const
     return index < tracks_.size() ? flattened_[index].events : kNone;
 }
 
+std::span<const std::uint32_t> Song::eventTakes(TrackId id) const
+{
+    const auto index = indexOf(id);
+    assert(index < tracks_.size());
+    return index < tracks_.size() ? std::span<const std::uint32_t>{*flattened_[index].takes}
+                                  : std::span<const std::uint32_t>{};
+}
+
 const EventList& Song::sourceEvents(TrackId id) const
 {
     static const EventList kNone;
@@ -1786,12 +1796,9 @@ void Song::setSource(std::size_t trackIndex, EventList source)
                               sections_[i]->length_, [this] { return newTakeId(); });
                       });
     }
-    auto& flat = flattened_[trackIndex];
-    flat.source = std::make_shared<const EventList>(std::move(source));
-    flat.events =
-        flat.ramps.empty()
-            ? flat.source
-            : std::make_shared<const EventList>(withRamps(*flat.source, flat.ramps, ppqn()));
+    // The parts play the source back as it was given, as each tick's events go into one take;
+    // rebuilding from them gives each event's take.
+    rebuildEvents(trackIndex);
 }
 
 void Song::setRamps(std::size_t trackIndex, std::vector<ControllerRamp> ramps)
@@ -1804,10 +1811,42 @@ void Song::setRamps(std::size_t trackIndex, std::vector<ControllerRamp> ramps)
     }
     auto& flat = flattened_[trackIndex];
     flat.ramps = std::move(ramps);
-    flat.events =
-        flat.ramps.empty()
-            ? flat.source
-            : std::make_shared<const EventList>(withRamps(*flat.source, flat.ramps, ppqn()));
+    playRamps(flat);
+}
+
+void Song::playRamps(Flattened& flat) const
+{
+    if (flat.ramps.empty())
+    {
+        flat.events = flat.source;
+        flat.takes = flat.sourceTakes;
+        return;
+    }
+    // As withRamps does, keeping each event's take; a ramp's points come from none.
+    auto events = std::make_shared<EventList>();
+    auto takes = std::make_shared<Takes>();
+    const auto put = [&](Event event, std::uint32_t take)
+    {
+        const auto at = events->insert(std::move(event));
+        takes->insert(takes->begin() + static_cast<std::ptrdiff_t>(at), take);
+    };
+    const auto source = flat.source->all();
+    for (std::size_t i = 0; i < source.size(); ++i)
+    {
+        if (!ownedByRamp(source[i], flat.ramps))
+        {
+            put(source[i], (*flat.sourceTakes)[i]);
+        }
+    }
+    for (const auto& ramp : flat.ramps)
+    {
+        for (auto& event : rampEvents(ramp, ppqn()))
+        {
+            put(std::move(event), 0);
+        }
+    }
+    flat.events = std::move(events);
+    flat.takes = std::move(takes);
 }
 
 bool Song::setMeter(std::optional<TrackId> track, Tick from, Tick to, TimeSignature signature)
@@ -2086,16 +2125,20 @@ void Song::rebuildEvents(std::size_t trackIndex)
 {
     const auto id = tracks_[trackIndex]->id();
     auto source = std::make_shared<EventList>();
+    auto takes = std::make_shared<Takes>();
     std::vector<ControllerRamp> ramps;
     for (std::size_t s = 0; s < sections_.size(); ++s)
     {
         if (const auto* content = sections_[s]->content(id))
         {
-            const auto playing = playingEvents(*content);
-            for (auto event : playing.all())
+            const auto playing = resolveComp(*content);
+            const auto events = playing.events.all();
+            for (std::size_t i = 0; i < events.size(); ++i)
             {
+                auto event = events[i];
                 event.tick += starts_[s];
-                source->insert(std::move(event));
+                const auto at = source->insert(std::move(event));
+                takes->insert(takes->begin() + static_cast<std::ptrdiff_t>(at), playing.takes[i]);
             }
             for (auto ramp : content->ramps)
             {
@@ -2106,11 +2149,9 @@ void Song::rebuildEvents(std::size_t trackIndex)
     }
     auto& flat = flattened_[trackIndex];
     flat.source = std::move(source);
+    flat.sourceTakes = std::move(takes);
     flat.ramps = std::move(ramps);
-    flat.events =
-        flat.ramps.empty()
-            ? flat.source
-            : std::make_shared<const EventList>(withRamps(*flat.source, flat.ramps, ppqn()));
+    playRamps(flat);
 }
 
 void Song::rebuildAll()
@@ -2119,7 +2160,7 @@ void Song::rebuildAll()
     flattened_.clear();
     for (std::size_t i = 0; i < tracks_.size(); ++i)
     {
-        flattened_.push_back({meter_, nullptr, nullptr, {}});
+        flattened_.push_back({meter_, nullptr, nullptr, {}, nullptr, nullptr});
         rebuildEvents(i);
     }
     rebuildMeters();

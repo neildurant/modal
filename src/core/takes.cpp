@@ -102,24 +102,27 @@ bool hasComping(const TrackContent& part)
     return false;
 }
 
-EventList playingEvents(const TrackContent& part)
+ResolvedComp resolveComp(const TrackContent& part)
 {
-    EventList playing;
-    const auto append = [&](const EventList& events, std::uint32_t source)
-    {
-        for (const auto& event : events.all())
-        {
-            if (activeSource(part, event.tick) == source)
-            {
-                playing.insert(event);
-            }
-        }
-    };
+    ResolvedComp resolved;
     for (const auto& take : part.takes)
     {
-        append(take.events, take.id);
+        for (const auto& event : take.events.all())
+        {
+            if (activeSource(part, event.tick) == take.id)
+            {
+                const auto at = resolved.events.insert(event);
+                resolved.takes.insert(resolved.takes.begin() + static_cast<std::ptrdiff_t>(at),
+                                      take.id);
+            }
+        }
     }
-    return playing;
+    return resolved;
+}
+
+EventList playingEvents(const TrackContent& part)
+{
+    return resolveComp(part).events;
 }
 
 namespace

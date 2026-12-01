@@ -17,6 +17,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <variant>
 #include <vector>
 
 using namespace modal::core;
@@ -70,17 +71,22 @@ struct Takes
         return *content;
     }
 
-    // Each event's tick, in bars, and take.
+    // Each event's tick, in bars, and take, as the song resolved it, which is the take playing at
+    // its time.
     std::vector<std::pair<Tick, std::uint32_t>> tags() const
     {
         std::vector<std::pair<Tick, std::uint32_t>> found;
-        for (const auto& event : song.events(track).all())
+        const auto events = song.events(track).all();
+        const auto takes = song.eventTakes(track);
+        REQUIRE(takes.size() == events.size());
+        for (std::size_t i = 0; i < events.size(); ++i)
         {
-            const auto section = song.sectionAt(event.tick);
+            const auto tick = events[i].tick;
+            const auto section = song.sectionAt(tick);
             const auto* content = song.sections()[section]->content(track);
             REQUIRE(content);
-            found.emplace_back(event.tick / bar,
-                               activeSource(*content, event.tick - song.sectionStart(section)));
+            CHECK(takes[i] == activeSource(*content, tick - song.sectionStart(section)));
+            found.emplace_back(tick / bar, takes[i]);
         }
         return found;
     }
@@ -335,6 +341,85 @@ TEST_CASE("choosing a take replaces events starting in its span and leaves held 
     CHECK_FALSE(chooseTake(t.song, 0, t.track, 9));
     CHECK_FALSE(chooseTake(t.song, 1, t.track, 1));
     CHECK(t.song.sections()[0] == before.sections()[0]);
+}
+
+TEST_CASE("the comp resolves each event with the take it comes from")
+{
+    Takes t{MODAL_ANY_PPQN()};
+    // Take 1 chosen over bar 3, None over bar 5, and over bar 4 a newer punch, take 4, with a
+    // controller and a note at its start.
+    REQUIRE(t.song.updatePart(0, t.track,
+                              [&](TrackContent& part)
+                              {
+                                  assignTake(part, {2 * t.bar, 3 * t.bar, 1});
+                                  assignTake(part, {4 * t.bar, 5 * t.bar, 0});
+                                  Take punch{4, 3 * t.bar, 4 * t.bar, 0, {}, 3};
+                                  punch.events.insert({3 * t.bar, t.note(90)});
+                                  punch.events.insert({3 * t.bar, ControlChange{11, 64}});
+                                  part.takes.push_back(punch);
+                              }));
+    const auto resolved = resolveComp(t.part());
+    REQUIRE(resolved.takes.size() == resolved.events.size());
+    CHECK(resolved.events == playingEvents(t.part()));
+    Tags found;
+    for (std::size_t i = 0; i < resolved.events.size(); ++i)
+    {
+        found.emplace_back(resolved.events[i].tick / t.bar, resolved.takes[i]);
+    }
+    CHECK(found == Tags{{0, 3}, {2, 1}, {3, 4}, {3, 4}});
+    CHECK(std::holds_alternative<ControlChange>(resolved.events[2].data));
+    // The song plays the same, each event from the same take.
+    CHECK(t.song.events(t.track) == resolved.events);
+    CHECK(t.tags() == found);
+    CHECK(resolveComp(TrackContent{}).events.empty());
+}
+
+TEST_CASE("each event the song plays has its take, across sections and around ramps")
+{
+    Takes t{MODAL_ANY_PPQN()};
+    REQUIRE(t.song.splitSection(4 * t.bar, "After"));
+    // Modulation over half of bar 2, take 3's, and a controller of take 3's after it that the ramp
+    // hides, whose points come from no take.
+    REQUIRE(t.song.updateEvents(t.track, [&](EventList& events)
+                                { events.insert({t.bar + t.bar / 4, ControlChange{1, 5}}); }));
+    const ControllerRamp ramp{.lane = {.kind = Lane::Kind::Controller, .controller = 1},
+                              .start = t.bar,
+                              .length = t.bar / 2,
+                              .from = 0,
+                              .to = 100};
+    REQUIRE(t.song.addRamp(t.track, ramp).done());
+
+    const auto check = [&](const Tags& expected)
+    {
+        const auto events = t.song.events(t.track).all();
+        const auto takes = t.song.eventTakes(t.track);
+        REQUIRE(takes.size() == events.size());
+        Tags found;
+        std::size_t points = 0;
+        for (std::size_t i = 0; i < events.size(); ++i)
+        {
+            if (ramp.owns(events[i]))
+            {
+                CHECK(takes[i] == 0);
+                ++points;
+            }
+            else
+            {
+                found.emplace_back(events[i].tick / t.bar, takes[i]);
+            }
+        }
+        CHECK(points > 1);
+        CHECK(found == expected);
+    };
+    check({{0, 3}, {2, 2}, {3, 2}, {4, 2}});
+
+    // After an edit of what plays, taken into the take playing at its time.
+    REQUIRE(t.song.updateEvents(t.track, [&](EventList& events)
+                                { events.insert({6 * t.bar, t.note(70)}); }));
+    check({{0, 3}, {2, 2}, {3, 2}, {4, 2}, {6, 3}});
+    // And after choosing another take in the second section.
+    REQUIRE(chooseTake(t.song, 1, t.track, 1));
+    check({{0, 3}, {2, 2}, {3, 2}, {4, 1}, {6, 3}});
 }
 
 TEST_CASE("the newest span plays by default, even where it is silent")
