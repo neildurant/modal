@@ -1050,3 +1050,132 @@ TEST_CASE("whole tracks don't go into a take, though , t p still puts them as ne
     run();
     CHECK(tracks() == before + 1);
 }
+
+TEST_CASE("events yanked from one take are put into another, within its span, as one step")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    const auto offGrid = beat + beat / 3; // between grid lines
+    REQUIRE(song.updatePart(0, keys,
+                            [&](core::TrackContent& part)
+                            {
+                                // Take 1 over bars 1 and 2: C4 in bar 1; in bar 2, E4 off the
+                                // grid and a controller.
+                                core::Take first{1, 0, 2 * bar, 1, {}, 0};
+                                first.events.insert({0, core::Note{60, 90, beat}});
+                                first.events.insert({bar + offGrid, core::Note{64, 90, beat}});
+                                first.events.insert({bar + beat, core::ControlChange{74, 50}});
+                                // Take 2 over bar 1 alone, playing: D4.
+                                core::Take second{2, 0, bar, 2, {}, 1};
+                                second.events.insert({0, core::Note{62, 90, beat}});
+                                part.takes = {first, second};
+                            }));
+    TakeWorkspace p{std::move(song)};
+    p.ws.resize(140 * kCell.width, 32 * kCell.height, kCell);
+    int heard = 0;
+    p.document.setListener([&](const core::Song&) { ++heard; });
+    const auto take = [&](std::uint32_t number)
+    { return p.document.song().sections()[0]->content(keys)->take(number)->events; };
+    const auto first = take(1);
+    const auto lane = [&](std::u32string_view down)
+    {
+        p.type(U"ga");
+        p.type(down);
+        p.press(Key::of(NamedKey::Enter));
+        REQUIRE(p.ws.pianoRoll().editTarget()->take);
+    };
+
+    // Bar 2 of take 1, as bars, into bar 1 of take 2: the off-grid note and the controller
+    // where they were in their bar.
+    p.type(U"gaK");
+    lane(U"jj");
+    REQUIRE(p.ws.pianoRoll().editTarget()->take->take == 1);
+    p.type(U"]byab");
+    p.press(Key::of(NamedKey::Backspace));
+    lane(U"j");
+    REQUIRE(p.ws.pianoRoll().editTarget()->take->take == 2);
+    p.type(U"gg"); // the cursor followed into bar 2
+    heard = 0;
+    p.type(U"p");
+    CHECK(p.ws.message() == "Put 2 events in take 2 at bar 1, over what's there");
+    CHECK(heard == 1);
+    const auto second = take(2);
+    REQUIRE(second.size() == 3);
+    CHECK(second[0].tick == 0); // D4 as it was
+    CHECK(std::ranges::any_of(second.all(),
+                              [&](const core::Event& event)
+                              {
+                                  return event.tick == offGrid &&
+                                         event.data == core::EventData{core::Note{64, 90, beat}};
+                              }));
+    CHECK(std::ranges::any_of(second.all(),
+                              [&](const core::Event& event)
+                              {
+                                  return event.tick == beat &&
+                                         event.data == core::EventData{core::ControlChange{74, 50}};
+                              }));
+    CHECK(take(1) == first); // the take yanked from as it was
+
+    // Past take 2's span, refused, unheard.
+    heard = 0;
+    p.type(U"]bp");
+    CHECK(p.ws.message().starts_with("Outside take 2"));
+    CHECK(heard == 0);
+    CHECK(take(2) == second);
+
+    // One step: undone, take 2 as it was.
+    p.type(U"u");
+    CHECK(take(2).size() == 1);
+    CHECK(take(1) == first);
+}
+
+TEST_CASE("a note yanked from a take is put into a take in another section")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    REQUIRE(song.updatePart(0, keys,
+                            [&](core::TrackContent& part)
+                            {
+                                core::Take first{1, 0, 2 * bar, 1, {}, 0};
+                                first.events.insert({beat, core::Note{60, 90, beat}});
+                                part.takes = {first, {2, 0, 2 * bar, 2, {}, 1}};
+                            }));
+    // In B, from bar 3: take 3 over its first bar, playing.
+    REQUIRE(song.updatePart(1, keys, [&](core::TrackContent& part)
+                            { part.takes = {{3, 0, 3 * bar, 0, {}, 0}, {4, 0, bar, 0, {}, 1}}; }));
+    TakeWorkspace p{std::move(song)};
+    p.ws.resize(140 * kCell.width, 32 * kCell.height, kCell);
+    const auto inB = [&](std::uint32_t number)
+    { return p.document.song().sections()[1]->content(keys)->take(number)->events; };
+
+    p.type(U"gaKjj");
+    p.press(Key::of(NamedKey::Enter));
+    REQUIRE(p.ws.pianoRoll().editTarget()->take->take == 1);
+    p.ws.pianoRoll().setCursor({.track = keys, .tick = beat, .pitch = 60});
+    p.type(U"Y");
+    p.press(Key::of(NamedKey::Backspace));
+    p.type(U"gg2l");
+    // Down the lanes to take 4's.
+    for (int i = 0;
+         i < 4 && !(p.ws.arrangement().editTarget() && p.ws.arrangement().editTarget()->take &&
+                    p.ws.arrangement().editTarget()->take->take == 4);
+         ++i)
+        p.type(U"j");
+    p.press(Key::of(NamedKey::Enter));
+    REQUIRE(p.ws.pianoRoll().editTarget()->take);
+    REQUIRE(p.ws.pianoRoll().editTarget()->take->take == 4);
+    p.type(U"l"); // a step in
+    const auto at = p.ws.pianoRoll().cursor().tick;
+    p.type(U"p");
+    CHECK(p.ws.message().starts_with("Put 1 event in take 4"));
+    REQUIRE(inB(4).size() == 1);
+    CHECK(inB(4)[0].tick == at - 2 * bar); // from the section's start
+    CHECK(inB(4)[0].data == core::EventData{core::Note{60, 90, beat}});
+    CHECK(inB(3).size() == 0);
+}

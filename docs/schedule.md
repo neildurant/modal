@@ -293,7 +293,7 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — Atomic undo groups in the document, through the `Document::AtomicGroup` guard: the player told once as the group is kept, nothing when cancelled, the preview following every edit; panels' groups unchanged. See [status.md](status.md#atomic-undo-groups-30-november-2026). See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026).
             - [x] **Done** — One rule for whether a register can be put at an edit target, for keys, the prompt and the palette, fixing whole-track puts bypassing take restrictions; ordinary views' puts unchanged. Accepted on trial. See [status.md](status.md#put-applicability-30-november-2026).
             - [x] **Done** — Ordinary put, Visual replacement and paste-history swaps as atomic groups. Check one undo step and one publication on success, none on refusal, and undo, redo and repeat. Accepted on trial. See [status.md](status.md#puts-on-atomic-groups-1-december-2026).
-            - [ ] **To do** — Validate ordinary yank and put from one take to another.
+            - [x] **Done** — Validate ordinary yank and put from one take to another. Workspace tests; no change needed. See [status.md](status.md#yank-and-put-between-takes-1-december-2026).
             - [ ] **To do** — Give registers and paste history one owner, with direct tests of register rules, and record completed yanks and deletes explicitly, with Workspace tests for operators, prompts and replay.
         - [ ] **To do** — Copy to take, by count or from a picker.
             - [ ] **To do** — Make input ownership explicit for the new picker. Review key routing and confirmation hand-off using the existing choosers before extracting shared behaviour.

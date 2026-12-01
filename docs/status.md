@@ -8,9 +8,15 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-**Resume with yank and put from one take to another.** Puts on atomic groups (below) were accepted on trial. Next, validate ordinary yank and put between takes, as scheduled, then give registers and paste history one owner.
+**Resume with one owner for registers and paste history.** Yank and put between takes was validated with Workspace tests and needed no change (below). Next, as scheduled: move the register rules (named and append registers, the black hole, the clipboard and numbered history) to an owner tested without a Workspace, and have Workspace supply completed yanks and deletes explicitly. Propose the plan first.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
+
+### Yank and put between takes, 1 December 2026
+
+Two Workspace tests in `takes_view_test.cpp`, at 960 and 96 PPQN, found yank and put between takes working as designed, so no code changed. Bar 2 of one take, yanked with `yab`, goes into bar 1 of another with its off-grid note and controller at their places in the bar; the take yanked from is unchanged; the put is heard once and undone in one step; and a put past the receiving take's span is refused (`Outside take 2, bar 1`), unheard. A note yanked with `Y` from a take in section A goes into a take in section B at the cursor, stored from B's start, leaving B's other take alone.
+
+**Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,409 passing tests and two skipped MIDI tests.
 
 ### Puts on atomic groups, 1 December 2026
 
