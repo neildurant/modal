@@ -2,11 +2,14 @@
 
 #include <modal/core/song.hpp>
 #include <modal/ui/event_register.hpp>
+#include <modal/ui/view_parts.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <optional>
+#include <string>
 #include <variant>
+#include <vector>
 
 using namespace modal;
 using namespace modal::ui;
@@ -72,4 +75,32 @@ TEST_CASE("a put's register decides whether events or new tracks go in, or why n
     auto ramped = oneNote();
     ramped.ramps.push_back({core::ControllerRamp{.lane = {core::Lane::Kind::Controller, 1}}});
     CHECK(putAs(ramped, take, PutKind::Merge) == oneTrack);
+}
+
+TEST_CASE("Events go into a take merged over what's there, unless they overlap or are outside it")
+{
+    const auto ppqn = core::kPpqn;
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    core::Song song{ppqn};
+    const auto keys = song.addTrack("Keys");
+    REQUIRE(song.updatePart(0, keys,
+                            [&](core::TrackContent& part)
+                            {
+                                core::Take first{1, 0, bar, 1, {}, 0};
+                                first.events.insert({0, core::Note{60, 90, beat}});
+                                part.takes = {first};
+                            }));
+    const core::EditTarget take{keys, core::TakeRef{song.sections()[0]->id(), 1}};
+    const auto why = [&](std::vector<core::Event> added)
+    {
+        const auto result = addedToTake(song, take, std::move(added));
+        return std::holds_alternative<std::string>(result) ? std::get<std::string>(result)
+                                                           : std::string{};
+    };
+    CHECK(why({{beat / 2, core::Note{60, 90, beat}}}).starts_with("Would overlap the C4"));
+    CHECK(why({{bar, core::Note{62, 90, beat}}}).starts_with("Outside take 1"));
+    const auto merged = addedToTake(song, take, {{beat, core::Note{62, 90, beat}}});
+    REQUIRE(std::holds_alternative<core::EventList>(merged));
+    CHECK(std::get<core::EventList>(merged).size() == 2);
 }

@@ -22,6 +22,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace modal::ui
@@ -316,6 +317,12 @@ inline bool isSectionObject(std::string_view motion)
 // (`Outside take 5, bars 3–4`, agreed 29 November 2026); for the comp, a ramp's point changed.
 std::optional<std::string> targetEditRefusal(const core::Song& song, const core::EditTarget& target,
                                              const core::EventList& changed);
+// Events added to a take, at song ticks, as a put into it or Copy to take adds them (decided
+// 30 November 2026): its events with them merged in, over what's there, or why they can't go:
+// a note running into one of its pitch there (`Would overlap the E2 at 1:1:000`), or an event
+// outside the take's span.
+std::variant<core::EventList, std::string>
+addedToTake(const core::Song& song, const core::EditTarget& take, std::vector<core::Event> added);
 // Why editing a take refuses what changes the song's time, or its part's ramps.
 std::string takeEditRefusal(const core::Song& song, const core::EditTarget& target);
 std::optional<std::string> rampEventEditRefusal(const core::Song& song, core::TrackId track,

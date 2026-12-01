@@ -4,6 +4,7 @@
 #include <modal/core/takes.hpp>
 #include <modal/ui/bar.hpp>
 #include <modal/ui/bar_lines.hpp>
+#include <modal/ui/event_edit.hpp>
 #include <modal/ui/event_register.hpp>
 #include <modal/ui/event_text.hpp>
 #include <modal/ui/track_fields.hpp>
@@ -1150,6 +1151,22 @@ std::optional<std::string> targetEditRefusal(const core::Song& song, const core:
     return "Outside take " + std::to_string(target.take->take) + ", " +
            (first == last ? "bar " + std::to_string(first)
                           : "bars " + std::to_string(first) + "–" + std::to_string(last));
+}
+
+std::variant<core::EventList, std::string>
+addedToTake(const core::Song& song, const core::EditTarget& take, std::vector<core::Event> added)
+{
+    const auto events = core::targetEvents(song, take);
+    const auto& meter = song.meter(take.track);
+    for (const auto& event : added)
+    {
+        if (auto why = overlap(*events, std::nullopt, event, meter))
+            return std::move(*why);
+    }
+    auto merged = core::merged(*events, std::move(added));
+    if (auto why = targetEditRefusal(song, take, merged))
+        return std::move(*why);
+    return merged;
 }
 
 std::string takeEditRefusal(const core::Song&, const core::EditTarget&)

@@ -1112,24 +1112,24 @@ bool PianoRollView::put(bool insert, bool ending, bool atPitch)
     if (const auto take = editedTake())
     {
         std::vector<core::Event> added;
-        const auto events = targetEvents();
         for (auto event : reg.tracks.front())
         {
             event.tick += at;
-            if (const auto why = overlap(*events, std::nullopt, event, m))
-            {
-                host_.refuse(*why, MessageKind::Warning);
-                return true;
-            }
             added.push_back(event);
         }
-        const auto into = "take " + std::to_string(take->take->take);
         const auto what = eventCount(added.size());
+        auto merged = addedToTake(song, *take, std::move(added));
+        if (const auto* why = std::get_if<std::string>(&merged))
+        {
+            host_.refuse(*why, MessageKind::Warning);
+            return true;
+        }
+        const auto into = "take " + std::to_string(take->take->take);
         // Said before the edit, which replaces the song the meter belongs to.
         const auto said = "Put " + what + " in " + into + " at " + putPlace(m, at, reg.bars) +
                           ", over what's there";
-        if (editEvents("Put " + what + " in " + into,
-                       [&](core::EventList& events) { events = core::merged(events, added); }))
+        if (editEvents("Put " + what + " in " + into, [&](core::EventList& events)
+                       { events = std::move(std::get<core::EventList>(merged)); }))
             host_.setMessage(said, MessageKind::Information);
         return true;
     }
