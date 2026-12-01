@@ -3,8 +3,11 @@
 #include "support/punch_song.hpp"
 
 #include <modal/core/document.hpp>
+#include <modal/core/ramp.hpp>
 #include <modal/core/song_file.hpp>
 #include <modal/core/takes.hpp>
+#include <modal/ui/event_list.hpp>
+#include <modal/ui/event_list_view.hpp>
 #include <modal/ui/event_text.hpp>
 #include <modal/ui/window_commands.hpp>
 #include <modal/ui/workspace.hpp>
@@ -1308,4 +1311,161 @@ TEST_CASE("Copy to take sends a controller lane's selected events")
     REQUIRE(copied.size() == 2);
     CHECK(copied[0].tick == beat);
     CHECK(copied[1].data == core::EventData{core::ControlChange{74, 80}});
+}
+
+TEST_CASE("Copy to take sends the event list's selected rows or chord to a take")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    const auto offGrid = bar + beat + beat / 3;
+    // A note in B, so a selection can run across sections.
+    song.updateEvents(keys, [&](core::EventList& events)
+                      { events.insert({2 * bar, core::Note{62, 90, beat}}); });
+    REQUIRE(song.updatePart(0, keys,
+                            [&](core::TrackContent& part)
+                            {
+                                // Take 1 over bar 1 and take 2 over bars 1 and 2, both empty;
+                                // take 3 over both, newest, playing: a chord of C4 and G4, a
+                                // cc74 value and E4 off the grid in bar 2.
+                                core::Take third{3, 0, 2 * bar, 3, {}, 2};
+                                third.events.insert({0, core::Note{60, 90, beat}});
+                                third.events.insert({0, core::Note{67, 90, beat}});
+                                third.events.insert({beat, core::ControlChange{74, 40}});
+                                third.events.insert({offGrid, core::Note{64, 90, beat}});
+                                part.takes = {
+                                    {1, 0, bar, 1, {}, 0}, {2, 0, 2 * bar, 2, {}, 1}, third};
+                            }));
+    TakeWorkspace p{std::move(song)};
+    p.ws.resize(140 * kCell.width, 32 * kCell.height, kCell);
+    const auto take = [&](std::uint32_t number)
+    { return p.document.song().sections()[0]->content(keys)->take(number)->events; };
+    const auto has = [&](std::uint32_t number, core::Tick tick, std::uint8_t pitch)
+    {
+        return std::ranges::any_of(take(number).all(),
+                                   [&](const core::Event& event)
+                                   {
+                                       const auto* note = std::get_if<core::Note>(&event.data);
+                                       return event.tick == tick && note && note->pitch == pitch;
+                                   });
+    };
+    // Moves to the first row of the track's events at a tick.
+    const auto toRow = [&](core::Tick tick)
+    {
+        const auto& rows = p.ws.eventList().list().rows();
+        const auto row = std::ranges::find_if(
+            rows, [&](const auto& r) { return r.kind == RowKind::Event && r.tick == tick; });
+        REQUIRE(row != rows.end());
+        p.type(U"gg");
+        const auto down = std::to_string(row - rows.begin());
+        p.type(std::u32string(down.begin(), down.end()) + U"j");
+    };
+    const auto third = take(3);
+
+    p.type(U"ge");
+    REQUIRE(p.ws.where() == Where::EventList);
+    p.type(U",kt");
+    CHECK(p.ws.message() == "Select what to copy first");
+
+    // By number: the rows from the chord to E4, all four events, into take 2 at their times.
+    toRow(0);
+    p.type(U"v");
+    toRow(offGrid);
+    p.type(U"2,kt");
+    CHECK(p.ws.message() == "Copied 4 events to take 2 on Keys in A");
+    CHECK(p.ws.mode() == Mode::Normal);
+    CHECK(take(2).size() == 4);
+    CHECK(has(2, offGrid, 64));
+    CHECK(take(3) == third);
+    p.type(U"u");
+    CHECK(take(2).empty());
+
+    // A chord object: its notes alone, chosen from the takes they fit in, 1 and 2.
+    toRow(0);
+    p.type(U"vic,kt");
+    p.press(Key::of(NamedKey::Enter));
+    CHECK(p.ws.message() == "Copied 2 events to take 1 on Keys in A");
+    CHECK(has(1, 0, 60));
+    CHECK(has(1, 0, 67));
+
+    // . copies the next selection to the same take; E4 falls outside it.
+    toRow(beat);
+    p.type(U"v.");
+    CHECK(p.ws.message() == "Copied 1 event to take 1 on Keys in A");
+    CHECK(take(1).size() == 3);
+    toRow(offGrid);
+    p.type(U"v1,kt");
+    CHECK(p.ws.message().starts_with("Outside take 1"));
+    p.press(Key::of(NamedKey::Escape));
+
+    // Refused across sections.
+    toRow(offGrid);
+    p.type(U"v");
+    toRow(2 * bar);
+    p.type(U"2,kt");
+    CHECK(p.ws.message() == "Copy to take within one section");
+    p.press(Key::of(NamedKey::Escape));
+
+    // The conductor's list has no takes.
+    p.press(Key::of(NamedKey::PageUp, kCtrl));
+    REQUIRE(p.ws.eventList().track() == 0);
+    p.type(U"v,kt");
+    CHECK(p.ws.message() == "Only a track's events go into a take");
+}
+
+TEST_CASE("Copy to take from the event list leaves out a ramp's points")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    const auto beat = ppqn.quarter();
+    core::Song song{ppqn};
+    const auto id = song.addTrack("Synth");
+    song.updateEvents(id,
+                      [&](core::EventList& events)
+                      {
+                          events.insert({0, core::Note{60, 90, beat}});
+                          events.insert({beat, core::ControlChange{1, 40}});
+                          events.insert({5 * beat, core::ControlChange{11, 100}});
+                      });
+    song.fitToContent();
+    const core::ControllerRamp ramp{.lane = {.kind = core::Lane::Kind::Controller, .controller = 1},
+                                    .start = 0,
+                                    .length = 4 * beat - 1,
+                                    .from = 10,
+                                    .to = 80};
+    REQUIRE(song.addRamp(id, ramp).done());
+    // An empty take under what plays, to copy into.
+    REQUIRE(song.updatePart(
+        0, id, [&](core::TrackContent& part)
+        { part.takes.insert(part.takes.begin(), core::Take{9, 0, 2 * ppqn.whole(), 9, {}, 3}); }));
+    TakeWorkspace p{std::move(song)};
+    p.ws.resize(140 * kCell.width, 32 * kCell.height, kCell);
+    const auto take = [&] { return p.document.song().sections()[0]->content(id)->take(9)->events; };
+    p.type(U"ge");
+    REQUIRE(p.ws.where() == Where::EventList);
+
+    // Every row: the note and cc11 go, the ramp's points stay with the ramp.
+    p.type(U"ggvG9,kt");
+    CHECK(p.ws.message() == "Copied 2 events to take 9 on Synth in Section 1");
+    REQUIRE(take().size() == 2);
+    CHECK(std::holds_alternative<core::Note>(take()[0].data));
+    CHECK(take()[1].data == core::EventData{core::ControlChange{11, 100}});
+
+    // Only a ramp's point: nothing to copy.
+    const auto& rows = p.ws.eventList().list().rows();
+    const auto& events = p.document.song().events(id);
+    const auto point =
+        std::ranges::find_if(rows,
+                             [&](const auto& r)
+                             {
+                                 const auto* value =
+                                     std::get_if<core::ControlChange>(&events[r.index].data);
+                                 return r.kind == RowKind::Event && value && value->controller == 1;
+                             });
+    REQUIRE(point != rows.end());
+    p.type(U"gg");
+    const auto down = std::to_string(point - rows.begin());
+    p.type(std::u32string(down.begin(), down.end()) + U"jv9,kt");
+    CHECK(p.ws.message() == "Nothing selected to copy");
 }

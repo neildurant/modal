@@ -8,9 +8,19 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-The take-editing manual (below) was accepted on reading, 1 December 2026. Next on the schedule: Copy to take from the event list (scheduled 1 December 2026), then reviewing audition and range-choice shortcuts with take lanes visible.
+The take-editing manual (below) was accepted on reading, 1 December 2026. **Awaiting trial: Copy to take from the event list** (below), committed locally. Next on the schedule after it: reviewing audition and range-choice shortcuts with take lanes visible.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
+
+### Copy to take from the event list, 1 December 2026
+
+`, k t` now works in the event list, which shows the comp. `EventListView::selectedEvents()` gives the selected rows' events, or a chord object's notes (`vic`), as `d` and `y` take them, leaving out a ramp's points as a yank there does; the conductor's rows are skipped. Everything after that, the count, the picker, `.`, and the refusals, is Copy to take's existing code. In the conductor's list it says `Only a track's events go into a take`, where it would otherwise have asked for a selection (decided 1 December 2026; see [decisions.md](decisions.md#copy-to-take-and-list-choosers-1-december-2026)). The manual's Copying between takes section, grammar.md and design.md describe it.
+
+Two Workspace tests in `takes_view_test.cpp`, at 960 and 96 PPQN: rows by number, keeping an off-grid note's time, and undone in one step; a chord chosen from the picker; `.` with a new selection; outside the take, across sections and the conductor refused; and a ramp's points left out, a selection of only those having nothing to copy. Without the change, the command wasn't offered in the event list, so every copy there failed.
+
+**Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,424 passing tests and two skipped MIDI tests. `cmake -P tools/build-manual.cmake` built the HTML and PDF without warnings, and the `[manual]` and `[manual-reference]` tests passed.
+
+**Trial steps.** Open `tests/fixtures/takes.modal`, then `ge` on a track with takes. `v` and `j` over a few rows, then `, k t`: the list shows the takes they fit in, and Enter copies there (check with `K`, a lane, Enter); `u` undoes it in one step. `vic` on a chord's note then `N, k t` copies just the chord's notes. Select other rows and `.`: they go to the same take. Rows across a section start are refused, and in the conductor's list (Ctrl-PageUp to track 0) `v, k t` says it has no takes.
 
 ### Take-editing manual, 1 December 2026
 

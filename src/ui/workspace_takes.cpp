@@ -653,13 +653,17 @@ CommandResult Workspace::copyToTakeCommand(int count)
 {
     // Copy to take (agreed 29 November 2026): what's selected, from the comp or a take, to
     // another take at the same ticks, off the grid too, keeping the originals. A selection only
-    // (decided 1 December 2026), within one section, as a take is a section's.
+    // (decided 1 December 2026), within one section, as a take is a section's. The conductor's
+    // list has no takes (decided 1 December 2026).
+    const auto target = view().editTarget();
+    if (!target)
+        return {false, "Only a track's events go into a take", false, true};
     const auto events = view().selectedEvents();
     if (!events)
         return {false, "Select what to copy first", false, true};
     if (events->empty())
         return {false, "Nothing selected to copy", false, true};
-    const auto source = *view().editTarget();
+    const auto source = *target;
     const auto& song = document_.underlying();
     const auto [low, high] = std::ranges::minmax(*events, {}, &core::Event::tick);
     const auto section = song.sectionAt(low.tick);

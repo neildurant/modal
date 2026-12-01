@@ -453,7 +453,7 @@ constexpr std::array kSharedCommands{
                 .title = "Copy to take",
                 .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
                 .count = true,
-                .where = onlyIn({Where::PianoRoll, Where::Lane})},
+                .where = onlyIn({Where::PianoRoll, Where::Lane, Where::EventList})},
     CommandInfo{.name = "take-create-from-comp",
                 .description = "Make one new take of what plays over the selected time or this "
                                "section, keeping the takes it came from",

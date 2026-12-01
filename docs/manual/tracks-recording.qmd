@@ -729,7 +729,11 @@ you select to the same take, so you can gather several phrases into one
 take by selecting each in turn and pressing `.`.
 
 Copy to take works from the comp's piano roll as well as from a take's, so
-you can pick out what you hear and send it to a take. It's refused with
+you can pick out what you hear and send it to a take. It works from the
+event list too, which shows the comp: select rows with `v`, or a chord with
+`vic`, and press `, k t` as before. A ramp's points aren't copied, since
+they belong to the ramp, and the conductor's list has no takes to copy to.
+It's refused with
 nothing selected (`Select what to copy first`), when the selection runs
 across two sections, when the copies would fall outside the take, when a
 note would run into one of its pitch there (`Would overlap the C4 at

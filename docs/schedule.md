@@ -298,7 +298,7 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — Copy to take, by count or from a picker, in the piano roll and its lanes. Accepted on trial.
             - [x] **Done** — Make input ownership explicit for the new picker: `ListChooser`, with the loop label chooser moved onto it.
             - [x] **Done** — Use the shared put validation for count and picker destinations, preserving original ticks: `addedToTake()`.
-        - [ ] **To do** — Copy to take from the event list's Visual selection, as in the piano roll (asked for 1 December 2026). The arrangement's selections across tracks need a design decision first. See [status.md](status.md#copy-to-take-1-december-2026).
+        - [ ] **Doing** — Copy to take from the event list's Visual selection, as in the piano roll (asked for 1 December 2026). Built, with the manual; awaiting trial. The arrangement's selections across tracks need a design decision first. See [status.md](status.md#copy-to-take-from-the-event-list-1-december-2026).
         - [x] **Done** — Manual, grammar and validation. Accepted on reading, 1 December 2026. See [status.md](status.md#take-editing-manual-1-december-2026).
     - [ ] **To do** — Review audition and range-choice shortcuts with take lanes visible.
     - [ ] **To do** — Resolve note overlaps, controller values and program changes in the join inspector, with offscreen previews.

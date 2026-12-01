@@ -46,6 +46,7 @@ public:
     std::optional<std::string> selectionStatus() const override;
     std::optional<std::pair<core::Tick, core::Tick>> selectionSpan() const override;
     std::optional<std::size_t> selectionIndex() const override { return row_; }
+    std::optional<std::vector<core::Event>> selectedEvents() const override;
     void selectObject(std::string_view object, int count, Selection& selection) override;
     std::vector<int> topHeights(CellSize cell) const override;
     void resize(const WindowLayout& layout, int width, CellSize cell) override;

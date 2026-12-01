@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <modal/core/note_fraction.hpp>
+#include <modal/core/ramp.hpp>
 #include <modal/core/takes.hpp>
 #include <modal/ui/bar.hpp>
 #include <modal/ui/cell_grid.hpp>
@@ -871,6 +872,44 @@ std::optional<std::vector<std::size_t>> EventListView::selectedChord() const
     const auto& song = document_.song();
     return chordNotes(song, song.events(*list_.track()), first.index, selection->object->count,
                       chordWindow_);
+}
+
+std::optional<std::vector<core::Event>> EventListView::selectedEvents() const
+{
+    // The track's events among the selected rows, or a chord object's notes, as d and y take
+    // them; a ramp's points are left out, going with the ramp (decided 1 December 2026).
+    const auto rows = selectedRows();
+    if (!rows || !list_.track())
+    {
+        return std::nullopt;
+    }
+    std::vector<std::size_t> taken;
+    if (auto chord = selectedChord())
+    {
+        taken = std::move(*chord);
+    }
+    else
+    {
+        for (auto r = rows->first; r <= rows->second; ++r)
+        {
+            if (list_.rows()[r].kind == RowKind::Event)
+            {
+                taken.push_back(list_.rows()[r].index);
+            }
+        }
+    }
+    const auto& song = document_.song();
+    const auto& events = song.events(*list_.track());
+    const auto ramps = song.ramps(*list_.track());
+    std::vector<core::Event> chosen;
+    for (const auto i : taken)
+    {
+        if (!core::ownedByRamp(events[i], ramps))
+        {
+            chosen.push_back(events[i]);
+        }
+    }
+    return chosen;
 }
 
 std::optional<std::pair<core::Tick, core::Tick>> EventListView::selectionSpan() const
