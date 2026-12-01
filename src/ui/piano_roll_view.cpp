@@ -2558,7 +2558,7 @@ std::vector<std::size_t> PianoRollView::wholeRegions(const std::vector<std::size
     return whole;
 }
 
-std::optional<std::vector<core::Event>> PianoRollView::selectedEvents() const
+std::optional<std::variant<CopySelection, std::string>> PianoRollView::copySelection() const
 {
     // The notes a selection takes; in a lane, its events, without those a ramp makes, which go
     // with the ramp, and a pedal's whole regions.
@@ -2569,14 +2569,18 @@ std::optional<std::vector<core::Event>> PianoRollView::selectedEvents() const
     const auto eventRead = targetEvents();
     const auto& events = *eventRead;
     std::vector<std::size_t> taken;
+    std::size_t rampsLeft = 0;
     if (inLane_)
     {
         taken = laneTaken();
         if (!velocityLane())
         {
             const auto ramps = shownRamps();
-            std::erase_if(taken,
-                          [&](std::size_t i) { return core::ownedByRamp(events[i], ramps); });
+            for (const auto& ramp : ramps)
+            {
+                rampsLeft +=
+                    std::erase_if(taken, [&](std::size_t i) { return ramp.owns(events[i]); }) > 0;
+            }
         }
         if (isSwitchLane())
         {
@@ -2593,12 +2597,12 @@ std::optional<std::vector<core::Event>> PianoRollView::selectedEvents() const
             }
         }
     }
-    std::vector<core::Event> chosen;
+    CopySelection copy{*editTarget(), {}, rampsLeft};
     for (const auto i : taken)
     {
-        chosen.push_back(events[i]);
+        copy.events.push_back(events[i]);
     }
-    return chosen;
+    return copy;
 }
 
 std::vector<std::size_t> PianoRollView::laneTaken() const

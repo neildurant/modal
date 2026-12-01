@@ -653,33 +653,38 @@ CommandResult Workspace::copyToTakeCommand(int count)
 {
     // Copy to take (agreed 29 November 2026): what's selected, from the comp or a take, to
     // another take at the same ticks, off the grid too, keeping the originals. A selection only
-    // (decided 1 December 2026), within one section, as a take is a section's. The conductor's
-    // list has no takes (decided 1 December 2026).
-    const auto target = view().editTarget();
-    if (!target)
-        return {false, "Only a track's events go into a take", false, true};
-    const auto events = view().selectedEvents();
-    if (!events)
+    // (decided 1 December 2026), within one section, as a take is a section's.
+    const auto selection = view().copySelection();
+    if (!selection)
         return {false, "Select what to copy first", false, true};
-    if (events->empty())
-        return {false, "Nothing selected to copy", false, true};
-    const auto source = *target;
+    if (const auto* why = std::get_if<std::string>(&*selection))
+        return {false, *why, false, true};
+    const auto& copy = std::get<CopySelection>(*selection);
+    if (copy.events.empty())
+    {
+        // A ramp's points stay with the ramp, said as d and y say it (decided 1 December 2026).
+        return {false,
+                copy.rampsLeft > 0
+                    ? "No events but a ramp's points; " + rampsLeftAlone(copy.rampsLeft)
+                    : std::string{"Nothing selected to copy"},
+                false, true};
+    }
     const auto& song = document_.underlying();
-    const auto [low, high] = std::ranges::minmax(*events, {}, &core::Event::tick);
+    const auto [low, high] = std::ranges::minmax(copy.events, {}, &core::Event::tick);
     const auto section = song.sectionAt(low.tick);
     if (song.sectionAt(high.tick) != section)
         return {false, "Copy to take within one section", false, true};
     if (count > 0)
-        return copyToTake(*events, source.track, section, static_cast<std::uint32_t>(count));
+        return copyToTake(copy, section, static_cast<std::uint32_t>(count));
 
-    // The takes the whole selection fits in, other than one it's in, to choose from (decided
-    // 1 December 2026), as one it doesn't fit would only be refused.
+    // The takes the whole selection fits in, other than the one it comes from, to choose from
+    // (decided 1 December 2026), as one it doesn't fit would only be refused.
     const auto& from = *song.sections()[section];
-    const auto where = " on " + trackName(song, source.track) + " in " + from.name();
-    const auto* part = from.content(source.track);
+    const auto where = " on " + trackName(song, copy.source.track) + " in " + from.name();
+    const auto* part = from.content(copy.source.track);
     const auto start = song.sectionStart(section);
-    const auto own = source.take && source.take->section == from.id()
-                         ? std::optional{source.take->take}
+    const auto own = copy.source.take && copy.source.take->section == from.id()
+                         ? std::optional{copy.source.take->take}
                          : std::nullopt;
     std::vector<std::string> labels;
     std::vector<std::uint32_t> takes;
@@ -697,10 +702,9 @@ CommandResult Workspace::copyToTakeCommand(int count)
     ChoiceList list{std::move(labels), 0, true};
     list.name("take");
     chooser_.emplace("Copy to take: ", std::move(list),
-                     [this, events = *events, track = source.track, section,
-                      takes = std::move(takes)](std::size_t chosen)
+                     [this, copy, section, takes = std::move(takes)](std::size_t chosen)
                      {
-                         const auto result = copyToTake(events, track, section, takes[chosen]);
+                         const auto result = copyToTake(copy, section, takes[chosen]);
                          report(result);
                          if (result.refused)
                              return;
@@ -721,24 +725,25 @@ CommandResult Workspace::copyToTakeCommand(int count)
     return {true};
 }
 
-CommandResult Workspace::copyToTake(const std::vector<core::Event>& events, core::TrackId track,
-                                    std::size_t section, std::uint32_t take)
+CommandResult Workspace::copyToTake(const CopySelection& copy, std::size_t section,
+                                    std::uint32_t take)
 {
     const auto& song = document_.underlying();
+    const auto track = copy.source.track;
     const auto& in = *song.sections()[section];
     const auto where = " on " + trackName(song, track) + " in " + in.name();
     const auto* part = in.content(track);
     if (!part || part->take(take) == nullptr)
         return {false, "No take " + std::to_string(take) + where, false, true};
     const core::EditTarget into{track, core::TakeRef{in.id(), take}};
-    if (view().editTarget() == into)
-        return {false, "That's the take being edited", false, true};
+    if (copy.source == into)
+        return {false, "That's the take they're copied from", false, true};
     if (const auto refusal = eventEditRefusal(track))
         return CommandResult::error(*refusal);
-    auto merged = addedToTake(song, into, events);
+    auto merged = addedToTake(song, into, copy.events);
     if (const auto* why = std::get_if<std::string>(&merged))
         return CommandResult::error(*why);
-    const auto what = eventCount(events.size());
+    const auto what = eventCount(copy.events.size());
     const auto title = "Copy " + what + " to take " + std::to_string(take);
     if (!document_.edit(title, view().place(),
                         [&](core::Song& edited)
@@ -753,7 +758,8 @@ CommandResult Workspace::copyToTake(const std::vector<core::Event>& events, core
     }
     endVisual();
     refresh();
-    return {true, "Copied " + what + " to take " + std::to_string(take) + where, false};
+    const auto left = copy.rampsLeft > 0 ? "; " + rampsLeftAlone(copy.rampsLeft) : std::string{};
+    return {true, "Copied " + what + " to take " + std::to_string(take) + where + left, false};
 }
 
 } // namespace modal::ui

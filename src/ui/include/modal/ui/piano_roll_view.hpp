@@ -38,7 +38,7 @@ class PianoRollView final : public View
 {
 public:
     std::optional<core::EditTarget> editTarget() const override;
-    std::optional<std::vector<core::Event>> selectedEvents() const override;
+    std::optional<std::variant<CopySelection, std::string>> copySelection() const override;
     // Edits one take of the track at the cursor, from its lane in the arrangement, or the comp
     // again with none (agreed 29 November 2026). Leaving the view leaves the take.
     void editTake(std::optional<core::EditTarget> take);

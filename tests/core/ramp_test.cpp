@@ -11,6 +11,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
 #include <utility>
 #include <vector>
 
@@ -250,6 +251,30 @@ TEST_CASE("a ramp hides its controller's events beneath it without losing them")
         CHECK(pointsOf(song.events(f.id), kExpression) ==
               std::vector<std::pair<Tick, int>>{{2 * q, 90}});
     }
+}
+
+TEST_CASE("a ramp's points are left out of a copy, counting the ramps that owned any")
+{
+    Fixture f;
+    const auto q = f.q;
+    REQUIRE(f.song.addRamp(f.id, ramp(q, q, 100, 0)).done());
+    REQUIRE(f.song.addRamp(f.id, ramp(4 * q, q, 0, 100)).done());
+    const auto ramps = f.song.ramps(f.id);
+    auto events =
+        std::vector<Event>{f.song.events(f.id).all().begin(), f.song.events(f.id).all().end()};
+    const auto all = events.size();
+
+    // Both ramps' points go; the note and the values outside them stay.
+    const auto points = std::ranges::count_if(events, [&](const Event& event)
+                                              { return ownedByRamp(event, ramps); });
+    REQUIRE(points > 0);
+    CHECK(leaveOutRampPoints(events, ramps) == 2);
+    CHECK(events.size() == all - static_cast<std::size_t>(points));
+    CHECK(std::ranges::none_of(events,
+                               [&](const Event& event) { return ownedByRamp(event, ramps); }));
+
+    // Nothing of theirs: none counted.
+    CHECK(leaveOutRampPoints(events, ramps) == 0);
 }
 
 TEST_CASE("ramps of one controller on a track can't touch or overlap")

@@ -1263,7 +1263,7 @@ TEST_CASE("Copy to take sends the selection to a take by number or chosen, at th
     p.press(Key::of(NamedKey::Escape));
     select(0, 60);
     p.type(U"1,kt");
-    CHECK(p.ws.message() == "That's the take being edited");
+    CHECK(p.ws.message() == "That's the take they're copied from");
     p.press(Key::of(NamedKey::Escape));
     select(0, 60);
     p.type(U"9,kt");
@@ -1447,7 +1447,7 @@ TEST_CASE("Copy to take from the event list leaves out a ramp's points")
 
     // Every row: the note and cc11 go, the ramp's points stay with the ramp.
     p.type(U"ggvG9,kt");
-    CHECK(p.ws.message() == "Copied 2 events to take 9 on Synth in Section 1");
+    CHECK(p.ws.message() == "Copied 2 events to take 9 on Synth in Section 1; a ramp left alone");
     REQUIRE(take().size() == 2);
     CHECK(std::holds_alternative<core::Note>(take()[0].data));
     CHECK(take()[1].data == core::EventData{core::ControlChange{11, 100}});
@@ -1467,5 +1467,41 @@ TEST_CASE("Copy to take from the event list leaves out a ramp's points")
     p.type(U"gg");
     const auto down = std::to_string(point - rows.begin());
     p.type(std::u32string(down.begin(), down.end()) + U"jv9,kt");
-    CHECK(p.ws.message() == "Nothing selected to copy");
+    CHECK(p.ws.message() == "No events but a ramp's points; a ramp left alone");
+}
+
+TEST_CASE("Copy to take from a controller lane on the comp says it left a ramp alone")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    const auto beat = ppqn.quarter();
+    core::Song song{ppqn};
+    const auto id = song.addTrack("Synth");
+    song.updateEvents(id,
+                      [&](core::EventList& events)
+                      {
+                          events.insert({0, core::Note{60, 90, beat}});
+                          events.insert({3 * beat, core::ControlChange{1, 50}});
+                      });
+    song.fitToContent();
+    // A ramp over the first half of bar 1, the value at beat 4 outside it.
+    const core::ControllerRamp ramp{.lane = {.kind = core::Lane::Kind::Controller, .controller = 1},
+                                    .start = 0,
+                                    .length = 2 * beat - 1,
+                                    .from = 10,
+                                    .to = 80};
+    REQUIRE(song.addRamp(id, ramp).done());
+    REQUIRE(song.updatePart(
+        0, id, [&](core::TrackContent& part)
+        { part.takes.insert(part.takes.begin(), core::Take{9, 0, ppqn.whole(), 9, {}, 3}); }));
+    TakeWorkspace p{std::move(song)};
+    p.ws.resize(140 * kCell.width, 32 * kCell.height, kCell);
+    p.type(U"gr:lane cc1");
+    p.press(Key::of(NamedKey::Enter));
+    p.type(U"gl");
+    REQUIRE(p.ws.where() == Where::Lane);
+    p.type(U"v$9,kt"); // the bar's events, the ramp's points among them
+    CHECK(p.ws.message() == "Copied 1 event to take 9 on Synth in Section 1; a ramp left alone");
+    const auto copied = p.document.song().sections()[0]->content(id)->take(9)->events;
+    REQUIRE(copied.size() == 1);
+    CHECK(copied[0].data == core::EventData{core::ControlChange{1, 50}});
 }

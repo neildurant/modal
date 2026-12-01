@@ -1440,8 +1440,7 @@ private:
     // Copy to take (, k t): the selection's events to take N, or one chosen from those the
     // whole selection fits in, at the same times; and the copy itself, as one step.
     CommandResult copyToTakeCommand(int count);
-    CommandResult copyToTake(const std::vector<core::Event>& events, core::TrackId track,
-                             std::size_t section, std::uint32_t take);
+    CommandResult copyToTake(const CopySelection& copy, std::size_t section, std::uint32_t take);
     CommandResult createTakeFromCompCommand();
     // , k d, , k r and , k b.
     CommandResult discardTakeCommand(int count);

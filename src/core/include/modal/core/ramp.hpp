@@ -82,6 +82,10 @@ EventList withRamps(const EventList& source, std::span<const ControllerRamp> ram
 // Whether one of the ramps owns the event.
 bool ownedByRamp(const Event& event, std::span<const ControllerRamp> ramps);
 
+// Takes the events the ramps own out of some events, as a copy leaves a ramp's points with
+// their ramp, and gives how many of the ramps owned any.
+std::size_t leaveOutRampPoints(std::vector<Event>& events, std::span<const ControllerRamp> ramps);
+
 // An ordinary event edit must keep every ramp-owned point intact, including its count;
 // otherwise moving a point into a ramp could silently hide it. Returns the first ramp changed.
 std::optional<std::size_t> changedRampPoints(const EventList& before, const EventList& after,

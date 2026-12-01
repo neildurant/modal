@@ -172,6 +172,16 @@ bool ownedByRamp(const Event& event, std::span<const ControllerRamp> ramps)
     return std::ranges::any_of(ramps, [&](const ControllerRamp& ramp) { return ramp.owns(event); });
 }
 
+std::size_t leaveOutRampPoints(std::vector<Event>& events, std::span<const ControllerRamp> ramps)
+{
+    std::size_t owning = 0;
+    for (const auto& ramp : ramps)
+    {
+        owning += std::erase_if(events, [&](const Event& event) { return ramp.owns(event); }) > 0;
+    }
+    return owning;
+}
+
 EventList withRamps(const EventList& source, std::span<const ControllerRamp> ramps, Ppqn ppqn)
 {
     EventList events;

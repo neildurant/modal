@@ -357,5 +357,7 @@ std::optional<std::string> describeTimeRange(std::string_view motion);
 
 // How many events, as words: "1 event", "3 events".
 std::string eventCount(std::size_t events);
+// How many ramps an edit left alone: `a ramp left alone`, `2 ramps left alone`.
+std::string rampsLeftAlone(std::size_t ramps);
 
 } // namespace modal::ui

@@ -1361,4 +1361,10 @@ std::string eventCount(std::size_t events)
     return events == 1 ? std::string{"1 event"} : std::to_string(events) + " events";
 }
 
+std::string rampsLeftAlone(std::size_t ramps)
+{
+    return ramps == 1 ? std::string{"a ramp left alone"}
+                      : std::to_string(ramps) + " ramps left alone";
+}
+
 } // namespace modal::ui

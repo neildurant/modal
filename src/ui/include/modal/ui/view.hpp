@@ -26,6 +26,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace modal::ui
@@ -185,6 +186,16 @@ struct CutRange
         return (!pitches || (note.pitch >= pitches->first && note.pitch <= pitches->second)) &&
                (!displayed || (*displayed)[note.pitch]);
     }
+};
+
+// What Copy to take copies from a Visual selection: its events, at their song ticks, where
+// they're copied from, and how many ramps it left alone, their points belonging to the ramp
+// (decided 1 December 2026).
+struct CopySelection
+{
+    core::EditTarget source;
+    std::vector<core::Event> events;
+    std::size_t rampsLeft = 0;
 };
 
 struct OperatorTarget
@@ -494,8 +505,12 @@ public:
         return track ? std::optional{core::EditTarget{*track}} : std::nullopt;
     }
     // What Copy to take copies (agreed 29 November 2026): the events a Visual selection here
-    // takes, at their song ticks, read from editTarget(); none without a selection.
-    virtual std::optional<std::vector<core::Event>> selectedEvents() const { return std::nullopt; }
+    // takes, at their song ticks, from the comp or a take; none without a selection, or why
+    // the selection can't be copied.
+    virtual std::optional<std::variant<CopySelection, std::string>> copySelection() const
+    {
+        return std::nullopt;
+    }
     // Puts the cursor on a take's lane, 0 for None's, where its lanes show.
     virtual void setCursorTake(std::uint32_t /*take*/) {}
 

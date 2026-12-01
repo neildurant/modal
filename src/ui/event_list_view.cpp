@@ -874,12 +874,17 @@ std::optional<std::vector<std::size_t>> EventListView::selectedChord() const
                       chordWindow_);
 }
 
-std::optional<std::vector<core::Event>> EventListView::selectedEvents() const
+std::optional<std::variant<CopySelection, std::string>> EventListView::copySelection() const
 {
     // The track's events among the selected rows, or a chord object's notes, as d and y take
-    // them; a ramp's points are left out, going with the ramp (decided 1 December 2026).
+    // them; a ramp's points are left out, going with the ramp (decided 1 December 2026). The
+    // conductor's list has no takes.
+    if (!list_.track())
+    {
+        return std::string{"Only a track's events go into a take"};
+    }
     const auto rows = selectedRows();
-    if (!rows || !list_.track())
+    if (!rows)
     {
         return std::nullopt;
     }
@@ -900,16 +905,13 @@ std::optional<std::vector<core::Event>> EventListView::selectedEvents() const
     }
     const auto& song = document_.song();
     const auto& events = song.events(*list_.track());
-    const auto ramps = song.ramps(*list_.track());
-    std::vector<core::Event> chosen;
+    CopySelection copy{core::EditTarget{*list_.track()}, {}, 0};
     for (const auto i : taken)
     {
-        if (!core::ownedByRamp(events[i], ramps))
-        {
-            chosen.push_back(events[i]);
-        }
+        copy.events.push_back(events[i]);
     }
-    return chosen;
+    copy.rampsLeft = core::leaveOutRampPoints(copy.events, song.ramps(*list_.track()));
+    return copy;
 }
 
 std::optional<std::pair<core::Tick, core::Tick>> EventListView::selectionSpan() const
@@ -1106,9 +1108,7 @@ bool EventListView::operateEvents(std::string_view op, const std::vector<std::si
             indices.push_back(i);
         }
     }
-    const auto left = skipped.empty()       ? std::string{}
-                      : skipped.size() == 1 ? std::string{"a ramp left alone"}
-                                            : std::to_string(skipped.size()) + " ramps left alone";
+    const auto left = skipped.empty() ? std::string{} : rampsLeftAlone(skipped.size());
     if (indices.empty())
     {
         setMessage("No events but a ramp's points; " + left +
