@@ -1919,11 +1919,11 @@ Region EventListView::listRegion() const
         std::string takeText;
         if (showTake && !isAdded && !rampPoint && list_.rows()[row].kind == RowKind::Event)
         {
-            const auto tick = list_.rows()[row].tick;
-            const auto section = song.sectionAt(tick);
+            // The take playback resolved the event from, rather than working it out again.
+            const auto section = song.sectionAt(list_.rows()[row].tick);
             if (const auto* part = song.sections()[section]->content(*track))
             {
-                const auto source = core::activeSource(*part, tick - song.sectionStart(section));
+                const auto source = song.eventTakes(*track)[list_.rows()[row].index];
                 const auto take = std::ranges::find(part->takes, source, &core::Take::id);
                 if (take != part->takes.end())
                 {

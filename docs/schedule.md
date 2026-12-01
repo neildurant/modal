@@ -305,7 +305,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Review audition and range-choice shortcuts with take lanes visible. Auditioning and choosing were already separate in the chooser; `]t` and `[t` changed below.
         - [x] **Done** — `]t` and `[t` step over the cursor's bar or the selected time, round through how it was, as one undo step (agreed 1 December 2026). Accepted on trial. See [status.md](status.md#take-steps-over-the-cursors-bar-1-december-2026).
     - [ ] **To do** — Resolve note overlaps, controller values and program changes in the join inspector, with offscreen previews.
-        - [ ] **To do** — Share the core comp resolver and its source information across playback, views and Bake. See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).
+        - [x] **Done** — Share the core comp resolver and its source information across playback, views and Bake. Internal, no change in behaviour; see [status.md](status.md#shared-comp-resolver-1-december-2026). See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).
         - [ ] **To do** — Make preview ownership and the playback source explicit before adding the inspector's audition. See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).
     - [ ] **To do** — Move a focused join earlier or later (asked for 29 November 2026). See [design.md](design.md#take-stacks-and-comping).
     - [ ] **To do** — Bake a comp to a chosen new or existing track.
