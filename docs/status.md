@@ -8,7 +8,7 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-**Awaiting trial: puts on atomic groups** (below), committed locally and not pushed, with the CI bootstrap retry. After it's accepted, push, then validate ordinary yank and put from one take to another, as scheduled.
+**Resume with yank and put from one take to another.** Puts on atomic groups (below) were accepted on trial. Next, validate ordinary yank and put between takes, as scheduled, then give registers and paste history one owner.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
 
@@ -18,9 +18,11 @@ Ordinary puts were already one edit in every view, heard once; a test now holds 
 
 Core tests cover amending: kept in the step's place, heard once, with the last edit's title; cancelled or left unkept, the step unchanged and unheard; and not opened with no step, in a group, or with the guard refusing. Workspace tests count what the document's listener hears: a put in each view; Visual replacement over bars and sections, and refused after deleting; and swaps, the refused one leaving `]p` and `u` working on the put. The refused swap test failed seven checks against the old swap.
 
-**Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,407 passing tests and two skipped MIDI tests. `modal.exe` was then rebuilt for the trial.
+**Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,407 passing tests and two skipped MIDI tests. `modal.exe` was rebuilt for the trial after the last source change.
 
-**To try.** Open the demo (`modal --demo`), stopped, in the piano roll (`gr`). A refused swap: `Y` on a note, then `Y` on a note of another pitch, move the cursor a little after the first note on the second note's pitch row, and `p`; then `[p`, which should say it would overlap and leave the put in place; `]p` says there's no newer copy, and `u` takes the put back in one step. While playing, a Visual put over a bar (`yy`, then `v`, `l`, `p` elsewhere) and `[p` after a put should sound only their result, with no gap where the deleted notes were.
+**Accepted on trial, 1 December 2026.** A refused swap kept the put, `]p` and `u` worked on it, and Visual puts and swaps while playing sounded only their result.
+
+**Trial steps.** Open the demo (`modal --demo`), stopped, in the piano roll (`gr`). A refused swap: `Y` on a note, then `Y` on a note of another pitch, move the cursor a little after the first note on the second note's pitch row, and `p`; then `[p`, which should say it would overlap and leave the put in place; `]p` says there's no newer copy, and `u` takes the put back in one step. While playing, a Visual put over a bar (`yy`, then `v`, `l`, `p` elsewhere) and `[p` after a put should sound only their result, with no gap where the deleted notes were.
 
 ### Put applicability, 30 November 2026
 
