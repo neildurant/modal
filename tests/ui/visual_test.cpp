@@ -1828,3 +1828,63 @@ TEST_CASE("A put is heard once, as one undo step, and a refused put not at all")
     CHECK(heard == 0);
     CHECK_FALSE(s.document.canUndo());
 }
+
+TEST_CASE("What's taken reaches the registers by any route: a later key, the prompt, a macro, .")
+{
+    // The registers are filled once a yank or delete is done, however it was asked for.
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    Selecting s{ppqn};
+    s.ws.setLineHandler(
+        [&](const std::string& line)
+        {
+            const auto result = s.registry.runLine(line);
+            if (!result.message.empty())
+                s.ws.setMessage(result.message,
+                                result.warning ? MessageKind::Warning : MessageKind::Information);
+        });
+    const auto count = [&](int pitch) { return std::ranges::count(pitches(s.document, 0), pitch); };
+    const auto putBack = [&](std::u32string_view name, int pitch)
+    {
+        s.type(name);
+        s.type(U"p");
+        const auto found = count(pitch);
+        s.type(U"u");
+        return found;
+    };
+
+    // An operator named into a, its object on a later key: a, the history, not "0.
+    s.type(U"\"ad");
+    s.type(U"ib"); // bar 1 of the bass: 40
+    CHECK(s.ws.message().ends_with(", into register a"));
+    REQUIRE(count(40) == 0);
+    CHECK(putBack(U"\"a", 40) == 1);
+    CHECK(putBack(U"\"1", 40) == 1);
+    s.type(U"\"0p");
+    CHECK(s.ws.message() == "Register 0 is empty: it holds the last yank");
+
+    // A yank at the prompt, of the whole bass: "0 and the history.
+    const auto tracks = [&] { return s.document.song().tracks().size(); };
+    s.type(U":track-yank");
+    s.press(NamedKey::Enter);
+    s.type(U"\"0p");
+    CHECK(tracks() == 3);
+    s.type(U"u");
+    s.type(U"\"1p");
+    CHECK(tracks() == 3);
+    s.type(U"u");
+
+    // A macro's delete as it's played, and . after it: each in the history, newest first.
+    s.type(U"QqlddQ"); // bar 2: 41
+    s.type(U"@q");     // bar 3: 42
+    s.type(U"l.");     // . repeating the macro's change, its move too: bar 5, 44
+    REQUIRE(count(41) + count(42) + count(44) == 0);
+    CHECK(putBack(U"\"1", 44) == 1);
+    CHECK(putBack(U"\"2", 42) == 1);
+    CHECK(putBack(U"\"3", 41) == 1);
+    CHECK(putBack(U"", 44) == 1); // the unnamed register, the newest
+
+    // A Visual yank, bars 6 and 7: "0, and the history.
+    s.type(U"gg5lvly");
+    CHECK(putBack(U"\"0", 45) == 2);
+    CHECK(putBack(U"\"1", 46) == 2);
+}
