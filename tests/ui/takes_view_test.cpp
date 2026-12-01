@@ -1789,3 +1789,44 @@ TEST_CASE("]t and [t step through the takes over the cursor's bar or the selecte
     p.type(U"]t");
     CHECK(p.ws.message() == "Go back to the arrangement to choose");
 }
+
+TEST_CASE("the piano roll draws a note a join retriggers as played, the rest of it dashed")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    const bool meets = GENERATE(true, false);
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    // In A: take 1 holds C4 across bar 2's start, where take 2, playing from there, plays C4
+    // again half a beat in, or D4.
+    REQUIRE(song.updatePart(
+        0, keys,
+        [&](core::TrackContent& part)
+        {
+            core::Take first{1, 0, 2 * bar, 1, {}, 0};
+            first.events.insert({bar - beat, core::Note{60, 90, 2 * beat}});
+            core::Take second{2, bar, 2 * bar, 2, {}, 1};
+            second.events.insert(
+                {bar + beat / 2,
+                 core::Note{meets ? std::uint8_t{60} : std::uint8_t{62}, 90, beat}});
+            part.takes = {first, second};
+        }));
+    TakeWorkspace p{std::move(song)};
+    p.ws.resize(112 * kCell.width, 28 * kCell.height, kCell);
+    p.type(U"gr");
+    REQUIRE(p.ws.shown() == ViewKind::PianoRoll);
+    std::size_t dashes = 0;
+    for (const auto& region : p.ws.frame())
+    {
+        for (const auto& shape : region.under)
+        {
+            if ((shape.role == Role::Note || shape.role == Role::NoteSelected) &&
+                shape.alpha == 160)
+                ++dashes;
+        }
+    }
+    CHECK((dashes > 0) == meets);
+    // Stored as it was.
+    CHECK(std::get<core::Note>(p.document.song().events(keys)[0].data).duration == 2 * beat);
+}

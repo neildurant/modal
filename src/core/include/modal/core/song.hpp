@@ -205,6 +205,17 @@ struct TrackCopy
 // conductor's meter, and each track's meter and events, at ticks from the song's start.
 // Playback, export and the views read these. Edits given in those ticks are shared out to
 // the sections, and anything put past the end grows the last section by whole bars.
+// A note the rules for joins between takes end sooner than it's stored (see performComp): where
+// it starts, its pitch, and where it ends as played.
+struct NoteCut
+{
+    Tick start;
+    std::uint8_t pitch;
+    Tick end;
+
+    friend bool operator==(const NoteCut&, const NoteCut&) = default;
+};
+
 class Song
 {
 public:
@@ -417,6 +428,13 @@ public:
     // The take each of events() comes from, parallel to it: zero for a ramp's points and where
     // no take does, so the editors show what playback resolved rather than working it out again.
     std::span<const std::uint32_t> eventTakes(TrackId id) const;
+    // What the track performs: events() with the rules for joins between takes applied (see
+    // performComp in takes.hpp), as playback, chase and export hear it, while the editors edit
+    // events(); the same list where the rules change nothing.
+    const EventList& performedEvents(TrackId id) const;
+    // The notes those rules end sooner than they're stored, at ticks from the song's start, in
+    // time order.
+    std::span<const NoteCut> noteCuts(TrackId id) const;
     // The track's own events, including those its ramps hide.
     const EventList& sourceEvents(TrackId id) const;
     // Its ramps, at ticks from the song's start, in order of start.
@@ -556,6 +574,11 @@ private:
         std::vector<ControllerRamp> ramps;
         std::shared_ptr<const Takes> takes;       // each event's take, parallel to events
         std::shared_ptr<const Takes> sourceTakes; // and to source
+        // The source and events as performed, with the join rules applied: the same lists
+        // where those change nothing.
+        std::shared_ptr<const EventList> performedSource;
+        std::shared_ptr<const EventList> performed;
+        std::shared_ptr<const std::vector<NoteCut>> cuts;
     };
 
     // What plays from the source and its ramps, with each event's take.

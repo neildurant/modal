@@ -16,7 +16,10 @@ namespace modal::core
 std::optional<std::uint8_t> playbackPitch(std::uint8_t pitch, int transpose);
 std::uint8_t playbackVelocity(std::uint8_t velocity, int offset);
 // The events as quantise plays them, with pedalling following notes; or its pedal-order
-// refusal. The plan, the views and Freeze all use this result.
+// refusal. The plan, the views and Freeze all use this result: the views and Freeze on the
+// track's events as stored, the plan on them as performed (see Song::performedEvents).
 std::variant<QuantizedTrack, Refusal> playbackQuantized(const Song& song, const Track& track);
+std::variant<QuantizedTrack, Refusal> playbackQuantized(const Song& song, const Track& track,
+                                                        const EventList& events);
 
 } // namespace modal::core

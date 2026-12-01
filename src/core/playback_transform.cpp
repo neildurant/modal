@@ -24,6 +24,12 @@ std::uint8_t playbackVelocity(std::uint8_t velocity, int offset)
 
 std::variant<QuantizedTrack, Refusal> playbackQuantized(const Song& song, const Track& track)
 {
+    return playbackQuantized(song, track, song.events(track.id()));
+}
+
+std::variant<QuantizedTrack, Refusal> playbackQuantized(const Song& song, const Track& track,
+                                                        const EventList& events)
+{
     const auto& quantize = track.quantize;
     const auto& meter = song.meter(track.id());
     const auto step = std::max<Tick>(quantize.grid.value_or(track.grid).toTicks(song.ppqn()), 1);
@@ -33,7 +39,7 @@ std::variant<QuantizedTrack, Refusal> playbackQuantized(const Song& song, const 
         const auto to = nearestGridLine(meter, tick, step, quantize.swing);
         return to < end ? to : tick;
     };
-    return quantizeAll(song.events(track.id()), nearest, true,
+    return quantizeAll(events, nearest, true,
                        {.strength = quantize.strength,
                         .move = quantize.move,
                         .step = [step](Tick) { return step; },

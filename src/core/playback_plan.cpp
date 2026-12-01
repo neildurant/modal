@@ -289,12 +289,13 @@ PlaybackPlan compilePlan(const Song& song, const DestinationResolver& resolveDes
 
         // Where each event plays: quantised if the track is, as the quantise transform would
         // leave it; or else as stored, as it is if it can't be, which is reported.
-        const auto& stored = song.events(track.id());
+        // As performed, with the rules for joins between takes (decided 1 December 2026).
+        const auto& stored = song.performedEvents(track.id());
         std::vector<QuantizedEvent> played;
         const auto& quantize = track.quantize;
         if (quantize.on && !options.bypassQuantize)
         {
-            auto result = playbackQuantized(song, track);
+            auto result = playbackQuantized(song, track, stored);
             if (auto* quantized = std::get_if<QuantizedTrack>(&result))
             {
                 if (quantized->leftInPlace > 0)

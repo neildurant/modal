@@ -318,7 +318,7 @@ SmfExportResult exportSmf(const Song& song, SmfType type)
             events.push_back(
                 {0, Slot::Header, meta(0x20, {static_cast<std::uint8_t>(track->channel - 1)})});
         }
-        addTrackEvents(*track, song.events(track->id()), events);
+        addTrackEvents(*track, song.performedEvents(track->id()), events);
     }
 
     Tick end = endOf(conductor);

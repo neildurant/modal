@@ -450,7 +450,15 @@ TrackId Song::addTrack(std::size_t position, std::string name)
     const auto none = std::make_shared<const EventList>();
     const auto noTakes = std::make_shared<const Takes>();
     flattened_.insert(flattened_.begin() + offset,
-                      Flattened{meter_, none, none, {}, noTakes, noTakes});
+                      Flattened{meter_,
+                                none,
+                                none,
+                                {},
+                                noTakes,
+                                noTakes,
+                                none,
+                                none,
+                                std::make_shared<const std::vector<NoteCut>>()});
     return id;
 }
 
@@ -602,7 +610,7 @@ std::optional<TrackId> Song::insertTrack(std::size_t position, const TrackCopy& 
     Tick offset = 0;
     for (const auto& part : copy.parts)
     {
-        const auto playing = playingEvents(part.content);
+        const auto playing = core::performedEvents(part.content);
         for (auto event : playing.all())
         {
             event.tick += offset;
@@ -1388,6 +1396,21 @@ std::span<const std::uint32_t> Song::eventTakes(TrackId id) const
                                   : std::span<const std::uint32_t>{};
 }
 
+const EventList& Song::performedEvents(TrackId id) const
+{
+    static const EventList kNone;
+    const auto index = indexOf(id);
+    assert(index < tracks_.size());
+    return index < tracks_.size() ? *flattened_[index].performed : kNone;
+}
+
+std::span<const NoteCut> Song::noteCuts(TrackId id) const
+{
+    const auto index = indexOf(id);
+    return index < tracks_.size() ? std::span<const NoteCut>{*flattened_[index].cuts}
+                                  : std::span<const NoteCut>{};
+}
+
 const EventList& Song::sourceEvents(TrackId id) const
 {
     static const EventList kNone;
@@ -1816,12 +1839,18 @@ void Song::setRamps(std::size_t trackIndex, std::vector<ControllerRamp> ramps)
 
 void Song::playRamps(Flattened& flat) const
 {
+    const bool joined = flat.performedSource != flat.source;
     if (flat.ramps.empty())
     {
         flat.events = flat.source;
         flat.takes = flat.sourceTakes;
+        flat.performed = flat.performedSource;
         return;
     }
+    // Ramps decide their controller at joins too, as over any event.
+    flat.performed = joined ? std::make_shared<const EventList>(
+                                  withRamps(*flat.performedSource, flat.ramps, ppqn()))
+                            : nullptr;
     // As withRamps does, keeping each event's take; a ramp's points come from none.
     auto events = std::make_shared<EventList>();
     auto takes = std::make_shared<Takes>();
@@ -1847,6 +1876,10 @@ void Song::playRamps(Flattened& flat) const
     }
     flat.events = std::move(events);
     flat.takes = std::move(takes);
+    if (!joined)
+    {
+        flat.performed = flat.events;
+    }
 }
 
 bool Song::setMeter(std::optional<TrackId> track, Tick from, Tick to, TimeSignature signature)
@@ -2127,11 +2160,15 @@ void Song::rebuildEvents(std::size_t trackIndex)
     auto source = std::make_shared<EventList>();
     auto takes = std::make_shared<Takes>();
     std::vector<ControllerRamp> ramps;
+    // What each part performs, where the join rules change anything.
+    std::vector<std::optional<PerformedComp>> performed(sections_.size());
+    std::vector<EventList> resolved(sections_.size());
     for (std::size_t s = 0; s < sections_.size(); ++s)
     {
         if (const auto* content = sections_[s]->content(id))
         {
-            const auto playing = resolveComp(*content);
+            auto playing = resolveComp(*content);
+            performed[s] = performComp(*content, playing);
             const auto events = playing.events.all();
             for (std::size_t i = 0; i < events.size(); ++i)
             {
@@ -2145,12 +2182,45 @@ void Song::rebuildEvents(std::size_t trackIndex)
                 ramp.start += starts_[s];
                 ramps.push_back(ramp);
             }
+            resolved[s] = std::move(playing.events);
         }
     }
     auto& flat = flattened_[trackIndex];
     flat.source = std::move(source);
     flat.sourceTakes = std::move(takes);
     flat.ramps = std::move(ramps);
+    if (std::ranges::any_of(performed, [](const auto& part) { return part.has_value(); }))
+    {
+        // The parts the rules change as performed, and the rest as they are.
+        auto played = std::make_shared<EventList>();
+        auto cuts = std::make_shared<std::vector<NoteCut>>();
+        for (std::size_t s = 0; s < sections_.size(); ++s)
+        {
+            const auto start = starts_[s];
+            const auto& events = performed[s] ? performed[s]->events : resolved[s];
+            for (auto event : events.all())
+            {
+                event.tick += start;
+                played->insert(std::move(event));
+            }
+            if (performed[s])
+            {
+                for (auto cut : performed[s]->cuts)
+                {
+                    cut.start += start;
+                    cut.end += start;
+                    cuts->push_back(cut);
+                }
+            }
+        }
+        flat.performedSource = std::move(played);
+        flat.cuts = std::move(cuts);
+    }
+    else
+    {
+        flat.performedSource = flat.source;
+        flat.cuts = std::make_shared<const std::vector<NoteCut>>();
+    }
     playRamps(flat);
 }
 
@@ -2160,7 +2230,8 @@ void Song::rebuildAll()
     flattened_.clear();
     for (std::size_t i = 0; i < tracks_.size(); ++i)
     {
-        flattened_.push_back({meter_, nullptr, nullptr, {}, nullptr, nullptr});
+        flattened_.push_back(
+            {meter_, nullptr, nullptr, {}, nullptr, nullptr, nullptr, nullptr, nullptr});
         rebuildEvents(i);
     }
     rebuildMeters();

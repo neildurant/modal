@@ -45,6 +45,30 @@ ResolvedComp resolveComp(const TrackContent& part);
 // The events of resolveComp alone.
 EventList playingEvents(const TrackContent& part);
 
+// What a part performs: the comp with the rules for joins applied, where what plays changes
+// from one source to another (decided 1 December 2026). The editors edit the comp as stored;
+// playback, chase, export and Bake hear this.
+// - A note keeps its end across a join, but one of the same pitch from another take starting
+//   before it ends retriggers it, ending it there.
+// - Sustain, sostenuto and soft are down at a join if either take holds them: the press
+//   playing, until its take's own release, or an incoming press from before the join. The
+//   press playing lasts until its release or the incoming take's first event of that pedal,
+//   whichever comes first; its release is sent only if the incoming take isn't holding the
+//   pedal there; and the incoming take's first event is dropped if it changes nothing.
+// - Pitch bend and channel aftertouch take the incoming take's own value at the join, their
+//   rest value if it has none, unless it has an event of its own there.
+// Other controllers and programs carry on as they were. Into None or a gap nothing is added.
+// Nothing, where the part has no join or the rules change nothing.
+struct PerformedComp
+{
+    EventList events;
+    std::vector<NoteCut> cuts; // in time order
+};
+std::optional<PerformedComp> performComp(const TrackContent& part, const ResolvedComp& resolved);
+
+// What the part performs, as performComp, or the comp where that changes nothing.
+EventList performedEvents(const TrackContent& part);
+
 // Gives a number for a new take, from the song's count.
 using NewTakeId = std::function<std::uint32_t()>;
 

@@ -1601,3 +1601,31 @@ TEST_CASE("a sample of take lanes", "[.sample]")
     type(U"3l,kk");
     save("-take-lanes-none-chooser");
 }
+
+TEST_CASE("a sample of joins between takes", "[.sample]")
+{
+    auto window = offscreen(1000, 600);
+    const char* path = std::getenv("MODAL_SAMPLE_BMP");
+    std::string base = path != nullptr ? path : "sample.bmp";
+    base = base.substr(0, base.rfind('.'));
+
+    auto read = modal::core::readSongFile(std::string{MODAL_FIXTURE_DIR} + "/joins.modal");
+    REQUIRE(read.song);
+    modal::core::Document document{std::move(*read.song)};
+    CommandRegistry registry;
+    Workspace view{registry, document};
+    view.resize(window->pixelWidth(), window->pixelHeight(), window->cellSize());
+    const auto type = [&](std::u32string_view keys)
+    {
+        for (const char32_t key : keys)
+            view.handle(Key::typed(key), 0);
+    };
+    view.run("view-arrangement", 0);
+    type(U"ggl"); // bar 2 of the Retrigger track
+    view.run("view-piano-roll", 0);
+    for (const std::string_view theme : {"darker", "light"})
+    {
+        window->draw(view.frame(), *builtInTheme(theme));
+        CHECK(window->saveFrame(base + "-joins-piano-" + std::string{theme} + ".bmp"));
+    }
+}
