@@ -8,9 +8,19 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-**Resume with one owner for registers and paste history.** Yank and put between takes was validated with Workspace tests and needed no change (below). Next, as scheduled: move the register rules (named and append registers, the black hole, the clipboard and numbered history) to an owner tested without a Workspace, and have Workspace supply completed yanks and deletes explicitly. Propose the plan first.
+**Resume with Copy to take.** Registers have one owner and takes are recorded explicitly (below). Next, as scheduled: make input ownership explicit for the new picker, reviewing key routing and confirmation hand-off with the existing choosers, then use `putAs()` and the take span check for count and picker destinations, keeping original ticks. Propose the plan first.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
+
+### Registers and explicit takes, 1 December 2026
+
+`Registers` (`src/ui/registers.cpp`) owns the unnamed and named registers, `"0` and the paste history, with the rules from Workspace's `run()`: what each register gives a put or why not, refused takes into `"0`–`"9` or mixing whole tracks, storing and adding to a letter's register, and the `:registers` listing (`232e351`). Each yank and delete now calls `ViewHost::took()` with its kind where it fills the register, nineteen sites across the arrangement, event list, piano roll, Tracks view and Workspace, and `Registers::settle()` keeps it once the key's done; the black hole and a put over a selection forget it (`9d7d03b`). The old per-key comparison, the song-version guess and the register as last seen are gone. See [design.md](design.md#architecture) and [decisions.md](decisions.md#registers-and-explicit-takes-1-december-2026).
+
+Two edge cases changed: a delete refused after filling the register (deleting every section, say) no longer counts as a yank into `"0`, and taking again exactly what a swap left in the unnamed register is now kept unless it's the newest copy already. The find's redo after a sharp or flat still puts back only the unnamed and named registers; whether it should also put back `"0` and the history is noted in decisions.md for a later look.
+
+Before the change, a Workspace test pinned down what reaches the registers by every route: an operator named into a register with its object on a later key, a yank at the prompt, a macro's delete as it plays and `.` after it, and a Visual yank (`c866acf`). It passed unchanged after both steps. `registers_test.cpp` tests `Registers` directly: names, the history and `"0`, letters and capitals, refused takes, a copy from the history and the listing, the find's snapshot, and takes marked, finished, settled and forgotten.
+
+**Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,417 passing tests and two skipped MIDI tests. The WSL Clang build is paused; CI covers Linux.
 
 ### Yank and put between takes, 1 December 2026
 
