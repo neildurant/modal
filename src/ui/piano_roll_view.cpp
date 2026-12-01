@@ -6178,8 +6178,15 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
             step(x, value);
             if (std::ranges::find(events, event) == events.end())
             {
-                const Rect box{x + barWidth / 2 - dot / 2, d.y(value) - dot / 2, dot, dot};
+                // Twice a dot's size, cleared inside, so it reads as hollow (decided after
+                // trial, 1 December 2026).
+                const int ring = 2 * dot;
+                const Rect box{x + barWidth / 2 - ring / 2, d.y(value) - ring / 2, ring, ring};
                 const int t = std::max(d.lineWidth, 1);
+                d.lane.over.push_back(
+                    {{box.x + t, box.y + t, box.width - 2 * t, box.height - 2 * t},
+                     Role::Background,
+                     255});
                 for (const Rect side : {Rect{box.x, box.y, box.width, t},
                                         Rect{box.x, box.y + box.height - t, box.width, t},
                                         Rect{box.x, box.y, t, box.height},
