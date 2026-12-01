@@ -1553,7 +1553,7 @@ TEST_CASE("Copy to take in the arrangement takes one track's bars, from the comp
     };
     const auto box = [&] { p.press(Key::typed(U'v', kCtrl)); };
     const auto at = [&](core::Tick tick)
-    { p.ws.arrangement().setCursor({.track = keys, .tick = tick}); };
+    { p.ws.arrangement().setCursor({.track = keys, .tick = tick, .pitch = std::nullopt}); };
     const auto third = take(3);
 
     p.type(U"ga");
