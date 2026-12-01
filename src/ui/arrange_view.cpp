@@ -585,7 +585,7 @@ std::optional<std::variant<CopySelection, std::string>> ArrangeView::copySelecti
     }
     if (area->top != area->bottom)
     {
-        return std::string{"Copy to take from one track"};
+        return std::string{"Select within one track: a take belongs to one track"};
     }
     const auto& song = document_.song();
     const auto track = song.tracks()[area->top]->id();

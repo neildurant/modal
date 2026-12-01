@@ -673,7 +673,7 @@ CommandResult Workspace::copyToTakeCommand(int count)
     const auto [low, high] = std::ranges::minmax(copy.events, {}, &core::Event::tick);
     const auto section = song.sectionAt(low.tick);
     if (song.sectionAt(high.tick) != section)
-        return {false, "Copy to take within one section", false, true};
+        return {false, "Select within one section: a take belongs to one section", false, true};
     if (count > 0)
         return copyToTake(copy, section, static_cast<std::uint32_t>(count));
 

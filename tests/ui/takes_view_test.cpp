@@ -1405,7 +1405,7 @@ TEST_CASE("Copy to take sends the event list's selected rows or chord to a take"
     p.type(U"v");
     toRow(2 * bar);
     p.type(U"2,kt");
-    CHECK(p.ws.message() == "Copy to take within one section");
+    CHECK(p.ws.message() == "Select within one section: a take belongs to one section");
     p.press(Key::of(NamedKey::Escape));
 
     // The conductor's list has no takes.
@@ -1563,7 +1563,7 @@ TEST_CASE("Copy to take in the arrangement takes one track's bars, from the comp
 
     // v takes every track, Bass too: refused.
     p.type(U"v,kt");
-    CHECK(p.ws.message() == "Copy to take from one track");
+    CHECK(p.ws.message() == "Select within one track: a take belongs to one track");
     p.press(Key::of(NamedKey::Escape));
 
     // A box over Keys's bars 1 and 2: what plays there, C4 and E4, into take 2 at their times.
@@ -1595,7 +1595,7 @@ TEST_CASE("Copy to take in the arrangement takes one track's bars, from the comp
     at(bar);
     box();
     p.type(U"l2,kt");
-    CHECK(p.ws.message() == "Copy to take within one section");
+    CHECK(p.ws.message() == "Select within one section: a take belongs to one section");
     p.press(Key::of(NamedKey::Escape));
 
     // From take 1's lane, though take 3 plays over it: A4, into take 2.
