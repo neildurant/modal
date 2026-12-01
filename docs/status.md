@@ -8,7 +8,7 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-The take-editing manual (below) was accepted on reading, 1 December 2026. **Awaiting trial: Copy to take from the event list** (below), committed locally. Next on the schedule after it: reviewing audition and range-choice shortcuts with take lanes visible.
+The take-editing manual (below) was accepted on reading, 1 December 2026. Copy to take from the event list (below) was accepted on trial. Copying from the arrangement needs a design decision first. Next on the schedule: reviewing audition and range-choice shortcuts with take lanes visible.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
 
@@ -21,6 +21,8 @@ Two Workspace tests in `takes_view_test.cpp`, at 960 and 96 PPQN: rows by number
 **Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,424 passing tests and two skipped MIDI tests. `cmake -P tools/build-manual.cmake` built the HTML and PDF without warnings, and the `[manual]` and `[manual-reference]` tests passed.
 
 **Trial steps.** Open `tests/fixtures/takes.modal`, then `ge` on a track with takes. `v` and `j` over a few rows, then `, k t`: the list shows the takes they fit in, and Enter copies there (check with `K`, a lane, Enter); `u` undoes it in one step. `vic` on a chord's note then `N, k t` copies just the chord's notes. Select other rows and `.`: they go to the same take. Rows across a section start are refused, and in the conductor's list (Ctrl-PageUp to track 0) `v, k t` says it has no takes.
+
+**Accepted on trial, 1 December 2026.** Rows, chords, `.` and the refusals all behaved as described.
 
 ### Take-editing manual, 1 December 2026
 
