@@ -8,7 +8,7 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-The take-editing manual (below) was accepted on reading, 1 December 2026. Copy to take from the event list (below) was accepted on trial. **Awaiting trial: Copy to take in the arrangement** (below), agreed and built the same day, committed locally. Next on the schedule after it: reviewing audition and range-choice shortcuts with take lanes visible.
+The take-editing manual (below) was accepted on reading, 1 December 2026. Copy to take from the event list (below) was accepted on trial. Copy to take in the arrangement (below), agreed and built the same day, was accepted on trial. Next on the schedule: reviewing audition and range-choice shortcuts with take lanes visible.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
 
@@ -18,7 +18,7 @@ The take-editing manual (below) was accepted on reading, 1 December 2026. Copy t
 
 Views now describe a copy with `copySelection()`: its events, its source (the comp or a take) and the ramps left alone, or why it can't be copied, in place of `selectedEvents()`, since a lane's source isn't the view's edit target. `core::leaveOutRampPoints()` takes a ramp's points out and counts the ramps; the event list's `d` and `y` share the new `rampsLeftAlone()` wording (`3b8ddfe`, then the arrangement).
 
-**On trial, 1 December 2026.** Copying worked as described, but a selection on a lane was drawn on the track's row and stayed there as `j` and `k` moved between lanes. A one-track selection with the cursor on a lane is now drawn on that lane, its cursor too (`ArrangePage::addRegions`, `TakeLaneCursor::selection`), checked by a drawing test; awaiting a second trial.
+**On trial, 1 December 2026.** Copying worked as described, but a selection on a lane was drawn on the track's row and stayed there as `j` and `k` moved between lanes. A one-track selection with the cursor on a lane is now drawn on that lane, its cursor too (`ArrangePage::addRegions`, `TakeLaneCursor::selection`), checked by a drawing test. **Accepted on a second trial, 1 December 2026.**
 
 Tests: a core test of `leaveOutRampPoints()`; in `takes_view_test.cpp`, at 960 and 96 PPQN, the arrangement by number and from the list, `.`, a lane's unheard take, None's lane, the source take, `v` over two tracks and across sections refused, and `v` in a one-track song; the ramp report from the event list, the arrangement and a comp controller lane.
 
