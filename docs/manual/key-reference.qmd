@@ -169,6 +169,8 @@ after counts multiply.
 | `, k d`, `5, k d` | Discard the take playing, or take 5 |
 | `, k r`, `5, k r` | Restore the take playing, or take 5, over all its span |
 | `, k b` | Bake the comp in place: what plays becomes one take |
+| Enter on a take's lane | Edit that take in the piano roll |
+| `, k t`, `5, k t` | Copy the Visual selection to a take chosen from a list, or to take 5 |
 | `, l l`, `, l d`, `, l s` | Add, delete a label; section from a label |
 | `, l m`, `, l x` | List marks, delete marks by name |
 | `, m m`, `, m c`, `, m s` | Click mode, lead-in mode, Metronome page |

@@ -8,9 +8,15 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-**Resume with the take-editing manual.** Copy to take was accepted on trial (below). Next, as scheduled: the manual, grammar and validation for editing one take, yank and put between takes and Copy to take. Copy to take works in the piano roll and its lanes; the event list could offer it the same way, and the arrangement's multi-track selections would need a decision first (raised 1 December 2026, not yet scheduled).
+**Awaiting reading: the take-editing manual** (below), pushed 1 December 2026 with agreement to amend it after reading. Next on the schedule after it: Copy to take from the event list (scheduled 1 December 2026), then reviewing audition and range-choice shortcuts with take lanes visible.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
+
+### Take-editing manual, 1 December 2026
+
+The tracks and recording chapter gains two sections after Discarding, restoring and baking: **Editing one take** (`#sec-editing-take`), on stepping onto lanes, Enter on a take's lane, what the take's piano roll shows, what's refused and why, and auditioning; and **Copying between takes** (`#sec-copy-to-take`), on yank and put between takes, `P` and whole tracks, and Copy to take with its list, count, `.`, copying from the comp and refusals. The key reference adds Enter on a take's lane and `, k t`. Each statement was checked against `grammar.md` and the Workspace tests. No figure was added; the existing take figures still match.
+
+**Validation.** `cmake -P tools/build-manual.cmake` built the HTML and PDF without warnings. The `[manual-reference]` and `[manual]` tests passed. The PDF pages weren't rendered for a layout check; the new sections are text only.
 
 ### Copy to take, 1 December 2026
 

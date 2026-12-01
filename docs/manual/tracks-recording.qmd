@@ -667,3 +667,70 @@ of comping, leaving a part that looks as it did before it had takes; as
 always, `u` takes it back. To keep a single take whole, restore it with
 `, k r` and then bake. To keep the takes while gathering the comp into one,
 use `, k C` instead.
+
+### Editing one take {#sec-editing-take}
+
+Everything so far edits the comp: notes you enter or change go into whichever
+take plays where they land. Sometimes you want to work on one take as a
+whole instead, including the parts of it you can't currently hear: to tidy
+the second half of take 3 before deciding whether to use it, say, while the
+comp plays take 5 there.
+
+With a track's lanes open in the arrangement, Down (`j`) steps from the
+track's row onto its lanes, one row each, None's first. Enter on a take's
+lane opens the piano roll on that take, just as Enter on the track's row
+opens it on the comp. The piano roll then shows that take's events alone,
+heard or not, and shades the time outside the take's span. The header says
+`Editing: Take 3`, adding `, not playing here` where the comp plays another
+take at the cursor. Going back to the arrangement, with Backspace or any
+other way, leaves the take, and the cursor is back on its lane.
+
+Editing works as it does on the comp, but every change goes into that one
+take. A few things are refused, each with a message saying why:
+
+- Anything outside the take's span (`Outside take 3, bars 1–2`). A take
+  doesn't grow to take in a new note, because a newer take growing over an
+  older one would change what plays without you choosing it.
+- Anything that moves the song's time or sections, such as inserting or
+  deleting bars, `P`, or the section commands (`Not while editing a take`),
+  since the take's span would move under it.
+- Controller ramps and freezing, which belong to the part rather than to a
+  take, and the chooser, `, k k`, which chooses for the comp.
+
+The comp keeps playing as it is while you edit: editing a take chooses
+nothing. Moving onto a note with Tab and the other note motions still plays
+the take's note, heard in the comp or not, so you can check its unheard
+parts by ear. When you're happy with it, choose it where you want it with
+`, k k` or `, k c`.
+
+### Copying between takes {#sec-copy-to-take}
+
+Ordinary yank and put work between takes. Yank in one take's piano roll,
+go back to the arrangement, press Enter on another take's lane, and put.
+Into a take, `p` puts one track's events over what's there and within the
+take's span; `P` is refused, since inserting would move the song's time.
+Whole tracks don't go into a take either; `, t p` still adds them to the
+song as new tracks.
+
+Often, though, you want a phrase in another take at exactly the same place:
+the fill from take 2 into take 5 so you can keep working on take 5, say.
+**Copy to take**, `, k t` (**t**o take), does that. Select the notes in the
+piano roll with Visual mode, or a controller's events in its lane, then
+press `, k t`. A list opens of the takes the whole selection fits in, other
+than the one you're editing; move to the one you want and press Enter, or
+Escape to leave it. The copies land at the selection's own times, off the
+grid too, and the originals stay where they are. It's one undoable edit,
+and the message says where the copies went
+(`Copied 3 events to take 5 on Keys in A`).
+
+If you know the take's number, give it as a count and skip the list:
+`5, k t` copies straight to take 5. After a copy, `.` copies the next thing
+you select to the same take, so you can gather several phrases into one
+take by selecting each in turn and pressing `.`.
+
+Copy to take works from the comp's piano roll as well as from a take's, so
+you can pick out what you hear and send it to a take. It's refused with
+nothing selected (`Select what to copy first`), when the selection runs
+across two sections, when the copies would fall outside the take, when a
+note would run into one of its pitch there (`Would overlap the C4 at
+1:1:000`), and when you name the take you're editing.

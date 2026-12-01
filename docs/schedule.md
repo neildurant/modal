@@ -295,10 +295,11 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — Ordinary put, Visual replacement and paste-history swaps as atomic groups. Check one undo step and one publication on success, none on refusal, and undo, redo and repeat. Accepted on trial. See [status.md](status.md#puts-on-atomic-groups-1-december-2026).
             - [x] **Done** — Validate ordinary yank and put from one take to another. Workspace tests; no change needed. See [status.md](status.md#yank-and-put-between-takes-1-december-2026).
             - [x] **Done** — Give registers and paste history one owner, with direct tests of register rules, and record completed yanks and deletes explicitly, with Workspace tests for operators, prompts and replay. See [status.md](status.md#registers-and-explicit-takes-1-december-2026).
-        - [x] **Done** — Copy to take, by count or from a picker, in the piano roll and its lanes. Accepted on trial. See [status.md](status.md#copy-to-take-1-december-2026).
+        - [x] **Done** — Copy to take, by count or from a picker, in the piano roll and its lanes. Accepted on trial.
+        - [ ] **To do** — Copy to take from the event list's Visual selection, as in the piano roll (asked for 1 December 2026). The arrangement's selections across tracks need a design decision first. See [status.md](status.md#copy-to-take-1-december-2026).
             - [x] **Done** — Make input ownership explicit for the new picker: `ListChooser`, with the loop label chooser moved onto it.
             - [x] **Done** — Use the shared put validation for count and picker destinations, preserving original ticks: `addedToTake()`.
-        - [ ] **To do** — Manual, grammar and validation.
+        - [ ] **Doing** — Manual, grammar and validation. Grammar done with each step; the manual's sections written and pushed 1 December 2026, awaiting reading. See [status.md](status.md#take-editing-manual-1-december-2026).
     - [ ] **To do** — Review audition and range-choice shortcuts with take lanes visible.
     - [ ] **To do** — Resolve note overlaps, controller values and program changes in the join inspector, with offscreen previews.
         - [ ] **To do** — Share the core comp resolver and its source information across playback, views and Bake. See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).
