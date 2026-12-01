@@ -8,7 +8,7 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-The take-editing manual (below) was accepted on reading, 1 December 2026. Copy to take from the event list (below) was accepted on trial. Copy to take in the arrangement (below), agreed and built the same day, was accepted on trial. **Awaiting trial: three changes after use** (below), committed locally. Next on the schedule after them: reviewing audition and range-choice shortcuts with take lanes visible.
+The take-editing manual (below) was accepted on reading, 1 December 2026. Copy to take from the event list (below) was accepted on trial. Copy to take in the arrangement (below), agreed and built the same day, was accepted on trial. Three changes after use (below) were accepted on trial. Next on the schedule: reviewing audition and range-choice shortcuts with take lanes visible.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
 
@@ -26,6 +26,8 @@ Tests: the Copy to take tests check the new wording; a drawing test checks the c
 **Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,428 passing tests and two skipped MIDI tests. The manual built without warnings, and the `[manual]` and `[manual-reference]` tests passed. `modal.exe` was rebuilt after the last source change.
 
 **Trial steps.** Open `tests/fixtures/takes.modal`, `ga`. With a track's lanes open (`K`), the cursor's bar column runs through the lanes, with the cursor on that track and on others. `Ctrl-v` over two tracks and `, k t`: the new refusal. On a track with takes, `, k n`: what plays is unchanged, the lanes open with the cursor on the new take's lane, Enter opens it to write into; `u` undoes it. From the piano roll, `, k n` says to go to the arrangement.
+
+**Accepted on trial, 1 December 2026.** The new refusal wording, the fainter column through the lanes, and `, k n` leaving the comp alone all behaved as described.
 
 ### Copy to take in the arrangement, 1 December 2026
 
