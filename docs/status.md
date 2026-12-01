@@ -8,9 +8,21 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-**Resume with Copy to take.** Registers have one owner and takes are recorded explicitly (below). Next, as scheduled: make input ownership explicit for the new picker, reviewing key routing and confirmation hand-off with the existing choosers, then use `putAs()` and the take span check for count and picker destinations, keeping original ticks. Propose the plan first.
+**Awaiting trial: Copy to take** (below), committed locally and not pushed. After it's accepted, push, then the take-editing manual, grammar and validation, as scheduled.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
+
+### Copy to take, 1 December 2026
+
+`, k t` (`:take-copy`) copies the notes or controller events selected in the piano roll or its lane, from the comp or a take, to another take at the same ticks, keeping the originals, as one undo step (`542d5e2`). `N, k t` names the take; without a count a `ListChooser` lists the takes the whole selection fits in, other than the one being edited, and `.` afterwards copies the next selection to the same take. Refusals: nothing selected, a selection across sections, outside the take, over a note of its pitch, the take being edited, and no such take. The details agreed 1 December 2026 are in [design.md](design.md#take-stacks-and-comping) and [decisions.md](decisions.md#copy-to-take-and-list-choosers-1-december-2026).
+
+On the way: tests of how a list chooser takes keys and hands over to a question (`5903b5f`); `ListChooser` (`src/ui/list_chooser.cpp`), giving list choosers one owner, with the loop and punch label choosers moved onto it, Enter with nothing matching now saying `No label matches that` (`466373f`); and `addedToTake()`, the rule for adding events to any take, which the piano roll's put into a take now uses with unchanged messages (`53aa65d`). The piano roll gives a selection's events through `selectedEvents()`, a pedal lane's whole regions through a helper its yank shares.
+
+Workspace tests in `takes_view_test.cpp` at 960 and 96 PPQN cover copying by number and from the picker, `.` with a new selection, an off-grid note kept exact, each refusal, copying from the comp, and a controller lane's events. `list_chooser_test.cpp` tests the chooser directly, and `event_register_test.cpp` tests `addedToTake()`.
+
+**Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,422 passing tests and two skipped MIDI tests. The user manual is due with the scheduled take-editing manual sub-step.
+
+**To try.** Open `tests/fixtures/takes.modal`. On a track with takes, `K`, `j` onto a take's lane, Enter. In its piano roll, select some notes (`v` and a motion, or `vin` on a note), then `, k t`: the list shows the other takes they fit in; Enter copies to the highlighted one and the message says so; `u` undoes it in one step. Select other notes and `.`: they go to the same take. `N, k t` copies to take N directly; try one the notes fall outside of, and `, k t` with nothing selected. Backspace, `gr`, and copy from the comp the same way.
 
 ### Registers and explicit takes, 1 December 2026
 
