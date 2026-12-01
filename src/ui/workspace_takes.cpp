@@ -491,7 +491,18 @@ CommandResult Workspace::newTakeCommand()
     if (made == 0)
         return CommandResult::error("Couldn't make a new take here");
     refresh();
-    return {true, "New take " + std::to_string(made) + where + ", empty"};
+    // It isn't chosen, what played going on playing (decided 1 December 2026), so it's written
+    // into from its lane: in the arrangement, the lanes open with the cursor on it.
+    if (shown() != ViewKind::Arrangement)
+        return {true, "New take " + std::to_string(made) + where +
+                          ", empty: Enter on its lane in the arrangement to write into it"};
+    auto& expanded = expandedTakeTracks_[document_.underlying().identity()];
+    if (std::ranges::find(expanded, track) == expanded.end())
+        expanded.push_back(track);
+    layOut();
+    view().setCursorTake(made);
+    return {true, "New take " + std::to_string(made) + where +
+                      ", empty: Enter on its lane to write into it"};
 }
 
 std::variant<Workspace::NamedTake, CommandResult> Workspace::namedTake(int count,

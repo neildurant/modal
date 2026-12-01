@@ -912,10 +912,12 @@ TEST_CASE("a song read or imported without takes has one take for each part")
     }
 }
 
-TEST_CASE("a new take is empty, numbered and coloured afresh, and chosen where it's made")
+TEST_CASE("a new take is empty, numbered and coloured afresh, and what played there plays on")
 {
     const auto ppqn = MODAL_ANY_PPQN();
     Takes t{ppqn};
+    const auto before = activeTakeRanges(t.part(), 0, 8 * t.bar);
+    const auto tagsBefore = t.tags();
     const auto made = newTake(t.song, 0, t.track, 5 * t.bar, 7 * t.bar);
     REQUIRE(made == 4);
     const auto* take = t.part().take(made);
@@ -924,19 +926,28 @@ TEST_CASE("a new take is empty, numbered and coloured afresh, and chosen where i
     CHECK(take->to == 7 * t.bar);
     CHECK(take->events.empty());
     CHECK(take->colour == 1); // T3 has 2 and T1 and T2 have 0
-    CHECK(activeSource(t.part(), 5 * t.bar) == made);
-    CHECK(activeSource(t.part(), 7 * t.bar) == 3);
-    CHECK(t.tags() == Tags{{0, 3}, {2, 2}, {3, 2}, {4, 2}});
+    // Not chosen (decided 1 December 2026): newest, it would play where nothing's chosen, so
+    // what played over its span is chosen there.
+    CHECK(activeTakeRanges(t.part(), 0, 8 * t.bar) == before);
+    CHECK(t.tags() == tagsBefore);
 
-    // What's entered there goes into it.
+    // What's entered there goes into what plays, not the new take.
+    const auto playing = activeSource(t.part(), 6 * t.bar);
+    REQUIRE(playing != made);
     REQUIRE(t.song.updateEvents(t.track, [&](EventList& events)
                                 { events.insert({6 * t.bar, t.note(90)}); }));
-    CHECK(t.tags() == Tags{{0, 3}, {2, 2}, {3, 2}, {4, 2}, {6, 4}});
+    CHECK(t.part().take(made)->events.empty());
+    CHECK(t.part().take(playing)->events.size() > 0);
+
+    // Chosen, it's heard, and what's entered goes into it.
+    REQUIRE(t.song.updatePart(0, t.track, [&](TrackContent& part)
+                              { assignTake(part, {5 * t.bar, 7 * t.bar, made}); }));
+    CHECK(activeSource(t.part(), 5 * t.bar) == made);
+    REQUIRE(t.song.updateEvents(t.track, [&](EventList& events)
+                                { events.insert({5 * t.bar, t.note(91)}); }));
     CHECK(t.part().take(made)->events.size() == 1);
 
-    // Saved and read back as it is, empty or not.
-    REQUIRE(t.song.updateEvents(t.track, [&](EventList& events) { events.erase(4); }));
-    REQUIRE(t.part().take(made));
+    // Saved and read back as it is.
     const auto read = readSong(writeSong(t.song), ppqn);
     REQUIRE(read.song);
     CHECK(*read.song->sections()[0]->content(t.track) == t.part());
@@ -959,6 +970,9 @@ TEST_CASE("a new take on an empty part is the part's take, and stays through edi
     const auto part = [&] { return song.sections()[0]->content(track); };
     REQUIRE(part());
     CHECK(part()->takes.size() == 1);
+    // Nothing played there, so nothing's chosen, and it's what plays, silent as before.
+    CHECK(part()->comp.empty());
+    CHECK(activeSource(*part(), 0) == made);
 
     REQUIRE(song.updateEvents(track, [&](EventList& events)
                               { events.insert({5 * bar, Note{60, 100, bar / 4}}); }));

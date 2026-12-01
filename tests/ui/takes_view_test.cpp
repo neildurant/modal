@@ -870,15 +870,27 @@ TEST_CASE("new takes by hand: empty, duplicated and created from the comp, each 
     const auto heard = [&] { return p.document.song().events(keys).startingIn(0, 2 * bar).size(); };
     const auto number = [](std::uint32_t id) { return std::to_string(id); };
 
-    SECTION("a new take over the section, empty and heard alone")
+    SECTION("a new take over the section, empty, not chosen, its lane ready to write into")
     {
         const auto next = p.document.song().nextTakeId();
         p.type(U",kn");
-        CHECK(p.ws.message() == "New take " + number(next) + " on Keys in A, bars 1–2, empty");
+        CHECK(p.ws.message() == "New take " + number(next) + " on Keys in A, bars 1–2, empty: " +
+                                    (piano ? "Enter on its lane in the arrangement to write into it"
+                                           : "Enter on its lane to write into it"));
         REQUIRE(part()->takes.size() == 2);
-        CHECK(core::activeSource(*part(), 0) == next);
-        CHECK(core::activeSource(*part(), bar) == next);
-        CHECK(heard() == 0);
+        // What played plays on (decided 1 December 2026).
+        CHECK(core::activeSource(*part(), 0) == typed);
+        CHECK(core::activeSource(*part(), bar) == typed);
+        CHECK(heard() == 2);
+        if (!piano)
+        {
+            // The lanes open with the cursor on it, and Enter opens it to write into.
+            CHECK(p.ws.arrangement().cursorTake() == next);
+            p.press(Key::of(NamedKey::Enter));
+            REQUIRE(p.ws.pianoRoll().editTarget()->take);
+            CHECK(p.ws.pianoRoll().editTarget()->take->take == next);
+            p.press(Key::of(NamedKey::Backspace));
+        }
         p.type(U"u");
         CHECK(part()->takes.size() == 1);
         CHECK(heard() == 2);
@@ -889,10 +901,12 @@ TEST_CASE("new takes by hand: empty, duplicated and created from the comp, each 
             return; // the arrangement's Visual selection is of whole bars
         const auto next = p.document.song().nextTakeId();
         p.type(U"v,kn");
-        CHECK(p.ws.message() == "New take " + number(next) + " on Keys in A, bar 1, empty");
-        CHECK(core::activeSource(*part(), 0) == next);
-        CHECK(core::activeSource(*part(), bar) == typed);
-        CHECK(heard() == 1);
+        CHECK(p.ws.message() ==
+              "New take " + number(next) +
+                  " on Keys in A, bar 1, empty: Enter on its lane to write into it");
+        CHECK(part()->take(next)->to == bar);
+        CHECK(core::activeSource(*part(), 0) == typed);
+        CHECK(heard() == 2);
     }
     SECTION("duplicating the take playing, or one a count names")
     {
@@ -948,8 +962,9 @@ TEST_CASE("new takes by hand: empty, duplicated and created from the comp, each 
             p.document.song().sections()[0]->content(p.document.song().tracks()[1]->id());
         REQUIRE(bass);
         CHECK(bass->takes.size() == 1);
+        // Its lanes were opened for it.
         p.type(U"K");
-        CHECK(p.ws.message() == "Take lanes shown on Bass");
+        CHECK(p.ws.message() == "Take lanes hidden on Bass");
     }
 }
 

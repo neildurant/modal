@@ -299,7 +299,8 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — Make input ownership explicit for the new picker: `ListChooser`, with the loop label chooser moved onto it.
             - [x] **Done** — Use the shared put validation for count and picker destinations, preserving original ticks: `addedToTake()`.
         - [x] **Done** — Copy to take from the event list's Visual selection, as in the piano roll (asked for 1 December 2026). Accepted on trial. See [status.md](status.md#copy-to-take-from-the-event-list-1-december-2026).
-        - [x] **Done** — Copy to take in the arrangement: one track's selection, from the comp or a lane's take, and ramps left out reported in every view (agreed 1 December 2026). Accepted on trial. See [status.md](status.md#copy-to-take-in-the-arrangement-1-december-2026).
+        - [x] **Done** — Copy to take in the arrangement: one track's selection, from the comp or a lane's take, and ramps left out reported in every view (agreed 1 December 2026). Accepted on trial.
+        - [ ] **Doing** — Changes after use (agreed 1 December 2026): clearer refusals for Copy to take across tracks or sections, the cursor's column through take lanes, and `, k n` not choosing its take. Built, with the manual; awaiting trial. See [status.md](status.md#changes-after-use-1-december-2026). See [status.md](status.md#copy-to-take-in-the-arrangement-1-december-2026).
         - [x] **Done** — Manual, grammar and validation. Accepted on reading, 1 December 2026. See [status.md](status.md#take-editing-manual-1-december-2026).
     - [ ] **To do** — Review audition and range-choice shortcuts with take lanes visible.
     - [ ] **To do** — Resolve note overlaps, controller values and program changes in the join inspector, with offscreen previews.

@@ -339,9 +339,17 @@ Discarded discardTake(Song& song, std::size_t section, TrackId track, std::uint3
 namespace
 {
 
+// Whether a take made by hand is heard where it's made, or what played there plays on.
+enum class Heard : std::uint8_t
+{
+    Chosen,
+    Unchanged,
+};
+
 // Adds a take to a part, numbered from the song's count and given the part's free colour, and
-// chooses it over its span. Returns its number, or zero if the part couldn't take it.
-std::uint32_t addChosenTake(Song& song, std::size_t section, TrackId track, Take made)
+// chooses it over its span, or keeps what played there. Returns its number, or zero if the part
+// couldn't take it.
+std::uint32_t addTake(Song& song, std::size_t section, TrackId track, Take made, Heard heard)
 {
     if (section >= song.sections().size() || made.from < 0 || made.to <= made.from ||
         made.to > song.sections()[section]->length())
@@ -350,13 +358,26 @@ std::uint32_t addChosenTake(Song& song, std::size_t section, TrackId track, Take
     }
     // The song raises its count past a take put in, so the next number is this one's.
     made.id = song.nextTakeId();
-    const bool added = song.updatePart(section, track,
-                                       [&](TrackContent& part)
-                                       {
-                                           made.colour = part.newTakeColour();
-                                           part.takes.push_back(made);
-                                           assignTake(part, {made.from, made.to, made.id});
-                                       });
+    const bool added =
+        song.updatePart(section, track,
+                        [&](TrackContent& part)
+                        {
+                            made.colour = part.newTakeColour();
+                            if (heard == Heard::Unchanged)
+                            {
+                                // The newest take plays where nothing's chosen,
+                                // so the takes playing over its span are chosen
+                                // there; where none was, it's silent either way.
+                                for (const auto& range : activeTakeRanges(part, made.from, made.to))
+                                {
+                                    if (range.take != 0)
+                                        assignTake(part, range);
+                                }
+                            }
+                            part.takes.push_back(made);
+                            if (heard == Heard::Chosen)
+                                assignTake(part, {made.from, made.to, made.id});
+                        });
     return added ? made.id : 0;
 }
 
@@ -364,7 +385,7 @@ std::uint32_t addChosenTake(Song& song, std::size_t section, TrackId track, Take
 
 std::uint32_t newTake(Song& song, std::size_t section, TrackId track, Tick from, Tick to)
 {
-    return addChosenTake(song, section, track, Take{0, from, to, 0, {}, 0});
+    return addTake(song, section, track, Take{0, from, to, 0, {}, 0}, Heard::Unchanged);
 }
 
 std::uint32_t duplicateTake(Song& song, std::size_t section, TrackId track, std::uint32_t take)
@@ -375,7 +396,7 @@ std::uint32_t duplicateTake(Song& song, std::size_t section, TrackId track, std:
     }
     const auto* part = song.sections()[section]->content(track);
     const auto* original = part ? part->take(take) : nullptr;
-    return original ? addChosenTake(song, section, track, *original) : 0;
+    return original ? addTake(song, section, track, *original, Heard::Chosen) : 0;
 }
 
 std::uint32_t createTakeFromComp(Song& song, std::size_t section, TrackId track, Tick from, Tick to)
@@ -398,7 +419,7 @@ std::uint32_t createTakeFromComp(Song& song, std::size_t section, TrackId track,
             made.events.insert(event);
         }
     }
-    return addChosenTake(song, section, track, std::move(made));
+    return addTake(song, section, track, std::move(made), Heard::Chosen);
 }
 
 } // namespace modal::core

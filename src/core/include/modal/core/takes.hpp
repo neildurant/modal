@@ -68,13 +68,14 @@ struct Discarded
 };
 Discarded discardTake(Song& song, std::size_t section, TrackId track, std::uint32_t take);
 
-// Takes made by hand (agreed 27 November 2026, revised 28 and 29 November 2026), each with a new
-// number and colour and chosen where it applies. They work on the section-relative range given,
-// and return the new take's number, or zero if there's no such section, track, take or range.
-// Commands on a whole take are named for the take, those on what plays for the comp (decided 29
-// November 2026).
+// Takes made by hand (agreed 27 November 2026, revised 28 and 29 November 2026 and 1 December
+// 2026), each with a new number and colour; copies are chosen where they apply. They work on the
+// section-relative range given, and return the new take's number, or zero if there's no such
+// section, track, take or range. Commands on a whole take are named for the take, those on what
+// plays for the comp (decided 29 November 2026).
 
-// An empty take over the range, to write an alternative part into.
+// An empty take over the range, to write an alternative part into, not chosen: what played
+// there plays on (decided 1 December 2026).
 std::uint32_t newTake(Song& song, std::size_t section, TrackId track, Tick from, Tick to);
 
 // A copy of a whole take, every event in its span whether heard or not, chosen over that span.

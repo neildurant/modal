@@ -8,9 +8,23 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-The take-editing manual (below) was accepted on reading, 1 December 2026. Copy to take from the event list (below) was accepted on trial. Copy to take in the arrangement (below), agreed and built the same day, was accepted on trial. Next on the schedule: reviewing audition and range-choice shortcuts with take lanes visible.
+The take-editing manual (below) was accepted on reading, 1 December 2026. Copy to take from the event list (below) was accepted on trial. Copy to take in the arrangement (below), agreed and built the same day, was accepted on trial. **Awaiting trial: three changes after use** (below), committed locally. Next on the schedule after them: reviewing audition and range-choice shortcuts with take lanes visible.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
+
+### Changes after use, 1 December 2026
+
+Three changes asked for after trying Copy to take, each its own commit:
+
+- Copy to take's refusals across tracks and sections read like advice, and now say what to do and why: `Select within one track: a take belongs to one track` and `Select within one section: a take belongs to one section` (`c243d95`).
+- The arrangement's column for the cursor's bar, or a selection over tracks, runs through the open take lanes of the tracks it covers, so it no longer breaks below them (`f5aeaef`). `takeLanes()` draws it, under the bands, from a column passed in by the arrangement.
+- `, k n` no longer chooses its empty take: the takes playing over its span are chosen there, as the newest take otherwise plays, and where none did it plays, silent as before, so an empty part's new take still takes what's entered. In the arrangement the track's lanes open with the cursor on its lane (`…, empty: Enter on its lane to write into it`); from the piano roll the message says to do that in the arrangement. `addTake()` in `takes.cpp` takes whether a take is chosen; Duplicate and Take from comp still choose theirs. See [decisions.md](decisions.md#copy-to-take-in-the-arrangement-1-december-2026).
+
+Tests: the Copy to take tests check the new wording; a drawing test checks the column on every lane of a track whose lanes are open, with the cursor on it or on another track, and not with a box elsewhere; the core New take test checks what plays is unchanged, entering goes into what plays, and once chosen into the new take, and on an empty part that it plays; the Workspace test checks the message from both views, what plays, the cursor on the new lane, Enter opening it and undo.
+
+**Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,428 passing tests and two skipped MIDI tests. The manual built without warnings, and the `[manual]` and `[manual-reference]` tests passed. `modal.exe` was rebuilt after the last source change.
+
+**Trial steps.** Open `tests/fixtures/takes.modal`, `ga`. With a track's lanes open (`K`), the cursor's bar column runs through the lanes, with the cursor on that track and on others. `Ctrl-v` over two tracks and `, k t`: the new refusal. On a track with takes, `, k n`: what plays is unchanged, the lanes open with the cursor on the new take's lane, Enter opens it to write into; `u` undoes it. From the piano roll, `, k n` says to go to the arrangement.
 
 ### Copy to take in the arrangement, 1 December 2026
 

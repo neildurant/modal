@@ -163,7 +163,7 @@ after counts multiply.
 | `, k k` | Choose a take, or None, for the bar or the Visual selection's time |
 | `, k c`, `5, k c` | Choose the lane's take, or take 5, for the bar or the Visual selection's time |
 | `, k v`, `K` in the arrangement | Show or hide the track's take lanes |
-| `, k n` | New, empty take over the section or the Visual selection's time |
+| `, k n` | New, empty take over the section or the Visual selection's time, not chosen, its lane ready to edit |
 | `, k N`, `5, k N` | Duplicate the whole take playing, or take 5 |
 | `, k C` | Create a take from the comp over the section or the Visual selection's time |
 | `, k d`, `5, k d` | Discard the take playing, or take 5 |
