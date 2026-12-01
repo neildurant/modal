@@ -8,7 +8,7 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-The take-editing manual (below) was accepted on reading, 1 December 2026. Copy to take from the event list (below) was accepted on trial. Copy to take in the arrangement (below), agreed and built the same day, was accepted on trial. Three changes after use (below) were accepted on trial. **Awaiting trial: `]t` and `[t` over the cursor's bar** (below), committed locally, the first part of the review of take shortcuts with lanes visible. Then the rest of that review: reviewing audition and range-choice shortcuts with take lanes visible.
+The take-editing manual (below) was accepted on reading, 1 December 2026. Copy to take from the event list (below) was accepted on trial. Copy to take in the arrangement (below), agreed and built the same day, was accepted on trial. Three changes after use (below) were accepted on trial. `]t` and `[t` over the cursor's bar (below), the first part of the review of take shortcuts with lanes visible, were accepted on trial. Then the rest of that review: reviewing audition and range-choice shortcuts with take lanes visible.
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
 
@@ -21,6 +21,8 @@ Tests: a new Workspace test at 960 and 96 PPQN (a mixed bar round to `As it was`
 **Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,429 passing tests and two skipped MIDI tests. The manual built without warnings, and the `[manual]` and `[manual-reference]` tests passed.
 
 **Trial steps.** Open `tests/fixtures/takes.modal`, `ga`, on a track with takes. `]t` and `[t` step the cursor's bar through its takes, the message counting the place in the round; on a bar with a punch, going round comes back to `As it was` with the punch. `u` after several steps goes straight back. `l` to the next bar and `]t` starts afresh there. `v` over two bars and `]t` steps both. While playing, each step is heard at once. In the event list (`ge`) they work the same; Enter on a take's lane, then `]t`, is refused.
+
+**Accepted on trial, 1 December 2026.** Stepping, going round to how it was, one undo step, a new run in the next bar, a selection, playing, the event list and the refusal all behaved as described.
 
 ### Changes after use, 1 December 2026
 
