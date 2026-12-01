@@ -47,6 +47,7 @@ add_library(modal_ui STATIC
     layout.cpp
     operators.cpp
     transform_specs.cpp
+    list_chooser.cpp
     prompt.cpp
     registers.cpp
     settings.cpp

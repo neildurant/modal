@@ -108,12 +108,12 @@ Frame Workspace::frame() const
         frame.push_back(drumMapChoiceRegion());
     if (songChoice_)
         frame.push_back(songChoiceRegion());
-    if (loopLabelChoice_)
+    if (chooser_)
     {
         const auto row = messageRow();
         const int margin = BarSpacing::forCell(cell_).margin;
         const Rect field{margin, row.y, 26 * cell_.width, row.height};
-        frame.push_back(loopLabelChoice_->list.region(field, {0, 0, width_, row.y}, cell_));
+        frame.push_back(chooser_->list().region(field, {0, 0, width_, row.y}, cell_));
     }
     if (trackImportChoice_)
         frame.push_back(trackImportRegion());
@@ -347,12 +347,9 @@ Bar Workspace::messageBar(bool withMessage) const
         typing("Insert event: ", eventInsertChoice_->typed());
         row.right.push_back({"Type to narrow · ↑↓ choose · Enter accepts · Esc cancels", dim});
     }
-    else if (loopLabelChoice_)
+    else if (chooser_)
     {
-        const bool punch = loopLabelChoice_->purpose == LabelPurpose::Punch;
-        typing(loopLabelChoice_->from ? (punch ? "Punch out: " : "Loop end: ")
-                                      : (punch ? "Punch in: " : "Loop start: "),
-               loopLabelChoice_->list.typed());
+        typing(chooser_->prompt(), chooser_->list().typed());
         row.right.push_back({"Type to narrow · ↑↓ choose · Enter accepts · Esc cancels", dim});
     }
     else if (recentChoice_)
@@ -440,7 +437,7 @@ Bar Workspace::statusBar() const
     StatusBarState state;
     using StatusMode = StatusBarState::Mode;
     state.mode = drumMapChoice_ || filePicker_ || eventInsertChoice_ || songChoice_ ||
-                         trackImportChoice_ || recentChoice_ || backupChoice_ || loopLabelChoice_
+                         trackImportChoice_ || recentChoice_ || backupChoice_ || chooser_
                      ? StatusMode::Edit
                  : freezeChoice_   ? StatusMode::Freeze
                  : trackMove_      ? StatusMode::Move

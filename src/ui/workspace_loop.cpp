@@ -245,43 +245,53 @@ CommandResult Workspace::chooseLoopLabel(std::optional<std::size_t> from, LabelP
         choices.push_back(names[i] + "  " + positionText(song.meter(), labels[i].tick));
         indices.push_back(i);
     }
-    loopLabelChoice_.emplace(LoopLabelChoice{ChoiceList{std::move(choices), highlighted, true},
-                                             std::move(indices), from, purpose});
-    loopLabelChoice_->list.name("label");
+    ChoiceList list{std::move(choices), highlighted, true};
+    list.name("label");
+    const bool punch = purpose == LabelPurpose::Punch;
+    chooser_.emplace(from ? (punch ? "Punch out: " : "Loop end: ")
+                          : (punch ? "Punch in: " : "Loop start: "),
+                     std::move(list),
+                     [this, indices = std::move(indices), from, purpose](std::size_t chosen)
+                     {
+                         const auto label = indices[chosen];
+                         if (!from)
+                         {
+                             report(chooseLoopLabel(label, purpose));
+                             return;
+                         }
+                         const auto names = loopLabelNames();
+                         report(labelsChosen(purpose, *from, label, {names[*from], names[label]}));
+                     });
     return {true};
 }
 
-bool Workspace::loopLabelKey(const Key& key)
+bool Workspace::chooserKey(const Key& key)
 {
     message_.clear();
     const auto match = keymap_.match(Mode::CommandLine, std::vector<Key>{key});
     const auto command =
         match.binding ? std::string_view{match.binding->command} : std::string_view{};
-    auto& choice = *loopLabelChoice_;
-    if (command == "panic")
-        return run("panic", 0).changed;
-    if (command == "command-line-cancel")
-        loopLabelChoice_.reset();
-    else if (command == "command-line-run")
+    switch (chooser_->key(command, key))
     {
-        if (const auto selected = choice.list.chosen())
-        {
-            const auto label = choice.labels[*selected];
-            const auto from = choice.from;
-            const auto purpose = choice.purpose;
-            loopLabelChoice_.reset();
-            if (!from)
-                report(chooseLoopLabel(label, purpose));
-            else
-            {
-                const auto names = loopLabelNames();
-                report(labelsChosen(purpose, *from, label, {names[*from], names[label]}));
-            }
-        }
+    case ListChooser::Outcome::Panic:
+        return run("panic", 0).changed;
+    case ListChooser::Outcome::Closed:
+        chooser_.reset();
+        break;
+    case ListChooser::Outcome::Chosen:
+    {
+        // Closed first, so what's chosen can open another chooser or ask a question.
+        auto [chosen, choose] = chooser_->chosen();
+        chooser_.reset();
+        choose(chosen);
+        break;
     }
-    else if (!choice.list.run(command) && key.named == NamedKey::None &&
-             (key.modifiers & (kCtrl | kAlt)) == 0)
-        choice.list.type(key.character);
+    case ListChooser::Outcome::NoMatch:
+        refuse(chooser_->list().nothing(), MessageKind::Information);
+        break;
+    case ListChooser::Outcome::Kept:
+        break;
+    }
     return true;
 }
 

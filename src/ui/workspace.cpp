@@ -527,7 +527,7 @@ void Workspace::resetForSong()
 {
     closeTakeChoice();
     songChoice_.reset();
-    loopLabelChoice_.reset();
+    chooser_.reset();
     drumMapChoice_.reset();
     eventInsertChoice_.reset();
     ++drumMapDialog_;
@@ -1228,8 +1228,8 @@ bool Workspace::handleKey(const Key& key, std::int64_t now)
         return takeChoiceKey(key);
     if (songChoice_)
         return songChoiceKey(key);
-    if (loopLabelChoice_)
-        return loopLabelKey(key);
+    if (chooser_)
+        return chooserKey(key);
     if (trackImportChoice_)
         return trackImportKey(key);
     if (recentChoice_)

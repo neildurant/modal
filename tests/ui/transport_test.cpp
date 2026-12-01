@@ -3336,7 +3336,7 @@ TEST_CASE("Enter on a take's lane edits that take in the piano roll, heard or no
 
 TEST_CASE("a list chooser takes the keys while it's open, but for panic, and Escape closes it")
 {
-    // Before list choosers share their key handling: as the loop label chooser has them.
+    // As the loop label chooser has them, as every list chooser does (see ListChooser).
     auto song = demoSong();
     const auto join = song.sectionStart(1);
     const auto q = song.ppqn().quarter();
@@ -3366,6 +3366,14 @@ TEST_CASE("a list chooser takes the keys while it's open, but for panic, and Esc
     p.press(Key::typed(U'.', kCtrl));
     p.runFor(5ms);
     CHECK_FALSE(p.sink.sent.empty());
+
+    // Enter with nothing matching says so in place of the prompt, which the next key brings
+    // back, still open.
+    p.type(U"zzz");
+    p.press(Key::of(NamedKey::Enter));
+    CHECK(p.ws.message() == "No label matches that");
+    p.press(Key::of(NamedKey::Backspace));
+    CHECK(open());
 
     p.press(Key::of(NamedKey::Escape));
     CHECK_FALSE(open());

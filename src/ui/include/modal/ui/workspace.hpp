@@ -18,6 +18,7 @@
 #include <modal/ui/key.hpp>
 #include <modal/ui/keymap.hpp>
 #include <modal/ui/layout.hpp>
+#include <modal/ui/list_chooser.hpp>
 #include <modal/ui/metronome_view.hpp>
 #include <modal/ui/palette.hpp>
 #include <modal/ui/piano_roll_view.hpp>
@@ -1355,14 +1356,9 @@ private:
         Loop,
         Punch,
     };
-    struct LoopLabelChoice
-    {
-        ChoiceList list;
-        std::vector<std::size_t> labels;
-        std::optional<std::size_t> from;
-        LabelPurpose purpose = LabelPurpose::Loop;
-    };
-    std::optional<LoopLabelChoice> loopLabelChoice_;
+    // The list chooser open, if one is (see ListChooser): the loop and punch labels' so far.
+    std::optional<ListChooser> chooser_;
+    bool chooserKey(const Key& key);
     // The last two labels chosen in each song, by its identity, to choose again.
     using LabelPairs = std::map<std::uint64_t, std::pair<std::string, std::string>>;
     LabelPairs lastLoopLabels_;
@@ -1393,7 +1389,6 @@ private:
     bool loopsNow(core::ArmedSpan span) const;
     CommandResult chooseLoopLabel(std::optional<std::size_t> from = std::nullopt,
                                   LabelPurpose purpose = LabelPurpose::Loop);
-    bool loopLabelKey(const Key& key);
     // Two labels chosen, or named, for the purpose.
     CommandResult labelsChosen(LabelPurpose purpose, std::size_t from, std::size_t to,
                                std::pair<std::string, std::string> names);
