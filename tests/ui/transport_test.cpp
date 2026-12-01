@@ -3333,3 +3333,51 @@ TEST_CASE("Enter on a take's lane edits that take in the piano roll, heard or no
     CHECK(editing() == 0U);
     CHECK_FALSE(heading(U"not playing here"));
 }
+
+TEST_CASE("a list chooser takes the keys while it's open, but for panic, and Escape closes it")
+{
+    // Before list choosers share their key handling: as the loop label chooser has them.
+    auto song = demoSong();
+    const auto join = song.sectionStart(1);
+    const auto q = song.ppqn().quarter();
+    song.setLabel(join - q, "Before join");
+    song.setLabel(join + q, "After join");
+    Playing p{std::move(song)};
+    p.ws.setLineHandler([&](const std::string& line) { p.ws.report(p.registry.runLine(line)); });
+    const auto open = [&]
+    {
+        for (const auto& region : p.ws.frame())
+            for (const auto& run : region.text)
+                if (run.text.starts_with(U"Loop start: "))
+                    return true;
+        return false;
+    };
+    p.type(U"ga,Ll");
+    REQUIRE(open());
+    const auto version = p.document.version();
+    p.type(U"dd");
+    p.type(U"u");
+    CHECK(p.document.version() == version);
+    CHECK(p.ws.mode() == Mode::Normal);
+    CHECK(open());
+
+    // Panic still reaches the ports.
+    p.sink.sent.clear();
+    p.press(Key::typed(U'.', kCtrl));
+    p.runFor(5ms);
+    CHECK_FALSE(p.sink.sent.empty());
+
+    p.press(Key::of(NamedKey::Escape));
+    CHECK_FALSE(open());
+    CHECK(p.document.version() == version);
+
+    // Choosing arms the loop; . doesn't choose again.
+    p.type(U",Ll");
+    p.press(Key::of(NamedKey::Enter));
+    p.press(Key::of(NamedKey::Enter));
+    REQUIRE(p.ws.message().starts_with("Loop range: Before join to After join"));
+    const auto chosen = p.document.version();
+    p.type(U".");
+    CHECK(p.document.version() == chosen);
+    CHECK_FALSE(open());
+}

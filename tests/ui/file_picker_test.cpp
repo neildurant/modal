@@ -289,9 +289,15 @@ TEST_CASE("recent songs list the files opened and saved, to open one again")
     CHECK(p.workspace.remembered().songs().size() == 2);
     p.press(NamedKey::Escape);
 
-    // A file that's gone is offered for removal.
+    // A file that's gone is offered for removal; n keeps it, back in Normal mode with the list
+    // closed rather than open again.
     p.type(U",frgone\n");
     CHECK(p.workspace.message() == "Gone.modal no longer exists. Remove it from the list? (y/n)");
+    p.type(U"n");
+    CHECK(p.workspace.remembered().songs().size() == 2);
+    CHECK(p.workspace.mode() == Mode::Normal);
+    CHECK_FALSE(p.shows(U"Recent songs: "));
+    p.type(U",frgone\n");
     p.type(U"y");
     CHECK(p.workspace.remembered().songs().size() == 1);
 
