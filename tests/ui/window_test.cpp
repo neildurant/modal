@@ -1614,6 +1614,8 @@ TEST_CASE("a sample of joins between takes", "[.sample]")
     modal::core::Document document{std::move(*read.song)};
     CommandRegistry registry;
     Workspace view{registry, document};
+    registry.add(windowCommands());
+    view.setLineHandler([&](const std::string& line) { registry.runLine(line); });
     view.resize(window->pixelWidth(), window->pixelHeight(), window->cellSize());
     const auto type = [&](std::u32string_view keys)
     {
@@ -1623,9 +1625,23 @@ TEST_CASE("a sample of joins between takes", "[.sample]")
     view.run("view-arrangement", 0);
     type(U"ggl"); // bar 2 of the Retrigger track
     view.run("view-piano-roll", 0);
-    for (const std::string_view theme : {"darker", "light"})
+    const auto save = [&](std::string_view name)
     {
-        window->draw(view.frame(), *builtInTheme(theme));
-        CHECK(window->saveFrame(base + "-joins-piano-" + std::string{theme} + ".bmp"));
-    }
+        for (const std::string_view theme : {"darker", "light"})
+        {
+            window->draw(view.frame(), *builtInTheme(theme));
+            CHECK(window->saveFrame(base + "-joins-" + std::string{name} + "-" +
+                                    std::string{theme} + ".bmp"));
+        }
+    };
+    save("piano");
+    // The Pedal track's sustain, and the Bend track's bend, as played.
+    view.handle(Key::of(NamedKey::PageDown, kCtrl), 0);
+    type(U":lane cc64");
+    view.handle(Key::of(NamedKey::Enter), 0);
+    save("pedal");
+    view.handle(Key::of(NamedKey::PageDown, kCtrl), 0);
+    type(U":lane bend");
+    view.handle(Key::of(NamedKey::Enter), 0);
+    save("bend");
 }

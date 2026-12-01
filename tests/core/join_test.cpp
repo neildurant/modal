@@ -2,6 +2,7 @@
 
 #include "support/ppqn.hpp"
 
+#include <modal/core/playback_plan.hpp>
 #include <modal/core/smf.hpp>
 #include <modal/core/song.hpp>
 #include <modal/core/song_file.hpp>
@@ -376,4 +377,22 @@ TEST_CASE("the join trial song reads, a case of each rule on a track of its own"
             bends.emplace_back(event.tick, bent->value);
     }
     CHECK(bends == std::vector<std::pair<Tick, int>>{{bar + 2 * beat, 4096}, {2 * bar, 0}});
+
+    // And the playback plan sends them: the pedal's release at 3:3, and the bend to centre.
+    const auto plan = compilePlan(song, [](auto) { return DestinationId{1}; });
+    std::vector<std::pair<Tick, int>> sent;
+    for (const auto& event : plan.events)
+    {
+        const auto bytes = event.message.view();
+        if (bytes.size() == 3 && (bytes[0] & 0xF0) == 0xB0 && bytes[1] == 64)
+            sent.emplace_back(event.tick, bytes[2]);
+        if (bytes.size() == 3 && (bytes[0] & 0xF0) == 0xE0)
+            sent.emplace_back(event.tick, (bytes[2] << 7 | bytes[1]) - 8192);
+    }
+    CHECK(sent == std::vector<std::pair<Tick, int>>{{bar + 2 * beat, 127},
+                                                    {bar + 2 * beat, 4096},
+                                                    {2 * bar, 0},
+                                                    {2 * bar + 2 * beat, 0},
+                                                    {3 * bar, 127},
+                                                    {3 * bar + 3 * beat, 0}});
 }

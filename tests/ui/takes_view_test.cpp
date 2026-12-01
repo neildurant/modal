@@ -1830,3 +1830,54 @@ TEST_CASE("the piano roll draws a note a join retriggers as played, the rest of 
     // Stored as it was.
     CHECK(std::get<core::Note>(p.document.song().events(keys)[0].data).duration == 2 * beat);
 }
+
+TEST_CASE("the pedal lane shows the pedalling as a join between takes plays it")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    // Take 1's press held across the join lifted by its own release there, or take 2's press
+    // from before the join added at it.
+    const bool added = GENERATE(false, true);
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    const auto pedal = [](core::Tick tick, int value)
+    { return core::Event{tick, core::ControlChange{64, static_cast<std::uint8_t>(value)}}; };
+    REQUIRE(song.updatePart(0, keys,
+                            [&](core::TrackContent& part)
+                            {
+                                core::Take first{1, 0, 2 * bar, 1, {}, 0};
+                                core::Take second{2, 0, 2 * bar, 2, {}, 1};
+                                first.events.insert({0, core::Note{60, 90, beat}});
+                                if (added)
+                                {
+                                    second.events.insert(pedal(beat, 127));
+                                    second.events.insert(pedal(bar + beat, 0));
+                                }
+                                else
+                                {
+                                    first.events.insert(pedal(bar - beat, 127));
+                                    first.events.insert(pedal(bar + beat, 0));
+                                }
+                                part.takes = {first, second};
+                                core::assignTake(part, {0, bar, 1});
+                            }));
+    TakeWorkspace p{std::move(song)};
+    p.ws.resize(112 * kCell.width, 28 * kCell.height, kCell);
+    p.type(U"gr:lane cc64");
+    p.press(Key::of(NamedKey::Enter));
+    std::size_t dashes = 0;
+    std::size_t outlines = 0;
+    for (const auto& region : p.ws.frame())
+    {
+        for (const auto& shape : region.under)
+        {
+            dashes += shape.role == Role::Note && shape.alpha == 160 ? 1 : 0;
+            outlines += shape.role == Role::Note && shape.alpha == 200 ? 1 : 0;
+        }
+    }
+    // Lifted: dashed from the release to where the comp as stored lifts it, the section's end.
+    CHECK((dashes > 0) == !added);
+    // Added: its four sides.
+    CHECK(outlines == (added ? 4U : 0U));
+}

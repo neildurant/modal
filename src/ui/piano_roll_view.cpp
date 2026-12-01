@@ -5535,8 +5535,11 @@ void PianoRollView::addRegions(Frame& frame) const
     // Where the sustain pedal holds notes: a faint tint where it's down (sustaintint), and a
     // tail after each note it holds past its end, to where it lifts, seen through the notes it
     // crosses (sustaintails; decided 15 November 2026, after renders).
+    // As played, where a join between takes changes the pedalling (decided 1 December 2026).
     std::vector<std::pair<core::Tick, core::Tick>> sustained;
-    for (const auto& region : pedalRegions(64))
+    const auto* asPlayed = performedEvents();
+    for (const auto& region :
+         asPlayed ? core::pedalRegions(*asPlayed, 64, song.end()) : pedalRegions(64))
     {
         sustained.emplace_back(region.start, region.end);
     }
@@ -5908,6 +5911,65 @@ void PianoRollView::addPedalRegions(const LaneDrawing& d) const
     const auto events = eventRead->all();
     const int inset = std::max(d.height / 5, 1);
     const int startWidth = std::max(cell_.width / 2, 2);
+    // Where a join between takes changes the pedalling, the comp shows it as played: a press
+    // as stored, but up where the join lifts it, dashed there; and one the join adds outlined
+    // (decided 1 December 2026).
+    const auto* played = performedEvents();
+    struct Span
+    {
+        core::Tick from;
+        core::Tick to;
+    };
+    const auto downSpans = [&](std::span<const core::Event> list)
+    {
+        std::vector<Span> spans;
+        std::optional<int> value;
+        core::Tick at = 0;
+        for (const auto& event : list)
+        {
+            if (!d.shown.shows(event.data))
+                continue;
+            if (value && *value >= 64 && event.tick > at)
+                spans.push_back({at, event.tick});
+            value = d.shown.value(event.data);
+            at = event.tick;
+        }
+        if (value && *value >= 64)
+            spans.push_back({at, std::numeric_limits<core::Tick>::max()});
+        return spans;
+    };
+    const auto playedDown = played ? downSpans(played->all()) : std::vector<Span>{};
+    const auto storedDown = played ? downSpans(events) : std::vector<Span>{};
+    // The parts of [from, to) inside spans and outside them.
+    const auto split = [](core::Tick from, core::Tick to, const std::vector<Span>& spans,
+                          const auto& inside, const auto& outside)
+    {
+        auto at = from;
+        for (const auto& span : spans)
+        {
+            if (span.to <= at || span.from >= to)
+                continue;
+            if (span.from > at)
+                outside(at, span.from);
+            inside(std::max(span.from, at), std::min(span.to, to));
+            at = std::min(span.to, to);
+        }
+        if (at < to)
+            outside(at, to);
+    };
+    const auto dashed = [&](core::Tick from, core::Tick to, Role role)
+    {
+        const int a = d.scale.toX(std::max(from, d.page.start));
+        const int b = d.scale.toX(std::min(to, d.page.end));
+        const int dash = std::max(cell_.width / 2, 2);
+        for (int x = a; x < b; x += 2 * dash)
+        {
+            d.lane.under.push_back(
+                {{x, d.height / 2 - d.lineWidth / 2, std::min(dash, b - x), d.lineWidth},
+                 role,
+                 160});
+        }
+    };
     std::optional<int> held;
     core::Tick from = d.page.start;
     bool regionStart = false;
@@ -5922,12 +5984,6 @@ void PianoRollView::addPedalRegions(const LaneDrawing& d) const
         {
             return;
         }
-        const int x0 = d.scale.toX(std::max(from, d.page.start));
-        const int x1 = d.scale.toX(std::min(to, d.page.end));
-        if (x1 <= x0)
-        {
-            return;
-        }
         // Fully down as a note's start is bright; partly down lighter, by how far.
         const auto alpha = static_cast<std::uint8_t>(60 + (*held - 64) * 100 / 63);
         // The region the cursor's in, in the brightest colour, as a current event is.
@@ -5936,11 +5992,29 @@ void PianoRollView::addPedalRegions(const LaneDrawing& d) const
                           : press && std::ranges::binary_search(d.taken, *press)
                               ? Role::NoteSelected
                               : Role::Note;
-        d.lane.under.push_back({{x0, inset, x1 - x0, d.height - 2 * inset}, role, alpha});
-        if (regionStart && from >= d.page.start)
+        const auto down = [&](core::Tick a, core::Tick b)
         {
-            d.lane.under.push_back(
-                {{x0, inset, std::min(startWidth, x1 - x0), d.height - 2 * inset}, role, 255});
+            const int x0 = d.scale.toX(std::max(a, d.page.start));
+            const int x1 = d.scale.toX(std::min(b, d.page.end));
+            if (x1 <= x0)
+            {
+                return;
+            }
+            d.lane.under.push_back({{x0, inset, x1 - x0, d.height - 2 * inset}, role, alpha});
+            if (regionStart && a == from && from >= d.page.start)
+            {
+                d.lane.under.push_back(
+                    {{x0, inset, std::min(startWidth, x1 - x0), d.height - 2 * inset}, role, 255});
+            }
+        };
+        if (played)
+        {
+            split(from, to, playedDown, down,
+                  [&](core::Tick a, core::Tick b) { dashed(a, b, role); });
+        }
+        else
+        {
+            down(from, to);
         }
     };
     for (std::size_t i = 0; i < events.size(); ++i)
@@ -5965,11 +6039,47 @@ void PianoRollView::addPedalRegions(const LaneDrawing& d) const
         from = event.tick;
     }
     segment(d.page.end);
+    // Presses the join adds, outlined, as they can't be edited.
+    for (const auto& span : playedDown)
+    {
+        split(
+            std::max(span.from, d.page.start), std::min(span.to, d.page.end), storedDown,
+            [](core::Tick, core::Tick) {},
+            [&](core::Tick a, core::Tick b)
+            {
+                const int x0 = d.scale.toX(a);
+                const int x1 = d.scale.toX(b);
+                if (x1 <= x0)
+                    return;
+                const Rect box{x0, inset, x1 - x0, d.height - 2 * inset};
+                const int t = d.lineWidth;
+                for (const Rect side : {Rect{box.x, box.y, box.width, t},
+                                        Rect{box.x, box.y + box.height - t, box.width, t},
+                                        Rect{box.x, box.y, t, box.height},
+                                        Rect{box.x + box.width - t, box.y, t, box.height}})
+                {
+                    d.lane.under.push_back({side, Role::Note, 200});
+                }
+            });
+    }
     // Between regions, a thin line where the cursor is, as between a controller's events.
     if (inLane_ && onRegion == kNone && time_ >= d.page.start && time_ < d.page.end)
     {
         d.lane.over.push_back({{d.scale.toX(time_), 0, d.lineWidth, d.height}, Role::Text, 255});
     }
+}
+
+// The track's events as performed (see Song::performedEvents), where a join between takes makes
+// them differ from the comp being shown; none for a take being edited, which shows its own.
+const core::EventList* PianoRollView::performedEvents() const
+{
+    const auto id = trackId();
+    const auto target = editTarget();
+    if (!id || (target && target->take))
+        return nullptr;
+    const auto& song = document_.song();
+    const auto& performed = song.performedEvents(*id);
+    return &performed == &song.events(*id) ? nullptr : &performed;
 }
 
 // A controller's lane: a bar for each event, up from the bottom, or for pitch bend up or
@@ -5986,6 +6096,9 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
     const auto onEvent = laneNote();
     addRamps(d);
     const auto ramps = shownRamps();
+    // Where a join between takes changes the values, the line follows them as played, and a
+    // value the join adds is a hollow dot, as it can't be edited (decided 1 December 2026).
+    const auto* played = performedEvents();
     std::optional<int> held; // the value before, and where it was set
     int heldX = 0;
     const auto hold = [&](int to)
@@ -5996,6 +6109,21 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
                 {{heldX, d.y(*held), to - heldX, d.lineWidth}, Role::Note, kHeldLine});
         }
     };
+    const auto step = [&](int x, int value)
+    {
+        hold(x);
+        if (held)
+        {
+            const int a = d.y(*held);
+            const int b = d.y(value);
+            d.lane.under.push_back({{x, std::min(a, b), d.lineWidth, std::abs(a - b) + d.lineWidth},
+                                    Role::Note,
+                                    kHeldLine});
+        }
+        held = value;
+        heldX = x;
+    };
+    const int dot = std::max(3 * d.lineWidth, 4);
     for (std::size_t i = 0; i < events.size() && events[i].tick < d.page.end; ++i)
     {
         if (!d.shown.shows(events[i].data))
@@ -6009,17 +6137,10 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
             continue;
         }
         const int x = d.scale.toX(events[i].tick);
-        hold(x);
-        if (held)
+        if (played == nullptr)
         {
-            const int a = d.y(*held);
-            const int b = d.y(value);
-            d.lane.under.push_back({{x, std::min(a, b), d.lineWidth, std::abs(a - b) + d.lineWidth},
-                                    Role::Note,
-                                    kHeldLine});
+            step(x, value);
         }
-        held = value;
-        heldX = x;
         const int y = d.y(value);
         const bool here = inLane_ && onEvent == i;
         const bool picked = std::ranges::binary_search(d.taken, i);
@@ -6036,8 +6157,38 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
                                 here ? std::uint8_t{255} : kControllerBar});
         // A dot at its value, in the bar's colour at full strength, so even a small value's
         // event shows, and which is current (decided 15 November 2026, after use).
-        const int dot = std::max(3 * d.lineWidth, 4);
         d.lane.over.push_back({{x + barWidth / 2 - dot / 2, y - dot / 2, dot, dot}, role, 255});
+    }
+    if (played != nullptr)
+    {
+        held.reset();
+        for (const auto& event : played->all())
+        {
+            if (event.tick >= d.page.end)
+                break;
+            if (!d.shown.shows(event.data))
+                continue;
+            const int value = d.shown.value(event.data);
+            if (event.tick < d.page.start)
+            {
+                held = value;
+                continue;
+            }
+            const int x = d.scale.toX(event.tick);
+            step(x, value);
+            if (std::ranges::find(events, event) == events.end())
+            {
+                const Rect box{x + barWidth / 2 - dot / 2, d.y(value) - dot / 2, dot, dot};
+                const int t = std::max(d.lineWidth, 1);
+                for (const Rect side : {Rect{box.x, box.y, box.width, t},
+                                        Rect{box.x, box.y + box.height - t, box.width, t},
+                                        Rect{box.x, box.y, t, box.height},
+                                        Rect{box.x + box.width - t, box.y, t, box.height}})
+                {
+                    d.lane.over.push_back({side, Role::Note, 255});
+                }
+            }
+        }
     }
     hold(d.width);
     if (isPedalLane())

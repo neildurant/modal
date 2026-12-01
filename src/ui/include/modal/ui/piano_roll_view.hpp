@@ -319,6 +319,7 @@ private:
         int y(int value) const { return floor - (floor - top) * (value - low) / (high - low); }
     };
     void addPedalRegions(const LaneDrawing& d) const;
+    const core::EventList* performedEvents() const;
     void addControllerValues(const LaneDrawing& d) const;
     // The view's bar and the inspector, above the ruler.
     void addBars(Frame& frame, const Page& page) const;
