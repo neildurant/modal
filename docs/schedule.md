@@ -295,7 +295,7 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — Ordinary put, Visual replacement and paste-history swaps as atomic groups. Check one undo step and one publication on success, none on refusal, and undo, redo and repeat. Accepted on trial. See [status.md](status.md#puts-on-atomic-groups-1-december-2026).
             - [x] **Done** — Validate ordinary yank and put from one take to another. Workspace tests; no change needed. See [status.md](status.md#yank-and-put-between-takes-1-december-2026).
             - [x] **Done** — Give registers and paste history one owner, with direct tests of register rules, and record completed yanks and deletes explicitly, with Workspace tests for operators, prompts and replay. See [status.md](status.md#registers-and-explicit-takes-1-december-2026).
-        - [ ] **Doing** — Copy to take, by count or from a picker. Built and tested; awaiting trial. See [status.md](status.md#copy-to-take-1-december-2026).
+        - [x] **Done** — Copy to take, by count or from a picker, in the piano roll and its lanes. Accepted on trial. See [status.md](status.md#copy-to-take-1-december-2026).
             - [x] **Done** — Make input ownership explicit for the new picker: `ListChooser`, with the loop label chooser moved onto it.
             - [x] **Done** — Use the shared put validation for count and picker destinations, preserving original ticks: `addedToTake()`.
         - [ ] **To do** — Manual, grammar and validation.

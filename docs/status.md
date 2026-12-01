@@ -8,7 +8,7 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 Updated 30 November 2026, evening. Tests and builds were made faster, with no change to behaviour, and the order of the put work was revised: atomic undo groups in the document come first, then one rule for whether a put applies. See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026) and [milestone 11](schedule.md#11-loops-punch-recording-and-takes). Earlier the same day, editing a take from its arrangement lane, the section-identity fix and the take-event lifetime fix passed their desktop trials, and the register helpers and take-editing tests were separated.
 
-**Awaiting trial: Copy to take** (below), committed locally and not pushed. After it's accepted, push, then the take-editing manual, grammar and validation, as scheduled.
+**Resume with the take-editing manual.** Copy to take was accepted on trial (below). Next, as scheduled: the manual, grammar and validation for editing one take, yank and put between takes and Copy to take. Copy to take works in the piano roll and its lanes; the event list could offer it the same way, and the arrangement's multi-track selections would need a decision first (raised 1 December 2026, not yet scheduled).
 
 **Local checks, 30 November 2026.** WSL is turned off on this machine for a while (the hypervisor disabled to test audio dropouts), so the local WSL Clang build is paused; CI's Linux builds check pushed work meanwhile. Resume the WSL check when it's back.
 
@@ -22,7 +22,9 @@ Workspace tests in `takes_view_test.cpp` at 960 and 96 PPQN cover copying by num
 
 **Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,422 passing tests and two skipped MIDI tests. The user manual is due with the scheduled take-editing manual sub-step.
 
-**To try.** Open `tests/fixtures/takes.modal`. On a track with takes, `K`, `j` onto a take's lane, Enter. In its piano roll, select some notes (`v` and a motion, or `vin` on a note), then `, k t`: the list shows the other takes they fit in; Enter copies to the highlighted one and the message says so; `u` undoes it in one step. Select other notes and `.`: they go to the same take. `N, k t` copies to take N directly; try one the notes fall outside of, and `, k t` with nothing selected. Backspace, `gr`, and copy from the comp the same way.
+**Accepted on trial, 1 December 2026.** Copying by the list and by number, `.` with a new selection, the refusals and copying from the comp all behaved as described.
+
+**Trial steps.** Open `tests/fixtures/takes.modal`. On a track with takes, `K`, `j` onto a take's lane, Enter. In its piano roll, select some notes (`v` and a motion, or `vin` on a note), then `, k t`: the list shows the other takes they fit in; Enter copies to the highlighted one and the message says so; `u` undoes it in one step. Select other notes and `.`: they go to the same take. `N, k t` copies to take N directly; try one the notes fall outside of, and `, k t` with nothing selected. Backspace, `gr`, and copy from the comp the same way.
 
 ### Registers and explicit takes, 1 December 2026
 
