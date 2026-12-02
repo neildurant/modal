@@ -1441,6 +1441,7 @@ private:
     // The join inspector (, k j), in the piano roll, on the join at the cursor or the nearest
     // in its bar.
     CommandResult inspectJoin();
+    CommandResult putAsTake();
     // Whether the view edits one take, which changes to the song's time, its part's ramps and
     // freezing aren't made from (agreed 29 November 2026).
     bool editingTake() const;

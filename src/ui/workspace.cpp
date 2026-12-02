@@ -168,6 +168,8 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                     return chooseTakeHere(call.count);
                 if (name == "join-inspect")
                     return inspectJoin();
+                if (name == "put-as-take")
+                    return putAsTake();
                 // On a join in the piano roll, e or Enter opens it, as on a ramp (decided
                 // 2 December 2026).
                 if ((name == "join-edit" || name == "inspector-edit" || name == "lane-value-set") &&

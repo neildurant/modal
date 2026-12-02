@@ -439,6 +439,13 @@ constexpr std::array kSharedCommands{
                 .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
                 .count = true,
                 .where = onlyIn({Where::Tracks, Where::PianoRoll, Where::Lane})},
+    CommandInfo{.name = "put-as-take",
+                .description = "Put the yanked or deleted events as a new take on each track, "
+                               "chosen over their time, or the selection's, what played there "
+                               "kept as an alternative",
+                .title = "Put as a take",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
+                .where = onlyIn({Where::Tracks, Where::PianoRoll, Where::Lane})},
     CommandInfo{.name = "join-edit",
                 .description = "Choose how the takes meet at the join the cursor is on, in the "
                                "piano roll's inspector",

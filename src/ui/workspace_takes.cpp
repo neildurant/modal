@@ -242,6 +242,107 @@ CommandResult Workspace::inspectJoin()
     return {true};
 }
 
+CommandResult Workspace::putAsTake()
+{
+    // The register as a new take on each track, chosen over its time, what played there kept
+    // as an alternative, with joins at its ends (agreed 2 December 2026); a piece in each
+    // section, as a recording has.
+    if (editingTake())
+        return {false, "Put as a take on the comp: Backspace to leave the take", false, true};
+    if (recording_.pending())
+        return CommandResult::error("Recording: Space stops it first");
+    if (shown() != ViewKind::Arrangement && shown() != ViewKind::PianoRoll)
+        return CommandResult::error("Put as a take in the arrangement or piano roll");
+    const auto cursor = view().cursor();
+    if (!cursor.track)
+        return CommandResult::error("Go to a track first");
+    const auto& reg = registers_.unnamed();
+    if (!reg.sections.empty() || !reg.wholeTracks.empty())
+        return {false, "Put as a take puts events, not whole tracks or sections", true, true};
+    if (reg.empty())
+        return {false, "Nothing yanked or deleted to put", true, true};
+    const auto& song = document_.underlying();
+    const auto tracks = song.tracks();
+    const auto first = static_cast<std::size_t>(
+        std::ranges::find(tracks, *cursor.track, &core::Track::id) - tracks.begin());
+    if (first >= tracks.size())
+        return CommandResult::error("Go to a track first");
+
+    // Where it goes and how long it is: the register's time, from the cursor or its bar, or
+    // the selection's, in its place.
+    core::Tick from = cursor.tick;
+    core::Tick span = reg.span;
+    core::Tick starts = 0; // the latest event's start
+    core::Tick extent = 0; // and the latest end
+    for (const auto& events : reg.tracks)
+    {
+        for (const auto& event : events)
+        {
+            starts = std::max(starts, event.tick);
+            const auto* note = std::get_if<core::Note>(&event.data);
+            extent = std::max(extent, event.tick + (note ? note->duration : 0));
+        }
+    }
+    if (selection_)
+    {
+        const auto selected = view().selectionSpan();
+        if (!selected)
+            return CommandResult::error("Select some time first");
+        from = selected->first;
+        span = selected->second - selected->first;
+        if (starts >= span && extent > 0)
+            return {false, "The register is longer than the selection", true, true};
+    }
+    else if (reg.bars)
+    {
+        const auto& meter = song.meter(*cursor.track);
+        from = meter.barStart(meter.toBarBeatTick(cursor.tick).bar);
+    }
+    if (span <= 0)
+        span = std::max<core::Tick>(extent, 1);
+    const auto to = from + span;
+    if (to > song.end())
+        return CommandResult::error("Past the song's end: lengthen it first");
+
+    const auto count = std::min(reg.tracks.size(), tracks.size() - first);
+    std::size_t events = 0;
+    bool ramps = false;
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        events += reg.tracks[i].size();
+        ramps = ramps || (i < reg.ramps.size() && !reg.ramps[i].empty());
+    }
+    const auto before = song.nextTakeId();
+    document_.edit("Put as a take", view().place(),
+                   [&](core::Song& edited)
+                   {
+                       for (std::size_t i = 0; i < count; ++i)
+                       {
+                           core::EventList put;
+                           for (auto event : reg.tracks[i])
+                           {
+                               event.tick += from;
+                               put.insert(std::move(event));
+                           }
+                           edited.addRecordedTake(tracks[first + i]->id(), from, to, 0, put);
+                       }
+                   });
+    endVisual();
+    refresh();
+    const auto& now = document_.underlying();
+    const auto after = now.nextTakeId();
+    if (after == before)
+        return {false, "Nothing to put there", false, true};
+    const auto takes = after - before == 1
+                           ? "take " + std::to_string(before)
+                           : "takes " + std::to_string(before) + "–" + std::to_string(after - 1);
+    const auto onto =
+        count == 1 ? trackName(now, tracks[first]->id()) : std::to_string(count) + " tracks";
+    return {true, "Put " + std::to_string(events) + (events == 1 ? " event" : " events") + " as " +
+                      takes + " on " + onto + ", " + barsText(now, from, to) +
+                      (ramps ? "; ramps left out, as they're the part's" : "")};
+}
+
 bool Workspace::moveTakeBar(int direction)
 {
     const auto& song = document_.underlying();

@@ -2496,3 +2496,99 @@ TEST_CASE("the join inspector moves its join a grid step or a nudge, kept or can
         CHECK(roll.joinInspector()->place().join.at == bar);
     }
 }
+
+namespace
+{
+
+// Keys with a note at the start of each of bars 1 to 4, and Bass in bars 1 and 3; the song's
+// sections are A (bars 1 and 2), B (3 to 5) and C.
+core::Song putSong(core::Ppqn ppqn)
+{
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bass = song.addTrack("Bass");
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    song.updateEvents(keys,
+                      [&](core::EventList& events)
+                      {
+                          events.insert({0, core::Note{60, 90, beat}});
+                          events.insert({bar, core::Note{62, 90, beat}});
+                          events.insert({2 * bar, core::Note{64, 90, beat}});
+                          events.insert({3 * bar, core::Note{65, 90, beat}});
+                      });
+    song.updateEvents(bass,
+                      [&](core::EventList& events)
+                      {
+                          events.insert({0, core::Note{36, 90, beat}});
+                          events.insert({2 * bar, core::Note{40, 90, beat}});
+                      });
+    return song;
+}
+
+std::vector<std::uint8_t> pitchesIn(const core::Song& song, core::TrackId id, core::Tick from,
+                                    core::Tick to)
+{
+    std::vector<std::uint8_t> pitches;
+    for (const auto& event : song.events(id).startingIn(from, to))
+    {
+        if (const auto* note = std::get_if<core::Note>(&event.data))
+            pitches.push_back(note->pitch);
+    }
+    return pitches;
+}
+
+} // namespace
+
+TEST_CASE("put as a take puts the register as a new take on each track, chosen over its time")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    const auto bar = ppqn.whole();
+    TakeWorkspace p{putSong(ppqn)};
+    const auto keys = p.document.song().tracks()[0]->id();
+    const auto bass = p.document.song().tracks()[1]->id();
+    p.type(U"ga");
+
+    SECTION("nothing to put")
+    {
+        p.type(U",kp");
+        CHECK(p.ws.message() == "Nothing yanked or deleted to put");
+    }
+    SECTION("two tracks' bar, over bar 3: what was there kept as an alternative")
+    {
+        p.type(U"yj");
+        p.type(U"2l");
+        const auto first = p.document.song().nextTakeId();
+        p.type(U",kp");
+        CHECK(p.ws.message() == "Put 2 events as takes " + std::to_string(first) + "–" +
+                                    std::to_string(first + 1) + " on 2 tracks, bar 3");
+        const auto& song = p.document.song();
+        CHECK(pitchesIn(song, keys, 2 * bar, 3 * bar) == std::vector<std::uint8_t>{60});
+        CHECK(pitchesIn(song, bass, 2 * bar, 3 * bar) == std::vector<std::uint8_t>{36});
+        CHECK(pitchesIn(song, keys, 3 * bar, 4 * bar) == std::vector<std::uint8_t>{65});
+        const auto* part = song.sections()[1]->content(keys);
+        REQUIRE(part != nullptr);
+        CHECK(part->take(first) != nullptr);
+        CHECK(part->takes.size() >= 2);
+        CHECK(core::partJoins(*part).size() == 1); // at its end; its start is the section's
+        p.type(U"u");
+        CHECK(p.ws.message() == "Undid: Put as a take");
+        CHECK(pitchesIn(p.document.song(), keys, 2 * bar, 3 * bar) ==
+              std::vector<std::uint8_t>{64});
+    }
+    SECTION("across a section's start, a piece in each section with one number; a rest too")
+    {
+        p.type(U"vly"); // bars 1 and 2 of both tracks, the cursor left on bar 2
+        REQUIRE(p.ws.registerArea().span == 2 * bar);
+        const auto made = p.document.song().nextTakeId();
+        p.type(U",kp");
+        CHECK(p.ws.message() == "Put 3 events as takes " + std::to_string(made) + "–" +
+                                    std::to_string(made + 1) + " on 2 tracks, bars 2–3");
+        const auto& song = p.document.song();
+        CHECK(pitchesIn(song, keys, 0, 4 * bar) == std::vector<std::uint8_t>{60, 60, 62, 65});
+        // Bass's bar 2 was empty, so its bar 3 is silent now.
+        CHECK(pitchesIn(song, bass, 0, 4 * bar) == std::vector<std::uint8_t>{36, 36});
+        CHECK(song.sections()[0]->content(keys)->take(made) != nullptr);
+        CHECK(song.sections()[1]->content(keys)->take(made) != nullptr);
+    }
+}
