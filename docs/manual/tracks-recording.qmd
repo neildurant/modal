@@ -503,7 +503,7 @@ Modal reports it, and an overflow stops safely rather than presenting an
 incomplete performance as an ordinary successful take. Check warnings before
 accepting the result.
 
-## Seeing which take plays {#sec-showing-takes}
+## Takes and the comp {#sec-showing-takes}
 
 A take is one performance of a part, and all of a part's music belongs to
 one take or another. Each replace recording makes a new take, keeping the
@@ -514,6 +514,18 @@ first note. Later notes join whichever take plays where they land. A note
 in a gap that no take covers joins the take before the gap, which grows to
 cover it, so typing a few notes after a recorded phrase doesn't scatter the
 part across new takes.
+
+Two words keep the rest of this section clear. A **take** is a whole
+performance, all of it, as it was recorded or written, including the parts
+you can't currently hear. The **comp** is what actually plays: the choices
+you have made over the takes, bar by bar, including any passage you've
+silenced with None (see below). Choosing a take
+for a passage changes the comp and leaves every take as it was. Commands
+that work on a whole take are named for the take, and those that work on
+what you hear are named for the comp, so the name tells you which you'll
+get.
+
+### Seeing which take plays
 
 Takes only show where there is a choice: where two takes cover the same
 time. A part with a single take looks just as it would if takes didn't
@@ -542,9 +554,9 @@ column is hidden.
 
 ### Choosing a take for a passage
 
-Open the take lanes with `, k k` in the arrangement or the piano roll: the
-double tap, as you'll come back to it often while comping. The lanes open
-beneath the current track in the arrangement. In the piano roll they cover
+Open the take chooser with `, k k` in the arrangement or the piano roll: the
+double tap, as you'll come back to it often while comping. It shows each
+take in a lane of its own, beneath the current track in the arrangement. In the piano roll they cover
 the top few rows of notes, so nothing moves as they open and close; if the
 cursor's pitch would be hidden, the view scrolls just enough to keep it in
 sight. Each take's lane shows the stored performance, with its label in the
@@ -561,8 +573,9 @@ hatching shows even with the lanes closed. The takes follow, newest last.
 Use `, k v` (view) to keep a track's lanes visible while you mark the
 range. In the arrangement, `K` also toggles them. The `K` indicator appears
 on every track with a take, even one with nothing else to choose, since you
-can always choose None, and lights while the track is expanded. Each track keeps its own setting between
-views. Its lanes stay visible when you leave the chooser.
+can always choose None, and lights while the track is expanded. Each track
+keeps its own setting between views. Its lanes stay visible when you leave
+the chooser.
 
 ![The melody's take lanes open in the arrangement: take 1 plays in bar 1, its copy, take 5, in bars 2 and 3, and None, hatched, in bar 4.](images/takes-arrangement.png){#fig-takes-arrangement fig-alt="Modal's arrangement with the Melody track expanded into lanes for None, T1 and T5 beneath it. The track's own row shows T1 over bar 1, T5 over bars 2 and 3, and diagonal hatching over bar 4."}
 
@@ -629,17 +642,6 @@ cursor, or doing anything else, ends the run; the next `]t` starts a new
 one from what plays there then. `]t` and `[t` work in the arrangement, the
 piano roll and the event list, but not while you're editing one take,
 where the comp isn't shown.
-
-### Takes and the comp
-
-Two words keep the rest of this section clear. A **take** is a whole
-performance, all of it, as it was recorded or written, including the parts
-you can't currently hear. The **comp** is what actually plays: the choices
-you have made over the takes, bar by bar, None included. Choosing a take
-for a passage changes the comp and leaves every take as it was. Commands
-that work on a whole take are named for the take, and those that work on
-what you hear are named for the comp, so the name tells you which you'll
-get.
 
 ### Where takes meet: joins {#sec-take-joins}
 
@@ -792,52 +794,8 @@ from all stay stored. For example, after choosing take 3 for bars 1 and 2,
 take 5 for bar 3 and None for bar 4, `, k C` gives a single new take that
 sounds just the same, which you can then duplicate or edit like any other.
 
-### Discarding, restoring and baking
-
-`, k d` (**d**elete, as elsewhere) discards the take playing at the cursor,
-as one undoable edit. Whatever it covered comes back: the take below it, or
-silence where no other take covers that time. A count names the take by its
-number instead, whether you can hear it or not, so `4, k d` clears out take 4
-without first choosing it. Discarding the only take empties the part.
-
-`, k r` (**r**estore) brings a whole take back after you've used only parts
-of it. It makes the take play over all its span again, over any choices,
-None silences or later takes there, and leaves the other takes stored, so
-nothing is lost. Say you comped take 3 with bits of takes 5 and 6 and
-decide the original was better after all: with the cursor in take 3,
-`, k r` gives you all of it. `6, k r` would give you all of take 6 instead.
-
-When the comp is settled, `, k b` (**b**ake) bakes it in place: what the
-part plays over the section becomes one new take, and the takes it came
-from go. None silences become empty time in the new take. It's the tidy end
-of comping, leaving a part that looks as it did before it had takes; as
-always, `u` takes it back. To keep a single take whole, restore it with
-`, k r` and then bake. To keep the takes while gathering the comp into one,
-use `, k C` instead.
-
-Sometimes you want the finished performance on a track of its own, while
-keeping the takes to come back to: to hand the song to someone, to export
-a clean part, or to carry on editing a copy without the comp underneath.
-`, k B` (a shifted **b**ake: bake somewhere else) bakes the comp to a
-track. A list opens with **New track below, muting this one** first, then
-the song's other tracks; choose one with Enter, or Escape to leave it. It
-bakes the whole track, or only the time of a Visual selection.
-
-A new track goes just below, named after the source (`Keys comp`), with
-the source's settings, so it sounds just the same, and the source is muted
-in the same step, so you don't hear every note twice
-(`Baked the comp of Keys to Keys comp, bars 1–32; Keys muted`). The new
-track holds what you heard, with the joins' rules applied, as one plain
-take. The source keeps its takes and comp, so if you change your mind
-about a bar later, you can unmute it with `, t m`, comp again, and bake
-once more, over the old copy this time.
-
-Choosing an existing track replaces what that track had over the time with
-what the source plays, and leaves the rest of it as it was. Its settings
-aren't touched, so it plays the music with its own sound. Controller ramps
-go across as ramps, still editable, since `, k` bakes the takes and not
-the track; bake them into events with `, c R` if you want. Either way it's
-one undoable edit.
+To bring in music from somewhere else as a take, see
+[Putting music in as a take](#sec-put-as-take).
 
 ### Editing one take {#sec-editing-take}
 
@@ -947,16 +905,15 @@ instead, and is refused if what you yanked is longer than the selection.
 An example. The second chorus of a song has a better bass line than the
 first, and you'd like the first chorus to have it too. In the arrangement,
 select the second chorus's bars on the bass track alone with `Ctrl-v`, and
-yank them with `y`.
-Go to the first bar of the first chorus and press `, k p`. The message says
+yank them with `y`. Go to the first bar of the first chorus and press
+`, k p`. The message says
 what went in (`Put 24 events as take 6 on Bass, bars 9–16`), and the first
 chorus now plays the new line. If the old line is still holding a note
 when the new one plays it again, the join at bar 9 retriggers it, as it
 would at a punch. Stand on the join in the piano roll and press Enter to
 choose otherwise, or to move the join a beat later, so the old line's last
-fill plays on before the new one takes over.
-If you change your mind, `, k k` chooses the old take again, or `u` undoes
-the whole put.
+fill plays on before the new one takes over. If you change your mind,
+`, k k` chooses the old take again, or `u` undoes the whole put.
 
 A yank of several tracks makes a new take on each, going onto the cursor's
 track and the ones after it, as `p` puts them, so a whole band's passage
@@ -967,3 +924,50 @@ put, since they belong to the part rather than a take, and the message
 says so. Put as a take works on the comp, so it's refused while you're
 editing one take on its own; it's refused, too, for whole tracks or
 sections, which go in with `, t p` and on the section strip.
+
+### Discarding, restoring and baking
+
+`, k d` (**d**elete, as elsewhere) discards the take playing at the cursor,
+as one undoable edit. Whatever it covered comes back: the take below it, or
+silence where no other take covers that time. A count names the take by its
+number instead, whether you can hear it or not, so `4, k d` clears out take 4
+without first choosing it. Discarding the only take empties the part.
+
+`, k r` (**r**estore) brings a whole take back after you've used only parts
+of it. It makes the take play over all its span again, over any choices,
+None silences or later takes there, and leaves the other takes stored, so
+nothing is lost. Say you comped take 3 with bits of takes 5 and 6 and
+decide the original was better after all: with the cursor in take 3,
+`, k r` gives you all of it. `6, k r` would give you all of take 6 instead.
+
+When the comp is settled, `, k b` (**b**ake) bakes it in place: what the
+part plays over the section becomes one new take, and the takes it came
+from go. None silences become empty time in the new take. It's the tidy end
+of comping, leaving a part that looks as it did before it had takes; as
+always, `u` takes it back. To keep a single take whole, restore it with
+`, k r` and then bake. To keep the takes while gathering the comp into one,
+use `, k C` instead.
+
+Sometimes you want the finished performance on a track of its own, while
+keeping the takes to come back to: to hand the song to someone, to export
+a clean part, or to carry on editing a copy without the comp underneath.
+`, k B` (a shifted **b**ake: bake somewhere else) bakes the comp to a
+track. A list opens with **New track below, muting this one** first, then
+the song's other tracks; choose one with Enter, or Escape to leave it. It
+bakes the whole track, or only the time of a Visual selection.
+
+A new track goes just below, named after the source (`Keys comp`), with
+the source's settings, so it sounds just the same, and the source is muted
+in the same step, so you don't hear every note twice
+(`Baked the comp of Keys to Keys comp, bars 1–32; Keys muted`). The new
+track holds what you heard, with the joins' rules applied, as one plain
+take. The source keeps its takes and comp, so if you change your mind
+about a bar later, you can unmute it with `, t m`, comp again, and bake
+once more, over the old copy this time.
+
+Choosing an existing track replaces what that track had over the time with
+what the source plays, and leaves the rest of it as it was. Its settings
+aren't touched, so it plays the music with its own sound. Controller ramps
+go across as ramps, still editable, since `, k` bakes the takes and not
+the track; bake them into events with `, c R` if you want. Either way it's
+one undoable edit.
