@@ -544,7 +544,7 @@ Region joinInspectorRegion(const JoinInspector& inspector, const core::Song& son
 
     // Keep and Cancel, where any panel being edited has them.
     int buttonX = bounds.width - margin - kPanelButtonColumns * cell.width;
-    for (const auto [button, name] :
+    for (const auto& [button, name] :
          {std::pair{JoinInspector::Button::Keep, InspectorEditor::kKeep},
           std::pair{JoinInspector::Button::Cancel, InspectorEditor::kCancel}})
     {
