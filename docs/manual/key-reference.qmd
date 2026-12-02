@@ -166,6 +166,7 @@ after counts multiply.
 | `, k n` | New, empty take over the section or the Visual selection's time, not chosen, its lane ready to edit |
 | `, k N`, `5, k N` | Duplicate the whole take playing, or take 5 |
 | `, k C` | Create a take from the comp over the section or the Visual selection's time |
+| `, k B` | Bake the comp, of the track or the Visual selection's time, to a new track below (muting this one) or another track |
 | `, k p` | Put what was yanked or deleted as a new take on each track, chosen, what played kept as an alternative |
 | `, k d`, `5, k d` | Discard the take playing, or take 5 |
 | `, k r`, `5, k r` | Restore the take playing, or take 5, over all its span |

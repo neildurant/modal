@@ -327,7 +327,7 @@ Deliver in this order, building on linear recording:
     - [ ] **Doing** — Bake a comp to a chosen new or existing track (plan agreed 2 December 2026).
         - [x] **Done** — The core function, `bakeCompToTrack`, with tests.
         - [x] **Done** — The command, `, k B`, and its list: accepted on trial 2 December 2026. See [status.md](status.md#bake-comp-to-track-2-december-2026).
-        - [ ] **Doing** — The manual, beside baking in place.
+        - [ ] **Doing** — The manual, beside baking in place: written 2 December 2026, awaiting review.
     - [ ] **To do** — Palette support, manual updates and final validation.
 - [ ] **To do** — Count-in and pre-roll choices between passes.
 

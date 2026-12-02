@@ -815,6 +815,30 @@ always, `u` takes it back. To keep a single take whole, restore it with
 `, k r` and then bake. To keep the takes while gathering the comp into one,
 use `, k C` instead.
 
+Sometimes you want the finished performance on a track of its own, while
+keeping the takes to come back to: to hand the song to someone, to export
+a clean part, or to carry on editing a copy without the comp underneath.
+`, k B` (a shifted **b**ake: bake somewhere else) bakes the comp to a
+track. A list opens with **New track below, muting this one** first, then
+the song's other tracks; choose one with Enter, or Escape to leave it. It
+bakes the whole track, or only the time of a Visual selection.
+
+A new track goes just below, named after the source (`Keys comp`), with
+the source's settings, so it sounds just the same, and the source is muted
+in the same step, so you don't hear every note twice
+(`Baked the comp of Keys to Keys comp, bars 1–32; Keys muted`). The new
+track holds what you heard, with the joins' rules applied, as one plain
+take. The source keeps its takes and comp, so if you change your mind
+about a bar later, you can unmute it with `, t m`, comp again, and bake
+once more, over the old copy this time.
+
+Choosing an existing track replaces what that track had over the time with
+what the source plays, and leaves the rest of it as it was. Its settings
+aren't touched, so it plays the music with its own sound. Controller ramps
+go across as ramps, still editable, since `, k` bakes the takes and not
+the track; bake them into events with `, c R` if you want. Either way it's
+one undoable edit.
+
 ### Editing one take {#sec-editing-take}
 
 Everything so far edits the comp: notes you enter or change go into whichever
