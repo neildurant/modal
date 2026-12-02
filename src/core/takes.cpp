@@ -449,11 +449,41 @@ void addBank(const Take& take, Tick before, Tick at, JoinResult& result)
 // A stream's value at each join as its rule has it: carried on, the incoming take's own at the
 // join (its rest value where it has none) or its first after the join.
 void valueAtJoins(const TrackContent& part, const ResolvedComp& resolved,
-                  std::span<const TakeRange> ranges, const Stream& stream, JoinResult& result)
+                  std::span<const TakeRange> ranges, const Stream& stream,
+                  const ProgramState& before, JoinResult& result)
 {
     const auto events = resolved.events.all();
     const auto found = inRanges(resolved, ranges, stream);
-    std::optional<int> state;
+    const bool program = stream.id.kind == JoinStream::Kind::Program;
+    std::optional<int> state = program ? before.program : std::nullopt;
+    // The bank playing at a tick: one sent at an earlier join, or else the comp's last before
+    // it, or what played as the part started.
+    std::vector<Event> banks; // sent at joins
+    const auto bankAt = [&](std::uint8_t controller, Tick at)
+    {
+        std::optional<int> value = controller == 0 ? before.bankMsb : before.bankLsb;
+        Tick when = -1;
+        const auto bank = streamOf({JoinStream::Kind::Controller, controller});
+        for (const auto& event : events)
+        {
+            if (event.tick >= at)
+                break;
+            if (const auto v = bank.value(event))
+            {
+                value = v;
+                when = event.tick;
+            }
+        }
+        for (const auto& event : banks)
+        {
+            if (event.tick < at && event.tick >= when)
+            {
+                if (const auto v = bank.value(event))
+                    value = v;
+            }
+        }
+        return value;
+    };
     for (std::size_t r = 0; r < ranges.size(); ++r)
     {
         const auto& range = ranges[r];
@@ -479,14 +509,32 @@ void valueAtJoins(const TrackContent& part, const ResolvedComp& resolved,
                 source = events[here.front()].tick + 1;
             }
             const auto playing = state ? state : stream.rest;
-            if (value && playing != value)
+            bool changes = value && playing != value;
+            // The same program in another bank is another sound.
+            for (const std::uint8_t controller : {std::uint8_t{0}, std::uint8_t{32}})
             {
-                if (stream.id.kind == JoinStream::Kind::Program)
+                if (!program || !value)
+                    break;
+                const auto bank = valueBefore(
+                    incoming->events, streamOf({JoinStream::Kind::Controller, controller}), source);
+                changes = changes || (bank && bank != bankAt(controller, range.from));
+            }
+            if (changes)
+            {
+                if (program)
                 {
+                    const auto first = static_cast<std::ptrdiff_t>(result.added.size());
                     addBank(*incoming, source, range.from, result);
+                    banks.insert(banks.end(), result.added.begin() + first, result.added.end());
                 }
                 result.added.push_back({range.from, stream.make(*value)});
                 state = value;
+                // Next moves the incoming take's first value to the join, rather than sending
+                // it twice.
+                if (rule == JoinRule::Next)
+                {
+                    result.dropped.push_back(here.front());
+                }
             }
         }
         for (const auto i : here)
@@ -521,7 +569,8 @@ std::vector<JoinStream> followedStreams(const TrackContent& part)
 
 } // namespace
 
-std::optional<PerformedComp> performComp(const TrackContent& part, const ResolvedComp& resolved)
+std::optional<PerformedComp> performComp(const TrackContent& part, const ResolvedComp& resolved,
+                                         const ProgramState& before)
 {
     if (part.takes.size() < 2 && part.comp.empty())
     {
@@ -610,7 +659,7 @@ std::optional<PerformedComp> performComp(const TrackContent& part, const Resolve
         }
         else
         {
-            valueAtJoins(part, resolved, ranges, stream, joins);
+            valueAtJoins(part, resolved, ranges, stream, before, joins);
         }
     }
     for (std::size_t i = 0; i < events.size(); ++i)

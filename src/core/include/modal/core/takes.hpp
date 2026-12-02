@@ -58,6 +58,8 @@ EventList playingEvents(const TrackContent& part);
 // - Pitch bend and channel aftertouch take the incoming take's own value at the join, their
 //   rest value if it has none, unless it has an event of its own there.
 // Other controllers and programs carry on as they were. Into None or a gap nothing is added.
+// A value a rule sets at a join is sent only if it differs from what's playing, a program
+// with its bank; and a next value set there isn't sent again where the incoming take has it.
 // A rule chosen at a join (see JoinRule) overrides these for its stream.
 // Nothing, where the part has no join or the rules change nothing.
 struct PerformedComp
@@ -65,7 +67,19 @@ struct PerformedComp
     EventList events;
     std::vector<JoinedNote> notes; // played otherwise than stored, in time order
 };
-std::optional<PerformedComp> performComp(const TrackContent& part, const ResolvedComp& resolved);
+// The program and bank playing as a part starts, from the track's setup and the sections
+// before it, so a join never sends the program already playing: a synth may reload its sound
+// on one, cutting held notes (decided 2 December 2026).
+struct ProgramState
+{
+    std::optional<int> program;
+    std::optional<int> bankMsb;
+    std::optional<int> bankLsb;
+
+    friend bool operator==(const ProgramState&, const ProgramState&) = default;
+};
+std::optional<PerformedComp> performComp(const TrackContent& part, const ResolvedComp& resolved,
+                                         const ProgramState& before = {});
 
 // What the part performs, as performComp, or the comp where that changes nothing.
 EventList performedEvents(const TrackContent& part);

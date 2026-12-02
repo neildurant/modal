@@ -518,8 +518,9 @@ TEST_CASE("pitch bend across a join can be carried or take the incoming take's n
     CHECK(items[0].nextAt == at + beat);
     j.choose(bend, JoinRule::Carry);
     CHECK(j.bends() == Stream{{at - beat, 4096}, {at + beat, -2048}});
+    // Next moves take 2's first bend to the join, rather than sending it twice.
     j.choose(bend, JoinRule::Next);
-    CHECK(j.bends() == Stream{{at - beat, 4096}, {at, -2048}, {at + beat, -2048}});
+    CHECK(j.bends() == Stream{{at - beat, 4096}, {at, -2048}});
 }
 
 TEST_CASE("a controller carried across a join can take the incoming take's value instead")
@@ -541,7 +542,7 @@ TEST_CASE("a controller carried across a join can take the incoming take's value
     j.choose({JoinStream::Kind::Controller, 7}, JoinRule::AtEntry);
     CHECK(j.controller(7) == Stream{{at - beat, 100}, {at, 60}, {at + beat, 80}});
     j.choose({JoinStream::Kind::Controller, 7}, JoinRule::Next);
-    CHECK(j.controller(7) == Stream{{at - beat, 100}, {at, 80}, {at + beat, 80}});
+    CHECK(j.controller(7) == Stream{{at - beat, 100}, {at, 80}});
 }
 
 TEST_CASE("a program taken at a join brings the incoming take's bank before it")
@@ -559,6 +560,55 @@ TEST_CASE("a program taken at a join brings the incoming take's bank before it")
         there.push_back(event.data);
     CHECK(there ==
           std::vector<EventData>{ControlChange{0, 1}, ControlChange{32, 2}, ProgramChange{9}});
+}
+
+TEST_CASE("a join sends no program already playing, as a synth may reload its sound on one")
+{
+    TwoTakes j{MODAL_ANY_PPQN()};
+    const JoinStream program{JoinStream::Kind::Program, 0};
+    // The program changes performed, with their ticks; and the bank selects.
+    const auto programs = [&]
+    {
+        return j.performed(
+            [](const Event& event) -> std::optional<int>
+            {
+                const auto* change = std::get_if<ProgramChange>(&event.data);
+                return change ? std::optional<int>{change->program} : std::nullopt;
+            });
+    };
+    using Stream = std::vector<std::pair<Tick, int>>;
+    SECTION("the track's own program")
+    {
+        REQUIRE(j.song.updateTrack(j.track, [](Track& track) { track.programSetup.program = 9; }));
+        j.takes({}, {Event{j.bar, ProgramChange{9}}});
+        j.choose(program, JoinRule::AtEntry);
+        CHECK(programs().empty());
+    }
+    SECTION("an earlier section's program")
+    {
+        j.takes({Event{0, ProgramChange{9}}}, {Event{j.bar, ProgramChange{9}}});
+        REQUIRE(j.song.splitSection(j.bar, "Second"));
+        REQUIRE(j.song.updatePart(
+            1, j.track, [&](TrackContent& part)
+            { chooseJoinRule(part, {j.at - j.bar, 1, 2}, program, JoinRule::AtEntry); }));
+        CHECK(programs() == Stream{{0, 9}});
+    }
+    SECTION("the same program in the same bank, but not in another")
+    {
+        const bool other = GENERATE(false, true);
+        j.takes({{0, ControlChange{0, 1}}, {0, ProgramChange{9}}},
+                {{j.bar, ControlChange{0, static_cast<std::uint8_t>(other ? 2 : 1)}},
+                 {j.bar, ProgramChange{9}}});
+        j.choose(program, JoinRule::AtEntry);
+        CHECK(programs() == (other ? Stream{{0, 9}, {j.at, 9}} : Stream{{0, 9}}));
+        CHECK(j.controller(0) == (other ? Stream{{0, 1}, {j.at, 2}} : Stream{{0, 1}}));
+    }
+    SECTION("the next program, moved to the join rather than sent twice")
+    {
+        j.takes({Event{0, ProgramChange{5}}}, {Event{j.at + j.beat, ProgramChange{14}}});
+        j.choose(program, JoinRule::Next);
+        CHECK(programs() == Stream{{0, 5}, {j.at, 14}});
+    }
 }
 
 TEST_CASE("a choice at a join goes when the join does, and moves with it")

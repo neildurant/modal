@@ -2227,12 +2227,26 @@ void Song::rebuildEvents(std::size_t trackIndex)
     // What each part performs, where the join rules change anything.
     std::vector<std::optional<PerformedComp>> performed(sections_.size());
     std::vector<EventList> resolved(sections_.size());
+    // The program and bank playing as each part starts: the track's setup, then each section's
+    // last, so a join doesn't send the one already playing.
+    const auto& setup = tracks_[trackIndex]->programSetup;
+    ProgramState program{setup.program, setup.bankMsb, setup.bankLsb};
     for (std::size_t s = 0; s < sections_.size(); ++s)
     {
         if (const auto* content = sections_[s]->content(id))
         {
             auto playing = resolveComp(*content);
-            performed[s] = performComp(*content, playing);
+            performed[s] = performComp(*content, playing, program);
+            for (const auto& event : (performed[s] ? performed[s]->events : playing.events).all())
+            {
+                if (const auto* change = std::get_if<ProgramChange>(&event.data))
+                    program.program = change->program;
+                else if (const auto* cc = std::get_if<ControlChange>(&event.data);
+                         cc && cc->controller == 0)
+                    program.bankMsb = cc->value;
+                else if (cc && cc->controller == 32)
+                    program.bankLsb = cc->value;
+            }
             const auto events = playing.events.all();
             for (std::size_t i = 0; i < events.size(); ++i)
             {

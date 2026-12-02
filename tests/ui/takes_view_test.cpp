@@ -2317,12 +2317,33 @@ TEST_CASE("the join inspector labels a controller's values at the join, and the 
     CHECK(drawn(p.ws.frame(), U"80 first Take 2 event"));
     p.type(U"l");
     CHECK(drawn(p.ws.frame(), U"60 at Take 2 entry")->foreground == Role::Accent);
-    // The program, in the ruler, as its rule makes it.
+    // The program, in the ruler, as its rule makes it: carried, in brackets and dim, as the
+    // join sends none; next, lit, and take 2's own at 3:3 dim, as it's moved to the join.
     p.type(U"j");
     CHECK_FALSE(drawn(p.ws.frame(), U"100 carried"));
-    CHECK(drawn(p.ws.frame(), U"5 carried"));
+    const auto kept = drawn(p.ws.frame(), U"(5 carried)");
+    REQUIRE(kept);
+    CHECK(kept->foreground == Role::Dim);
+    // Take 2's own program at 3:3, by its label alone.
+    const auto own = [&]() -> std::optional<Role>
+    {
+        for (const auto& region : p.ws.frame())
+        {
+            for (const auto& run : region.text)
+            {
+                if (run.text == U"14")
+                    return run.style.foreground;
+            }
+        }
+        return std::nullopt;
+    };
+    CHECK(own() == Role::EventSign);
     p.type(U"3");
-    CHECK(drawn(p.ws.frame(), U"14 next"));
+    const auto next = drawn(p.ws.frame(), U"14 next");
+    REQUIRE(next);
+    CHECK(next->foreground == Role::Accent);
+    CHECK_FALSE(drawn(p.ws.frame(), U"(14 next)"));
+    CHECK(own() == Role::Dim);
 }
 
 TEST_CASE("the join inspector shows a focused controller's lane for the view alone")

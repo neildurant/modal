@@ -5252,7 +5252,21 @@ void PianoRollView::addRuler(Region& ruler, const TimeScale& scale, const Page& 
             {scale.toX(mark->tick) + 2 * lineWidth, h, static_cast<char32_t>(mark->letter)});
     }
     // The track's own program changes, each with its number, since they explain why a passage
-    // sounds different. Its setup isn't an event in the song, so has no place here.
+    // sounds different. Its setup isn't an event in the song, so has no place here. As played:
+    // one a join doesn't play is dim, and one it adds, at the join, isn't shown but in the
+    // join inspector (decided 2 December 2026).
+    const auto* played = performedEvents();
+    const auto programAt = [&](core::Tick tick) -> std::optional<int>
+    {
+        if (played == nullptr)
+            return std::nullopt;
+        for (const auto& event : played->startingIn(tick, tick + 1))
+        {
+            if (const auto* program = std::get_if<core::ProgramChange>(&event.data))
+                return program->program;
+        }
+        return std::nullopt;
+    };
     if (const auto track = trackId())
     {
         for (const auto events = targetEvents(); const auto& event : events->all())
@@ -5260,13 +5274,17 @@ void PianoRollView::addRuler(Region& ruler, const TimeScale& scale, const Page& 
             if (const auto* program = std::get_if<core::ProgramChange>(&event.data);
                 program != nullptr && inView(event.tick))
             {
-                signs.push_back({scale.toX(event.tick) + 2 * lineWidth, h, U'◆', Role::EventSign,
+                const bool heard = played == nullptr || programAt(event.tick) == program->program;
+                signs.push_back({scale.toX(event.tick) + 2 * lineWidth, h, U'◆',
+                                 heard ? Role::EventSign : Role::Dim,
                                  decodeUtf8(std::to_string(program->program))});
             }
         }
     }
     // The join inspector's program: what it is at the join, as the rule chosen makes it, as
-    // briefly as the other program signs, so it fits before the next (decided 2 December 2026).
+    // briefly as the other program signs, so it fits before the next. A program change the
+    // join sends is a sign, lit; where it sends none, the program playing on is in brackets,
+    // without one (decided 2 December 2026).
     if (joinInspector_ && joinInspector_->focused().stream.kind == core::JoinStream::Kind::Program)
     {
         const auto& place = joinInspector_->place();
@@ -5280,8 +5298,12 @@ void PianoRollView::addRuler(Region& ruler, const TimeScale& scale, const Page& 
                                                                   : " next";
         if (value && inView(at))
         {
-            signs.push_back({scale.toX(at) + 2 * lineWidth, h, U'◆', Role::Accent,
-                             decodeUtf8(std::to_string(*value) + words)});
+            const auto text = std::to_string(*value) + words;
+            const int x = scale.toX(at) + 2 * lineWidth;
+            if (programAt(at) == value)
+                signs.push_back({x, h, U'◆', Role::Accent, decodeUtf8(text)});
+            else
+                signs.push_back({x, h, U'\0', Role::Dim, {}, true, decodeUtf8("(" + text + ")")});
         }
     }
     addTempoSigns(signs, song.tempo(), p.start, p.end, h,
