@@ -680,10 +680,20 @@ a hollow dot. So what you see is what you hear, and anything a join
 changes is in front of you.
 
 `]j` and `[j` go to the next join and the one before, in the arrangement
-and the piano roll, as `]t` and `[t` go through takes. When a rule isn't
-right for a particular join, open the **join inspector** there with `, k j`
-(ta**k**es, **j**oin). From the arrangement it opens the piano roll; it
-works on the comp, not on a take you're editing on its own.
+and the piano roll, as `]t` and `[t` go through takes. In the piano roll,
+standing on a join makes it the current object, as standing in a
+controller ramp does: its line turns the cursor's colour, the panel at the
+top shows the join and its rules, and the bottom line says that `e` or
+Enter changes it. That opens the **join inspector**, for when a rule isn't
+right for a particular join, or the join itself is in the wrong place. If
+the cursor is on a note starting at the join, the note is what's current,
+as the cursor on its pitch looks meant for it; move a row up or down, off
+the note, and the join is current again.
+
+From anywhere in the bar, or from the arrangement, `, k j` (ta**k**es,
+**j**oin) opens the inspector on the nearest join, opening the piano roll
+from the arrangement. Joins belong to the comp, so neither works while
+you're editing one take on its own.
 
 ![The join inspector at the start of bar 2, where the melody's comp passes from take 1 to its copy, take 5. Take 1's G4 is held into bar 2, where take 5 starts on a G4 too, so it is released early.](images/takes-join.png){#fig-takes-join fig-alt="Modal's piano roll with the join inspector in the panel at the top. On the left, Take join at 2:1:000 and one item, G4 overlap, set to Retrigger. On the right, the pitch and the two takes' extents, the buttons Retrigger, Tie and Keep outgoing, and the sentence Release Take 1 at 2:1, then play Take 5 to 2:2. In the notes, take 1's G4 from 1:3 stops at the join line, its unplayed part dashed and labelled Take 1 G4, released early."}
 
@@ -692,8 +702,8 @@ items at the join: each note that overlaps, and each pedal, controller,
 bend or the program that the two takes leave different. On the right is the
 focused item: what the two takes have, the rules it can take as buttons,
 and a sentence saying what the chosen one does. A join where the takes
-meet cleanly has nothing to list, and Modal says so rather than opening an
-empty inspector.
+meet cleanly has nothing to list, and the inspector says so, but it still
+opens, so you can move the join.
 
 Move among the items with `j` and `k`, or Down and Up. Step the focused
 item's rule with `h` and `l`, or Left and Right, or press `1`, `2` or `3`
@@ -722,8 +732,22 @@ ruler's row of program signs: `◆12 at entry` where the join sends a
 program change, and `(5 carried)` in brackets, without the sign, where it
 sends none and the program already playing goes on.
 
-Press Ctrl-Enter to keep the rules you've chosen, as one undoable edit, or
-Escape to leave the song as it was. Tab moves to the **[ Keep ]** and
+The join itself can move, for when the change from one take to the next
+would be better a little sooner or later: a phrase the second take starts
+better, say, or a punch that came in a beat late. `Alt-h` and `Alt-l`, or
+`Alt-Left` and `Alt-Right`, move it to the grid line before or after, and
+`Alt-Shift-h` and `Alt-Shift-l` move it by a nudge, for a place off the
+grid: the same keys that move a note. The first take then plays up to the
+new place and the second from it, so notes starting in between change
+take, and the list shows what meets there now. Each move is heard at once.
+A join can only go where both takes have something to play: at the start
+of the incoming take it stops exactly there, off the grid if need be, and
+says so (`Take 2 starts at 2:1:000`), and it can't reach the join on
+either side.
+
+Press Ctrl-Enter to keep the rules you've chosen and where you've moved
+the join, together as one undoable edit, or Escape to leave the song as it
+was, the join where it started. Tab moves to the **[ Keep ]** and
 **[ Cancel ]** buttons, where Enter presses them. A join where a rule has
 been chosen is marked with a small square on the take band, so you can
 tell which joins you've adjusted. The choices belong to the join: if you

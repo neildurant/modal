@@ -172,7 +172,9 @@ after counts multiply.
 | Enter on a take's lane | Edit that take in the piano roll |
 | `, k t`, `5, k t` | Copy the Visual selection to a take chosen from a list, or to take 5 |
 | `]j`, `[j` | Go to the next or previous join between takes |
-| `, k j` | Inspect the join: `j` `k` items, `h` `l` or `1`–`3` rules, Ctrl-Enter keeps, Escape cancels |
+| `e`, Enter on a join (piano roll) | Change the join: `j` `k` items, `h` `l` or `1`–`3` rules, Ctrl-Enter keeps, Escape cancels |
+| `Alt-h`, `Alt-l` in the join inspector | Move the join a grid step; with Shift, a nudge |
+| `, k j` | Open the join inspector on the nearest join in the bar |
 | `, l l`, `, l d`, `, l s` | Add, delete a label; section from a label |
 | `, l m`, `, l x` | List marks, delete marks by name |
 | `, m m`, `, m c`, `, m s` | Click mode, lead-in mode, Metronome page |
