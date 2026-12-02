@@ -306,7 +306,11 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — `]t` and `[t` step over the cursor's bar or the selected time, round through how it was, as one undo step (agreed 1 December 2026). Accepted on trial. See [status.md](status.md#take-steps-over-the-cursors-bar-1-december-2026).
     - [ ] **Doing** — Resolve note overlaps, controller values and program changes in the join inspector, with offscreen previews. Rules and inspector settled 1 December 2026; see [design.md](design.md#take-stacks-and-comping).
         - [x] **Done** — The default rules at joins in the shared resolver: retrigger, pedals, bend and aftertouch at entry, heard by playback, export and Bake, the piano roll drawing them as played. Accepted on trial 1 December 2026. See [status.md](status.md#default-rules-at-joins-1-december-2026).
-        - [ ] **To do** — The join inspector, `]j` / `[j` and `, k j`, to override them, as in the mock-ups.
+        - [ ] **Doing** — The join inspector, `]j` / `[j` and `, k j`, to override them, as in the mock-ups (plan agreed 2 December 2026).
+            - [x] **Done** — 2a: choices kept in the part and applied by the resolver, the items at a join listed, saved with `join-rules`. No UI; file format agreed 2 December 2026. See [status.md](status.md#join-choices-2-december-2026).
+            - [ ] **To do** — 2b: `]j` / `[j`, the join drawn in the piano roll, and joins with choices marked in the arrangement.
+            - [ ] **To do** — 2c: the inspector, `, k j`, with its items, choices, sentence, audition and [Keep] / [Cancel].
+            - [ ] **To do** — 2d: the piano roll's and lanes' notes while it's open, searching long lists, and the manual's account of joins.
         - [x] **Done** — Share the core comp resolver and its source information across playback, views and Bake. Internal, no change in behaviour; see [status.md](status.md#shared-comp-resolver-1-december-2026). See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).
         - [x] **Done** — Make preview ownership and the playback source explicit before adding the inspector's audition. Internal, no change in behaviour; see [status.md](status.md#preview-ownership-and-playback-source-1-december-2026). See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).
     - [ ] **To do** — Move a focused join earlier or later (asked for 29 November 2026). See [design.md](design.md#take-stacks-and-comping).

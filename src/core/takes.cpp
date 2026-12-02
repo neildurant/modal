@@ -6,6 +6,7 @@
 #include <array>
 #include <limits>
 #include <span>
+#include <tuple>
 #include <utility>
 
 namespace modal::core
@@ -135,6 +136,11 @@ constexpr std::array<std::uint8_t, 3> kPedals{64, 66, 67}; // sustain, sostenuto
 constexpr int kPedalDown = 64;
 constexpr Tick kNever = std::numeric_limits<Tick>::max();
 
+bool isPedal(std::uint8_t controller)
+{
+    return std::ranges::find(kPedals, controller) != kPedals.end();
+}
+
 bool isDown(std::optional<int> value)
 {
     return value && *value >= kPedalDown;
@@ -148,12 +154,63 @@ bool changesNothing(std::optional<int> state, int value)
 }
 
 // One stream of events a join rule follows, such as a pedal or pitch bend: whether an event is
-// in it, its value and an event setting a value.
+// in it, its value, an event setting a value, and the value it rests at before any event, if it
+// has one.
 struct Stream
 {
+    JoinStream id;
     std::function<std::optional<int>(const Event&)> value;
     std::function<EventData(int)> make;
+    std::optional<int> rest;
 };
+
+Stream streamOf(JoinStream id)
+{
+    using Kind = JoinStream::Kind;
+    switch (id.kind)
+    {
+    case Kind::Controller:
+        return {id,
+                [n = id.number](const Event& event) -> std::optional<int>
+                {
+                    const auto* cc = std::get_if<ControlChange>(&event.data);
+                    return cc && cc->controller == n ? std::optional<int>{cc->value} : std::nullopt;
+                },
+                [n = id.number](int value) -> EventData
+                { return ControlChange{n, static_cast<std::uint8_t>(value)}; }, std::nullopt};
+    case Kind::Program:
+        return {id,
+                [](const Event& event) -> std::optional<int>
+                {
+                    const auto* program = std::get_if<ProgramChange>(&event.data);
+                    return program ? std::optional<int>{program->program} : std::nullopt;
+                },
+                [](int value) -> EventData
+                { return ProgramChange{static_cast<std::uint8_t>(value)}; }, std::nullopt};
+    case Kind::PitchBend:
+        return {id,
+                [](const Event& event) -> std::optional<int>
+                {
+                    const auto* bent = std::get_if<PitchBend>(&event.data);
+                    return bent ? std::optional<int>{bent->value} : std::nullopt;
+                },
+                [](int value) -> EventData { return PitchBend{static_cast<std::int16_t>(value)}; },
+                0};
+    case Kind::Pressure:
+        return {id,
+                [](const Event& event) -> std::optional<int>
+                {
+                    const auto* pressed = std::get_if<ChannelPressure>(&event.data);
+                    return pressed ? std::optional<int>{pressed->value} : std::nullopt;
+                },
+                [](int value) -> EventData
+                { return ChannelPressure{static_cast<std::uint8_t>(value)}; }, 0};
+    case Kind::Note:
+        break;
+    }
+    return {id, [](const Event&) -> std::optional<int> { return std::nullopt; },
+            [](int) -> EventData { return ControlChange{}; }, std::nullopt};
+}
 
 // The value a take's own events leave at a tick, before it.
 std::optional<int> valueBefore(const EventList& events, const Stream& stream, Tick at)
@@ -198,6 +255,59 @@ inRanges(const ResolvedComp& resolved, std::span<const TakeRange> ranges, const 
     return found;
 }
 
+// Every range of the part, None's and gaps included, over the time its takes and choices cover.
+std::vector<TakeRange> partRanges(const TrackContent& part)
+{
+    Tick from = kNever;
+    Tick to = 0;
+    for (const auto& take : part.takes)
+    {
+        from = std::min(from, take.from);
+        to = std::max(to, take.to);
+    }
+    for (const auto& range : part.comp)
+    {
+        from = std::min(from, range.from);
+        to = std::max(to, range.to);
+    }
+    return from < to ? activeTakeRanges(part, from, to) : std::vector<TakeRange>{};
+}
+
+// The rule at the join into a range, chosen or the default.
+const JoinChoice* choiceAt(const TrackContent& part, const Join& join, JoinStream stream)
+{
+    const auto it =
+        std::ranges::find_if(part.joins,
+                             [&](const JoinChoice& choice)
+                             {
+                                 return choice.at == join.at && choice.outgoing == join.outgoing &&
+                                        choice.incoming == join.incoming && choice.stream == stream;
+                             });
+    return it == part.joins.end() ? nullptr : &*it;
+}
+
+JoinRule ruleAt(const TrackContent& part, const Join& join, JoinStream stream)
+{
+    const auto* choice = choiceAt(part, join, stream);
+    return choice ? choice->rule : defaultJoinRule(stream);
+}
+
+Join joinInto(std::span<const TakeRange> ranges, std::size_t r)
+{
+    return {ranges[r].from, ranges[r - 1].take, ranges[r].take};
+}
+
+// The range a tick is in, or the number of ranges if none.
+std::size_t rangeAt(std::span<const TakeRange> ranges, Tick at)
+{
+    const auto it = std::ranges::upper_bound(ranges, at, {}, &TakeRange::from);
+    if (it == ranges.begin() || at >= std::prev(it)->to)
+    {
+        return ranges.size();
+    }
+    return static_cast<std::size_t>(std::distance(ranges.begin(), std::prev(it)));
+}
+
 struct JoinResult
 {
     std::vector<Event> added;
@@ -224,9 +334,12 @@ void pedalAtJoins(const TrackContent& part, const ResolvedComp& resolved,
         const auto& range = ranges[r];
         const auto& here = found[r];
         bool dropFirst = false;
+        std::optional<Tick> releasedAt; // an outgoing release sent inside this range
+        int releasedValue = 0;
         if (r > 0)
         {
             const auto at = range.from;
+            const auto rule = ruleAt(part, joinInto(ranges, r), stream.id);
             if (!held && isDown(state))
             {
                 Held made{*state, kNever, 0};
@@ -248,34 +361,62 @@ void pedalAtJoins(const TrackContent& part, const ResolvedComp& resolved,
             const auto entry = incoming ? valueBefore(incoming->events, stream, at) : std::nullopt;
             const bool entryDown = isDown(entry);
             const auto first = here.empty() ? kNever : events[here.front()].tick;
-            // Down at the join if either holds it, the higher value where both do, unless the
-            // incoming take has an event of its own there.
-            if ((held || entryDown) && first != at)
+            if (rule == JoinRule::IncomingOnly)
             {
-                const auto value = std::max(held ? held->value : 0, entryDown ? *entry : 0);
-                if (state != value)
+                // The incoming take's own state from the join, unless it has an event there.
+                held.reset();
+                if (incoming != nullptr && first != at && !changesNothing(state, entry.value_or(0)))
                 {
-                    result.added.push_back({at, stream.make(value)});
-                    state = value;
+                    result.added.push_back({at, stream.make(entry.value_or(0))});
+                    state = entry.value_or(0);
                 }
             }
-            if (held)
+            else
             {
-                if (first <= held->release)
+                // Down at the join if either holds it, the higher value where both do, unless
+                // the incoming take has an event of its own there.
+                if ((held || entryDown) && first != at)
                 {
-                    held.reset(); // the incoming take's own pedalling from here
+                    const auto value = std::max(held ? held->value : 0, entryDown ? *entry : 0);
+                    if (state != value)
+                    {
+                        result.added.push_back({at, stream.make(value)});
+                        state = value;
+                    }
                 }
-                else if (held->release < range.to)
+                if (held && rule == JoinRule::OutgoingRelease)
                 {
-                    if (!entryDown)
+                    // The outgoing release whatever the incoming take does.
+                    if (held->release < range.to)
                     {
                         result.added.push_back({held->release, stream.make(held->releaseValue)});
-                        state = held->releaseValue;
+                        releasedAt = held->release;
+                        releasedValue = held->releaseValue;
+                        held.reset();
                     }
-                    held.reset();
+                }
+                else if (held)
+                {
+                    if (first <= held->release)
+                    {
+                        held.reset(); // the incoming take's own pedalling from here
+                    }
+                    else if (held->release < range.to)
+                    {
+                        if (!entryDown)
+                        {
+                            result.added.push_back(
+                                {held->release, stream.make(held->releaseValue)});
+                            state = held->releaseValue;
+                        }
+                        held.reset();
+                    }
                 }
             }
-            dropFirst = !here.empty() && changesNothing(state, valueOf(here.front()));
+            // After an outgoing release the incoming take's first event follows that.
+            const auto then =
+                releasedAt && first > *releasedAt ? std::optional<int>{releasedValue} : state;
+            dropFirst = !here.empty() && changesNothing(then, valueOf(here.front()));
             if (dropFirst)
             {
                 result.dropped.push_back(here.front());
@@ -285,13 +426,30 @@ void pedalAtJoins(const TrackContent& part, const ResolvedComp& resolved,
         {
             state = valueOf(here[n]);
         }
+        if (releasedAt && (here.empty() || events[here.back()].tick < *releasedAt))
+        {
+            state = releasedValue;
+        }
     }
 }
 
-// Pitch bend and channel aftertouch: the incoming take's value at the join.
+// Program changes go with the bank the incoming take had chosen for them, sent before them.
+void addBank(const Take& take, Tick before, Tick at, JoinResult& result)
+{
+    for (const std::uint8_t controller : {std::uint8_t{0}, std::uint8_t{32}})
+    {
+        const auto stream = streamOf({JoinStream::Kind::Controller, controller});
+        if (const auto value = valueBefore(take.events, stream, before))
+        {
+            result.added.push_back({at, stream.make(*value)});
+        }
+    }
+}
+
+// A stream's value at each join as its rule has it: carried on, the incoming take's own at the
+// join (its rest value where it has none) or its first after the join.
 void valueAtJoins(const TrackContent& part, const ResolvedComp& resolved,
-                  std::span<const TakeRange> ranges, const Stream& stream, int rest,
-                  JoinResult& result)
+                  std::span<const TakeRange> ranges, const Stream& stream, JoinResult& result)
 {
     const auto events = resolved.events.all();
     const auto found = inRanges(resolved, ranges, stream);
@@ -304,11 +462,31 @@ void valueAtJoins(const TrackContent& part, const ResolvedComp& resolved,
         if (r > 0 && incoming != nullptr &&
             (here.empty() || events[here.front()].tick != range.from))
         {
-            const auto entry = valueBefore(incoming->events, stream, range.from).value_or(rest);
-            if (state.value_or(rest) != entry)
+            const auto rule = ruleAt(part, joinInto(ranges, r), stream.id);
+            std::optional<int> value;
+            Tick source = range.from; // where the incoming take sets it
+            if (rule == JoinRule::AtEntry)
             {
-                result.added.push_back({range.from, stream.make(entry)});
-                state = entry;
+                value = valueBefore(incoming->events, stream, range.from);
+                if (!value)
+                {
+                    value = stream.rest;
+                }
+            }
+            else if (rule == JoinRule::Next && !here.empty())
+            {
+                value = stream.value(events[here.front()]);
+                source = events[here.front()].tick + 1;
+            }
+            const auto playing = state ? state : stream.rest;
+            if (value && playing != value)
+            {
+                if (stream.id.kind == JoinStream::Kind::Program)
+                {
+                    addBank(*incoming, source, range.from, result);
+                }
+                result.added.push_back({range.from, stream.make(*value)});
+                state = value;
             }
         }
         for (const auto i : here)
@@ -316,6 +494,29 @@ void valueAtJoins(const TrackContent& part, const ResolvedComp& resolved,
             state = stream.value(events[i]);
         }
     }
+}
+
+// The streams the rules follow in a part: the pedals, pitch bend and aftertouch always, and
+// controllers and the program where a rule is chosen for them, as they carry on otherwise.
+std::vector<JoinStream> followedStreams(const TrackContent& part)
+{
+    using Kind = JoinStream::Kind;
+    std::vector<JoinStream> streams;
+    for (const auto pedal : kPedals)
+    {
+        streams.push_back({Kind::Controller, pedal});
+    }
+    streams.push_back({Kind::PitchBend, 0});
+    streams.push_back({Kind::Pressure, 0});
+    for (const auto& choice : part.joins)
+    {
+        if (choice.stream.kind != Kind::Note &&
+            std::ranges::find(streams, choice.stream) == streams.end())
+        {
+            streams.push_back(choice.stream);
+        }
+    }
+    return streams;
 }
 
 } // namespace
@@ -326,27 +527,18 @@ std::optional<PerformedComp> performComp(const TrackContent& part, const Resolve
     {
         return std::nullopt;
     }
-    Tick from = kNever;
-    Tick to = 0;
-    for (const auto& take : part.takes)
-    {
-        from = std::min(from, take.from);
-        to = std::max(to, take.to);
-    }
-    for (const auto& range : part.comp)
-    {
-        from = std::min(from, range.from);
-        to = std::max(to, range.to);
-    }
-    const auto ranges = activeTakeRanges(part, from, to);
+    const auto ranges = partRanges(part);
     if (ranges.size() < 2)
     {
         return std::nullopt;
     }
     const auto events = resolved.events.all();
 
-    // Retriggers: each note ends where one of its pitch from another take starts before its end.
+    // Notes of a pitch from another take starting before one ends: by default it's retriggered,
+    // ending there; tied, it plays to the later end and the incoming one goes; kept, it plays to
+    // its end and the incoming one goes.
     std::vector<Tick> ends(events.size(), -1);
+    std::vector<bool> droppedNotes(events.size(), false);
     std::array<std::vector<std::size_t>, 128> byPitch;
     for (std::size_t i = 0; i < events.size(); ++i)
     {
@@ -360,53 +552,69 @@ std::optional<PerformedComp> performComp(const TrackContent& part, const Resolve
     {
         for (std::size_t n = 0; n < notes.size(); ++n)
         {
+            if (droppedNotes[notes[n]])
+            {
+                continue;
+            }
             const auto& event = events[notes[n]];
             const auto& note = std::get<Note>(event.data);
             const auto end = event.tick + note.duration;
             for (std::size_t later = n + 1; later < notes.size() && events[notes[later]].tick < end;
                  ++later)
             {
-                if (resolved.takes[notes[later]] != resolved.takes[notes[n]])
+                const auto j = notes[later];
+                if (resolved.takes[j] == resolved.takes[notes[n]])
                 {
-                    ends[notes[n]] = events[notes[later]].tick;
-                    cuts.push_back({event.tick, note.pitch, ends[notes[n]]});
-                    break;
+                    continue;
                 }
+                const auto r = rangeAt(ranges, events[j].tick);
+                const auto rule =
+                    r > 0 && r < ranges.size()
+                        ? ruleAt(part, joinInto(ranges, r), {JoinStream::Kind::Note, note.pitch})
+                        : JoinRule::Retrigger;
+                if (rule == JoinRule::Tie)
+                {
+                    const auto& incoming = std::get<Note>(events[j].data);
+                    ends[notes[n]] = std::max(end, events[j].tick + incoming.duration);
+                    droppedNotes[j] = true;
+                }
+                else if (rule == JoinRule::KeepOutgoing)
+                {
+                    droppedNotes[j] = true;
+                }
+                else
+                {
+                    ends[notes[n]] = events[j].tick;
+                    cuts.push_back({event.tick, note.pitch, ends[notes[n]]});
+                }
+                break;
             }
         }
     }
 
     JoinResult joins;
-    for (const auto pedal : kPedals)
+    for (const auto& id : followedStreams(part))
     {
-        const Stream stream{[pedal](const Event& event) -> std::optional<int>
-                            {
-                                const auto* cc = std::get_if<ControlChange>(&event.data);
-                                return cc && cc->controller == pedal ? std::optional<int>{cc->value}
-                                                                     : std::nullopt;
-                            },
-                            [pedal](int value) -> EventData
-                            { return ControlChange{pedal, static_cast<std::uint8_t>(value)}; }};
-        pedalAtJoins(part, resolved, ranges, stream, joins);
+        const auto stream = streamOf(id);
+        if (id.kind == JoinStream::Kind::Controller && isPedal(id.number))
+        {
+            pedalAtJoins(part, resolved, ranges, stream, joins);
+        }
+        else
+        {
+            valueAtJoins(part, resolved, ranges, stream, joins);
+        }
     }
-    const Stream bend{[](const Event& event) -> std::optional<int>
-                      {
-                          const auto* bent = std::get_if<PitchBend>(&event.data);
-                          return bent ? std::optional<int>{bent->value} : std::nullopt;
-                      },
-                      [](int value) -> EventData
-                      { return PitchBend{static_cast<std::int16_t>(value)}; }};
-    valueAtJoins(part, resolved, ranges, bend, 0, joins);
-    const Stream pressure{[](const Event& event) -> std::optional<int>
-                          {
-                              const auto* pressed = std::get_if<ChannelPressure>(&event.data);
-                              return pressed ? std::optional<int>{pressed->value} : std::nullopt;
-                          },
-                          [](int value) -> EventData
-                          { return ChannelPressure{static_cast<std::uint8_t>(value)}; }};
-    valueAtJoins(part, resolved, ranges, pressure, 0, joins);
+    for (std::size_t i = 0; i < events.size(); ++i)
+    {
+        if (droppedNotes[i])
+        {
+            joins.dropped.push_back(i);
+        }
+    }
 
-    if (cuts.empty() && joins.added.empty() && joins.dropped.empty())
+    const bool lengthened = std::ranges::any_of(ends, [](Tick end) { return end >= 0; });
+    if (!lengthened && joins.added.empty() && joins.dropped.empty())
     {
         return std::nullopt;
     }
@@ -442,6 +650,225 @@ EventList performedEvents(const TrackContent& part)
         return std::move(performed->events);
     }
     return std::move(resolved.events);
+}
+
+std::vector<Join> partJoins(const TrackContent& part)
+{
+    const auto ranges = partRanges(part);
+    std::vector<Join> joins;
+    for (std::size_t r = 1; r < ranges.size(); ++r)
+    {
+        joins.push_back(joinInto(ranges, r));
+    }
+    return joins;
+}
+
+std::vector<JoinItem> joinItems(const TrackContent& part, const Join& join)
+{
+    using Kind = JoinStream::Kind;
+    const auto ranges = partRanges(part);
+    const auto r = rangeAt(ranges, join.at);
+    if (r == 0 || r == ranges.size() || joinInto(ranges, r) != join)
+    {
+        return {};
+    }
+    const auto& range = ranges[r];
+    const auto resolved = resolveComp(part);
+    const auto events = resolved.events.all();
+    const auto performed = performComp(part, resolved);
+    const auto played = performed ? performed->events.all() : events;
+    const auto* incoming = part.take(join.incoming);
+    std::vector<JoinItem> items;
+    const auto item = [&](JoinStream stream)
+    {
+        const auto* choice = choiceAt(part, join, stream);
+        JoinItem made;
+        made.stream = stream;
+        made.rule = choice ? choice->rule : defaultJoinRule(stream);
+        made.chosen = choice != nullptr;
+        return made;
+    };
+
+    // Notes: each outgoing note overlapped by one of its pitch from the incoming range.
+    std::vector<JoinItem> notes;
+    for (std::size_t i = 0; i < events.size() && events[i].tick < join.at; ++i)
+    {
+        const auto* note = std::get_if<Note>(&events[i].data);
+        if (!note || events[i].tick + note->duration <= join.at)
+        {
+            continue;
+        }
+        const auto end = events[i].tick + note->duration;
+        for (std::size_t j = i + 1; j < events.size() && events[j].tick < std::min(end, range.to);
+             ++j)
+        {
+            const auto* other = std::get_if<Note>(&events[j].data);
+            if (other && other->pitch == note->pitch && events[j].tick >= join.at &&
+                resolved.takes[j] != resolved.takes[i])
+            {
+                auto made = item({Kind::Note, note->pitch});
+                made.outgoingStart = events[i].tick;
+                made.outgoingEnd = end;
+                made.incomingStart = events[j].tick;
+                made.incomingEnd = events[j].tick + other->duration;
+                notes.push_back(made);
+                break;
+            }
+        }
+    }
+    std::ranges::sort(notes, {}, [](const JoinItem& made) { return made.stream.number; });
+    items = std::move(notes);
+
+    const auto ramped = [&](const Stream& stream)
+    {
+        return std::ranges::any_of(part.ramps,
+                                   [&](const ControllerRamp& ramp)
+                                   {
+                                       return ramp.start <= join.at && join.at <= ramp.end() &&
+                                              ramp.lane.shows(stream.make(0));
+                                   });
+    };
+    const auto describe = [&](JoinStream id)
+    {
+        const auto stream = streamOf(id);
+        auto made = item(id);
+        made.carried =
+            valueBefore(performed ? performed->events : resolved.events, stream, join.at);
+        if (!made.carried)
+        {
+            made.carried = stream.rest;
+        }
+        if (incoming != nullptr)
+        {
+            made.entry = valueBefore(incoming->events, stream, join.at);
+            if (!made.entry)
+            {
+                made.entry = stream.rest;
+            }
+            for (const auto& event : incoming->events.startingIn(join.at, range.to))
+            {
+                if (const auto value = stream.value(event))
+                {
+                    made.next = value;
+                    break;
+                }
+            }
+        }
+        return std::pair{made, stream};
+    };
+    // Pedals either take holds at the join.
+    for (const auto pedal : kPedals)
+    {
+        const auto made = describe({Kind::Controller, pedal}).first;
+        if (made.chosen || isDown(made.carried) || isDown(made.entry))
+        {
+            items.push_back(made);
+        }
+    }
+    // Controllers and the program wherever the incoming take's value differs from what's
+    // carried; pitch bend and aftertouch too.
+    std::vector<JoinStream> others;
+    const auto consider = [&](const Event& event)
+    {
+        if (const auto* cc = std::get_if<ControlChange>(&event.data);
+            cc && !isPedal(cc->controller))
+        {
+            others.push_back({Kind::Controller, cc->controller});
+        }
+        else if (std::holds_alternative<ProgramChange>(event.data))
+        {
+            others.push_back({Kind::Program, 0});
+        }
+    };
+    for (const auto& event : played)
+    {
+        if (event.tick >= join.at)
+        {
+            break;
+        }
+        consider(event);
+    }
+    if (incoming != nullptr)
+    {
+        for (const auto& event : incoming->events.all())
+        {
+            if (event.tick >= range.to)
+            {
+                break;
+            }
+            consider(event);
+        }
+    }
+    others.push_back({Kind::PitchBend, 0});
+    others.push_back({Kind::Pressure, 0});
+    std::ranges::sort(others);
+    const auto unique = std::ranges::unique(others);
+    others.erase(unique.begin(), unique.end());
+    for (const auto id : others)
+    {
+        const auto described = describe(id);
+        const auto& made = described.first;
+        const auto& stream = described.second;
+        if (incoming == nullptr || ramped(stream))
+        {
+            continue;
+        }
+        // An event of the incoming take's own at the join takes effect there.
+        const bool authored = std::ranges::any_of(incoming->events.startingIn(join.at, join.at + 1),
+                                                  [&](const Event& event)
+                                                  { return stream.value(event).has_value(); });
+        const bool differs =
+            (made.entry && made.entry != made.carried) || (made.next && made.next != made.carried);
+        if (made.chosen || (!authored && differs))
+        {
+            items.push_back(made);
+        }
+    }
+    return items;
+}
+
+bool chooseJoinRule(TrackContent& part, const Join& join, JoinStream stream, JoinRule rule)
+{
+    if (std::ranges::find(joinRules(stream), rule) == joinRules(stream).end())
+    {
+        return false;
+    }
+    const auto before = ruleAt(part, join, stream);
+    std::erase_if(part.joins,
+                  [&](const JoinChoice& choice)
+                  {
+                      return choice.at == join.at && choice.outgoing == join.outgoing &&
+                             choice.incoming == join.incoming && choice.stream == stream;
+                  });
+    if (rule != defaultJoinRule(stream))
+    {
+        part.joins.push_back({join.at, join.outgoing, join.incoming, stream, rule});
+    }
+    keepJoinChoices(part);
+    return before != rule;
+}
+
+void keepJoinChoices(TrackContent& part)
+{
+    if (part.joins.empty())
+    {
+        return;
+    }
+    const auto joins = partJoins(part);
+    std::erase_if(part.joins,
+                  [&](const JoinChoice& choice)
+                  {
+                      const Join join{choice.at, choice.outgoing, choice.incoming};
+                      const auto rules = joinRules(choice.stream);
+                      return std::ranges::find(joins, join) == joins.end() ||
+                             choice.rule == defaultJoinRule(choice.stream) ||
+                             std::ranges::find(rules, choice.rule) == rules.end();
+                  });
+    const auto key = [](const JoinChoice& choice)
+    { return std::tuple{choice.at, choice.outgoing, choice.incoming, choice.stream}; };
+    std::ranges::sort(part.joins, {}, key);
+    const auto repeated = std::ranges::unique(part.joins, {}, key);
+    part.joins.erase(repeated.begin(), repeated.end());
 }
 
 namespace

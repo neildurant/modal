@@ -29,9 +29,9 @@ namespace
 // A track whose part has take 1 over its first four bars and take 2, newer, over bars 2 to 4,
 // with take 1 chosen until bar 3, so the join is at bar 3, from take 1 to take 2, and take 2 has
 // a bar of its own before it.
-struct Join
+struct TwoTakes
 {
-    explicit Join(Ppqn ppqn)
+    explicit TwoTakes(Ppqn ppqn)
         : song{ppqn}
         , bar{ppqn.whole()}
         , beat{ppqn.quarter()}
@@ -61,6 +61,24 @@ struct Join
     }
 
     const TrackContent& part() const { return *song.sections()[0]->content(track); }
+
+    // The join, from take 1 to take 2, and a rule chosen there.
+    Join join() const { return {at, 1, 2}; }
+    void choose(JoinStream stream, JoinRule rule)
+    {
+        REQUIRE(song.updatePart(0, track, [&](TrackContent& part)
+                                { chooseJoinRule(part, join(), stream, rule); }));
+    }
+    std::vector<std::pair<Tick, int>> controller(int number) const
+    {
+        return performed(
+            [number](const Event& event) -> std::optional<int>
+            {
+                const auto* cc = std::get_if<ControlChange>(&event.data);
+                return cc && cc->controller == number ? std::optional<int>{cc->value}
+                                                      : std::nullopt;
+            });
+    }
 
     Event note(Tick tick, int pitch, Tick length) const
     {
@@ -133,7 +151,7 @@ using Notes = std::vector<std::pair<Tick, Tick>>;
 
 TEST_CASE("a note of the same pitch from the incoming take retriggers one held across the join")
 {
-    Join j{MODAL_ANY_PPQN()};
+    TwoTakes j{MODAL_ANY_PPQN()};
     // C5 from a beat before the join for two beats, and C5 again half a beat after it; and G4
     // held across, with nothing of its pitch to meet.
     j.takes({j.note(j.at - j.beat, 72, 2 * j.beat), j.note(j.at - j.beat, 67, 3 * j.beat)},
@@ -190,61 +208,62 @@ TEST_CASE("a note of the same pitch from the incoming take retriggers one held a
 
 TEST_CASE("a part without anything to resolve at its joins performs as it plays")
 {
-    Join j{MODAL_ANY_PPQN()};
-    j.takes({j.note(0, 60, j.beat), Join::pedal(0, 20, 7)}, {j.note(j.at, 62, j.beat)});
+    TwoTakes j{MODAL_ANY_PPQN()};
+    j.takes({j.note(0, 60, j.beat), TwoTakes::pedal(0, 20, 7)}, {j.note(j.at, 62, j.beat)});
     CHECK_FALSE(performComp(j.part(), resolveComp(j.part())));
     CHECK(&j.song.performedEvents(j.track) == &j.song.events(j.track));
 }
 
 TEST_CASE("a pedal held across a join is released by its take, unless the incoming take pedals")
 {
-    Join j{MODAL_ANY_PPQN()};
+    TwoTakes j{MODAL_ANY_PPQN()};
     const auto beat = j.beat;
     const auto at = j.at;
 
     SECTION("released by the outgoing take, as nothing comes in")
     {
-        j.takes({Join::pedal(at - beat, 127), Join::pedal(at + beat, 0)}, {});
+        j.takes({TwoTakes::pedal(at - beat, 127), TwoTakes::pedal(at + beat, 0)}, {});
         CHECK(j.sustain() == Stream{{at - beat, 127}, {at + beat, 0}});
     }
     SECTION("into None, it keeps its release too")
     {
-        j.takes({Join::pedal(at - beat, 127), Join::pedal(at + beat, 0)}, {},
+        j.takes({TwoTakes::pedal(at - beat, 127), TwoTakes::pedal(at + beat, 0)}, {},
                 [&](TrackContent& part) { assignTake(part, {at, 4 * j.bar, 0}); });
         CHECK(j.sustain() == Stream{{at - beat, 127}, {at + beat, 0}});
     }
     SECTION("the incoming take's release first ends it")
     {
-        j.takes({Join::pedal(at - beat, 127), Join::pedal(at + 2 * beat, 0)},
-                {Join::pedal(at + beat, 0)});
+        j.takes({TwoTakes::pedal(at - beat, 127), TwoTakes::pedal(at + 2 * beat, 0)},
+                {TwoTakes::pedal(at + beat, 0)});
         CHECK(j.sustain() == Stream{{at - beat, 127}, {at + beat, 0}});
     }
     SECTION("an incoming press while it's down changes nothing, and its release ends it")
     {
-        j.takes({Join::pedal(at - beat, 127), Join::pedal(at + 3 * beat, 0)},
-                {Join::pedal(at + beat, 127), Join::pedal(at + 2 * beat, 0)});
+        j.takes({TwoTakes::pedal(at - beat, 127), TwoTakes::pedal(at + 3 * beat, 0)},
+                {TwoTakes::pedal(at + beat, 127), TwoTakes::pedal(at + 2 * beat, 0)});
         CHECK(j.sustain() == Stream{{at - beat, 127}, {at + 2 * beat, 0}});
     }
     SECTION("an incoming press from before the join holds it down there")
     {
-        j.takes({}, {Join::pedal(at - 2 * beat, 127), Join::pedal(at + beat, 0)});
+        j.takes({}, {TwoTakes::pedal(at - 2 * beat, 127), TwoTakes::pedal(at + beat, 0)});
         CHECK(j.sustain() == Stream{{at, 127}, {at + beat, 0}});
     }
     SECTION("held by both, the higher value plays, and the outgoing release isn't sent")
     {
-        j.takes({Join::pedal(at - beat, 100), Join::pedal(at + beat, 0)},
-                {Join::pedal(at - 2 * beat, 127), Join::pedal(at + 2 * beat, 0)});
+        j.takes({TwoTakes::pedal(at - beat, 100), TwoTakes::pedal(at + beat, 0)},
+                {TwoTakes::pedal(at - 2 * beat, 127), TwoTakes::pedal(at + 2 * beat, 0)});
         CHECK(j.sustain() == Stream{{at - beat, 100}, {at, 127}, {at + 2 * beat, 0}});
     }
     SECTION("an incoming event at the join takes effect there")
     {
-        j.takes({Join::pedal(at - beat, 127), Join::pedal(at + 2 * beat, 0)}, {Join::pedal(at, 0)});
+        j.takes({TwoTakes::pedal(at - beat, 127), TwoTakes::pedal(at + 2 * beat, 0)},
+                {TwoTakes::pedal(at, 0)});
         CHECK(j.sustain() == Stream{{at - beat, 127}, {at, 0}});
     }
     SECTION("sostenuto and soft follow the same rule")
     {
-        j.takes({Join::pedal(at - beat, 127, 66), Join::pedal(at + beat, 0, 66),
-                 Join::pedal(at - beat, 127, 67), Join::pedal(at + beat, 0, 67)},
+        j.takes({TwoTakes::pedal(at - beat, 127, 66), TwoTakes::pedal(at + beat, 0, 66),
+                 TwoTakes::pedal(at - beat, 127, 67), TwoTakes::pedal(at + beat, 0, 67)},
                 {});
         std::vector<std::pair<int, Tick>> released;
         for (const auto& event : j.song.performedEvents(j.track).all())
@@ -258,30 +277,30 @@ TEST_CASE("a pedal held across a join is released by its take, unless the incomi
 
 TEST_CASE("pitch bend and aftertouch take the incoming take's value at the join")
 {
-    Join j{MODAL_ANY_PPQN()};
+    TwoTakes j{MODAL_ANY_PPQN()};
     const auto beat = j.beat;
     const auto at = j.at;
 
     SECTION("centre, where the incoming take hasn't bent")
     {
-        j.takes({Join::bend(at - beat, 4096)}, {Join::bend(at + beat, -2048)});
+        j.takes({TwoTakes::bend(at - beat, 4096)}, {TwoTakes::bend(at + beat, -2048)});
         CHECK(j.bends() == Stream{{at - beat, 4096}, {at, 0}, {at + beat, -2048}});
     }
     SECTION("its own bend from before the join")
     {
-        j.takes({Join::bend(at - beat, 4096)}, {Join::bend(at - 2 * beat, -2048)});
+        j.takes({TwoTakes::bend(at - beat, 4096)}, {TwoTakes::bend(at - 2 * beat, -2048)});
         CHECK(j.bends() == Stream{{at - beat, 4096}, {at, -2048}});
     }
     SECTION("nothing, where it bends at the join or the value's the same")
     {
-        j.takes({Join::bend(at - beat, 4096)}, {Join::bend(at, 100)});
+        j.takes({TwoTakes::bend(at - beat, 4096)}, {TwoTakes::bend(at, 100)});
         CHECK(j.bends() == Stream{{at - beat, 4096}, {at, 100}});
-        j.takes({Join::bend(at - beat, 0)}, {});
+        j.takes({TwoTakes::bend(at - beat, 0)}, {});
         CHECK(j.bends() == Stream{{at - beat, 0}});
     }
     SECTION("nothing into None")
     {
-        j.takes({Join::bend(at - beat, 4096)}, {},
+        j.takes({TwoTakes::bend(at - beat, 4096)}, {},
                 [&](TrackContent& part) { assignTake(part, {at, 4 * j.bar, 0}); });
         CHECK(j.bends() == Stream{{at - beat, 4096}});
     }
@@ -298,7 +317,7 @@ TEST_CASE("pitch bend and aftertouch take the incoming take's value at the join"
     }
     SECTION("a ramp over the join decides the value there")
     {
-        j.takes({Join::bend(at - beat, 4096)}, {});
+        j.takes({TwoTakes::bend(at - beat, 4096)}, {});
         const ControllerRamp ramp{.lane = {.kind = Lane::Kind::PitchBend, .controller = 0},
                                   .start = at - beat / 2,
                                   .length = beat,
@@ -314,9 +333,9 @@ TEST_CASE("pitch bend and aftertouch take the incoming take's value at the join"
 
 TEST_CASE("playback, export, Bake and copies of the comp hear the join rules")
 {
-    Join j{MODAL_ANY_PPQN()};
-    j.takes({j.note(j.at - j.beat, 72, 2 * j.beat), Join::pedal(j.at - j.beat, 127),
-             Join::pedal(j.at + j.beat, 0)},
+    TwoTakes j{MODAL_ANY_PPQN()};
+    j.takes({j.note(j.at - j.beat, 72, 2 * j.beat), TwoTakes::pedal(j.at - j.beat, 127),
+             TwoTakes::pedal(j.at + j.beat, 0)},
             {j.note(j.at + j.beat / 2, 72, j.beat)});
     const auto performed = j.song.performedEvents(j.track);
 
@@ -395,4 +414,197 @@ TEST_CASE("the join trial song reads, a case of each rule on a track of its own"
                                                     {2 * bar + 2 * beat, 0},
                                                     {3 * bar, 127},
                                                     {3 * bar + 3 * beat, 0}});
+}
+
+TEST_CASE("a note pair across a join can be tied or keep the outgoing note instead")
+{
+    TwoTakes j{MODAL_ANY_PPQN()};
+    const auto beat = j.beat;
+    j.takes({j.note(j.at - beat, 60, 3 * beat)}, {j.note(j.at + beat, 60, 2 * beat)});
+    CHECK(j.notes(60) == Notes{{j.at - beat, 2 * beat}, {j.at + beat, 2 * beat}});
+    const auto items = joinItems(j.part(), j.join());
+    REQUIRE(items.size() == 1);
+    CHECK(items[0].stream == JoinStream{JoinStream::Kind::Note, 60});
+    CHECK(items[0].rule == JoinRule::Retrigger);
+    CHECK_FALSE(items[0].chosen);
+    CHECK(items[0].outgoingStart == j.at - beat);
+    CHECK(items[0].outgoingEnd == j.at + 2 * beat);
+    CHECK(items[0].incomingStart == j.at + beat);
+    CHECK(items[0].incomingEnd == j.at + 3 * beat);
+    // Tied: the first attack, to the later end.
+    j.choose({JoinStream::Kind::Note, 60}, JoinRule::Tie);
+    CHECK(j.notes(60) == Notes{{j.at - beat, 4 * beat}});
+    CHECK(j.song.noteCuts(j.track).empty());
+    CHECK(joinItems(j.part(), j.join())[0].chosen);
+    // Kept: the outgoing note to its own end, without the incoming one.
+    j.choose({JoinStream::Kind::Note, 60}, JoinRule::KeepOutgoing);
+    CHECK(j.notes(60) == Notes{{j.at - beat, 3 * beat}});
+    // Back to the default, nothing's kept.
+    j.choose({JoinStream::Kind::Note, 60}, JoinRule::Retrigger);
+    CHECK(j.part().joins.empty());
+    CHECK(j.notes(60) == Notes{{j.at - beat, 2 * beat}, {j.at + beat, 2 * beat}});
+}
+
+TEST_CASE("a pedal across a join can keep the outgoing release, or follow the incoming take")
+{
+    TwoTakes j{MODAL_ANY_PPQN()};
+    const auto beat = j.beat;
+    const auto at = j.at;
+    const JoinStream sustain{JoinStream::Kind::Controller, 64};
+    SECTION("the outgoing release, though the incoming take holds the pedal")
+    {
+        j.takes({TwoTakes::pedal(at - beat, 127), TwoTakes::pedal(at + 2 * beat, 0)},
+                {TwoTakes::pedal(at - 2 * beat, 127), TwoTakes::pedal(at + 3 * beat, 0)});
+        CHECK(j.sustain() == Stream{{at - beat, 127}, {at + 3 * beat, 0}});
+        j.choose(sustain, JoinRule::OutgoingRelease);
+        CHECK(j.sustain() == Stream{{at - beat, 127}, {at + 2 * beat, 0}});
+    }
+    SECTION("the incoming take's own state from the join")
+    {
+        j.takes({TwoTakes::pedal(at - beat, 127), TwoTakes::pedal(at + 2 * beat, 0)}, {});
+        CHECK(j.sustain() == Stream{{at - beat, 127}, {at + 2 * beat, 0}});
+        const auto items = joinItems(j.part(), j.join());
+        REQUIRE(items.size() == 1);
+        CHECK(items[0].stream == sustain);
+        CHECK(items[0].rule == JoinRule::Held);
+        j.choose(sustain, JoinRule::IncomingOnly);
+        CHECK(j.sustain() == Stream{{at - beat, 127}, {at, 0}});
+    }
+}
+
+TEST_CASE("pitch bend across a join can be carried or take the incoming take's next value")
+{
+    TwoTakes j{MODAL_ANY_PPQN()};
+    const auto beat = j.beat;
+    const auto at = j.at;
+    const JoinStream bend{JoinStream::Kind::PitchBend, 0};
+    j.takes({TwoTakes::bend(at - beat, 4096)}, {TwoTakes::bend(at + beat, -2048)});
+    CHECK(j.bends() == Stream{{at - beat, 4096}, {at, 0}, {at + beat, -2048}});
+    const auto items = joinItems(j.part(), j.join());
+    REQUIRE(items.size() == 1);
+    CHECK(items[0].stream == bend);
+    CHECK(items[0].rule == JoinRule::AtEntry);
+    CHECK(items[0].carried == 4096);
+    CHECK(items[0].entry == 0);
+    CHECK(items[0].next == -2048);
+    j.choose(bend, JoinRule::Carry);
+    CHECK(j.bends() == Stream{{at - beat, 4096}, {at + beat, -2048}});
+    j.choose(bend, JoinRule::Next);
+    CHECK(j.bends() == Stream{{at - beat, 4096}, {at, -2048}, {at + beat, -2048}});
+}
+
+TEST_CASE("a controller carried across a join can take the incoming take's value instead")
+{
+    TwoTakes j{MODAL_ANY_PPQN()};
+    const auto beat = j.beat;
+    const auto at = j.at;
+    const auto volume = [](Tick tick, int value)
+    { return Event{tick, ControlChange{7, static_cast<std::uint8_t>(value)}}; };
+    j.takes({volume(at - beat, 100)}, {volume(j.bar, 60), volume(at + beat, 80)});
+    CHECK(j.controller(7) == Stream{{at - beat, 100}, {at + beat, 80}});
+    const auto items = joinItems(j.part(), j.join());
+    REQUIRE(items.size() == 1);
+    CHECK(items[0].stream == JoinStream{JoinStream::Kind::Controller, 7});
+    CHECK(items[0].rule == JoinRule::Carry);
+    CHECK(items[0].carried == 100);
+    CHECK(items[0].entry == 60);
+    CHECK(items[0].next == 80);
+    j.choose({JoinStream::Kind::Controller, 7}, JoinRule::AtEntry);
+    CHECK(j.controller(7) == Stream{{at - beat, 100}, {at, 60}, {at + beat, 80}});
+    j.choose({JoinStream::Kind::Controller, 7}, JoinRule::Next);
+    CHECK(j.controller(7) == Stream{{at - beat, 100}, {at, 80}, {at + beat, 80}});
+}
+
+TEST_CASE("a program taken at a join brings the incoming take's bank before it")
+{
+    TwoTakes j{MODAL_ANY_PPQN()};
+    j.takes(
+        {{0, ProgramChange{5}}},
+        {{j.bar, ControlChange{0, 1}}, {j.bar, ControlChange{32, 2}}, {j.bar, ProgramChange{9}}});
+    const JoinStream program{JoinStream::Kind::Program, 0};
+    const auto items = joinItems(j.part(), j.join());
+    CHECK(std::ranges::count(items, program, &JoinItem::stream) == 1);
+    j.choose(program, JoinRule::AtEntry);
+    std::vector<EventData> there;
+    for (const auto& event : j.song.performedEvents(j.track).startingIn(j.at, j.at + 1))
+        there.push_back(event.data);
+    CHECK(there ==
+          std::vector<EventData>{ControlChange{0, 1}, ControlChange{32, 2}, ProgramChange{9}});
+}
+
+TEST_CASE("a choice at a join goes when the join does, and moves with it")
+{
+    TwoTakes j{MODAL_ANY_PPQN()};
+    const auto beat = j.beat;
+    j.takes({TwoTakes::bend(j.at - beat, 4096)}, {TwoTakes::bend(j.at + beat, -2048)});
+    const JoinStream bend{JoinStream::Kind::PitchBend, 0};
+    j.choose(bend, JoinRule::Carry);
+    REQUIRE(j.part().joins.size() == 1);
+    SECTION("splitting the section moves it into the second")
+    {
+        REQUIRE(j.song.splitSection(j.bar, "Second"));
+        const auto* part = j.song.sections()[1]->content(j.track);
+        REQUIRE(part != nullptr);
+        REQUIRE(part->joins.size() == 1);
+        CHECK(part->joins[0].at == j.at - j.bar);
+        CHECK(j.bends() == Stream{{j.at - beat, 4096}, {j.at + beat, -2048}});
+    }
+    SECTION("choosing take 1 over the join takes it away")
+    {
+        REQUIRE(j.song.updatePart(0, j.track, [&](TrackContent& part)
+                                  { assignTake(part, {0, 4 * j.bar, 1}); }));
+        CHECK(j.part().joins.empty());
+    }
+}
+
+TEST_CASE("choices at joins are saved with the version of the rules, and read back")
+{
+    TwoTakes j{kPpqn};
+    const auto beat = j.beat;
+    j.takes({j.note(j.at - beat, 60, 3 * beat), TwoTakes::pedal(j.at - beat, 127),
+             TwoTakes::pedal(j.at + 2 * beat, 0), TwoTakes::bend(j.at - beat, 4096)},
+            {j.note(j.at + beat, 60, 2 * beat), TwoTakes::pedal(j.at - 2 * beat, 127),
+             TwoTakes::pedal(j.at + 3 * beat, 0)});
+    j.choose({JoinStream::Kind::Note, 60}, JoinRule::Tie);
+    j.choose({JoinStream::Kind::Controller, 64}, JoinRule::OutgoingRelease);
+    j.choose({JoinStream::Kind::PitchBend, 0}, JoinRule::Carry);
+    j.choose({JoinStream::Kind::Program, 0}, JoinRule::Next);
+    const auto text = writeSong(j.song);
+    CHECK(text.find(" join-rules=1") != std::string::npos);
+    CHECK(text.find("    join 3:1:0 1 2 note C4 tie\n"
+                    "    join 3:1:0 1 2 cc 64 outgoing-release\n"
+                    "    join 3:1:0 1 2 program next\n"
+                    "    join 3:1:0 1 2 bend carry\n") != std::string::npos);
+    const auto read = readSong(text, kPpqn);
+    REQUIRE(read.song);
+    const auto& part = *read.song->sections()[0]->content(read.song->tracks()[0]->id());
+    CHECK(part.joins == j.part().joins);
+    CHECK(read.song->performedEvents(read.song->tracks()[0]->id()) ==
+          j.song.performedEvents(j.track));
+}
+
+TEST_CASE("a song made by later rules at joins is refused, and one without them follows rules 1")
+{
+    TwoTakes j{kPpqn};
+    j.takes({j.note(0, 60, j.beat)}, {j.note(j.at, 62, j.beat)});
+    const auto text = writeSong(j.song);
+    const std::string field = " join-rules=1";
+    const auto rules = text.find(field);
+    REQUIRE(rules != std::string::npos);
+    auto later = text;
+    later.replace(rules, field.size(), " join-rules=2");
+    const auto refused = readSong(later, kPpqn);
+    CHECK_FALSE(refused.song);
+    CHECK(refused.error.find("needs a newer Modal") != std::string::npos);
+    auto without = text;
+    without.erase(rules, field.size());
+    CHECK(readSong(without, kPpqn).song);
+    // A choice naming no join is refused.
+    auto stray = text;
+    const auto comp = stray.find("    comp ");
+    REQUIRE(comp != std::string::npos);
+    stray.insert(stray.find('\n', comp) + 1, "    join 2:1:0 1 2 bend carry\n");
+    const auto strayRead = readSong(stray, kPpqn);
+    CHECK_FALSE(strayRead.song);
+    CHECK(strayRead.error.find("no join") != std::string::npos);
 }

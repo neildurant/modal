@@ -69,6 +69,58 @@ std::optional<PerformedComp> performComp(const TrackContent& part, const Resolve
 // What the part performs, as performComp, or the comp where that changes nothing.
 EventList performedEvents(const TrackContent& part);
 
+// The version of the default rules at joins, saved with a song with takes (decided 2 December
+// 2026), so a song keeps playing as it did if the defaults ever change: only the choices made
+// are saved, and a song with a later version than this is refused. A song saved without one
+// follows version 1, songs with takes from before the rules having been trial songs.
+inline constexpr int kJoinRules = 1;
+
+// A join in a part: where what plays changes from one source to another, a take or None (zero),
+// a gap no take covers being None too. A section's start isn't one.
+struct Join
+{
+    Tick at = 0;
+    std::uint32_t outgoing = 0;
+    std::uint32_t incoming = 0;
+
+    friend bool operator==(const Join&, const Join&) = default;
+};
+
+// The part's joins, in time order.
+std::vector<Join> partJoins(const TrackContent& part);
+
+// Something to choose at a join, for the inspector: a note overlapping one of its pitch across
+// it, a pedal either take holds there, or a stream whose value the rules could change there.
+struct JoinItem
+{
+    JoinStream stream;
+    JoinRule rule = JoinRule::Retrigger; // chosen, or the default
+    bool chosen = false;                 // whether the rule was chosen rather than the default
+    // For notes, the two notes' extents.
+    Tick outgoingStart = 0;
+    Tick outgoingEnd = 0;
+    Tick incomingStart = 0;
+    Tick incomingEnd = 0;
+    // For other streams, the value playing before the join, the incoming take's own there and
+    // its first after the join, each where known.
+    std::optional<int> carried;
+    std::optional<int> entry;
+    std::optional<int> next;
+};
+
+// What can be chosen at a join, notes first by pitch, then pedals, controllers, the program,
+// pitch bend and aftertouch. A choice whose notes or values no longer apply is listed while
+// the join is, and a controller a ramp covers at the join isn't, as the ramp wins.
+std::vector<JoinItem> joinItems(const TrackContent& part, const Join& join);
+
+// Chooses a rule for a stream at a join, the default removing the choice. False if that's what
+// it is already.
+bool chooseJoinRule(TrackContent& part, const Join& join, JoinStream stream, JoinRule rule);
+
+// Removes choices whose join has gone, or whose rule doesn't suit their stream, and puts the
+// rest in order. Edits to a part do this, so a choice goes when its join does.
+void keepJoinChoices(TrackContent& part);
+
 // Gives a number for a new take, from the song's count.
 using NewTakeId = std::function<std::uint32_t()>;
 

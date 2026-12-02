@@ -133,6 +133,16 @@ TrackContent contentBetween(const TrackContent& content, Tick from, Tick to)
                 result.comp.push_back({start - from, end - from, range.take});
             }
         }
+        // A join at the piece's start isn't one: a section's start never is.
+        for (auto choice : content.joins)
+        {
+            if (choice.at > from && choice.at < to)
+            {
+                choice.at -= from;
+                result.joins.push_back(choice);
+            }
+        }
+        keepJoinChoices(result);
     }
     return result;
 }
@@ -184,6 +194,19 @@ void joinTakes(TrackContent& content, const TrackContent& after, Tick at, std::u
         range.to += at;
         assignTake(content, range);
     }
+    const auto renumbered = [&](std::uint32_t take)
+    {
+        const auto it = ids.find(take);
+        return it == ids.end() ? take : it->second;
+    };
+    for (auto choice : after.joins)
+    {
+        choice.at += at;
+        choice.outgoing = renumbered(choice.outgoing);
+        choice.incoming = renumbered(choice.incoming);
+        content.joins.push_back(choice);
+    }
+    keepJoinChoices(content);
 }
 
 // Where an event ends: a note's end, or just after any other event.
@@ -212,6 +235,39 @@ const Take* TrackContent::take(std::uint32_t id) const
 {
     const auto it = std::ranges::find(takes, id, &Take::id);
     return it == takes.end() ? nullptr : &*it;
+}
+
+JoinRule defaultJoinRule(JoinStream stream)
+{
+    return joinRules(stream).front();
+}
+
+std::span<const JoinRule> joinRules(JoinStream stream)
+{
+    static constexpr std::array kNotes{JoinRule::Retrigger, JoinRule::Tie, JoinRule::KeepOutgoing};
+    static constexpr std::array kPedals{JoinRule::Held, JoinRule::OutgoingRelease,
+                                        JoinRule::IncomingOnly};
+    static constexpr std::array kCarried{JoinRule::Carry, JoinRule::AtEntry, JoinRule::Next};
+    // Pitch bend and aftertouch take the incoming take's value by default, a bend carried
+    // from the outgoing take leaving every incoming note bent (decided 1 December 2026).
+    static constexpr std::array kAtEntry{JoinRule::AtEntry, JoinRule::Carry, JoinRule::Next};
+    switch (stream.kind)
+    {
+    case JoinStream::Kind::Note:
+        return kNotes;
+    case JoinStream::Kind::Controller:
+        if (stream.number == 64 || stream.number == 66 || stream.number == 67)
+        {
+            return kPedals;
+        }
+        return kCarried;
+    case JoinStream::Kind::Program:
+        return kCarried;
+    case JoinStream::Kind::PitchBend:
+    case JoinStream::Kind::Pressure:
+        return kAtEntry;
+    }
+    return kCarried;
 }
 
 std::uint8_t newTakeColour(std::span<const Take> takes)
@@ -884,6 +940,11 @@ bool Song::insertSections(std::size_t index,
                     range.take = number(range.take);
                 }
             }
+            for (auto& choice : changed.joins)
+            {
+                choice.outgoing = choice.outgoing != 0 ? number(choice.outgoing) : 0;
+                choice.incoming = choice.incoming != 0 ? number(choice.incoming) : 0;
+            }
             content = std::make_shared<const TrackContent>(std::move(changed));
         }
         sections_.insert(sections_.begin() + static_cast<std::ptrdiff_t>(index++), std::move(copy));
@@ -1355,6 +1416,7 @@ void Song::fitToContent()
             range.to = std::min(range.to, section->length_);
         }
         std::erase_if(trimmed.comp, [](const TakeRange& range) { return range.from >= range.to; });
+        keepJoinChoices(trimmed);
         if (!(trimmed == *content))
         {
             content = std::make_shared<const TrackContent>(std::move(trimmed));
@@ -2093,6 +2155,8 @@ void Song::updateContent(std::size_t index, TrackId id,
     const auto* old = sections_[index]->content(id);
     TrackContent content = old ? *old : TrackContent{};
     edit(content);
+    // A choice at a join goes when the join does.
+    keepJoinChoices(content);
     // A take put in directly, as a test or a reader may, still keeps its number from being used
     // again.
     for (const auto& take : content.takes)

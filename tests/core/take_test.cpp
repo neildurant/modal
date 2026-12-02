@@ -248,7 +248,8 @@ TEST_CASE("take stacks and active ranges round trip without event tags")
     const auto text = writeSong(t.song);
     CHECK(text.starts_with("modal-song 2\n"));
     CHECK(text.find(" take=") == std::string::npos);
-    CHECK(text.find(" ppqn=" + std::to_string(ppqn.value) + " next-take=4\n") != std::string::npos);
+    CHECK(text.find(" ppqn=" + std::to_string(ppqn.value) + " next-take=4 join-rules=1\n") !=
+          std::string::npos);
     CHECK(text.find("    take 1 3:1:0 6:1:0 recorded=1000 colour=1\n"
                     "      3:1:0 note D3 v=100 len=1/4\n") != std::string::npos);
     CHECK(text.find("    comp 1 4:1:0 5:1:0\n") != std::string::npos);

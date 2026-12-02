@@ -11,6 +11,7 @@
 #include <modal/core/track.hpp>
 
 #include <algorithm>
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -90,6 +91,64 @@ struct TakeRange
     friend bool operator==(const TakeRange&, const TakeRange&) = default;
 };
 
+// What a join between takes resolves on its own (decided 1 December 2026): the notes of one
+// pitch overlapping across it, a controller (a pedal among them), the program, pitch bend or
+// channel aftertouch.
+struct JoinStream
+{
+    enum class Kind : std::uint8_t
+    {
+        Note,
+        Controller,
+        Program,
+        PitchBend,
+        Pressure,
+    };
+    Kind kind = Kind::Note;
+    std::uint8_t number = 0; // the pitch or controller; zero for the others
+
+    friend auto operator<=>(const JoinStream&, const JoinStream&) = default;
+};
+
+// How a join resolves a stream. Notes: Retrigger ends the outgoing note at the incoming one's
+// attack, Tie keeps the outgoing attack to the later end, and KeepOutgoing plays the outgoing
+// note to its end without the incoming one. Pedals: Held holds the pedal across the join as
+// either take does, OutgoingRelease keeps the outgoing release whatever the incoming take does,
+// and IncomingOnly plays the incoming take's own state from the join. Other streams: Carry
+// keeps what was playing, AtEntry takes the incoming take's own value at the join and Next its
+// first value after it.
+enum class JoinRule : std::uint8_t
+{
+    Retrigger,
+    Tie,
+    KeepOutgoing,
+    Held,
+    OutgoingRelease,
+    IncomingOnly,
+    Carry,
+    AtEntry,
+    Next,
+};
+
+// The rule a stream follows at a join unless one is chosen.
+JoinRule defaultJoinRule(JoinStream stream);
+
+// The rules that can be chosen for a stream, the default first.
+std::span<const JoinRule> joinRules(JoinStream stream);
+
+// A rule chosen at a join, overriding the default, kept by the join's time and its two takes
+// (zero for None).
+struct JoinChoice
+{
+    Tick at = 0;
+    std::uint32_t outgoing = 0;
+    std::uint32_t incoming = 0;
+    JoinStream stream;
+    JoinRule rule = JoinRule::Retrigger;
+
+    friend bool operator==(const JoinChoice&, const JoinChoice&) = default;
+};
+
 // One track's part of a section, positioned from the section's start.
 struct TrackContent
 {
@@ -103,6 +162,9 @@ struct TrackContent
     // explicit playback choices in time order.
     std::vector<Take> takes;
     std::vector<TakeRange> comp{};
+    // Rules chosen at its joins, in order of time, takes and stream; a join without one follows
+    // the defaults. A choice goes when its join does.
+    std::vector<JoinChoice> joins{};
 
     bool empty() const { return !meter && ramps.empty() && takes.empty(); }
 

@@ -7,6 +7,7 @@
 #include <modal/core/pitch.hpp>
 #include <modal/core/ramp.hpp>
 #include <modal/core/song_file.hpp>
+#include <modal/core/takes.hpp>
 
 #include <algorithm>
 #include <array>
@@ -17,6 +18,7 @@
 #include <set>
 #include <span>
 #include <system_error>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -45,6 +47,11 @@ constexpr std::int64_t kFractionDenominators = 768;
 constexpr std::string_view kHexDigits = "0123456789ABCDEF";
 
 // Writing.
+
+// The words for the rules at joins between takes, in JoinRule's order.
+constexpr std::array<std::string_view, 9> kJoinRuleWords{
+    "retrigger",     "tie",   "keep-outgoing", "held", "outgoing-release",
+    "incoming-only", "carry", "entry",         "next"};
 
 std::string positionText(const MeterMap& meter, Tick tick)
 {
@@ -215,6 +222,7 @@ private:
     bool readRamp(std::span<const Token> tokens);
     bool readTake(std::span<const Token> tokens);
     bool readComp(std::span<const Token> tokens);
+    bool readJoin(std::span<const Token> tokens);
     std::optional<EventData> eventData(std::span<const Token> tokens);
 
     // Ends the conductor's part of the section, ready for the tracks.
@@ -266,6 +274,7 @@ private:
         std::vector<ControllerRamp> ramps;
         std::vector<Take> takes; // once one is open, the events read go into the last
         std::vector<TakeRange> comp;
+        std::vector<JoinChoice> joins;
         // A plain part's take, from its track line: a number, or zero for a new one, and its
         // colour. Without them, a plain part's events are a new take in the first colour.
         std::uint32_t take = 0;
@@ -392,6 +401,10 @@ bool Reader::readLine(std::span<const Token> tokens)
     {
         return readComp(tokens);
     }
+    if (word == "join")
+    {
+        return readJoin(tokens);
+    }
     if (word == "track")
     {
         return stage_ == Stage::Header ? readTrack(tokens) : readBlock(tokens);
@@ -468,6 +481,23 @@ bool Reader::readSong(std::span<const Token> tokens)
     for (const auto& token : tokens.subspan(2))
     {
         const auto [name, value] = settingOf(token);
+        if (name == "join-rules" && value)
+        {
+            const auto rules = parseInteger(*value, 1, std::numeric_limits<int>::max());
+            if (!rules)
+            {
+                return fail(
+                    "join-rules is the version of the rules at joins between takes, from 1");
+            }
+            if (*rules > kJoinRules)
+            {
+                return fail(
+                    "this song needs a newer Modal: it plays joins between takes by rules " +
+                    std::to_string(*rules) + ", and this one knows rules up to " +
+                    std::to_string(kJoinRules));
+            }
+            continue;
+        }
         if (name == "next-take" && value)
         {
             const auto next = parseInteger(*value, 1, std::numeric_limits<std::uint32_t>::max());
@@ -1181,7 +1211,7 @@ bool Reader::readBlock(std::span<const Token> tokens)
     {
         return fail("track " + tokens[1].text + " comes twice in this section");
     }
-    block_.emplace(OpenBlock{it->id(), std::nullopt, {}, {}, {}, {}, 0, 0, false});
+    block_.emplace(OpenBlock{it->id(), std::nullopt, {}, {}, {}, {}, {}, 0, 0, false});
     for (const auto& token : tokens.subspan(2))
     {
         const auto [name, value] = settingOf(token);
@@ -1249,9 +1279,9 @@ bool Reader::readEvent(std::span<const Token> tokens)
     }
     if (!block_->takes.empty())
     {
-        if (!block_->comp.empty())
+        if (!block_->comp.empty() || !block_->joins.empty())
         {
-            return fail("take events come before comp ranges");
+            return fail("take events come before comp ranges and join choices");
         }
         auto& open = block_->takes.back();
         if (event.tick < open.from || event.tick >= open.to)
@@ -1275,9 +1305,9 @@ bool Reader::readTake(std::span<const Token> tokens)
     {
         return fail("a take belongs in a track, in a section");
     }
-    if (!block_->comp.empty())
+    if (!block_->comp.empty() || !block_->joins.empty())
     {
-        return fail("takes come before comp ranges");
+        return fail("takes come before comp ranges and join choices");
     }
     if (tokens.size() < 4 || tokens.size() > 6)
     {
@@ -1364,12 +1394,112 @@ bool Reader::readComp(std::span<const Token> tokens)
     {
         return fail("a comp range needs a take number and two positions");
     }
+    if (!block_->joins.empty())
+    {
+        return fail("comp ranges come before join choices");
+    }
     if (*from >= *to || *to > section_->section->length() ||
         (!block_->comp.empty() && *from < block_->comp.back().to))
     {
         return fail("comp ranges must run forwards in time order without overlaps");
     }
     block_->comp.push_back({*from, *to, static_cast<std::uint32_t>(*id)});
+    return true;
+}
+
+bool Reader::readJoin(std::span<const Token> tokens)
+{
+    constexpr auto kForm = "a join choice is its place, the takes before and after it, what it "
+                           "resolves and the rule, as join 3:1:0 1 2 note C5 tie";
+    if (version_ == kPlainVersion)
+    {
+        return fail("join choices require song format 2");
+    }
+    if (!block_ || block_->takes.empty())
+    {
+        return fail("a join choice belongs in a track with takes, after them");
+    }
+    if (tokens.size() < 6 || tokens.size() > 7)
+    {
+        return fail(kForm);
+    }
+    const auto& meter = block_->meter ? *block_->meter : section_->section->meter();
+    const auto at = tickAt(meter, tokens[1].text);
+    const auto outgoing =
+        parseInteger(tokens[2].text, 0, std::numeric_limits<std::uint32_t>::max());
+    const auto incoming =
+        parseInteger(tokens[3].text, 0, std::numeric_limits<std::uint32_t>::max());
+    if (!at || !outgoing || !incoming)
+    {
+        return fail(kForm);
+    }
+    JoinStream stream;
+    const auto& kind = tokens[4].text;
+    const bool numbered = kind == "note" || kind == "cc";
+    if (tokens.size() != (numbered ? 7U : 6U))
+    {
+        return fail(kForm);
+    }
+    if (kind == "note")
+    {
+        const auto pitched = pitch(tokens[5].text);
+        if (!pitched)
+        {
+            return false;
+        }
+        stream = {JoinStream::Kind::Note, *pitched};
+    }
+    else if (kind == "cc")
+    {
+        const auto controller = parseInteger(tokens[5].text, 0, 127);
+        if (!controller)
+        {
+            return fail("a controller is from 0 to 127");
+        }
+        stream = {JoinStream::Kind::Controller, static_cast<std::uint8_t>(*controller)};
+    }
+    else if (kind == "program")
+    {
+        stream = {JoinStream::Kind::Program, 0};
+    }
+    else if (kind == "bend")
+    {
+        stream = {JoinStream::Kind::PitchBend, 0};
+    }
+    else if (kind == "pressure")
+    {
+        stream = {JoinStream::Kind::Pressure, 0};
+    }
+    else
+    {
+        return fail("a join resolves a note, cc, program, bend or pressure, not \"" + kind + "\"");
+    }
+    const auto& word = tokens.back().text;
+    const auto found = std::ranges::find(kJoinRuleWords, word);
+    const auto rules = joinRules(stream);
+    const auto rule = static_cast<JoinRule>(std::distance(kJoinRuleWords.begin(), found));
+    if (found == kJoinRuleWords.end() || std::ranges::find(rules, rule) == rules.end())
+    {
+        std::string allowed;
+        for (const auto r : rules)
+        {
+            allowed += (allowed.empty() ? "" : ", ") +
+                       std::string{kJoinRuleWords[static_cast<std::size_t>(r)]};
+        }
+        return fail("a join's " + kind + " is resolved by " + allowed + ", not \"" + word + "\"");
+    }
+    const JoinChoice choice{*at, static_cast<std::uint32_t>(*outgoing),
+                            static_cast<std::uint32_t>(*incoming), stream, rule};
+    if (!block_->joins.empty())
+    {
+        const auto& last = block_->joins.back();
+        if (std::tuple{last.at, last.outgoing, last.incoming, last.stream} >=
+            std::tuple{choice.at, choice.outgoing, choice.incoming, choice.stream})
+        {
+            return fail("join choices come once each, in time order");
+        }
+    }
+    block_->joins.push_back(choice);
     return true;
 }
 
@@ -1740,10 +1870,24 @@ bool Reader::closeBlock()
                                      std::move(block_->events), block_->colour});
         }
         TrackContent content{std::move(block_->meter), std::move(block_->ramps),
-                             std::move(block_->takes), std::move(block_->comp)};
+                             std::move(block_->takes), std::move(block_->comp),
+                             std::move(block_->joins)};
         if (!plain && !content.validTakes(section_->section->length()))
         {
             return fail("a comp range names a missing take or runs outside its span");
+        }
+        if (!content.joins.empty())
+        {
+            const auto joins = partJoins(content);
+            for (const auto& choice : content.joins)
+            {
+                if (std::ranges::find(joins, Join{choice.at, choice.outgoing, choice.incoming}) ==
+                    joins.end())
+                {
+                    return fail("a join choice names no join between those takes there");
+                }
+            }
+            keepJoinChoices(content);
         }
         section_->section->setContent(block_->id, std::move(content));
         block_.reset();
@@ -1969,6 +2113,12 @@ std::optional<Song> rescaled(const Song& song, Ppqn to, std::string& error)
                     scaled.comp.push_back({scaledFrom, scaledTo, range.take});
                 }
             }
+            for (auto choice : content->joins)
+            {
+                choice.at = scale(choice.at);
+                scaled.joins.push_back(choice);
+            }
+            keepJoinChoices(scaled);
             for (auto ramp : content->ramps)
             {
                 const Tick start = ramp.start;
@@ -2055,7 +2205,8 @@ std::string writeSong(const Song& song)
         });
     line(0, "modal-song " + std::to_string(hasTakes ? kVersion : kPlainVersion));
     line(0, "song " + quotedText(song.title) + " ppqn=" + std::to_string(ppqn.value) +
-                (song.nextTakeId() > 1 ? " next-take=" + std::to_string(song.nextTakeId()) : ""));
+                (song.nextTakeId() > 1 ? " next-take=" + std::to_string(song.nextTakeId()) : "") +
+                (hasTakes ? " join-rules=" + std::to_string(kJoinRules) : ""));
 
     const auto& metronome = song.metronome;
     std::string metronomeLine =
@@ -2328,6 +2479,32 @@ std::string writeSong(const Song& song)
                 line(2, "comp " + std::to_string(range.take) + " " +
                             positionText(trackMeter, range.from) + " " +
                             positionText(trackMeter, range.to));
+            }
+            for (const auto& choice : content->joins)
+            {
+                std::string what;
+                switch (choice.stream.kind)
+                {
+                case JoinStream::Kind::Note:
+                    what = "note " + pitchName(choice.stream.number);
+                    break;
+                case JoinStream::Kind::Controller:
+                    what = "cc " + std::to_string(choice.stream.number);
+                    break;
+                case JoinStream::Kind::Program:
+                    what = "program";
+                    break;
+                case JoinStream::Kind::PitchBend:
+                    what = "bend";
+                    break;
+                case JoinStream::Kind::Pressure:
+                    what = "pressure";
+                    break;
+                }
+                line(2, "join " + positionText(trackMeter, choice.at) + " " +
+                            std::to_string(choice.outgoing) + " " +
+                            std::to_string(choice.incoming) + " " + what + " " +
+                            std::string{kJoinRuleWords[static_cast<std::size_t>(choice.rule)]});
             }
         }
     }
