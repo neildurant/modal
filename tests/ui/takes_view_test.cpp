@@ -2324,3 +2324,36 @@ TEST_CASE("the join inspector labels a controller's values at the join, and the 
     p.type(U"3");
     CHECK(drawn(p.ws.frame(), U"14 next"));
 }
+
+TEST_CASE("the join inspector shows a focused controller's lane for the view alone")
+{
+    TakeWorkspace p{trialSong()};
+    p.ws.resize(112 * kCell.width, 32 * kCell.height, kCell);
+    const auto values = p.document.song().tracks()[4]->id();
+    const auto trackLane = [&] { return p.document.song().track(values)->lane; };
+    p.type(U"gaggjjjj]j,kj");
+    REQUIRE(p.ws.pianoRoll().joinInspector() != nullptr);
+    // CC 7's lane, labelled, though the track's lane is velocity still, and nothing to undo.
+    CHECK(p.ws.pianoRoll().lane() == core::Lane{core::Lane::Kind::Controller, 7});
+    CHECK(drawn(p.ws.frame(), U"100 carried"));
+    CHECK(trackLane() == core::Lane{});
+    CHECK_FALSE(p.document.canUndo());
+    // The program has no lane: the track's shows again.
+    p.type(U"j");
+    CHECK(p.ws.pianoRoll().lane() == core::Lane{});
+    p.type(U"k");
+    CHECK(p.ws.pianoRoll().lane() == core::Lane{core::Lane::Kind::Controller, 7});
+    // Leaving, by Keep or Cancel, shows the track's lane again.
+    SECTION("cancelled")
+    {
+        p.press(Key::of(NamedKey::Escape));
+    }
+    SECTION("kept")
+    {
+        p.type(U"l");
+        p.press(Key::of(NamedKey::Enter, kCtrl));
+        REQUIRE(p.document.canUndo());
+    }
+    CHECK(p.ws.pianoRoll().lane() == core::Lane{});
+    CHECK(trackLane() == core::Lane{});
+}

@@ -279,6 +279,23 @@ std::optional<core::JoinStream> laneStream(const core::Lane& lane)
     return std::nullopt;
 }
 
+std::optional<core::Lane> streamLane(const core::JoinStream& stream)
+{
+    switch (stream.kind)
+    {
+    case Kind::Controller:
+        return core::Lane{core::Lane::Kind::Controller, stream.number};
+    case Kind::PitchBend:
+        return core::Lane{core::Lane::Kind::PitchBend, 0};
+    case Kind::Pressure:
+        return core::Lane{core::Lane::Kind::Pressure, 0};
+    case Kind::Note:
+    case Kind::Program:
+        break;
+    }
+    return std::nullopt;
+}
+
 std::string joinHeading(const core::JoinItem& item, const core::Join& join,
                         const core::MeterMap& meter, core::Tick sectionStart)
 {

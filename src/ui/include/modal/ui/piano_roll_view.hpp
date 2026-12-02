@@ -198,8 +198,9 @@ public:
     bool inLane() const { return inLane_; }
     void enterLane();
     void leaveLane() { inLane_ = false; }
-    // What the lane shows, the track's own (velocity, a controller, pitch bend or pressure),
-    // whether it's the notes' velocities, and its name on the left: vel, cc1, bend or pres.
+    // What the lane shows, the track's own (velocity, a controller, pitch bend or pressure), or
+    // while the join inspector is on a controller's item, its; whether it's the notes'
+    // velocities, and its name on the left: vel, cc1, bend or pres.
     core::Lane lane() const;
     bool velocityLane() const;
     // Whether the lane is a pedal's, sustain and the like; and drawn as its regions, not its

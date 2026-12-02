@@ -1994,6 +1994,14 @@ std::vector<core::Tick> PianoRollView::chordStarts() const
 
 core::Lane PianoRollView::lane() const
 {
+    // While the join inspector is on a controller, pedal, bend or aftertouch, that item's lane,
+    // for the view alone: the track's own is left as it is, and shows again on a note, the
+    // program, or leaving (decided 2 December 2026).
+    if (joinInspector_)
+    {
+        if (const auto shown = streamLane(joinInspector_->focused().stream))
+            return *shown;
+    }
     const auto tracks = document_.song().tracks();
     return tracks.empty() ? core::Lane{} : tracks[std::min(track_, tracks.size() - 1)]->lane;
 }

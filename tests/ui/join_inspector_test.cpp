@@ -362,3 +362,14 @@ TEST_CASE("the join inspector labels what a note's rule doesn't play, and the va
     CHECK_FALSE(ui::laneStream(core::Lane{}));
     inspector.cancel();
 }
+
+TEST_CASE(
+    "the join inspector shows an item's lane: a controller's, a pedal's, bend's or aftertouch's")
+{
+    using core::Lane;
+    CHECK(ui::streamLane({JoinStream::Kind::Controller, 64}) == Lane{Lane::Kind::Controller, 64});
+    CHECK(ui::streamLane({JoinStream::Kind::PitchBend, 0}) == Lane{Lane::Kind::PitchBend, 0});
+    CHECK(ui::streamLane({JoinStream::Kind::Pressure, 0}) == Lane{Lane::Kind::Pressure, 0});
+    CHECK_FALSE(ui::streamLane({JoinStream::Kind::Note, 60}));
+    CHECK_FALSE(ui::streamLane({JoinStream::Kind::Program, 0}));
+}

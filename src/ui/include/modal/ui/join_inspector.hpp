@@ -68,6 +68,8 @@ std::optional<std::string> joinValueLabel(const core::JoinItem& item, core::Join
                                           const core::Join& join);
 // The stream a lane shows, for matching it with an item; none for velocity.
 std::optional<core::JoinStream> laneStream(const core::Lane& lane);
+// The lane that shows a stream, for showing an item's; none for notes and the program.
+std::optional<core::Lane> streamLane(const core::JoinStream& stream);
 
 // What the detail of an item is headed: a note's pitch and the two takes' notes, "C5 · Take 1
 // (2:3 to 3:3) · Take 2 (3:2 to 3:4)", or else the item's name.
