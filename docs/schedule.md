@@ -330,8 +330,8 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — The manual, beside baking in place: accepted on review 2 December 2026.
     - [ ] **Doing** — Palette support, manual updates and final validation (plan agreed 2 December 2026).
         - [x] **Done** — The schedule's finished entries closed; a test that every default key runs a described command in a mode it works in; the takes keys in `modalrc` in order; the manual's reference tables regenerated.
-        - [ ] **Doing** — A review of the manual's takes section for order, repetition and terms, its key reference rows and figures. Written 2 December 2026, awaiting review.
-        - [ ] **To do** — Final validation: the full Windows build and tests, CI for Linux, and an end-to-end trial covering the source lanes' final review.
+        - [x] **Done** — A review of the manual's takes section for order, repetition and terms, its key reference rows and figures. Accepted on review 2 December 2026.
+        - [ ] **Doing** — Final validation: the full Windows build and tests, CI for Linux, and an end-to-end trial covering the source lanes' final review.
 - [ ] **To do** — Count-in and pre-roll choices between passes.
 
 Resolve the related [design questions](design.md#to-decide) before implementation.
