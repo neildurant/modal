@@ -113,7 +113,8 @@ bool Player::record(const Song& song, std::optional<ArmedSpan> punch, std::optio
     auto plan = compile(song);
     const bool countIn = start.countIn.has_value();
     const auto engineLoop =
-        loop ? std::optional{PlaybackLoop{loop->from, loop->to, false}} : std::nullopt;
+        loop ? std::optional{PlaybackLoop{loop->from, loop->to, song.repeatRecordingLeadIn}}
+             : std::nullopt;
     if (!engine_.setPlan(plan) ||
         !engine_.play(start.playFrom, std::move(start.countIn), engineLoop))
     {

@@ -307,6 +307,9 @@ public:
     CountInSettings countIn;
     CountInSettings playbackLeadIn = kDefaultPlaybackLeadIn;
     bool repeatPlaybackLeadIn = false;
+    // Loop recording's lead-in before every pass, rather than the first alone (decided
+    // 2 December 2026), apart from playback's, as practising and recording want different ones.
+    bool repeatRecordingLeadIn = false;
     RecordMode recordMode = RecordMode::Replace;
     // The punch range armed for recording (decided 24 November 2026), saved with the song and
     // armed or cleared as an undo step (decided 25 November 2026).
@@ -608,6 +611,7 @@ public:
         CountInSettings countIn;
         CountInSettings playbackLeadIn;
         bool repeatPlaybackLeadIn;
+        bool repeatRecordingLeadIn;
         RecordMode recordMode;
         std::optional<ArmedRange> punch;
         bool punchOn;

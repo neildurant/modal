@@ -459,6 +459,21 @@ TEST_CASE("playback and recording lead-ins round-trip independently")
     CHECK(repeated.song->repeatPlaybackLeadIn);
     CHECK(repeated.song->playbackLeadIn == kDefaultPlaybackLeadIn);
     CHECK(*repeated.song == repeat);
+
+    // Recording's every-pass lead-in is its own, on the countin line (decided 2 December 2026).
+    CHECK_FALSE(old.song->repeatRecordingLeadIn);
+    auto recording = *old.song;
+    recording.repeatRecordingLeadIn = true;
+    const auto written = writeSong(recording);
+    CHECK(written.find("countin mode=countin bars=2 beats=0 preroll=1 loop=every\n") !=
+          std::string::npos);
+    CHECK(written.find("playback-lead-in") == std::string::npos);
+    const auto recorded = readSong(written, Ppqn{96});
+    INFO(recorded.error);
+    REQUIRE(recorded.song);
+    CHECK(recorded.song->repeatRecordingLeadIn);
+    CHECK_FALSE(recorded.song->repeatPlaybackLeadIn);
+    CHECK(*recorded.song == recording);
 }
 
 TEST_CASE("anything wrong in a song file stops it being read, saying where")

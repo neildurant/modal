@@ -293,6 +293,7 @@ private:
     CountInSettings countIn_;
     CountInSettings playbackLeadIn_ = kDefaultPlaybackLeadIn;
     bool repeatPlaybackLeadIn_ = false;
+    bool repeatRecordingLeadIn_ = false;
     RecordMode recordMode_ = RecordMode::Replace;
     // The punch and loop lines, read once the song's sections are known, as they name them.
     struct RangeLine
@@ -360,6 +361,7 @@ SongReadResult Reader::read(std::string_view text)
     result.song->countIn = countIn_;
     result.song->playbackLeadIn = playbackLeadIn_;
     result.song->repeatPlaybackLeadIn = repeatPlaybackLeadIn_;
+    result.song->repeatRecordingLeadIn = repeatRecordingLeadIn_;
     result.song->recordMode = recordMode_;
     if ((punchLine_.line != 0 && !readRange(*result.song, false)) ||
         (loopLine_.line != 0 && !readRange(*result.song, true)))
@@ -714,11 +716,12 @@ bool Reader::readCountIn(std::span<const Token> tokens, bool playback)
             settings.mode = static_cast<CountInSettings::Mode>(it - kModes.begin());
             continue;
         }
-        if (playback && name == "loop")
+        if (name == "loop")
         {
             if (*value != "first" && *value != "every")
-                return fail("playback loop lead-in should be first or every");
-            repeatPlaybackLeadIn_ = *value == "every";
+                return fail(std::string{playback ? "playback" : "recording"} +
+                            " loop lead-in should be first or every");
+            (playback ? repeatPlaybackLeadIn_ : repeatRecordingLeadIn_) = *value == "every";
             continue;
         }
         int* field = name == "bars"           ? &settings.bars
@@ -2146,6 +2149,7 @@ std::optional<Song> rescaled(const Song& song, Ppqn to, std::string& error)
     result.countIn = song.countIn;
     result.playbackLeadIn = song.playbackLeadIn;
     result.repeatPlaybackLeadIn = song.repeatPlaybackLeadIn;
+    result.repeatRecordingLeadIn = song.repeatRecordingLeadIn;
     result.recordMode = song.recordMode;
     // Sections are made again, so ranges are found again by their places.
     const auto rescaledRange = [&](const std::optional<ArmedRange>& armed)
@@ -2233,7 +2237,7 @@ std::string writeSong(const Song& song)
                          : std::string{}) +
                     (everyPass ? " loop=every" : ""));
     };
-    writeLeadIn("countin", song.countIn);
+    writeLeadIn("countin", song.countIn, song.repeatRecordingLeadIn);
     if (song.playbackLeadIn != kDefaultPlaybackLeadIn || song.repeatPlaybackLeadIn)
         writeLeadIn("playback-lead-in", song.playbackLeadIn, song.repeatPlaybackLeadIn);
     if (song.recordMode == RecordMode::Overdub)

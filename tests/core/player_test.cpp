@@ -656,6 +656,143 @@ TEST_CASE("recording a loop ends each pass as it wraps, a pass with nothing play
     CHECK_FALSE(p.player.recordingPass());
 }
 
+TEST_CASE("loop recording can count in before every pass, what's played then dropped")
+{
+    // Decided 2 December 2026: the recording lead-in again before each pass, to reset.
+    const auto ppqn = MODAL_ANY_PPQN();
+    const auto q = ppqn.quarter();
+    auto song = songAt(ppqn);
+    const auto id = song.addTrack("Recorded");
+    song.updateTrack(id, [](Track& track) { track.arm = true; });
+    song.metronome.port = "b";
+    song.metronome.when = MetronomeSettings::When::Off;
+    song.countIn = {.mode = CountInSettings::Mode::CountIn, .beats = 2};
+    song.repeatRecordingLeadIn = true;
+    Playing p{song};
+    const auto beginning = p.clock.time;
+    const auto advanceTo = [&](std::chrono::nanoseconds time)
+    {
+        bool polled = false;
+        while (p.clock.time < beginning + time)
+        {
+            p.clock.time = std::min(beginning + time, p.clock.time + 100ms);
+            p.engine.step();
+            polled = p.player.poll() || polled;
+        }
+        return polled;
+    };
+    const auto play = [&](std::uint8_t status, std::uint8_t pitch)
+    {
+        REQUIRE(p.engine.receive(InputId{0}, std::array<std::uint8_t, 3>{status, pitch, 100},
+                                 p.clock.time));
+        p.engine.step();
+        p.player.takeInput();
+    };
+    // Each pass: a second's count-in, then the loop's two beats, a second long.
+    REQUIRE(p.player.record(song, std::nullopt, ArmedSpan{0, 2 * q}));
+    p.engine.step(); // the play starts as the engine wakes for it
+    advanceTo(100ms);
+    CHECK(p.player.leadInPhase() == Player::LeadInPhase::CountIn);
+    advanceTo(1250ms);
+    play(0x90, 60);
+    advanceTo(1500ms);
+    play(0x80, 60);
+    CHECK(advanceTo(2100ms));
+    CHECK(p.player.recordingPass() == 2u);
+    CHECK(p.player.leadInPhase() == Player::LeadInPhase::CountIn);
+    auto pass = p.player.finishPass(song);
+    REQUIRE(pass);
+    song = pass->song;
+    p.player.update(song);
+    CHECK(std::get<Note>(song.events(id).all().front().data).pitch == 60);
+
+    // Played in the second count-in, dropped; in the pass, kept.
+    advanceTo(2250ms);
+    play(0x90, 62);
+    advanceTo(2400ms);
+    play(0x80, 62);
+    advanceTo(3250ms);
+    CHECK_FALSE(p.player.leadInPhase());
+    play(0x90, 64);
+    advanceTo(3500ms);
+    play(0x80, 64);
+    advanceTo(3600ms);
+    REQUIRE(p.player.stop());
+    p.engine.step();
+    p.player.poll();
+    REQUIRE(p.player.recordingStopped());
+    const auto last = p.player.finishRecording(song);
+    REQUIRE(last);
+    CHECK(last->pass == 2u);
+    std::vector<std::pair<int, Tick>> notes;
+    for (const auto& event : last->song.events(id).all())
+        notes.emplace_back(std::get<Note>(event.data).pitch, event.tick);
+    REQUIRE(notes.size() == 1);
+    CHECK(notes.front().first == 64);
+    CHECK(notes.front().second == q / 2);
+
+    // Count-in clicks before each pass, the metronome off otherwise.
+    std::vector<std::chrono::nanoseconds> clicks;
+    for (const auto& event : p.sink.sent)
+        if (event.destination == DestinationId{2} && (event.bytes[0] & 0xF0) == 0x90)
+            clicks.push_back(event.due - beginning);
+    CHECK(clicks == std::vector<std::chrono::nanoseconds>{0ms, 500ms, 2000ms, 2500ms});
+}
+
+TEST_CASE("loop recording can play a pre-roll before every pass, what's played then dropped")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const auto q = ppqn.quarter();
+    auto song = songAt(ppqn);
+    const auto id = song.addTrack("Recorded");
+    song.updateTrack(id, [](Track& track) { track.arm = true; });
+    song.countIn = {.mode = CountInSettings::Mode::PreRoll, .preRollBeats = 1};
+    song.repeatRecordingLeadIn = true;
+    Playing p{song};
+    const auto beginning = p.clock.time;
+    const auto advanceTo = [&](std::chrono::nanoseconds time)
+    {
+        while (p.clock.time < beginning + time)
+        {
+            p.clock.time = std::min(beginning + time, p.clock.time + 100ms);
+            p.engine.step();
+            p.player.poll();
+        }
+    };
+    const auto play = [&](std::uint8_t status, std::uint8_t pitch)
+    {
+        REQUIRE(p.engine.receive(InputId{0}, std::array<std::uint8_t, 3>{status, pitch, 100},
+                                 p.clock.time));
+        p.engine.step();
+        p.player.takeInput();
+    };
+    // Each pass: the beat before the loop, then the loop's two beats.
+    REQUIRE(p.player.record(song, std::nullopt, ArmedSpan{q, 3 * q}));
+    p.engine.step();
+    advanceTo(1600ms);
+    CHECK(p.player.recordingPass() == 2u);
+    CHECK(p.player.leadInPhase() == Player::LeadInPhase::PreRoll);
+    CHECK_FALSE(p.player.finishPass(song)); // nothing played in the first
+    play(0x90, 62);
+    advanceTo(1800ms);
+    play(0x80, 62);
+    advanceTo(2250ms);
+    CHECK_FALSE(p.player.leadInPhase());
+    play(0x90, 64);
+    advanceTo(2400ms);
+    play(0x80, 64);
+    REQUIRE(p.player.stop());
+    p.engine.step();
+    p.player.poll();
+    REQUIRE(p.player.recordingStopped());
+    const auto last = p.player.finishRecording(song);
+    REQUIRE(last);
+    std::vector<std::pair<int, Tick>> notes;
+    for (const auto& event : last->song.events(id).all())
+        notes.emplace_back(std::get<Note>(event.data).pitch, event.tick);
+    CHECK(notes == std::vector<std::pair<int, Tick>>{{64, q + q / 2}});
+}
+
 TEST_CASE("recording the loop being played starts at its next pass, or at its start if not yet "
           "in it")
 {

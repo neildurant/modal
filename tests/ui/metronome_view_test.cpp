@@ -152,7 +152,7 @@ TEST_CASE("the playback group offers first-pass and every-pass lead-in")
     const auto recordSettings = c.countIn();
     CHECK(contains(c.text(), U"Loop lead-in|"));
     CHECK(contains(c.text(), U"First pass"));
-    c.type(U"G");
+    c.type(U"Gh");
     REQUIRE(c.ws.metronomeView().setting() == Setting::LoopLeadIn);
     c.press(NamedKey::Enter);
     CHECK(contains(c.text(), U"Every pass"));
@@ -163,6 +163,30 @@ TEST_CASE("the playback group offers first-pass and every-pass lead-in")
     CHECK(c.countIn() == recordSettings);
     c.type(U"u");
     CHECK_FALSE(c.document.song().repeatPlaybackLeadIn);
+}
+
+TEST_CASE("the recording group has its own loop lead-in, before every pass or the first")
+{
+    // Decided 2 December 2026: apart from playback's, as practising and recording differ.
+    Clicking c;
+    c.type(U"G");
+    REQUIRE(c.ws.metronomeView().setting() == Setting::LoopLeadIn);
+    c.press(NamedKey::Enter);
+    c.type(U"e");
+    c.press(NamedKey::Enter);
+    CHECK(c.document.song().repeatRecordingLeadIn);
+    CHECK_FALSE(c.document.song().repeatPlaybackLeadIn);
+    CHECK(c.ws.message() == "Loop lead-in: Every pass");
+    c.type(U"h");
+    c.press(NamedKey::Enter);
+    c.type(U"e");
+    c.press(NamedKey::Enter);
+    CHECK(c.ws.message() == "Before playback: Loop lead-in: Every pass");
+    CHECK(c.document.song().repeatPlaybackLeadIn);
+    CHECK(c.document.song().repeatRecordingLeadIn);
+    c.type(U"uu");
+    CHECK_FALSE(c.document.song().repeatPlaybackLeadIn);
+    CHECK_FALSE(c.document.song().repeatRecordingLeadIn);
 }
 
 TEST_CASE("on the metronome page, Enter edits a setting, Up and Down step it, each an undo step")

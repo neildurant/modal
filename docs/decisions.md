@@ -1047,6 +1047,14 @@ Putting over music, `p` on a Visual selection, goes into whichever take plays th
 
 Agreed before building it: the key is `, k p`, beside the other take commands, leaving `, k P` for a variant. A register of several tracks makes a new take on each, as `p` puts each track's events on the track and those after it, which suits putting a block of music. A put across a section's start makes one take with a piece in each section, as a recording does, rather than being refused. Its span is the register's time rather than up to its last note, so a phrase ending in a rest silences what it replaces, as the take covers that time; in Visual mode the selection's time, as `p` replaces the selection.
 
+## Lead-in between loop recording passes (2 December 2026)
+
+Loop recording gets its own Loop lead-in, under Before recording, rather than sharing playback's: practising usually wants seamless repeats, and recording a count-in before each pass to reset, and the two lead-ins themselves were already separate. Every pass repeats the recording lead-in before each pass, as playback's does, the scheduler's repeat at each wrap serving both; the recorder already drops input before a pass's start but for what's held there, so no new rule was needed. `R` on a loop already playing keeps the lead-in the playback has, as the engine plans a lead-in when playback starts; recording from stopped is the way to the recording lead-in.
+
+## Takes in the palette (2 December 2026)
+
+`$` is the palette's prefix for takes, beside `@` for sections, `#` for tracks, `'` for labels and marks and `?` for settings. The question had been open since takes were designed; the details wait until it's built.
+
 ## Bake comp to track (2 December 2026)
 
 Baking to a new track mutes the source in the same step, as both playing would double every note, and `, t m` unmutes it. The new track copies the source's settings, so it sounds as the source did. The source's controller ramps go as ramps rather than as their events: `, k` commands work on takes, so Bake comp to track bakes the takes and not the track, and the ramps can be baked separately with `, c R`. Without a selection it covers the whole song, as a comp usually runs through it and Bake comp in place already covers a section; in Visual mode it covers the selection's time. Over an existing track, the part of each section it reaches becomes one plain take, keeping what that track played outside the time, so the result is ordinary events, as the design asks.

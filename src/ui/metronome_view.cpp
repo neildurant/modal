@@ -97,7 +97,9 @@ std::string_view about(Setting setting, Field field, bool playback)
         return field == Field::Value ? "How much of the song a pre-roll plays, 1 to 99"
                                      : "Whether the pre-roll is counted in bars or beats";
     case Setting::LoopLeadIn:
-        return "Use the playback lead-in for the first pass of a loop or every pass";
+        return playback ? "Use the playback lead-in for the first pass of a loop or every pass"
+                        : "Use the recording lead-in before the first pass of a loop recording, "
+                          "or before every pass";
     }
     return {};
 }
@@ -278,7 +280,8 @@ std::string MetronomeView::text(Setting setting, Field field, bool playback) con
         return std::to_string(countIn.preRollBeats > 0 ? countIn.preRollBeats
                                                        : countIn.preRollBars);
     case Setting::LoopLeadIn:
-        return std::string{kLoopLeadInChoices[song.repeatPlaybackLeadIn]};
+        return std::string{
+            kLoopLeadInChoices[playback ? song.repeatPlaybackLeadIn : song.repeatRecordingLeadIn]};
     }
     return {};
 }
@@ -336,7 +339,8 @@ void MetronomeView::change(const std::string& what, const core::Song& changed)
     const auto& now = document_.song();
     if (changed.metronome == now.metronome && changed.countIn == now.countIn &&
         changed.playbackLeadIn == now.playbackLeadIn &&
-        changed.repeatPlaybackLeadIn == now.repeatPlaybackLeadIn)
+        changed.repeatPlaybackLeadIn == now.repeatPlaybackLeadIn &&
+        changed.repeatRecordingLeadIn == now.repeatRecordingLeadIn)
     {
         host_.setMessage(message, MessageKind::Information);
         return;
@@ -348,6 +352,7 @@ void MetronomeView::change(const std::string& what, const core::Song& changed)
                        song.countIn = changed.countIn;
                        song.playbackLeadIn = changed.playbackLeadIn;
                        song.repeatPlaybackLeadIn = changed.repeatPlaybackLeadIn;
+                       song.repeatRecordingLeadIn = changed.repeatRecordingLeadIn;
                    });
     host_.setMessage(message, MessageKind::Information);
     // Changing a click's sound plays it, to hear what it's become.
@@ -460,7 +465,8 @@ std::optional<std::string> MetronomeView::set(const std::string& typed)
         const auto choice = std::ranges::find_if(kLoopLeadInChoices, startsWith);
         if (choice == kLoopLeadInChoices.end())
             return "Choose First pass or Every pass";
-        song.repeatPlaybackLeadIn = choice != kLoopLeadInChoices.begin();
+        (playback_ ? song.repeatPlaybackLeadIn : song.repeatRecordingLeadIn) =
+            choice != kLoopLeadInChoices.begin();
         change("Loop lead-in: " + std::string{*choice}, song);
         return std::nullopt;
     }
@@ -560,9 +566,12 @@ std::optional<std::string> MetronomeView::step(int steps)
         change(countInText(countIn), song);
         break;
     case Setting::LoopLeadIn:
-        song.repeatPlaybackLeadIn = cycle(song.repeatPlaybackLeadIn, 2) != 0;
-        change("Loop lead-in: " + std::string{kLoopLeadInChoices[song.repeatPlaybackLeadIn]}, song);
+    {
+        auto& repeat = playback_ ? song.repeatPlaybackLeadIn : song.repeatRecordingLeadIn;
+        repeat = cycle(repeat, 2) != 0;
+        change("Loop lead-in: " + std::string{kLoopLeadInChoices[repeat]}, song);
         break;
+    }
     case Setting::CountIn:
     case Setting::PreRoll:
     {
@@ -597,8 +606,6 @@ std::optional<bool> MetronomeView::run(std::string_view command, int count)
     // Keeping the field where the row has it, as from one click to the other.
     const auto settle = [&]
     {
-        if (setting() == Setting::LoopLeadIn)
-            playback_ = true;
         if (const auto all = fieldsOf(setting()); std::ranges::find(all, field_) == all.end())
             field_ = Field::Value;
     };
@@ -616,7 +623,7 @@ std::optional<bool> MetronomeView::run(std::string_view command, int count)
     }
     else if (command == "cursor-left" || command == "cursor-right")
     {
-        const bool leadIn = setting() >= Setting::Mode && setting() != Setting::LoopLeadIn;
+        const bool leadIn = setting() >= Setting::Mode;
         const auto index = leadIn && !playback_ ? at + fields.size() : at;
         const auto right = (leadIn ? 2 : 1) * fields.size() - 1;
         const auto next =
@@ -857,7 +864,7 @@ void MetronomeView::addRegions(Frame& frame) const
         {
             if (both || playback_)
                 leadInRow(setting, true, 0);
-            if (setting != Setting::LoopLeadIn && (both || !playback_))
+            if (both || !playback_)
                 leadInRow(setting, false, both ? recordingX : 0);
             y += cell_.height + (spread >= 2 ? cell_.height / 2 : 0);
             continue;
