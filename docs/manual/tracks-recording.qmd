@@ -899,3 +899,47 @@ selection covers more than one track, when the selection runs across two
 sections, when the copies would fall outside the take, when a note would
 run into one of its pitch there (`Would overlap the C4 at 1:1:000`), and
 when you name the take they come from.
+
+### Putting music in as a take {#sec-put-as-take}
+
+Sometimes the music you want somewhere comes from elsewhere: a better
+chorus from later in the song, a bass line from another song, a phrase you
+wrote out by hand. Putting it over what's there with `p` would work, but
+the old music would be gone, and the edges would be a plain cut, with no
+joins to smooth them. **Put as a take**, `, k p` (ta**k**es, **p**ut), puts
+what you yanked or deleted as a new take instead, and chooses it, so you
+hear it straight away. What played there before becomes an alternative,
+still there to choose again with `, k k`, and where the new take begins and
+ends there are joins, as at a punch-in, with their rules and their
+inspector (see [Where takes meet: joins](#sec-take-joins)).
+
+It goes where `p` would put it: music yanked as whole bars, with `yy` or
+`dd` say, lands at the start of the cursor's bar, and anything else at the
+cursor. The new take lasts as long as what you yanked, not just up to its
+last note, so a bar of rest at the end of a phrase silences that bar, as
+it would in the original. In Visual mode it replaces the selected time
+instead, and is refused if what you yanked is longer than the selection.
+
+An example. The second chorus of a song has a better bass line than the
+first, and you'd like the first chorus to have it too. In the arrangement,
+select the second chorus's bars on the bass track alone with `Ctrl-v`, and
+yank them with `y`.
+Go to the first bar of the first chorus and press `, k p`. The message says
+what went in (`Put 24 events as take 6 on Bass, bars 9–16`), and the first
+chorus now plays the new line. If the old line is still holding a note
+when the new one plays it again, the join at bar 9 retriggers it, as it
+would at a punch. Stand on the join in the piano roll and press Enter to
+choose otherwise, or to move the join a beat later, so the old line's last
+fill plays on before the new one takes over.
+If you change your mind, `, k k` chooses the old take again, or `u` undoes
+the whole put.
+
+A yank of several tracks makes a new take on each, going onto the cursor's
+track and the ones after it, as `p` puts them, so a whole band's passage
+can go in at once (`Put 40 events as takes 6–8 on 3 tracks, bars 9–16`).
+Music put across the start of a section makes one take with a piece in
+each section, as a recording across sections does. Controller ramps aren't
+put, since they belong to the part rather than a take, and the message
+says so. Put as a take works on the comp, so it's refused while you're
+editing one take on its own; it's refused, too, for whole tracks or
+sections, which go in with `, t p` and on the section strip.

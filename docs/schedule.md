@@ -323,7 +323,7 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — 3c: grammar and the manual's joins section. Accepted on review 2 December 2026.
     - [ ] **Doing** — Put as a take: the register put as a new take over its span and chosen, with joins at its ends (agreed 2 December 2026).
         - [x] **Done** — The command, `, k p`: accepted on trial 2 December 2026, after a crash found on trial was fixed. See [status.md](status.md#put-as-a-take-2-december-2026).
-        - [ ] **Doing** — The manual, under Takes and the comp, with a worked example. See [decisions.md](decisions.md#put-as-a-take-2-december-2026).
+        - [ ] **Doing** — The manual, under Takes and the comp, with a worked example: written 2 December 2026, awaiting review. See [decisions.md](decisions.md#put-as-a-take-2-december-2026).
     - [ ] **To do** — Bake a comp to a chosen new or existing track.
     - [ ] **To do** — Palette support, manual updates and final validation.
 - [ ] **To do** — Count-in and pre-roll choices between passes.
