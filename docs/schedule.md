@@ -249,7 +249,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Replace recordings make takes: Before, and each loop pass. Accepted on trial.
     - [x] **Done** — `]t` / `[t` choose a take, stopped or playing. Accepted on trial.
     - [x] **Done** — `, k o` keeps only the take playing; `, k d` discards it. Accepted on the take model's step 3 MIDI trial, 28 November 2026. See [status.md](status.md).
-- [ ] **Doing** — Take stacks and range comping. See [design.md](design.md#take-stacks-and-comping).
+- [x] **Done** — Take stacks and range comping. See [design.md](design.md#take-stacks-and-comping).
     - [x] **Done** — Record the agreed stack, editing, join and Bake design and review mock-ups.
     - [x] **Done** — Settle the file model and compatibility. Accept ordinary songs and refuse the old test take format.
     - [x] **Done** — Stack, resolved playback, chase and export with saved songs. See [status.md](status.md).
@@ -257,9 +257,9 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Show active ranges and the take being edited.
         - [x] **Done** — Label ranges in the arrangement and piano roll, and show the edit destination in the piano-roll header.
         - [x] **Done** — Add the section-strip count and event-list take column.
-    - [ ] **Doing** — Take lanes and range comping.
+    - [x] **Done** — Take lanes and range comping.
         - [x] **Done** — Review the lanes, range selection and audition mock-ups.
-        - [ ] **Doing** — Show source lanes in both views. The `Tn` labels' contrast is fixed in the take model's step 2, below; the final review is part of the milestone's final trial, below.
+        - [x] **Done** — Show source lanes in both views. The `Tn` labels' contrast is fixed in the take model's step 2, below; the final review passed in the milestone's final trial, 2 December 2026.
         - [x] **Done** — Audition and assign a source over the selected range.
     - [x] **Done** — The take model agreed 27 November 2026: everything is a take. See [design.md](design.md#take-stacks-and-comping).
         - [x] **Done** — Song-wide take numbers that only go up, one per recorded pass across sections, new numbers for copies, and fixed colours. Accepted on trial.
@@ -328,10 +328,10 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — The core function, `bakeCompToTrack`, with tests.
         - [x] **Done** — The command, `, k B`, and its list: accepted on trial 2 December 2026. See [status.md](status.md#bake-comp-to-track-2-december-2026).
         - [x] **Done** — The manual, beside baking in place: accepted on review 2 December 2026.
-    - [ ] **Doing** — Palette support, manual updates and final validation (plan agreed 2 December 2026).
+    - [x] **Done** — Palette support, manual updates and final validation (plan agreed 2 December 2026).
         - [x] **Done** — The schedule's finished entries closed; a test that every default key runs a described command in a mode it works in; the takes keys in `modalrc` in order; the manual's reference tables regenerated.
         - [x] **Done** — A review of the manual's takes section for order, repetition and terms, its key reference rows and figures. Accepted on review 2 December 2026.
-        - [ ] **Doing** — Final validation: the full Windows build and tests, CI for Linux, and an end-to-end trial covering the source lanes' final review.
+        - [x] **Done** — Final validation: the full Windows build and tests, CI for Linux, and an end-to-end trial covering the source lanes' final review.
 - [ ] **To do** — Count-in and pre-roll choices between passes.
 
 Resolve the related [design questions](design.md#to-decide) before implementation.
