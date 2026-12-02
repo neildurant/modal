@@ -321,9 +321,9 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — 3a: a join as the piano roll's current object where the cursor stands on it, off a note: lit, shown in the inspector, `e` or Enter editing it. Accepted on trial 2 December 2026. See [status.md](status.md#a-join-as-the-current-object-2-december-2026).
         - [x] **Done** — 3b: moving it in the inspector, `Alt-h` / `Alt-l` and `Alt-Shift-h` / `Alt-Shift-l`, kept or cancelled with its rules. Accepted on trial 2 December 2026. See [status.md](status.md#moving-a-join-2-december-2026).
         - [x] **Done** — 3c: grammar and the manual's joins section. Accepted on review 2 December 2026.
-    - [ ] **Doing** — Put as a take: the register put as a new take over its span and chosen, with joins at its ends (agreed 2 December 2026).
+    - [x] **Done** — Put as a take: the register put as a new take over its span and chosen, with joins at its ends (agreed 2 December 2026).
         - [x] **Done** — The command, `, k p`: accepted on trial 2 December 2026, after a crash found on trial was fixed. See [status.md](status.md#put-as-a-take-2-december-2026).
-        - [ ] **Doing** — The manual, under Takes and the comp, with a worked example: written 2 December 2026, awaiting review. See [decisions.md](decisions.md#put-as-a-take-2-december-2026).
+        - [x] **Done** — The manual, under Takes and the comp, with a worked example: accepted on review 2 December 2026. See [decisions.md](decisions.md#put-as-a-take-2-december-2026).
     - [ ] **To do** — Bake a comp to a chosen new or existing track.
     - [ ] **To do** — Palette support, manual updates and final validation.
 - [ ] **To do** — Count-in and pre-roll choices between passes.
