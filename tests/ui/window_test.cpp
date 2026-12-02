@@ -1697,7 +1697,8 @@ TEST_CASE("a sample of the join inspector", "[.sample]")
     {
         view.handle(Key::of(NamedKey::Escape), 0);
         view.run("view-arrangement", 0);
-        view.arrangement().setCursor({.track = document.song().tracks()[track]->id(), .tick = 0});
+        view.arrangement().setCursor(
+            {.track = document.song().tracks()[track]->id(), .tick = 0, .pitch = std::nullopt});
         if (!lane.empty())
         {
             view.run("view-piano-roll", 0);
