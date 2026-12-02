@@ -5257,6 +5257,25 @@ void PianoRollView::addRuler(Region& ruler, const TimeScale& scale, const Page& 
             }
         }
     }
+    // The join inspector's program: what it is at the join, as the rule chosen makes it, as
+    // briefly as the other program signs, so it fits before the next (decided 2 December 2026).
+    if (joinInspector_ && joinInspector_->focused().stream.kind == core::JoinStream::Kind::Program)
+    {
+        const auto& place = joinInspector_->place();
+        const auto& item = joinInspector_->focused();
+        const auto at = song.sectionStart(place.section) + place.join.at;
+        const auto value = item.rule == core::JoinRule::Carry     ? item.carried
+                           : item.rule == core::JoinRule::AtEntry ? item.entry
+                                                                  : item.next;
+        const auto words = item.rule == core::JoinRule::Carry     ? " carried"
+                           : item.rule == core::JoinRule::AtEntry ? " at entry"
+                                                                  : " next";
+        if (value && inView(at))
+        {
+            signs.push_back({scale.toX(at) + 2 * lineWidth, h, U'◆', Role::Accent,
+                             decodeUtf8(std::to_string(*value) + words)});
+        }
+    }
     addTempoSigns(signs, song.tempo(), p.start, p.end, h,
                   [&](core::Tick tick) { return scale.toX(tick) + 2 * lineWidth; });
     // The track's meters, in whose bars the view counts: each change, and at the left the one
@@ -5892,6 +5911,23 @@ void PianoRollView::addRegions(Frame& frame) const
         notes.over.push_back({{cursorX, y, side, h}, Role::Cursor, 255});
         notes.over.push_back({{cursorX + cursorWidth - side, y, side, h}, Role::Cursor, 255});
     }
+    // The join inspector's note overlap: what its rule doesn't play, labelled beside the dashes
+    // on the row below, or above at the bottom (decided 2 December 2026).
+    if (joinInspector_)
+    {
+        const auto& place = joinInspector_->place();
+        const auto& item = joinInspector_->focused();
+        const auto mark = joinNoteMark(item, item.rule, place.join);
+        const auto start = song.sectionStart(place.section);
+        const int pitch = item.stream.number;
+        if (mark && shown(pitch) && start + mark->from < p.end && start + mark->to > p.start)
+        {
+            const int row = rowOf(pitch) + 1 < drawnRows ? rowOf(pitch) + 1 : rowOf(pitch) - 1;
+            notes.text.push_back({scale.toX(std::max(start + mark->from, p.start)), row * h,
+                                  decodeUtf8(mark->text),
+                                  Style{Role::Accent, Role::Background, kPlain}});
+        }
+    }
     Region ruler{.bounds = {main.x + keyWidth, main.y, width, rulerHeight},
                  .background = Role::Background,
                  .text = {},
@@ -6120,11 +6156,58 @@ void PianoRollView::addPedalRegions(const LaneDrawing& d) const
                 }
             });
     }
+    // The join inspector's pedal: what the join does to it, the first press it lifts or adds
+    // from the join labelled where it does (decided 2 December 2026).
+    if (const auto* item = joinLaneItem(d.shown); item && played)
+    {
+        const auto& place = joinInspector_->place();
+        const auto& song = document_.song();
+        const auto at = song.sectionStart(place.section) + place.join.at;
+        const auto name = joinItemName(*item);
+        // Where it happens, and where its label goes: a lifted press's at the start of its
+        // dashes, an added one's after its outline, clear of it.
+        struct Label
+        {
+            core::Tick at;
+            core::Tick x;
+            std::string text;
+        };
+        std::optional<Label> label;
+        const auto note = [&](core::Tick a, core::Tick x, std::string text)
+        {
+            if (a >= at && (!label || a < label->at))
+                label = Label{a, x, std::move(text)};
+        };
+        for (const auto& span : storedDown)
+            split(
+                span.from, span.to, playedDown, [](core::Tick, core::Tick) {},
+                [&](core::Tick a, core::Tick)
+                { note(a, a, name + " lifted at " + joinPlaceText(meter(), a)); });
+        for (const auto& span : playedDown)
+            split(
+                span.from, span.to, storedDown, [](core::Tick, core::Tick) {},
+                [&](core::Tick a, core::Tick b) { note(a, b, name + " held by the join"); });
+        if (label && label->x >= d.page.start && label->x < d.page.end)
+        {
+            d.lane.text.push_back({d.scale.toX(label->x) + cell_.width / 2, 0,
+                                   decodeUtf8(label->text),
+                                   Style{Role::Accent, Role::Background, kPlain}});
+        }
+    }
     // Between regions, a thin line where the cursor is, as between a controller's events.
     if (inLane_ && onRegion == kNone && time_ >= d.page.start && time_ < d.page.end)
     {
         d.lane.over.push_back({{d.scale.toX(time_), 0, d.lineWidth, d.height}, Role::Text, 255});
     }
+}
+
+const core::JoinItem* PianoRollView::joinLaneItem(const core::Lane& shown) const
+{
+    if (!joinInspector_)
+        return nullptr;
+    const auto& item = joinInspector_->focused();
+    const auto stream = laneStream(shown);
+    return stream && *stream == item.stream ? &item : nullptr;
 }
 
 // The track's events as performed (see Song::performedEvents), where a join between takes makes
@@ -6294,6 +6377,77 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
     if (d.shown.kind == core::Lane::Kind::PitchBend)
     {
         d.lane.under.push_back({{0, base, d.width, d.lineWidth}, Role::BarLine, 255});
+    }
+    // The join inspector's controller, bend or aftertouch: from the join to the incoming take's
+    // first event, each value its rules could give, the one chosen solid and the others dashed,
+    // each labelled, as in the mock-ups (decided 2 December 2026).
+    if (const auto* item = joinLaneItem(d.shown))
+    {
+        const auto& place = joinInspector_->place();
+        const auto start = document_.song().sectionStart(place.section);
+        const auto at = start + place.join.at;
+        // To the incoming take's next event, or with none, a beat on: the lane's own line shows
+        // the value held from there.
+        const auto until =
+            item->nextAt ? start + *item->nextAt : at + document_.song().ppqn().quarter();
+        if (at < d.page.end && until > d.page.start)
+        {
+            const int x0 = d.scale.toX(std::max(at, d.page.start));
+            const int x1 = std::max(d.scale.toX(std::min(until, d.page.end)), x0 + 2 * cell_.width);
+            struct Label
+            {
+                int y;
+                std::u32string text;
+                bool chosen;
+            };
+            std::vector<Label> labels;
+            for (const auto rule : core::joinRules(item->stream))
+            {
+                const auto text = joinValueLabel(*item, rule, place.join);
+                if (!text)
+                    continue;
+                const int value = rule == core::JoinRule::Carry     ? *item->carried
+                                  : rule == core::JoinRule::AtEntry ? *item->entry
+                                                                    : *item->next;
+                const int y = d.y(value);
+                const bool chosen = rule == item->rule;
+                if (chosen)
+                {
+                    d.lane.under.push_back({{x0, y, x1 - x0, d.lineWidth}, Role::Accent, 255});
+                }
+                else
+                {
+                    const int dash = std::max(cell_.width / 2, 2);
+                    for (int x = x0; x < x1; x += 2 * dash)
+                        d.lane.under.push_back(
+                            {{x, y, std::min(dash, x1 - x), d.lineWidth}, Role::Dim, 255});
+                }
+                labels.push_back({y - cell_.height, decodeUtf8(*text), chosen});
+            }
+            // Above their lines, a row each, kept apart and within the lane.
+            std::ranges::sort(labels, {}, &Label::y);
+            for (std::size_t i = 0; i < labels.size(); ++i)
+            {
+                labels[i].y = std::max(labels[i].y, 0);
+                if (i > 0)
+                    labels[i].y = std::max(labels[i].y, labels[i - 1].y + cell_.height);
+            }
+            const int over = labels.empty() ? 0 : labels.back().y + cell_.height - d.height;
+            for (auto& label : labels)
+            {
+                label.y = std::max(label.y - std::max(over, 0), 0);
+                const int wide = static_cast<int>(label.text.size()) * cell_.width;
+                // After the lines, as their shapes would show through text over them; or
+                // where they run off the page, after the join.
+                const int after = x1 + cell_.width / 2;
+                const int x = after + wide <= d.width
+                                  ? after
+                                  : std::max(std::min(x0 + cell_.width / 2, d.width - wide), 0);
+                d.lane.text.push_back({x, label.y, std::move(label.text),
+                                       label.chosen ? Style{Role::Accent, Role::Background, kBold}
+                                                    : Style{Role::Dim, Role::Background, kPlain}});
+            }
+        }
     }
     // Between events, where nothing's lit, a thin line in the brightest colour at the
     // cursor's time, where an event would go (decided 15 November 2026, after use, as H and

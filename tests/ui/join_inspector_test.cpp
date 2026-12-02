@@ -332,3 +332,33 @@ TEST_CASE("the join inspector's panel scrolls its items to keep the focused one 
     CHECK(run(panel, U" Pitch bend ") != nullptr);
     inspector.cancel();
 }
+
+TEST_CASE("the join inspector labels what a note's rule doesn't play, and the values at the join")
+{
+    JoinSong s{MODAL_ANY_PPQN()};
+    auto inspector = opened(s);
+    const auto& join = s.place().join;
+    const auto& note = inspector.items()[0];
+    const auto retriggered = ui::joinNoteMark(note, JoinRule::Retrigger, join);
+    REQUIRE(retriggered);
+    CHECK(retriggered->text == "Take 1 C4, released early");
+    CHECK(retriggered->from == s.at + s.beat);
+    CHECK(retriggered->to == s.at + 2 * s.beat);
+    const auto tied = ui::joinNoteMark(note, JoinRule::Tie, join);
+    REQUIRE(tied);
+    CHECK(tied->text == "Take 2 C4, tied over");
+    CHECK(tied->from == s.at + s.beat);
+    CHECK(tied->to == s.at + 3 * s.beat);
+    CHECK(ui::joinNoteMark(note, JoinRule::KeepOutgoing, join)->text == "Take 2 C4, skipped");
+    const auto& bend = inspector.items()[1];
+    CHECK_FALSE(ui::joinNoteMark(bend, JoinRule::Carry, join));
+    CHECK(ui::joinValueLabel(bend, JoinRule::Carry, join) == "+4096 carried");
+    CHECK(ui::joinValueLabel(bend, JoinRule::AtEntry, join) == "0 at Take 2 entry");
+    CHECK(ui::joinValueLabel(bend, JoinRule::Next, join) == "-2048 first Take 2 event");
+    CHECK(ui::laneStream(core::Lane{core::Lane::Kind::PitchBend, 0}) ==
+          JoinStream{JoinStream::Kind::PitchBend, 0});
+    CHECK(ui::laneStream(core::Lane{core::Lane::Kind::Controller, 64}) ==
+          JoinStream{JoinStream::Kind::Controller, 64});
+    CHECK_FALSE(ui::laneStream(core::Lane{}));
+    inspector.cancel();
+}

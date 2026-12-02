@@ -4,6 +4,8 @@ song "Join trial" ppqn=960 next-take=3
 track 1 "Retrigger" ch=1 grid=1/8
 track 2 "Pedal" ch=2 grid=1/8
 track 3 "Bend" ch=3 grid=1/8
+track 4 "Pedal held" ch=4 grid=1/8
+track 5 "Values" ch=5 grid=1/8
 
 section "Verse" bars=4
   meter 1:1:0 4/4
@@ -42,4 +44,30 @@ section "Verse" bars=4
       3:1:0 note C4 v=80 len=1/2
       3:3:0 note E4 v=80 len=1/2
       4:1:0 note G4 v=80 len=1/2
+    comp 1 1:1:0 3:1:0
+  track 4
+    take 1 1:1:0 5:1:0 colour=1
+      1:1:0 note C3 v=80 len=1/4
+      2:1:0 note E3 v=80 len=1/4
+      2:3:0 note G3 v=80 len=1/4
+    take 2 2:1:0 5:1:0 recorded=1764095640 colour=2
+      2:4:0 cc 64 127
+      2:4:0 note C4 v=80 len=1/4
+      3:1:0 note E4 v=80 len=1/4
+      3:2:0 cc 64 0
+      4:1:0 note G3 v=80 len=1/4
+    comp 1 1:1:0 3:1:0
+  track 5
+    take 1 1:1:0 5:1:0 colour=1
+      1:1:0 program 5
+      1:1:0 cc 7 100
+      1:1:0 note C4 v=80 len=1/2
+      2:1:0 note E4 v=80 len=1/2
+    take 2 2:1:0 5:1:0 recorded=1764095700 colour=2
+      2:1:0 program 12
+      2:1:0 cc 7 60
+      3:1:0 note G4 v=80 len=1/2
+      3:3:0 program 14
+      3:3:0 cc 7 80
+      4:1:0 note C5 v=80 len=1/2
     comp 1 1:1:0 3:1:0

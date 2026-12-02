@@ -1675,6 +1675,8 @@ TEST_CASE("a sample of the join inspector", "[.sample]")
     modal::core::Document document{std::move(*read.song)};
     CommandRegistry registry;
     Workspace view{registry, document};
+    registry.add(windowCommands());
+    view.setLineHandler([&](const std::string& line) { registry.runLine(line); });
     view.resize(window->pixelWidth(), window->pixelHeight(), window->cellSize());
     const auto type = [&](std::u32string_view keys)
     {
@@ -1690,20 +1692,39 @@ TEST_CASE("a sample of the join inspector", "[.sample]")
                                     std::string{theme} + ".bmp"));
         }
     };
-    // The mock-ups' two cases: a note's overlap, Retrigger; and the bend, Carry chosen.
-    view.run("view-arrangement", 0);
-    type(U"gg]j,kj");
-    INFO(view.message());
-    REQUIRE(view.pianoRoll().joinInspector() != nullptr);
+    // The join on a track, by its place, with a lane shown first if given.
+    const auto inspect = [&](std::size_t track, std::u32string_view lane)
+    {
+        view.handle(Key::of(NamedKey::Escape), 0);
+        view.run("view-arrangement", 0);
+        view.arrangement().setCursor({.track = document.song().tracks()[track]->id(), .tick = 0});
+        if (!lane.empty())
+        {
+            view.run("view-piano-roll", 0);
+            type(U":lane ");
+            type(lane);
+            view.handle(Key::of(NamedKey::Enter), 0);
+        }
+        type(U"]j,kj");
+        INFO(view.message());
+        REQUIRE(view.pianoRoll().joinInspector() != nullptr);
+    };
+    // The mock-ups' cases: a note's overlap, Retrigger, then Tie; the bend, Carry chosen.
+    inspect(0, U"");
     save("note");
-    view.handle(Key::of(NamedKey::Escape), 0);
-    view.run("view-arrangement", 0);
-    type(U"ggjj]j,kj");
-    INFO(view.message());
-    REQUIRE(view.pianoRoll().joinInspector() != nullptr);
-    while (view.pianoRoll().joinInspector()->focused().stream.kind !=
-           modal::core::JoinStream::Kind::PitchBend)
-        type(U"j");
+    type(U"l");
+    save("note-tie");
+    inspect(2, U"bend");
     type(U"2");
     save("bend");
+    // A pedal the join lifts, and one it adds.
+    inspect(1, U"cc64");
+    save("pedal-lifted");
+    inspect(3, U"cc64");
+    save("pedal-held");
+    // A controller's values, and the program in the ruler.
+    inspect(4, U"cc7");
+    save("controller");
+    type(U"j");
+    save("program");
 }

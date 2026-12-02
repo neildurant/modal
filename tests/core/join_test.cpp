@@ -403,6 +403,8 @@ TEST_CASE("the join trial song reads, a case of each rule on a track of its own"
     for (const auto& event : plan.events)
     {
         const auto bytes = event.message.view();
+        if (bytes.size() == 3 && (bytes[0] & 0x0F) > 2)
+            continue; // the first three tracks' channels
         if (bytes.size() == 3 && (bytes[0] & 0xF0) == 0xB0 && bytes[1] == 64)
             sent.emplace_back(event.tick, bytes[2]);
         if (bytes.size() == 3 && (bytes[0] & 0xF0) == 0xE0)
@@ -414,6 +416,27 @@ TEST_CASE("the join trial song reads, a case of each rule on a track of its own"
                                                     {2 * bar + 2 * beat, 0},
                                                     {3 * bar, 127},
                                                     {3 * bar + 3 * beat, 0}});
+
+    // Pedal held: take 2's press from 2:4, held at the join, added there until its release.
+    std::vector<std::pair<Tick, int>> held;
+    for (const auto& event : song.performedEvents(id(3)).all())
+    {
+        if (const auto* cc = std::get_if<ControlChange>(&event.data))
+            held.emplace_back(event.tick, cc->value);
+    }
+    CHECK(held == std::vector<std::pair<Tick, int>>{{2 * bar, 127}, {2 * bar + beat, 0}});
+    // Values: the program and CC 7 differ at entry from what's carried, so each is listed.
+    const auto& values = *song.sections()[0]->content(id(4));
+    const auto items = joinItems(values, partJoins(values).front());
+    REQUIRE(items.size() == 2);
+    CHECK(items[0].stream == JoinStream{JoinStream::Kind::Controller, 7});
+    CHECK(items[0].carried == 100);
+    CHECK(items[0].entry == 60);
+    CHECK(items[0].next == 80);
+    CHECK(items[1].stream == JoinStream{JoinStream::Kind::Program, 0});
+    CHECK(items[1].carried == 5);
+    CHECK(items[1].entry == 12);
+    CHECK(items[1].next == 14);
 }
 
 TEST_CASE("a note pair across a join can be tied or keep the outgoing note instead")

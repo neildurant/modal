@@ -310,7 +310,10 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — 2a: choices kept in the part and applied by the resolver, the items at a join listed, saved with `join-rules`. No UI; file format agreed 2 December 2026. See [status.md](status.md#join-choices-2-december-2026).
             - [x] **Done** — 2b: `]j` / `[j`, the join drawn in the piano roll, and joins with choices marked in the arrangement. Accepted on trial 2 December 2026. See [status.md](status.md#finding-joins-2-december-2026).
             - [x] **Done** — 2c: the inspector, `, k j`, with its items, choices, sentence, audition and [Keep] / [Cancel]. Accepted on trial 2 December 2026. See [status.md](status.md#the-join-inspector-2-december-2026).
-            - [ ] **To do** — 2d: the piano roll's and lanes' notes while it's open, searching long lists, and the manual's account of joins.
+            - [ ] **Doing** — 2d: while it's open, the piano roll's and lanes' labels and the temporary lane, then the manual's account of joins (plan agreed 2 December 2026; no search, as a join has few items).
+                - [ ] **Doing** — 2d-1: labels on the notes, a pedal's and a controller's lane, and the program in the ruler. Built 2 December 2026, awaiting trial.
+                - [ ] **To do** — 2d-2: a controller's or pedal's lane shown while its item is focused, for the view only.
+                - [ ] **To do** — 2d-3: the manual's section on joins, with a figure.
         - [x] **Done** — Share the core comp resolver and its source information across playback, views and Bake. Internal, no change in behaviour; see [status.md](status.md#shared-comp-resolver-1-december-2026). See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).
         - [x] **Done** — Make preview ownership and the playback source explicit before adding the inspector's audition. Internal, no change in behaviour; see [status.md](status.md#preview-ownership-and-playback-source-1-december-2026). See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).
     - [ ] **To do** — Move a focused join earlier or later (asked for 29 November 2026). See [design.md](design.md#take-stacks-and-comping).

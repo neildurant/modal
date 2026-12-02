@@ -340,6 +340,8 @@ private:
     void addPedalRegions(const LaneDrawing& d) const;
     const core::EventList* performedEvents() const;
     void addControllerValues(const LaneDrawing& d) const;
+    // The join inspector's focused item, if it's the stream a lane shows.
+    const core::JoinItem* joinLaneItem(const core::Lane& shown) const;
     // The view's bar and the inspector, above the ruler.
     void addBars(Frame& frame, const Page& page) const;
 

@@ -49,6 +49,26 @@ std::string joinSentence(const core::JoinItem& item, core::JoinRule rule, const 
 // A place in a meter, as a sentence gives it: bar and beat on a beat, 3:2, or else in full,
 // 3:2:240.
 std::string joinPlaceText(const core::MeterMap& meter, core::Tick tick);
+// While the inspector is open, what the piano roll labels (decided 2 December 2026). A note
+// overlap's dashes, what the rule doesn't play, in the part's time, with what happens to it:
+// "Take 1 C5, released early", "Take 2 C5, tied over", "Take 2 C5, skipped"; nothing where the
+// rule plays both whole.
+struct JoinNoteMark
+{
+    core::Tick from = 0;
+    core::Tick to = 0;
+    std::string text;
+};
+std::optional<JoinNoteMark> joinNoteMark(const core::JoinItem& item, core::JoinRule rule,
+                                         const core::Join& join);
+// A value a rule gives a controller, the program, bend or aftertouch at the join, as its lane
+// or the ruler labels it: "+4096 carried", "0 at Take 2 entry", "-2048 first Take 2 event";
+// nothing where it isn't known.
+std::optional<std::string> joinValueLabel(const core::JoinItem& item, core::JoinRule rule,
+                                          const core::Join& join);
+// The stream a lane shows, for matching it with an item; none for velocity.
+std::optional<core::JoinStream> laneStream(const core::Lane& lane);
+
 // What the detail of an item is headed: a note's pitch and the two takes' notes, "C5 · Take 1
 // (2:3 to 3:3) · Take 2 (3:2 to 3:4)", or else the item's name.
 std::string joinHeading(const core::JoinItem& item, const core::Join& join,

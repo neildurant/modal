@@ -2227,3 +2227,100 @@ TEST_CASE("the join inspector is refused where there's no join or nothing to cho
         CHECK(p.ws.pianoRoll().joinInspector() == nullptr);
     }
 }
+
+namespace
+{
+
+// The join trial song, a case of each rule on a track of its own.
+core::Song trialSong()
+{
+    auto read = core::readSongFile(std::string{MODAL_FIXTURE_DIR} + "/joins.modal");
+    REQUIRE(read.song);
+    return std::move(*read.song);
+}
+
+// The text drawn in the frame that reads so, and its style.
+std::optional<Style> drawn(const Frame& frame, std::u32string_view text)
+{
+    for (const auto& region : frame)
+    {
+        for (const auto& run : region.text)
+        {
+            if (contains(run.text, text))
+                return run.style;
+        }
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+TEST_CASE("the join inspector labels what its rule doesn't play on the notes")
+{
+    TakeWorkspace p{trialSong()};
+    p.ws.resize(112 * kCell.width, 32 * kCell.height, kCell);
+    p.type(U"gagg]j,kj"); // the Retrigger track's G4s
+    REQUIRE(p.ws.pianoRoll().joinInspector() != nullptr);
+    CHECK(drawn(p.ws.frame(), U"Take 1 G4, released early"));
+    p.type(U"l");
+    CHECK_FALSE(drawn(p.ws.frame(), U"released early"));
+    CHECK(drawn(p.ws.frame(), U"Take 2 G4, tied over"));
+    p.type(U"l");
+    CHECK(drawn(p.ws.frame(), U"Take 2 G4, skipped"));
+    p.press(Key::of(NamedKey::Escape));
+    CHECK_FALSE(drawn(p.ws.frame(), U"Take 2 G4"));
+}
+
+TEST_CASE("the join inspector labels a pedal's lane where the join lifts or adds a press")
+{
+    TakeWorkspace p{trialSong()};
+    p.ws.resize(112 * kCell.width, 32 * kCell.height, kCell);
+    const auto inspect = [&](std::u32string_view track)
+    {
+        p.type(U"gagg");
+        p.type(track);
+        p.type(U"gr:lane cc64");
+        p.press(Key::of(NamedKey::Enter));
+        p.type(U"]j,kj");
+        REQUIRE(p.ws.pianoRoll().joinInspector() != nullptr);
+    };
+    SECTION("lifted: take 1's own release, after the join")
+    {
+        inspect(U"j");
+        CHECK(drawn(p.ws.frame(), U"Sustain lifted at 3:3"));
+        // Incoming only lifts it at the join.
+        p.type(U"3");
+        CHECK(drawn(p.ws.frame(), U"Sustain lifted at 3:1"));
+    }
+    SECTION("added: take 2's press from before the join")
+    {
+        inspect(U"jjj");
+        CHECK(drawn(p.ws.frame(), U"Sustain held by the join"));
+    }
+}
+
+TEST_CASE("the join inspector labels a controller's values at the join, and the program's")
+{
+    TakeWorkspace p{trialSong()};
+    p.ws.resize(112 * kCell.width, 32 * kCell.height, kCell);
+    p.type(U"gaggjjjjgr:lane cc7");
+    p.press(Key::of(NamedKey::Enter));
+    p.type(U"]j,kj");
+    REQUIRE(p.ws.pianoRoll().joinInspector() != nullptr);
+    // CC 7 carried, the default, lit; the others dim.
+    const auto carried = drawn(p.ws.frame(), U"100 carried");
+    REQUIRE(carried);
+    CHECK(carried->foreground == Role::Accent);
+    const auto entry = drawn(p.ws.frame(), U"60 at Take 2 entry");
+    REQUIRE(entry);
+    CHECK(entry->foreground == Role::Dim);
+    CHECK(drawn(p.ws.frame(), U"80 first Take 2 event"));
+    p.type(U"l");
+    CHECK(drawn(p.ws.frame(), U"60 at Take 2 entry")->foreground == Role::Accent);
+    // The program, in the ruler, as its rule makes it.
+    p.type(U"j");
+    CHECK_FALSE(drawn(p.ws.frame(), U"100 carried"));
+    CHECK(drawn(p.ws.frame(), U"5 carried"));
+    p.type(U"3");
+    CHECK(drawn(p.ws.frame(), U"14 next"));
+}

@@ -221,6 +221,64 @@ std::string joinPlaceText(const core::MeterMap& meter, core::Tick tick)
     return positionText(meter, tick);
 }
 
+std::optional<JoinNoteMark> joinNoteMark(const core::JoinItem& item, core::JoinRule rule,
+                                         const core::Join& join)
+{
+    if (item.stream.kind != Kind::Note)
+        return std::nullopt;
+    const auto pitch = core::pitchName(item.stream.number);
+    switch (rule)
+    {
+    case Rule::Retrigger:
+        if (item.outgoingEnd <= item.incomingStart)
+            return std::nullopt;
+        return JoinNoteMark{item.incomingStart, item.outgoingEnd,
+                            takeName(join.outgoing) + " " + pitch + ", released early"};
+    case Rule::Tie:
+        return JoinNoteMark{item.incomingStart, item.incomingEnd,
+                            takeName(join.incoming) + " " + pitch + ", tied over"};
+    case Rule::KeepOutgoing:
+        return JoinNoteMark{item.incomingStart, item.incomingEnd,
+                            takeName(join.incoming) + " " + pitch + ", skipped"};
+    default:
+        return std::nullopt;
+    }
+}
+
+std::optional<std::string> joinValueLabel(const core::JoinItem& item, core::JoinRule rule,
+                                          const core::Join& join)
+{
+    const auto value = [&](const std::optional<int>& v, const std::string& words)
+    { return v ? std::optional{valueText(item.stream, *v) + " " + words} : std::nullopt; };
+    switch (rule)
+    {
+    case Rule::Carry:
+        return value(item.carried, "carried");
+    case Rule::AtEntry:
+        return value(item.entry, "at " + takeName(join.incoming) + " entry");
+    case Rule::Next:
+        return value(item.next, "first " + takeName(join.incoming) + " event");
+    default:
+        return std::nullopt;
+    }
+}
+
+std::optional<core::JoinStream> laneStream(const core::Lane& lane)
+{
+    switch (lane.kind)
+    {
+    case core::Lane::Kind::Controller:
+        return core::JoinStream{Kind::Controller, lane.controller};
+    case core::Lane::Kind::PitchBend:
+        return core::JoinStream{Kind::PitchBend, 0};
+    case core::Lane::Kind::Pressure:
+        return core::JoinStream{Kind::Pressure, 0};
+    case core::Lane::Kind::Velocity:
+        break;
+    }
+    return std::nullopt;
+}
+
 std::string joinHeading(const core::JoinItem& item, const core::Join& join,
                         const core::MeterMap& meter, core::Tick sectionStart)
 {
