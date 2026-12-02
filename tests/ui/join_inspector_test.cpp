@@ -5,6 +5,8 @@
 #include <modal/core/document.hpp>
 #include <modal/core/song.hpp>
 #include <modal/core/takes.hpp>
+#include <modal/ui/event_text.hpp>
+#include <modal/ui/frame.hpp>
 #include <modal/ui/join_inspector.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -87,6 +89,21 @@ JoinInspector opened(JoinSong& s)
     REQUIRE(std::holds_alternative<JoinInspector>(result));
     return std::get<JoinInspector>(std::move(result));
 }
+
+// The panel's text run that reads so, if there is one.
+const ui::TextRun* run(const ui::Region& region, std::u32string_view text)
+{
+    for (const auto& found : region.text)
+    {
+        if (found.text == text)
+            return &found;
+    }
+    return nullptr;
+}
+
+constexpr ui::CellSize kCell{10, 20};
+// The piano roll's panel: a title and three rows under it.
+constexpr ui::Rect kPanel{0, 0, 1000, 4 * kCell.height + kCell.height / 2};
 
 } // namespace
 
@@ -246,4 +263,72 @@ TEST_CASE("the join the inspector opens on is one at the cursor or else the near
     const auto before = ui::joinAt(song, s.track, s.at - 1);
     REQUIRE(std::holds_alternative<std::string>(before));
     CHECK(std::get<std::string>(before) == "No join in this bar: ]j goes to the next");
+}
+
+TEST_CASE("the join inspector's panel shows the items and the focused one's rules and sentence")
+{
+    JoinSong s{MODAL_ANY_PPQN()};
+    auto inspector = opened(s);
+    const auto& song = s.document.song();
+    const ui::Style lit{ui::Role::CursorText, ui::Role::Cursor, ui::kBold};
+    {
+        const auto panel = ui::joinInspectorRegion(inspector, song, kPanel, kCell);
+        const auto where = ui::positionText(song.meter(s.track), s.at);
+        CHECK(run(panel, ui::decodeUtf8("Take join · " + where)) != nullptr);
+        // The items, the focused one lit, its rule bright and the others' dim.
+        const auto* note = run(panel, U" C4 overlap ");
+        REQUIRE(note != nullptr);
+        CHECK(note->style == lit);
+        REQUIRE(run(panel, U"Retrigger") != nullptr);
+        CHECK(run(panel, U"Retrigger")->style.foreground == ui::Role::Text);
+        REQUIRE(run(panel, U"Value at entry") != nullptr);
+        CHECK(run(panel, U"Value at entry")->style.foreground == ui::Role::Dim);
+        // The focused one's detail: its notes, its rules as buttons, the chosen one lit.
+        CHECK(run(panel, U"C4 · Take 1 (2:3 to 3:3) · Take 2 (3:2 to 3:4)") != nullptr);
+        REQUIRE(run(panel, U" Retrigger ") != nullptr);
+        CHECK(run(panel, U" Retrigger ")->style.background == ui::Role::Cursor);
+        REQUIRE(run(panel, U" Keep outgoing ") != nullptr);
+        CHECK(run(panel, U" Keep outgoing ")->style.background == ui::Role::Bar);
+        CHECK(run(panel, U"Release Take 1 at 3:2, then play Take 2 to 3:4.") != nullptr);
+        REQUIRE(run(panel, U"[ Keep ]") != nullptr);
+        CHECK(run(panel, U"[ Keep ]")->style.foreground == ui::Role::Text);
+        CHECK(run(panel, U"[ Cancel ]") != nullptr);
+    }
+    // The bend, its values on its buttons.
+    inspector.moveItem(1);
+    inspector.chooseRule(1); // Carry
+    {
+        const auto panel = ui::joinInspectorRegion(inspector, song, kPanel, kCell);
+        CHECK(run(panel, U" Pitch bend ")->style == lit);
+        CHECK(run(panel, U" C4 overlap ")->style.background == ui::Role::Panel);
+        CHECK(run(panel, U"Pitch bend") != nullptr);
+        CHECK(run(panel, U" Carry +4096 ")->style.background == ui::Role::Cursor);
+        CHECK(run(panel, U" Entry 0 ")->style.background == ui::Role::Bar);
+        CHECK(run(panel, U" Next -2048 ") != nullptr);
+        CHECK(run(panel, U"Hold +4096 until the first Take 2 bend at 3:2.") != nullptr);
+    }
+    // On Keep, the button lit and the item no longer.
+    inspector.tab(1);
+    {
+        const auto panel = ui::joinInspectorRegion(inspector, song, kPanel, kCell);
+        CHECK(run(panel, U"[ Keep ]")->style == lit);
+        CHECK(run(panel, U" Pitch bend ")->style.background == ui::Role::Selection);
+    }
+    inspector.cancel();
+}
+
+TEST_CASE("the join inspector's panel scrolls its items to keep the focused one in sight")
+{
+    JoinSong s{MODAL_ANY_PPQN()};
+    auto inspector = opened(s);
+    // Room for the title and one item.
+    const ui::Rect small{0, 0, 1000, 2 * kCell.height + kCell.height / 2};
+    auto panel = ui::joinInspectorRegion(inspector, s.document.song(), small, kCell);
+    CHECK(run(panel, U" C4 overlap ") != nullptr);
+    CHECK(run(panel, U" Pitch bend ") == nullptr);
+    inspector.moveItem(1);
+    panel = ui::joinInspectorRegion(inspector, s.document.song(), small, kCell);
+    CHECK(run(panel, U" C4 overlap ") == nullptr);
+    CHECK(run(panel, U" Pitch bend ") != nullptr);
+    inspector.cancel();
 }

@@ -4,6 +4,7 @@
 #include <modal/core/pitch.hpp>
 #include <modal/ui/event_text.hpp>
 #include <modal/ui/join_inspector.hpp>
+#include <modal/ui/view_parts.hpp>
 
 #include <algorithm>
 #include <cstdint>
@@ -220,6 +221,20 @@ std::string joinPlaceText(const core::MeterMap& meter, core::Tick tick)
     return positionText(meter, tick);
 }
 
+std::string joinHeading(const core::JoinItem& item, const core::Join& join,
+                        const core::MeterMap& meter, core::Tick sectionStart)
+{
+    if (item.stream.kind != Kind::Note)
+    {
+        return joinItemName(item);
+    }
+    const auto at = [&](core::Tick tick) { return joinPlaceText(meter, sectionStart + tick); };
+    return core::pitchName(item.stream.number) + " · " + takeName(join.outgoing) + " (" +
+           at(item.outgoingStart) + " to " + at(item.outgoingEnd) + ") · " +
+           takeName(join.incoming) + " (" + at(item.incomingStart) + " to " + at(item.incomingEnd) +
+           ")";
+}
+
 std::string joinSentence(const core::JoinItem& item, core::JoinRule rule, const core::Join& join,
                          const core::MeterMap& meter, core::Tick sectionStart)
 {
@@ -431,6 +446,115 @@ std::string JoinInspector::keep(const core::EditPlace& editPlace)
 void JoinInspector::cancel()
 {
     audition_.reset();
+}
+
+Region joinInspectorRegion(const JoinInspector& inspector, const core::Song& song, Rect bounds,
+                           CellSize cell)
+{
+    Region region{.bounds = bounds, .background = Role::Panel, .text = {}, .under = {}, .over = {}};
+    const auto& place = inspector.place();
+    const auto& meter = song.meter(place.track);
+    const auto start = song.sectionStart(place.section);
+    const int margin = BarSpacing::forCell(cell).margin;
+    const int top = cell.height / 4;
+    const auto row = [&](int n) { return top + n * cell.height; };
+    const auto x = [&](int column) { return margin + column * cell.width; };
+    const int columns = std::max((bounds.width - 2 * margin) / cell.width, 0);
+    // Text cut short to fit some columns, an ellipsis saying so.
+    const auto fit = [](std::string_view text, int room)
+    {
+        auto line = decodeUtf8(text);
+        if (room <= 0)
+            return std::u32string{};
+        if (static_cast<int>(line.size()) > room)
+        {
+            line.resize(static_cast<std::size_t>(room - 1));
+            line += U'…';
+        }
+        return line;
+    };
+    const Style title{Role::Accent, Role::Panel, kBold};
+    const Style text{Role::Text, Role::Panel, kPlain};
+    const Style dim{Role::Dim, Role::Panel, kPlain};
+    const Style lit{Role::CursorText, Role::Cursor, kBold};
+    const bool onItems = inspector.button() == JoinInspector::Button::None;
+
+    // The columns as wide as the longest name and rule any item can have, so they stay put as
+    // rules are chosen.
+    const auto items = inspector.items();
+    std::size_t names = 0;
+    std::size_t rules = 0;
+    for (const auto& item : items)
+    {
+        names = std::max(names, decodeUtf8(joinItemName(item)).size());
+        for (const auto rule : core::joinRules(item.stream))
+            rules = std::max(rules, decodeUtf8(joinRuleName(rule)).size());
+    }
+    const int nameWide = static_cast<int>(names) + 2; // a cell each side, as it's lit
+    const int ruleAt = nameWide + 1;
+    const int dividerAt = ruleAt + static_cast<int>(rules) + 2;
+    const int rightAt = dividerAt + 2;
+
+    region.text.push_back(
+        {x(0), row(0),
+         fit("Take join · " + positionText(meter, start + place.join.at), dividerAt - 1), title});
+    // As many items as there are rows under the title, scrolled to keep the focus in sight.
+    const auto shown =
+        static_cast<std::size_t>(std::max(1, (bounds.height - top) / cell.height - 1));
+    const auto focus = inspector.focus();
+    const std::size_t first = focus >= shown ? focus - shown + 1 : 0;
+    for (std::size_t i = first; i < std::min(items.size(), first + shown); ++i)
+    {
+        const bool focused = i == focus;
+        const int y = row(static_cast<int>(i - first) + 1);
+        auto name = U" " + decodeUtf8(joinItemName(items[i])) + U" ";
+        name.resize(static_cast<std::size_t>(nameWide), U' ');
+        region.text.push_back({x(0), y, std::move(name),
+                               !focused  ? text
+                               : onItems ? lit
+                                         : Style{Role::Text, Role::Selection, kPlain}});
+        region.text.push_back(
+            {x(ruleAt), y, decodeUtf8(joinRuleName(items[i].rule)), focused ? text : dim});
+    }
+    region.under.push_back(
+        {{x(dividerAt) + cell.width / 2, top, 1, bounds.height - 2 * top}, Role::Dim, 120});
+
+    // The focused item's detail.
+    const auto& item = inspector.focused();
+    const int room = columns - rightAt;
+    region.text.push_back(
+        {x(rightAt), row(0), fit(joinHeading(item, place.join, meter, start), room), title});
+    int at = rightAt;
+    for (const auto rule : core::joinRules(item.stream))
+    {
+        auto label = U" " + decodeUtf8(joinRuleButton(item, rule)) + U" ";
+        const auto wide = static_cast<int>(label.size());
+        if (at + wide > columns)
+            break;
+        const Style style =
+            rule == item.rule ? Style{Role::CursorText, Role::Cursor, kBold | kInset}
+            : joinRuleRefusal(item, rule, place.join) ? Style{Role::Dim, Role::Bar, kInset}
+                                                      : Style{Role::Text, Role::Bar, kInset};
+        region.text.push_back({x(at), row(1), std::move(label), style});
+        at += wide + 1;
+    }
+    region.text.push_back({x(rightAt), row(2),
+                           fit(joinSentence(item, item.rule, place.join, meter, start), room),
+                           text});
+
+    // Keep and Cancel, where any panel being edited has them.
+    int buttonX = bounds.width - margin - kPanelButtonColumns * cell.width;
+    for (const auto [button, name] :
+         {std::pair{JoinInspector::Button::Keep, InspectorEditor::kKeep},
+          std::pair{JoinInspector::Button::Cancel, InspectorEditor::kCancel}})
+    {
+        auto label = U"[ " + decodeUtf8(name) + U" ]";
+        const auto wide = static_cast<int>(label.size());
+        region.text.push_back({buttonX, panelButtonsY(bounds, cell), std::move(label),
+                               inspector.button() == button ? lit : text});
+        buttonX += (wide + 2) * cell.width;
+    }
+    return region;
 }
 
 } // namespace modal::ui

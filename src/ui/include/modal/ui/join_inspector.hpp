@@ -6,6 +6,7 @@
 #include <modal/core/song.hpp>
 #include <modal/core/takes.hpp>
 #include <modal/core/tick.hpp>
+#include <modal/ui/frame.hpp>
 
 #include <cstddef>
 #include <optional>
@@ -48,6 +49,10 @@ std::string joinSentence(const core::JoinItem& item, core::JoinRule rule, const 
 // A place in a meter, as a sentence gives it: bar and beat on a beat, 3:2, or else in full,
 // 3:2:240.
 std::string joinPlaceText(const core::MeterMap& meter, core::Tick tick);
+// What the detail of an item is headed: a note's pitch and the two takes' notes, "C5 · Take 1
+// (2:3 to 3:3) · Take 2 (3:2 to 3:4)", or else the item's name.
+std::string joinHeading(const core::JoinItem& item, const core::Join& join,
+                        const core::MeterMap& meter, core::Tick sectionStart);
 
 // The join inspector (settled 1 December 2026, as in the mock-ups in docs/mockups/joins): what
 // can be chosen at one join, each item's rule changed and heard at once through an audition of
@@ -105,5 +110,13 @@ private:
     Button button_ = Button::None;
     core::Document::PreviewHold audition_;
 };
+
+// The inspector on the view's panel, as in the mock-ups: on the left "Take join" and where,
+// above the items, each with its rule, the focused one lit, the list scrolled to keep it in
+// sight; then on the right its detail: a heading, a button for each of its rules, the one
+// chosen lit and those that can't be chosen dim, and what the rule does, as a sentence. Keep
+// and Cancel are at the bottom right, as on any panel being edited.
+Region joinInspectorRegion(const JoinInspector& inspector, const core::Song& song, Rect bounds,
+                           CellSize cell);
 
 } // namespace modal::ui
