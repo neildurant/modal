@@ -6,6 +6,7 @@
 #include <modal/core/ramp.hpp>
 #include <modal/core/song_file.hpp>
 #include <modal/core/takes.hpp>
+#include <modal/ui/demo_song.hpp>
 #include <modal/ui/event_list.hpp>
 #include <modal/ui/event_list_view.hpp>
 #include <modal/ui/event_text.hpp>
@@ -2590,5 +2591,18 @@ TEST_CASE("put as a take puts the register as a new take on each track, chosen o
         CHECK(pitchesIn(song, bass, 0, 4 * bar) == std::vector<std::uint8_t>{36, 36});
         CHECK(song.sections()[0]->content(keys)->take(made) != nullptr);
         CHECK(song.sections()[1]->content(keys)->take(made) != nullptr);
+    }
+}
+
+TEST_CASE("put as a take on the demo song, from each track")
+{
+    // It had read the tracks' names from the song the edit replaced (found on trial).
+    for (const auto* keys : {U"yyll", U"yjll"})
+    {
+        TakeWorkspace p{demoSong()};
+        p.type(U"ga");
+        p.type(keys);
+        p.type(U",kp");
+        CHECK(p.ws.message().starts_with("Put "));
     }
 }

@@ -305,6 +305,10 @@ CommandResult Workspace::putAsTake()
         return CommandResult::error("Past the song's end: lengthen it first");
 
     const auto count = std::min(reg.tracks.size(), tracks.size() - first);
+    // The tracks' ids, as the edit replaces the song they're read from.
+    std::vector<core::TrackId> onto;
+    for (std::size_t i = 0; i < count; ++i)
+        onto.push_back(tracks[first + i]->id());
     std::size_t events = 0;
     bool ramps = false;
     for (std::size_t i = 0; i < count; ++i)
@@ -324,7 +328,7 @@ CommandResult Workspace::putAsTake()
                                event.tick += from;
                                put.insert(std::move(event));
                            }
-                           edited.addRecordedTake(tracks[first + i]->id(), from, to, 0, put);
+                           edited.addRecordedTake(onto[i], from, to, 0, put);
                        }
                    });
     endVisual();
@@ -336,10 +340,10 @@ CommandResult Workspace::putAsTake()
     const auto takes = after - before == 1
                            ? "take " + std::to_string(before)
                            : "takes " + std::to_string(before) + "–" + std::to_string(after - 1);
-    const auto onto =
-        count == 1 ? trackName(now, tracks[first]->id()) : std::to_string(count) + " tracks";
+    const auto names =
+        count == 1 ? trackName(now, onto.front()) : std::to_string(count) + " tracks";
     return {true, "Put " + std::to_string(events) + (events == 1 ? " event" : " events") + " as " +
-                      takes + " on " + onto + ", " + barsText(now, from, to) +
+                      takes + " on " + names + ", " + barsText(now, from, to) +
                       (ramps ? "; ramps left out, as they're the part's" : "")};
 }
 
