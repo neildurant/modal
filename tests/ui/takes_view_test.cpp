@@ -2378,3 +2378,56 @@ TEST_CASE("the join inspector shows a focused controller's lane for the view alo
     CHECK(p.ws.pianoRoll().lane() == core::Lane{});
     CHECK(trackLane() == core::Lane{});
 }
+
+TEST_CASE("a join the cursor stands on is shown in the inspector, and e or Enter changes it")
+{
+    TakeWorkspace p{trialSong()};
+    p.ws.resize(112 * kCell.width, 32 * kCell.height, kCell);
+    const auto bend = p.document.song().tracks()[2]->id();
+    const auto at = 2 * p.document.song().ppqn().whole(); // 3:1, where take 2's C4 starts
+    p.type(U"gaggjjgr");
+    auto& roll = p.ws.pianoRoll();
+    roll.setCursor({.track = bend, .tick = at, .pitch = 62});
+    REQUIRE(roll.currentJoin());
+    CHECK(roll.currentJoin()->join.at == at);
+    // Shown, not being edited: no Keep or Cancel, and the status line says how.
+    CHECK(drawn(p.ws.frame(), U"Take join"));
+    CHECK(drawn(p.ws.frame(), U"Pitch bend"));
+    CHECK(drawn(p.ws.frame(), U"A take join: e or Enter changes it"));
+    CHECK_FALSE(drawn(p.ws.frame(), U"[ Keep ]"));
+    CHECK(roll.joinInspector() == nullptr);
+    SECTION("e opens it")
+    {
+        p.type(U"e");
+        REQUIRE(roll.joinInspector() != nullptr);
+        CHECK(drawn(p.ws.frame(), U"[ Keep ]"));
+    }
+    SECTION("Enter opens it")
+    {
+        p.press(Key::of(NamedKey::Enter));
+        CHECK(roll.joinInspector() != nullptr);
+    }
+    SECTION("on a note starting at the join, the note is current")
+    {
+        roll.setCursor({.track = bend, .tick = at, .pitch = 60});
+        CHECK_FALSE(roll.currentJoin());
+        CHECK_FALSE(drawn(p.ws.frame(), U"Take join"));
+        p.press(Key::of(NamedKey::Enter));
+        CHECK(roll.joinInspector() == nullptr);
+        CHECK(p.ws.message() == "Enter edits a join the cursor is on: ]j goes to the next");
+    }
+    SECTION("a step off it, it isn't")
+    {
+        p.type(U"l");
+        CHECK_FALSE(roll.currentJoin());
+        CHECK_FALSE(drawn(p.ws.frame(), U"Take join"));
+    }
+    SECTION("in a lane, off an event, Enter opens it too")
+    {
+        p.type(U"gl:lane bend");
+        p.press(Key::of(NamedKey::Enter));
+        REQUIRE(roll.currentJoin());
+        p.press(Key::of(NamedKey::Enter));
+        CHECK(roll.joinInspector() != nullptr);
+    }
+}

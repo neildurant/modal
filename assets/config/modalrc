@@ -152,11 +152,13 @@ vmap <leader>Pd punch-clear       "Clear the punch range"
 " Takes: each replace recording is a take, and the comp chooses which take plays where. ]t and
 " [t choose among them in order. The Takes group chooses for a range, makes new takes by hand,
 " discards or restores the playing take (or the one a count names) and bakes the comp in place.
+" On a join in the piano roll, off a note, the inspector shows it, and e or Enter edits it.
 keysection "Takes"
 nmap ]t         take-next         "Next take"
 nmap [t         take-previous     "Take before"
 nmap ]j         cursor-join-next     "Next join between takes"
 nmap [j         cursor-join-previous "Join between takes before"
+nmap <CR>       join-edit         "Edit the join"
 vmap ]t         take-next         "Next take"
 vmap [t         take-previous     "Take before"
 ngroup <leader>k "Takes"

@@ -523,11 +523,15 @@ void JoinInspector::cancel()
     audition_.reset();
 }
 
-Region joinInspectorRegion(const JoinInspector& inspector, const core::Song& song, Rect bounds,
-                           CellSize cell)
+namespace
+{
+
+// The panel, being edited or not: being edited, the focus lit, with Keep and Cancel.
+Region joinPanel(const JoinPlace& place, std::span<const core::JoinItem> items, std::size_t focus,
+                 JoinInspector::Button button, bool editing, const core::Song& song, Rect bounds,
+                 CellSize cell)
 {
     Region region{.bounds = bounds, .background = Role::Panel, .text = {}, .under = {}, .over = {}};
-    const auto& place = inspector.place();
     const auto& meter = song.meter(place.track);
     const auto start = song.sectionStart(place.section);
     const int margin = BarSpacing::forCell(cell).margin;
@@ -552,11 +556,10 @@ Region joinInspectorRegion(const JoinInspector& inspector, const core::Song& son
     const Style text{Role::Text, Role::Panel, kPlain};
     const Style dim{Role::Dim, Role::Panel, kPlain};
     const Style lit{Role::CursorText, Role::Cursor, kBold};
-    const bool onItems = inspector.button() == JoinInspector::Button::None;
+    const bool onItems = button == JoinInspector::Button::None;
 
     // The columns as wide as the longest name and rule any item can have, so they stay put as
     // rules are chosen.
-    const auto items = inspector.items();
     std::size_t names = 0;
     std::size_t rules = 0;
     for (const auto& item : items)
@@ -576,11 +579,10 @@ Region joinInspectorRegion(const JoinInspector& inspector, const core::Song& son
     // As many items as there are rows under the title, scrolled to keep the focus in sight.
     const auto shown =
         static_cast<std::size_t>(std::max(1, (bounds.height - top) / cell.height - 1));
-    const auto focus = inspector.focus();
     const std::size_t first = focus >= shown ? focus - shown + 1 : 0;
     for (std::size_t i = first; i < std::min(items.size(), first + shown); ++i)
     {
-        const bool focused = i == focus;
+        const bool focused = editing && i == focus;
         const int y = row(static_cast<int>(i - first) + 1);
         auto name = U" " + decodeUtf8(joinItemName(items[i])) + U" ";
         name.resize(static_cast<std::size_t>(nameWide), U' ');
@@ -588,14 +590,21 @@ Region joinInspectorRegion(const JoinInspector& inspector, const core::Song& son
                                !focused  ? text
                                : onItems ? lit
                                          : Style{Role::Text, Role::Selection, kPlain}});
-        region.text.push_back(
-            {x(ruleAt), y, decodeUtf8(joinRuleName(items[i].rule)), focused ? text : dim});
+        region.text.push_back({x(ruleAt), y, decodeUtf8(joinRuleName(items[i].rule)),
+                               focused || !editing ? text : dim});
     }
     region.under.push_back(
         {{x(dividerAt) + cell.width / 2, top, 1, bounds.height - 2 * top}, Role::Dim, 120});
+    if (items.empty())
+    {
+        region.text.push_back(
+            {x(rightAt), row(0),
+             fit("Nothing to choose: no overlaps or changed values", columns - rightAt), dim});
+        return region;
+    }
 
     // The focused item's detail.
-    const auto& item = inspector.focused();
+    const auto& item = items[focus];
     const int room = columns - rightAt;
     region.text.push_back(
         {x(rightAt), row(0), fit(joinHeading(item, place.join, meter, start), room), title});
@@ -607,7 +616,8 @@ Region joinInspectorRegion(const JoinInspector& inspector, const core::Song& son
         if (at + wide > columns)
             break;
         const Style style =
-            rule == item.rule ? Style{Role::CursorText, Role::Cursor, kBold | kInset}
+            rule == item.rule ? (editing ? Style{Role::CursorText, Role::Cursor, kBold | kInset}
+                                         : Style{Role::Text, Role::Selection, kBold | kInset})
             : joinRuleRefusal(item, rule, place.join) ? Style{Role::Dim, Role::Bar, kInset}
                                                       : Style{Role::Text, Role::Bar, kInset};
         region.text.push_back({x(at), row(1), std::move(label), style});
@@ -618,18 +628,35 @@ Region joinInspectorRegion(const JoinInspector& inspector, const core::Song& son
                            text});
 
     // Keep and Cancel, where any panel being edited has them.
+    if (!editing)
+        return region;
     int buttonX = bounds.width - margin - kPanelButtonColumns * cell.width;
-    for (const auto& [button, name] :
+    for (const auto& [which, name] :
          {std::pair{JoinInspector::Button::Keep, InspectorEditor::kKeep},
           std::pair{JoinInspector::Button::Cancel, InspectorEditor::kCancel}})
     {
         auto label = U"[ " + decodeUtf8(name) + U" ]";
         const auto wide = static_cast<int>(label.size());
-        region.text.push_back({buttonX, panelButtonsY(bounds, cell), std::move(label),
-                               inspector.button() == button ? lit : text});
+        region.text.push_back(
+            {buttonX, panelButtonsY(bounds, cell), std::move(label), button == which ? lit : text});
         buttonX += (wide + 2) * cell.width;
     }
     return region;
+}
+
+} // namespace
+
+Region joinInspectorRegion(const JoinInspector& inspector, const core::Song& song, Rect bounds,
+                           CellSize cell)
+{
+    return joinPanel(inspector.place(), inspector.items(), inspector.focus(), inspector.button(),
+                     true, song, bounds, cell);
+}
+
+Region joinPanelRegion(const JoinPlace& place, std::span<const core::JoinItem> items,
+                       const core::Song& song, Rect bounds, CellSize cell)
+{
+    return joinPanel(place, items, 0, JoinInspector::Button::None, false, song, bounds, cell);
 }
 
 } // namespace modal::ui

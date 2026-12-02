@@ -1728,4 +1728,11 @@ TEST_CASE("a sample of the join inspector", "[.sample]")
     save("controller");
     type(U"j");
     save("program");
+    // The bend's join with the cursor on it, shown but not being edited, its line lit.
+    view.handle(Key::of(NamedKey::Escape), 0);
+    view.pianoRoll().setCursor({.track = document.song().tracks()[2]->id(),
+                                .tick = 2 * document.song().ppqn().whole(),
+                                .pitch = 62});
+    REQUIRE(view.pianoRoll().currentJoin());
+    save("current");
 }

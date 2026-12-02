@@ -5594,6 +5594,8 @@ void PianoRollView::addRegions(Frame& frame) const
     // a label's is faint (decided 2 December 2026).
     if (selectedTrackId)
     {
+        const auto focusedJoin =
+            joinInspector_ ? std::optional{joinInspector_->place()} : currentJoin();
         for (auto section = song.sectionAt(p.start); section < song.sections().size(); ++section)
         {
             const auto start = song.sectionStart(section);
@@ -5614,10 +5616,20 @@ void PianoRollView::addRegions(Frame& frame) const
                     continue;
                 }
                 const auto* incoming = part->take(join.incoming);
-                const auto role = incoming ? takeColour(*incoming) : Role::Dim;
+                // The join the cursor is on, or being inspected, in the cursor's colour, as the
+                // accent can be a take's (decided 2 December 2026, after renders).
+                const bool here =
+                    focusedJoin && focusedJoin->section == section && focusedJoin->join == join;
+                const auto role = here       ? Role::Cursor
+                                  : incoming ? takeColour(*incoming)
+                                             : Role::Dim;
                 const int x = scale.toX(at);
-                notes.under.push_back({{x, 0, lineWidth, notesHeight}, role, kJoinLine});
-                lane.under.push_back({{x, 0, lineWidth, laneHeight}, role, kJoinLine});
+                // Over the cursor's column, which would wash it out, where it's current.
+                auto& notesLayer = here ? notes.over : notes.under;
+                auto& laneLayer = here ? lane.over : lane.under;
+                const auto alpha = here ? std::uint8_t{255} : kJoinLine;
+                notesLayer.push_back({{x, 0, lineWidth, notesHeight}, role, alpha});
+                laneLayer.push_back({{x, 0, lineWidth, laneHeight}, role, alpha});
             }
         }
     }
@@ -6557,6 +6569,13 @@ void PianoRollView::addBars(Frame& frame, const Page& p) const
         frame.push_back(joinInspectorRegion(*joinInspector_, song, layout_.top[1], cell_));
         return;
     }
+    if (const auto join = currentJoin())
+    {
+        const auto* part = song.sections()[join->section]->content(join->track);
+        frame.push_back(joinPanelRegion(*join, core::joinItems(*part, join->join), song,
+                                        layout_.top[1], cell_));
+        return;
+    }
     Rect listAt{};
     auto inspector = inspectorRegion(inspection(), layout_.top[1], width_, cell_,
                                      static_cast<int>(positionText(meter(), lastTick()).size()),
@@ -6802,6 +6821,29 @@ std::optional<int> typedNumber(std::string_view text, int current)
 }
 
 } // namespace
+
+std::optional<JoinPlace> PianoRollView::currentJoin() const
+{
+    const auto id = trackId();
+    if (!id || typing() || editedTake())
+        return std::nullopt;
+    if (inLane_ ? (laneNote().has_value() || currentRamp().has_value()) : currentNote().has_value())
+        return std::nullopt;
+    const auto& song = document_.song();
+    const auto section = song.sectionAt(time_);
+    if (section >= song.sections().size())
+        return std::nullopt;
+    const auto* part = song.sections()[section]->content(*id);
+    if (part == nullptr)
+        return std::nullopt;
+    const auto start = song.sectionStart(section);
+    for (const auto& join : core::partJoins(*part))
+    {
+        if (start + join.at == time_)
+            return JoinPlace{*id, section, join};
+    }
+    return std::nullopt;
+}
 
 std::optional<std::size_t> PianoRollView::currentRamp() const
 {

@@ -128,6 +128,8 @@ public:
         // On a ramp in the lane, how to change it (asked for 17 November 2026, after use).
         if (!typing() && !host_.selection() && currentRamp())
             return "A ramp: e or Enter changes it, , c R makes it events";
+        if (!typing() && !host_.selection() && currentJoin())
+            return "A take join: e or Enter changes it";
         if (laneChooser_)
             return "Enter chooses, Escape leaves it; a number or a name narrows the list";
         if (!typing())
@@ -247,6 +249,9 @@ public:
     // The join inspector (, k j), on the inspector's panel, the keys its own until it's kept
     // or cancelled; opened on a join at a time in the song, the cursor going there.
     void inspectJoin(JoinInspector inspector, core::Tick at);
+    // The join the cursor stands on, at its time and off a note, in the comp, as a ramp is
+    // current in its span (decided 2 December 2026); none while editing.
+    std::optional<JoinPlace> currentJoin() const;
     const JoinInspector* joinInspector() const
     {
         return joinInspector_ ? &*joinInspector_ : nullptr;

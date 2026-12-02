@@ -168,6 +168,15 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                     return chooseTakeHere(call.count);
                 if (name == "join-inspect")
                     return inspectJoin();
+                // On a join in the piano roll, e or Enter opens it, as on a ramp (decided
+                // 2 December 2026).
+                if ((name == "join-edit" || name == "inspector-edit" || name == "lane-value-set") &&
+                    mode_ == Mode::Normal && call.count == 0 && current_ == pianoRoll_.get() &&
+                    pianoRoll_->currentJoin())
+                    return inspectJoin();
+                if (name == "join-edit")
+                    return {false, "Enter edits a join the cursor is on: ]j goes to the next",
+                            false, true};
                 if (name == "take-new")
                     return newTakeCommand();
                 if (name == "take-duplicate")

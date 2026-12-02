@@ -140,5 +140,10 @@ private:
 // and Cancel are at the bottom right, as on any panel being edited.
 Region joinInspectorRegion(const JoinInspector& inspector, const core::Song& song, Rect bounds,
                            CellSize cell);
+// The same panel for a join the cursor is on, not being edited, as a ramp's inspector shows it
+// (decided 2 December 2026): the items and their rules and the first's detail, nothing lit and
+// no Keep or Cancel; with no items, that there's nothing to choose.
+Region joinPanelRegion(const JoinPlace& place, std::span<const core::JoinItem> items,
+                       const core::Song& song, Rect bounds, CellSize cell);
 
 } // namespace modal::ui
