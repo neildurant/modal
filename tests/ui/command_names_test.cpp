@@ -60,3 +60,31 @@ TEST_CASE("every command name the views compare with is a command there is")
         CHECK((commands.find(name) != nullptr || internal.contains(name)));
     }
 }
+
+TEST_CASE("every key bound by default runs a command there is, described, in a mode it works in")
+{
+    // So a new command can't go missing from the palette and the hints (checked when finishing
+    // takes, December 2026).
+    CommandRegistry commands;
+    commands.add(Workspace::commands());
+    commands.add(windowCommands());
+    commands.add(configCommands());
+    commands.add(promptCommands());
+    commands.add(fileCommands());
+    const auto keymap = Workspace::defaultKeymap();
+    std::size_t bound = 0;
+    for (std::size_t m = 0; m < kModeCount; ++m)
+    {
+        const auto mode = static_cast<Mode>(m);
+        for (const auto& [keys, binding] : keymap.bindings(mode))
+        {
+            ++bound;
+            CAPTURE(m, binding.command);
+            const auto* info = commands.find(binding.command);
+            REQUIRE(info != nullptr);
+            CHECK_FALSE(info->description.empty());
+            CHECK((info->modes == 0 || (info->modes & modeBit(mode)) != 0));
+        }
+    }
+    REQUIRE(bound > 300); // the keymap was read
+}

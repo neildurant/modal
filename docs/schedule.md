@@ -259,9 +259,9 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — Add the section-strip count and event-list take column.
     - [ ] **Doing** — Take lanes and range comping.
         - [x] **Done** — Review the lanes, range selection and audition mock-ups.
-        - [ ] **Doing** — Show source lanes in both views. The `Tn` labels' contrast is fixed in the take model's step 2, below; then the final review.
+        - [ ] **Doing** — Show source lanes in both views. The `Tn` labels' contrast is fixed in the take model's step 2, below; the final review is part of the milestone's final trial, below.
         - [x] **Done** — Audition and assign a source over the selected range.
-    - [ ] **Doing** — The take model agreed 27 November 2026: everything is a take. See [design.md](design.md#take-stacks-and-comping).
+    - [x] **Done** — The take model agreed 27 November 2026: everything is a take. See [design.md](design.md#take-stacks-and-comping).
         - [x] **Done** — Song-wide take numbers that only go up, one per recorded pass across sections, new numbers for copies, and fixed colours. Accepted on trial.
         - [x] **Done** — Every event in a take: implicit takes for entered, imported and read material, a gap extending the take before it, the plain file form, and the take display only for comped time.
             - [x] **Done** — Clearer `Tn` labels on the take lanes, from offscreen renders. Accepted on trial.
@@ -279,7 +279,7 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — 4c: Manual, grammar and validation. Accepted on reading.
         - [x] **Done** — `, k d` on any take (`N, k d`), Restore take (`, k r`) and Bake comp in place (`, k b`); `, k o` removed (agreed 29 November 2026). Accepted on trial.
         - [x] **Done** — Manual updates and validation. Take figures for the arrangement and piano roll added and the arrangement figures refreshed. Accepted on reading.
-    - [ ] **Doing** — Edit one take from its lane and copy selections between takes (agreed 29 November 2026). See [design.md](design.md#take-stacks-and-comping).
+    - [x] **Done** — Edit one take from its lane and copy selections between takes (agreed 29 November 2026). See [design.md](design.md#take-stacks-and-comping).
         - [x] **Done** — Lanes as cursor rows in the arrangement; take-wide commands on a lane row's take.
         - [x] **Done** — Choosing from a lane with `, k c`; `c` in the chooser, choices kept by Enter, in place of `p`'s preview; the chooser's highlight the one cursor (agreed 29 November 2026).
         - [x] **Done** — Enter on a lane opens the piano roll on that take: its events alone, outside its span shaded and refused, the header saying which take, auditioning its notes.
@@ -287,7 +287,7 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — The take as a target, and the piano roll on it.
         - [x] **Done** — Fix section identity in commands on the edited take. Accepted on trial. See the [handoff](status.md#section-identity-in-take-commands-30-november-2026).
         - [x] **Done** — Replace the static take-event cache with reads whose lifetime is explicit. Accepted on trial. See the [handoff](status.md#take-event-read-lifetime-30-november-2026).
-        - [ ] **Doing** — Yank and put between takes. Register helpers and take tests separated.
+        - [x] **Done** — Yank and put between takes. Register helpers and take tests separated.
             - [x] **Done** — Move register payload and put helpers out of the drawing helpers. See the [handoff](status.md#register-payload-and-edit-helpers-30-november-2026).
             - [x] **Done** — Give editing-only take tests a focused home. See the [handoff](status.md#take-editing-tests-30-november-2026).
             - [x] **Done** — Atomic undo groups in the document, through the `Document::AtomicGroup` guard: the player told once as the group is kept, nothing when cancelled, the preview following every edit; panels' groups unchanged. See [status.md](status.md#atomic-undo-groups-30-november-2026). See [decisions.md](decisions.md#publishing-grouped-edits-once-30-november-2026).
@@ -328,7 +328,10 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — The core function, `bakeCompToTrack`, with tests.
         - [x] **Done** — The command, `, k B`, and its list: accepted on trial 2 December 2026. See [status.md](status.md#bake-comp-to-track-2-december-2026).
         - [x] **Done** — The manual, beside baking in place: accepted on review 2 December 2026.
-    - [ ] **To do** — Palette support, manual updates and final validation.
+    - [ ] **Doing** — Palette support, manual updates and final validation (plan agreed 2 December 2026).
+        - [x] **Done** — The schedule's finished entries closed; a test that every default key runs a described command in a mode it works in; the takes keys in `modalrc` in order; the manual's reference tables regenerated.
+        - [ ] **Doing** — A review of the manual's takes section for order, repetition and terms, its key reference rows and figures.
+        - [ ] **To do** — Final validation: the full Windows build and tests, CI for Linux, and an end-to-end trial covering the source lanes' final review.
 - [ ] **To do** — Count-in and pre-roll choices between passes.
 
 Resolve the related [design questions](design.md#to-decide) before implementation.
