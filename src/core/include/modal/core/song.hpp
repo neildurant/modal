@@ -267,15 +267,16 @@ struct TrackCopy
 // conductor's meter, and each track's meter and events, at ticks from the song's start.
 // Playback, export and the views read these. Edits given in those ticks are shared out to
 // the sections, and anything put past the end grows the last section by whole bars.
-// A note the rules for joins between takes end sooner than it's stored (see performComp): where
-// it starts, its pitch, and where it ends as played.
-struct NoteCut
+// A note the rules for joins between takes play otherwise than it's stored (see performComp):
+// where it starts, its pitch, and where it ends as played: sooner where it's retriggered, later
+// where it's tied, and where it starts where it isn't played, tied into or kept out.
+struct JoinedNote
 {
     Tick start;
     std::uint8_t pitch;
     Tick end;
 
-    friend bool operator==(const NoteCut&, const NoteCut&) = default;
+    friend bool operator==(const JoinedNote&, const JoinedNote&) = default;
 };
 
 class Song
@@ -494,9 +495,9 @@ public:
     // performComp in takes.hpp), as playback, chase and export hear it, while the editors edit
     // events(); the same list where the rules change nothing.
     const EventList& performedEvents(TrackId id) const;
-    // The notes those rules end sooner than they're stored, at ticks from the song's start, in
-    // time order.
-    std::span<const NoteCut> noteCuts(TrackId id) const;
+    // The notes those rules play otherwise than they're stored, at ticks from the song's start,
+    // in time order.
+    std::span<const JoinedNote> joinedNotes(TrackId id) const;
     // The track's own events, including those its ramps hide.
     const EventList& sourceEvents(TrackId id) const;
     // Its ramps, at ticks from the song's start, in order of start.
@@ -640,7 +641,7 @@ private:
         // where those change nothing.
         std::shared_ptr<const EventList> performedSource;
         std::shared_ptr<const EventList> performed;
-        std::shared_ptr<const std::vector<NoteCut>> cuts;
+        std::shared_ptr<const std::vector<JoinedNote>> joined;
     };
 
     // What plays from the source and its ramps, with each event's take.

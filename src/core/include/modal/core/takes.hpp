@@ -58,11 +58,12 @@ EventList playingEvents(const TrackContent& part);
 // - Pitch bend and channel aftertouch take the incoming take's own value at the join, their
 //   rest value if it has none, unless it has an event of its own there.
 // Other controllers and programs carry on as they were. Into None or a gap nothing is added.
+// A rule chosen at a join (see JoinRule) overrides these for its stream.
 // Nothing, where the part has no join or the rules change nothing.
 struct PerformedComp
 {
     EventList events;
-    std::vector<NoteCut> cuts; // in time order
+    std::vector<JoinedNote> notes; // played otherwise than stored, in time order
 };
 std::optional<PerformedComp> performComp(const TrackContent& part, const ResolvedComp& resolved);
 

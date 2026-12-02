@@ -514,7 +514,7 @@ TrackId Song::addTrack(std::size_t position, std::string name)
                                 noTakes,
                                 none,
                                 none,
-                                std::make_shared<const std::vector<NoteCut>>()});
+                                std::make_shared<const std::vector<JoinedNote>>()});
     return id;
 }
 
@@ -1466,11 +1466,11 @@ const EventList& Song::performedEvents(TrackId id) const
     return index < tracks_.size() ? *flattened_[index].performed : kNone;
 }
 
-std::span<const NoteCut> Song::noteCuts(TrackId id) const
+std::span<const JoinedNote> Song::joinedNotes(TrackId id) const
 {
     const auto index = indexOf(id);
-    return index < tracks_.size() ? std::span<const NoteCut>{*flattened_[index].cuts}
-                                  : std::span<const NoteCut>{};
+    return index < tracks_.size() ? std::span<const JoinedNote>{*flattened_[index].joined}
+                                  : std::span<const JoinedNote>{};
 }
 
 const EventList& Song::sourceEvents(TrackId id) const
@@ -2257,7 +2257,7 @@ void Song::rebuildEvents(std::size_t trackIndex)
     {
         // The parts the rules change as performed, and the rest as they are.
         auto played = std::make_shared<EventList>();
-        auto cuts = std::make_shared<std::vector<NoteCut>>();
+        auto joined = std::make_shared<std::vector<JoinedNote>>();
         for (std::size_t s = 0; s < sections_.size(); ++s)
         {
             const auto start = starts_[s];
@@ -2269,21 +2269,21 @@ void Song::rebuildEvents(std::size_t trackIndex)
             }
             if (performed[s])
             {
-                for (auto cut : performed[s]->cuts)
+                for (auto note : performed[s]->notes)
                 {
-                    cut.start += start;
-                    cut.end += start;
-                    cuts->push_back(cut);
+                    note.start += start;
+                    note.end += start;
+                    joined->push_back(note);
                 }
             }
         }
         flat.performedSource = std::move(played);
-        flat.cuts = std::move(cuts);
+        flat.joined = std::move(joined);
     }
     else
     {
         flat.performedSource = flat.source;
-        flat.cuts = std::make_shared<const std::vector<NoteCut>>();
+        flat.joined = std::make_shared<const std::vector<JoinedNote>>();
     }
     playRamps(flat);
 }

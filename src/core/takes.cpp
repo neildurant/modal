@@ -547,7 +547,7 @@ std::optional<PerformedComp> performComp(const TrackContent& part, const Resolve
             byPitch[note->pitch].push_back(i);
         }
     }
-    std::vector<NoteCut> cuts;
+    std::vector<JoinedNote> joined;
     for (const auto& notes : byPitch)
     {
         for (std::size_t n = 0; n < notes.size(); ++n)
@@ -577,6 +577,10 @@ std::optional<PerformedComp> performComp(const TrackContent& part, const Resolve
                     const auto& incoming = std::get<Note>(events[j].data);
                     ends[notes[n]] = std::max(end, events[j].tick + incoming.duration);
                     droppedNotes[j] = true;
+                    if (ends[notes[n]] != end)
+                    {
+                        joined.push_back({event.tick, note.pitch, ends[notes[n]]});
+                    }
                 }
                 else if (rule == JoinRule::KeepOutgoing)
                 {
@@ -585,7 +589,11 @@ std::optional<PerformedComp> performComp(const TrackContent& part, const Resolve
                 else
                 {
                     ends[notes[n]] = events[j].tick;
-                    cuts.push_back({event.tick, note.pitch, ends[notes[n]]});
+                    joined.push_back({event.tick, note.pitch, ends[notes[n]]});
+                }
+                if (droppedNotes[j])
+                {
+                    joined.push_back({events[j].tick, note.pitch, events[j].tick});
                 }
                 break;
             }
@@ -637,8 +645,9 @@ std::optional<PerformedComp> performComp(const TrackContent& part, const Resolve
     {
         performed.events.insert(std::move(event));
     }
-    std::ranges::sort(cuts, {}, [](const NoteCut& cut) { return std::pair{cut.start, cut.pitch}; });
-    performed.cuts = std::move(cuts);
+    std::ranges::sort(joined, {},
+                      [](const JoinedNote& note) { return std::pair{note.start, note.pitch}; });
+    performed.notes = std::move(joined);
     return performed;
 }
 

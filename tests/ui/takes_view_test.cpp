@@ -1831,6 +1831,71 @@ TEST_CASE("the piano roll draws a note a join retriggers as played, the rest of 
     CHECK(std::get<core::Note>(p.document.song().events(keys)[0].data).duration == 2 * beat);
 }
 
+TEST_CASE("the piano roll draws a tied note to where it's held, and a note not played dashed")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    // Take 1 holds C4 across bar 2's start, where take 2 plays C4 again half a beat in, to a
+    // beat and a half after the join.
+    const auto drawn = [&](core::JoinRule rule)
+    {
+        auto changed = song;
+        REQUIRE(changed.updatePart(
+            0, keys,
+            [&](core::TrackContent& part)
+            {
+                core::Take first{1, 0, 2 * bar, 1, {}, 0};
+                first.events.insert({bar - beat, core::Note{60, 90, 2 * beat}});
+                core::Take second{2, bar, 2 * bar, 2, {}, 1};
+                second.events.insert({bar + beat / 2, core::Note{60, 90, beat}});
+                part.takes = {first, second};
+                if (rule != core::JoinRule::Retrigger)
+                {
+                    part.joins = {{bar, 1, 2, {core::JoinStream::Kind::Note, 60}, rule}};
+                }
+            }));
+        TakeWorkspace p{std::move(changed)};
+        p.ws.resize(112 * kCell.width, 28 * kCell.height, kCell);
+        p.type(U"gr");
+        REQUIRE(p.ws.shown() == ViewKind::PianoRoll);
+        // The right edge of the notes' bodies, and how many dashes.
+        int right = 0;
+        std::size_t dashes = 0;
+        for (const auto& region : p.ws.frame())
+        {
+            for (const auto& shape : region.under)
+            {
+                if (shape.role != Role::Note && shape.role != Role::NoteSelected)
+                {
+                    continue;
+                }
+                if (shape.alpha == 160)
+                {
+                    ++dashes;
+                }
+                else if (shape.alpha > 90)
+                {
+                    right = std::max(right, shape.rect.x + shape.rect.width);
+                }
+            }
+        }
+        return std::pair{right, dashes};
+    };
+    const auto [retriggered, retriggerDashes] = drawn(core::JoinRule::Retrigger);
+    const auto [tied, tieDashes] = drawn(core::JoinRule::Tie);
+    const auto [kept, keptDashes] = drawn(core::JoinRule::KeepOutgoing);
+    // Retriggered, take 2's note ends furthest, the rest of take 1's dashed; tied, take 1's runs
+    // as far, take 2's not played; kept, take 1's to its own end, take 2's not played.
+    CHECK(tied == retriggered);
+    CHECK(kept < tied);
+    CHECK(retriggerDashes > 0);
+    CHECK(tieDashes > 0);
+    CHECK(keptDashes > 0);
+}
+
 TEST_CASE("the pedal lane shows the pedalling as a join between takes plays it")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});

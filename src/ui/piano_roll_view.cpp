@@ -5613,11 +5613,13 @@ void PianoRollView::addRegions(Frame& frame) const
         // can be reached (decided 14 November 2026).
         const int barWidth = std::max(2 * lineWidth, 2);
         const auto barXs = laneBarXs(scale);
-        // Where a join between takes retriggers a note, the comp shows it as played, the rest of
-        // it as stored dashed (decided 1 December 2026); a take being edited shows its own.
+        // Where a join between takes plays a note otherwise than it's stored, the comp shows it
+        // as played, what's stored but not played dashed (decided 1 December 2026): the rest of
+        // a retriggered note, or the whole of one tied into or kept out, a tied note running to
+        // where it's held; a take being edited shows its own.
         const auto target = editTarget();
-        const auto cuts =
-            target && target->take ? std::span<const core::NoteCut>{} : song.noteCuts(*id);
+        const auto joined =
+            target && target->take ? std::span<const core::JoinedNote>{} : song.joinedNotes(*id);
         for (std::size_t i = 0; i < events.size() && events[i].tick < p.end; ++i)
         {
             const auto& event = events[i];
@@ -5642,29 +5644,34 @@ void PianoRollView::addRegions(Frame& frame) const
             const Role role = picked ? Role::NoteSelected : Role::Note;
             const bool matched = search && core::matches(*search, event.data, song.ppqn());
             auto played = end;
-            const auto cut = std::ranges::lower_bound(cuts, std::pair{event.tick, note->pitch}, {},
-                                                      [](const core::NoteCut& c)
-                                                      { return std::pair{c.start, c.pitch}; });
-            if (cut != cuts.end() && cut->start == event.tick && cut->pitch == note->pitch)
+            const auto change = std::ranges::lower_bound(joined, std::pair{event.tick, note->pitch},
+                                                         {}, [](const core::JoinedNote& c)
+                                                         { return std::pair{c.start, c.pitch}; });
+            if (change != joined.end() && change->start == event.tick &&
+                change->pitch == note->pitch)
             {
-                played = std::max(cut->end, event.tick + 1);
+                played = change->end;
             }
+            const bool silent = played <= event.tick;
             const int x0 = scale.toX(std::max(event.tick, p.start));
-            const int x1 = scale.toX(std::min(played, p.end));
+            const int x1 = scale.toX(std::min(std::max(played, event.tick + 1), p.end));
             const int noteWidth = std::max(x1 - x0 - 1, 1);
             if (shown(note->pitch))
             {
                 const int y = rowOf(note->pitch) * h + inset;
                 const int start =
                     event.tick >= p.start ? std::min(noteWidth, std::max(cell_.width / 2, 2)) : 0;
-                notes.under.push_back(
-                    {{x0, y, start, h - 2 * inset}, role, velocityAlpha(note->velocity)});
-                notes.under.push_back({{x0 + start, y, noteWidth - start, h - 2 * inset},
-                                       role,
-                                       bodyAlpha(note->velocity)});
+                if (!silent)
+                {
+                    notes.under.push_back(
+                        {{x0, y, start, h - 2 * inset}, role, velocityAlpha(note->velocity)});
+                    notes.under.push_back({{x0 + start, y, noteWidth - start, h - 2 * inset},
+                                           role,
+                                           bodyAlpha(note->velocity)});
+                }
                 if (played < end && played < p.end)
                 {
-                    // The part a retrigger cuts off, dashed along the row's middle.
+                    // What a join doesn't play, dashed along the row's middle.
                     const int a = scale.toX(std::max(played, p.start));
                     const int b = scale.toX(std::min(end, p.end));
                     const int dash = std::max(cell_.width / 2, 2);
@@ -5677,7 +5684,7 @@ void PianoRollView::addRegions(Frame& frame) const
                                                160});
                     }
                 }
-                if (host_.sustainTails())
+                if (host_.sustainTails() && !silent)
                 {
                     for (const auto& [down, up] : sustained)
                     {

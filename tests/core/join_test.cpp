@@ -158,8 +158,8 @@ TEST_CASE("a note of the same pitch from the incoming take retriggers one held a
             {j.note(j.at + j.beat / 2, 72, j.beat)});
     CHECK(j.notes(72) == Notes{{j.at - j.beat, 3 * j.beat / 2}, {j.at + j.beat / 2, j.beat}});
     CHECK(j.notes(67) == Notes{{j.at - j.beat, 3 * j.beat}});
-    CHECK(j.song.noteCuts(j.track).size() == 1);
-    CHECK(j.song.noteCuts(j.track).front() == NoteCut{j.at - j.beat, 72, j.at + j.beat / 2});
+    CHECK(j.song.joinedNotes(j.track).size() == 1);
+    CHECK(j.song.joinedNotes(j.track).front() == JoinedNote{j.at - j.beat, 72, j.at + j.beat / 2});
     // Stored as it was, for the editors.
     const auto& stored = j.song.events(j.track);
     REQUIRE(stored.size() == 3);
@@ -202,7 +202,7 @@ TEST_CASE("a note of the same pitch from the incoming take retriggers one held a
         j.takes({j.note(j.at - j.beat, 72, 2 * j.beat)}, {j.note(j.at + j.beat / 2, 72, j.beat)},
                 [&](TrackContent& part) { assignTake(part, {j.at, 4 * j.bar, 0}); });
         CHECK(j.notes(72) == Notes{{j.at - j.beat, 2 * j.beat}});
-        CHECK(j.song.noteCuts(j.track).empty());
+        CHECK(j.song.joinedNotes(j.track).empty());
     }
 }
 
@@ -360,7 +360,7 @@ TEST_CASE("playback, export, Bake and copies of the comp hear the join rules")
     CHECK(j.song.performedEvents(j.track) == performed);
     REQUIRE(bakeComp(j.song, 0, j.track) != 0);
     CHECK(j.song.events(j.track) == performed);
-    CHECK(j.song.noteCuts(j.track).empty());
+    CHECK(j.song.joinedNotes(j.track).empty());
 }
 
 TEST_CASE("the join trial song reads, a case of each rule on a track of its own")
@@ -375,8 +375,8 @@ TEST_CASE("the join trial song reads, a case of each rule on a track of its own"
     const auto bar = kPpqn.whole();
     const auto id = [&](std::size_t track) { return song.tracks()[track]->id(); };
     // G4 held from 2:3 for a bar, retriggered by take 2's at 3:2.
-    CHECK(song.noteCuts(id(0)).size() == 1);
-    CHECK(song.noteCuts(id(0)).front() == NoteCut{bar + 2 * beat, 67, 2 * bar + beat});
+    CHECK(song.joinedNotes(id(0)).size() == 1);
+    CHECK(song.joinedNotes(id(0)).front() == JoinedNote{bar + 2 * beat, 67, 2 * bar + beat});
     // The pedal pressed at 2:3 released by take 1 at 3:3, then take 2's own at 4:1.
     std::vector<std::pair<Tick, int>> sustain;
     for (const auto& event : song.performedEvents(id(1)).all())
@@ -434,11 +434,16 @@ TEST_CASE("a note pair across a join can be tied or keep the outgoing note inste
     // Tied: the first attack, to the later end.
     j.choose({JoinStream::Kind::Note, 60}, JoinRule::Tie);
     CHECK(j.notes(60) == Notes{{j.at - beat, 4 * beat}});
-    CHECK(j.song.noteCuts(j.track).empty());
+    // Drawn as played: the outgoing note to its later end, the incoming one not played.
+    CHECK(std::ranges::equal(j.song.joinedNotes(j.track),
+                             std::vector<JoinedNote>{{j.at - beat, 60, j.at + 3 * beat},
+                                                     {j.at + beat, 60, j.at + beat}}));
     CHECK(joinItems(j.part(), j.join())[0].chosen);
     // Kept: the outgoing note to its own end, without the incoming one.
     j.choose({JoinStream::Kind::Note, 60}, JoinRule::KeepOutgoing);
     CHECK(j.notes(60) == Notes{{j.at - beat, 3 * beat}});
+    CHECK(std::ranges::equal(j.song.joinedNotes(j.track),
+                             std::vector<JoinedNote>{{j.at + beat, 60, j.at + beat}}));
     // Back to the default, nothing's kept.
     j.choose({JoinStream::Kind::Note, 60}, JoinRule::Retrigger);
     CHECK(j.part().joins.empty());
