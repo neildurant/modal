@@ -286,6 +286,27 @@ void addTakeBands(Region& region, const core::Song& song, core::TrackId track,
                     {{left, y + inset, std::min(stroke, last - left), height}, colour, 165});
             }
         }
+        // A join where a rule is chosen, rather than all the defaults, marked by a square in the
+        // accent colour on the band's top edge, ringed in the background's as a mark's dot is,
+        // so choices made can be found again (decided 2 December 2026, after renders: a line
+        // across the band read as a take's edge).
+        for (const auto& join : core::partJoins(*part))
+        {
+            const auto at = start + join.at;
+            if (at < from || at >= end || !core::hasChoices(*part, join))
+            {
+                continue;
+            }
+            const int x = scale.toX(at);
+            const int dot = std::max(cell.height / 3, 4);
+            const int ring = std::max(stroke, 1);
+            const Rect square{x - dot / 2, y + inset - dot / 2, dot, dot};
+            region.over.push_back(
+                {{square.x - ring, square.y - ring, dot + 2 * ring, dot + 2 * ring},
+                 Role::Background,
+                 255});
+            region.over.push_back({square, Role::Accent, 255});
+        }
     }
 }
 
@@ -1342,7 +1363,7 @@ std::optional<core::EventQuery> queryFor(const core::EventData& data)
 
 std::optional<std::string> describeTimeRange(std::string_view motion)
 {
-    constexpr std::array<std::pair<std::string_view, std::string_view>, 20> kRanges{{
+    constexpr std::array<std::pair<std::string_view, std::string_view>, 22> kRanges{{
         {"cursor-match-next", "to the next match"},
         {"object-match", "the next match"},
         {"cursor-match-previous", "from the match before"},
@@ -1361,6 +1382,8 @@ std::optional<std::string> describeTimeRange(std::string_view motion)
         {"cursor-section-previous", "from the section's start"},
         {"cursor-label-next", "to the next label"},
         {"cursor-label-previous", "from the label before"},
+        {"cursor-join-next", "to the next join"},
+        {"cursor-join-previous", "from the join before"},
         {"go-last", "to the end of the song"},
         {"go-first", "from the start of the song"},
     }};

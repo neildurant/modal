@@ -250,6 +250,7 @@ std::string noteText(const core::Track& track)
 constexpr std::uint8_t kBand = 80;           // the opacity of the crosshair's row and column
 constexpr std::uint8_t kBlackKeys = 64;      // and of the black keys' rows, just apart
 constexpr std::uint8_t kFaint = 96;          // and of labels' lines, as in the arrangement
+constexpr std::uint8_t kJoinLine = 200;      // a join between takes, in its incoming take's colour
 constexpr std::uint8_t kDimmed = 150;        // and of the shade over a note's part outside a range
 constexpr std::uint8_t kHeldLine = 110;      // and of the line a controller's values hold along
 constexpr std::uint8_t kControllerBar = 160; // and of a controller's events' bars
@@ -4180,6 +4181,22 @@ std::optional<bool> PianoRollView::runNoteJump(std::string_view command, int cou
         }
         moveTo(*at);
     }
+    else if (command.starts_with("cursor-join-"))
+    {
+        const auto id = trackId();
+        if (!id)
+        {
+            return false;
+        }
+        const auto ticks = core::joinTimes(song, *id);
+        const auto to =
+            command.ends_with("-next") ? nextOf(ticks, time_, n) : previousOf(ticks, time_, n);
+        if (!to)
+        {
+            return false;
+        }
+        moveTo(*to);
+    }
     else if (command.starts_with("cursor-section-") || command.starts_with("cursor-label-"))
     {
         std::vector<core::Tick> ticks;
@@ -5520,6 +5537,38 @@ void PianoRollView::addRegions(Frame& frame) const
     for (const auto& label : song.labels())
     {
         boundary(label.tick, kFaint);
+    }
+    // Each join between takes on the track, where what plays changes source: a thin line down
+    // through the notes and the lane in the colour of the take coming in, or dim into None, as
+    // a label's is faint (decided 2 December 2026).
+    if (selectedTrackId)
+    {
+        for (auto section = song.sectionAt(p.start); section < song.sections().size(); ++section)
+        {
+            const auto start = song.sectionStart(section);
+            if (start >= p.end)
+            {
+                break;
+            }
+            const auto* part = song.sections()[section]->content(*selectedTrackId);
+            if (!part)
+            {
+                continue;
+            }
+            for (const auto& join : core::partJoins(*part))
+            {
+                const auto at = start + join.at;
+                if (at < p.start || at >= p.end)
+                {
+                    continue;
+                }
+                const auto* incoming = part->take(join.incoming);
+                const auto role = incoming ? takeColour(*incoming) : Role::Dim;
+                const int x = scale.toX(at);
+                notes.under.push_back({{x, 0, lineWidth, notesHeight}, role, kJoinLine});
+                lane.under.push_back({{x, 0, lineWidth, laneHeight}, role, kJoinLine});
+            }
+        }
     }
     // Each note at its exact place: brighter the louder, with a solid start so repeated notes
     // read apart, and a pixel's gap before the next; the current note, and those a selection

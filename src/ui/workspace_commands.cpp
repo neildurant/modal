@@ -856,7 +856,7 @@ std::span<const CommandInfo> Workspace::commands()
         // Where the views' commands do something, kept here beside each other, since a view
         // runs commands others describe; a test runs each binding offered in each place.
         using enum Where;
-        const std::array<std::pair<std::string_view, std::uint8_t>, 138> where{{
+        const std::array<std::pair<std::string_view, std::uint8_t>, 140> where{{
             {"track-import", onlyIn({Tracks, Strip, PianoRoll, EventList, TrackList, Lane})},
             {"ports-refresh", onlyIn({PortList})},
             {"tracks-mute-toggle", onlyIn({Tracks, TrackList})},
@@ -948,6 +948,8 @@ std::span<const CommandInfo> Workspace::commands()
             {"cursor-section-next", onlyIn({Tracks, PianoRoll, EventList})},
             {"cursor-section-previous", onlyIn({Tracks, PianoRoll, EventList})},
             {"cursor-label-next", onlyIn({Tracks, PianoRoll, EventList})},
+            {"cursor-join-next", onlyIn({Tracks, PianoRoll})},
+            {"cursor-join-previous", onlyIn({Tracks, PianoRoll})},
             {"cursor-mark", onlyIn({Tracks, PianoRoll, EventList})},
             {"find-next", onlyIn({Tracks, PianoRoll, EventList})},
             {"search", onlyIn({Tracks, PianoRoll, EventList})},

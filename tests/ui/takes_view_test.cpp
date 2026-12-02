@@ -1881,3 +1881,138 @@ TEST_CASE("the pedal lane shows the pedalling as a join between takes plays it")
     // Added: its four sides.
     CHECK(outlines == (added ? 4U : 0U));
 }
+
+namespace
+{
+
+// Keys in A, with take 1 over bars 1 and 2 and take 2, newer, over bar 2, take 1 chosen from
+// bar 2's third beat: joins into take 2 at bar 2 and back to take 1 two beats later.
+core::Song joinsSong(core::Ppqn ppqn)
+{
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    REQUIRE(song.updatePart(0, keys,
+                            [&](core::TrackContent& part)
+                            {
+                                core::Take first{1, 0, 2 * bar, 1, {}, 0};
+                                first.events.insert({0, core::Note{60, 90, beat}});
+                                core::Take second{2, bar, 2 * bar, 2, {}, 1};
+                                second.events.insert({bar, core::Note{62, 90, beat}});
+                                part.takes = {first, second};
+                                core::assignTake(part, {bar + 2 * beat, 2 * bar, 1});
+                            }));
+    return song;
+}
+
+} // namespace
+
+TEST_CASE("]j and [j go to the joins between takes on the cursor's track")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    TakeWorkspace p{joinsSong(ppqn)};
+    p.ws.resize(112 * kCell.width, 28 * kCell.height, kCell);
+    SECTION("in the piano roll, to the join's time")
+    {
+        p.type(U"gr");
+        REQUIRE(p.ws.shown() == ViewKind::PianoRoll);
+        p.type(U"]j");
+        CHECK(p.ws.pianoRoll().time() == bar);
+        p.type(U"]j");
+        CHECK(p.ws.pianoRoll().time() == bar + 2 * beat);
+        // No further join: it stays.
+        p.type(U"]j");
+        CHECK(p.ws.pianoRoll().time() == bar + 2 * beat);
+        p.type(U"[j");
+        CHECK(p.ws.pianoRoll().time() == bar);
+        // A count goes that many, and '' goes back, a join being a jump.
+        p.type(U"gg2]j");
+        CHECK(p.ws.pianoRoll().time() == bar + 2 * beat);
+        p.type(U"''");
+        CHECK(p.ws.pianoRoll().time() == 0);
+    }
+    SECTION("in the arrangement, to the join's bar")
+    {
+        p.type(U"ga]j");
+        CHECK(p.ws.arrangement().cursor().tick >= bar);
+        CHECK(p.ws.arrangement().cursor().tick < 2 * bar);
+        // Back from the song's last bar to the join before, in bar 2 too.
+        p.type(U"G");
+        REQUIRE(p.ws.arrangement().cursor().tick >= 2 * bar);
+        p.type(U"[j");
+        CHECK(p.ws.arrangement().cursor().tick >= bar);
+        CHECK(p.ws.arrangement().cursor().tick < 2 * bar);
+    }
+}
+
+TEST_CASE("the piano roll draws each join down through the notes, in the incoming take's colour")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    TakeWorkspace p{joinsSong(ppqn)};
+    p.ws.resize(112 * kCell.width, 28 * kCell.height, kCell);
+    p.type(U"gr");
+    REQUIRE(p.ws.shown() == ViewKind::PianoRoll);
+    // A line into take 2, in its colour, and back into take 1, in its; each through the notes
+    // and the lane.
+    std::size_t intoSecond = 0;
+    std::size_t intoFirst = 0;
+    for (const auto& region : p.ws.frame())
+    {
+        for (const auto& shape : region.under)
+        {
+            if (shape.alpha == 200 && shape.rect.width <= 2)
+            {
+                intoSecond += shape.role == Role::Take2 ? 1 : 0;
+                intoFirst += shape.role == Role::Take1 ? 1 : 0;
+            }
+        }
+    }
+    CHECK(intoSecond == 2);
+    CHECK(intoFirst == 2);
+}
+
+TEST_CASE("a join where a rule is chosen is marked on its track in the arrangement")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    TakeWorkspace p{joinsSong(ppqn)};
+    p.ws.resize(112 * kCell.width, 28 * kCell.height, kCell);
+    const auto marks = [&]
+    {
+        std::size_t found = 0;
+        for (const auto& region : p.ws.frame())
+        {
+            for (const auto& shape : region.over)
+            {
+                found += shape.role == Role::Accent && shape.rect.height == shape.rect.width &&
+                                 shape.rect.width < kCell.height / 2
+                             ? 1
+                             : 0;
+            }
+        }
+        return found;
+    };
+    p.type(U"ga");
+    REQUIRE(p.ws.shown() == ViewKind::Arrangement);
+    CHECK(marks() == 0);
+    // Nothing sets a choice from the keys yet: made away from the arrangement, which sees it
+    // when shown again.
+    p.type(U"ge");
+    const auto keys = p.document.song().tracks().front()->id();
+    p.document.edit("Choose", {},
+                    [&](core::Song& song)
+                    {
+                        song.updatePart(0, keys,
+                                        [&](core::TrackContent& part)
+                                        {
+                                            core::chooseJoinRule(
+                                                part, core::Join{ppqn.whole(), 1, 2},
+                                                {core::JoinStream::Kind::PitchBend, 0},
+                                                core::JoinRule::Carry);
+                                        });
+                    });
+    p.type(U"ga");
+    CHECK(marks() == 1);
+}

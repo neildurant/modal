@@ -8,6 +8,7 @@
 #include <modal/core/drum_map_file.hpp>
 #include <modal/core/player.hpp>
 #include <modal/core/song_file.hpp>
+#include <modal/core/takes.hpp>
 #include <modal/ui/arrange_page.hpp>
 #include <modal/ui/backups.hpp>
 #include <modal/ui/bar.hpp>
@@ -1644,4 +1645,20 @@ TEST_CASE("a sample of joins between takes", "[.sample]")
     type(U":lane bend");
     view.handle(Key::of(NamedKey::Enter), 0);
     save("bend");
+    // The arrangement, the Bend track's join with a rule chosen there, so marked.
+    const auto bend = document.song().tracks()[2]->id();
+    document.edit("Choose", {},
+                  [&](modal::core::Song& song)
+                  {
+                      song.updatePart(0, bend,
+                                      [&](modal::core::TrackContent& part)
+                                      {
+                                          modal::core::chooseJoinRule(
+                                              part, modal::core::partJoins(part).front(),
+                                              {modal::core::JoinStream::Kind::PitchBend, 0},
+                                              modal::core::JoinRule::Carry);
+                                      });
+                  });
+    view.run("view-arrangement", 0);
+    save("arrangement");
 }

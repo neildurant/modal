@@ -89,6 +89,12 @@ struct Join
 // The part's joins, in time order.
 std::vector<Join> partJoins(const TrackContent& part);
 
+// Where a track's joins are in the song, in time order, for ]j and [j.
+std::vector<Tick> joinTimes(const Song& song, TrackId track);
+
+// Whether a rule is chosen at a join, rather than all its defaults.
+bool hasChoices(const TrackContent& part, const Join& join);
+
 // Something to choose at a join, for the inspector: a note overlapping one of its pitch across
 // it, a pedal either take holds there, or a stream whose value the rules could change there.
 struct JoinItem

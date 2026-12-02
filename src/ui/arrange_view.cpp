@@ -2,6 +2,7 @@
 
 #include <modal/core/edit_target.hpp>
 #include <modal/core/ramp.hpp>
+#include <modal/core/takes.hpp>
 #include <modal/ui/arrange_view.hpp>
 #include <modal/ui/event_register.hpp>
 #include <modal/ui/event_text.hpp>
@@ -91,6 +92,14 @@ constexpr std::array kCommands{
     CommandInfo{.name = "zoom-in", .description = "Zoom in, by {count} steps", .count = true},
     CommandInfo{.name = "zoom-out", .description = "Zoom out, by {count} steps", .count = true},
     CommandInfo{.name = "zoom-reset", .description = "Go back to the zoom the view starts at"},
+    CommandInfo{.name = "cursor-join-next",
+                .description = "Move to the next join between takes on the track, or {count} on",
+                .count = true,
+                .motion = true},
+    CommandInfo{.name = "cursor-join-previous",
+                .description = "Move to the join between takes before, or {count} back",
+                .count = true,
+                .motion = true},
 };
 
 } // namespace
@@ -307,6 +316,24 @@ std::optional<bool> ArrangeView::run(std::string_view command, int count)
             host_.searchWrapped(forward);
         }
         moveTo(m.barStart(to->first));
+    }
+    else if (command.starts_with("cursor-join-"))
+    {
+        // Where what plays changes from one take to another, on the cursor's track.
+        const auto id = trackId();
+        if (!id)
+        {
+            return false;
+        }
+        const auto ticks = core::joinTimes(song, *id);
+        const auto tick = page_.time();
+        const auto to =
+            command.ends_with("-next") ? nextOf(ticks, tick, n) : previousOf(ticks, tick, n);
+        if (!to)
+        {
+            return false;
+        }
+        moveTo(*to);
     }
     else if (command.starts_with("cursor-section-") || command.starts_with("cursor-label-"))
     {

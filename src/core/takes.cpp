@@ -663,6 +663,33 @@ std::vector<Join> partJoins(const TrackContent& part)
     return joins;
 }
 
+std::vector<Tick> joinTimes(const Song& song, TrackId track)
+{
+    std::vector<Tick> times;
+    for (std::size_t i = 0; i < song.sections().size(); ++i)
+    {
+        if (const auto* part = song.sections()[i]->content(track))
+        {
+            for (const auto& join : partJoins(*part))
+            {
+                times.push_back(song.sectionStart(i) + join.at);
+            }
+        }
+    }
+    return times;
+}
+
+bool hasChoices(const TrackContent& part, const Join& join)
+{
+    return std::ranges::any_of(part.joins,
+                               [&](const JoinChoice& choice)
+                               {
+                                   return choice.at == join.at &&
+                                          choice.outgoing == join.outgoing &&
+                                          choice.incoming == join.incoming;
+                               });
+}
+
 std::vector<JoinItem> joinItems(const TrackContent& part, const Join& join)
 {
     using Kind = JoinStream::Kind;

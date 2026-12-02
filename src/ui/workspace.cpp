@@ -1826,12 +1826,14 @@ bool Workspace::runViewCommand(std::string_view command, int count)
     {
         // Jumps, for '' to go back from (decided October 2026): to the song's ends, sections,
         // labels and marks, but not bars, which are steps.
-        constexpr std::array<std::string_view, 6> kJumps{"go-first",
+        constexpr std::array<std::string_view, 8> kJumps{"go-first",
                                                          "go-last",
                                                          "cursor-section-next",
                                                          "cursor-section-previous",
                                                          "cursor-label-next",
-                                                         "cursor-label-previous"};
+                                                         "cursor-label-previous",
+                                                         "cursor-join-next",
+                                                         "cursor-join-previous"};
         if (std::ranges::find(kJumps, command) != kJumps.end() && view().cursor() != cursor &&
             mode_ != Mode::Visual)
         {
