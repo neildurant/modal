@@ -1662,3 +1662,48 @@ TEST_CASE("a sample of joins between takes", "[.sample]")
     view.run("view-arrangement", 0);
     save("arrangement");
 }
+
+TEST_CASE("a sample of the join inspector", "[.sample]")
+{
+    auto window = offscreen(1120, 650);
+    const char* path = std::getenv("MODAL_SAMPLE_BMP");
+    std::string base = path != nullptr ? path : "sample.bmp";
+    base = base.substr(0, base.rfind('.'));
+
+    auto read = modal::core::readSongFile(std::string{MODAL_FIXTURE_DIR} + "/joins.modal");
+    REQUIRE(read.song);
+    modal::core::Document document{std::move(*read.song)};
+    CommandRegistry registry;
+    Workspace view{registry, document};
+    view.resize(window->pixelWidth(), window->pixelHeight(), window->cellSize());
+    const auto type = [&](std::u32string_view keys)
+    {
+        for (const char32_t key : keys)
+            view.handle(Key::typed(key), 0);
+    };
+    const auto save = [&](std::string_view name)
+    {
+        for (const std::string_view theme : {"darker", "light"})
+        {
+            window->draw(view.frame(), *builtInTheme(theme));
+            CHECK(window->saveFrame(base + "-join-inspector-" + std::string{name} + "-" +
+                                    std::string{theme} + ".bmp"));
+        }
+    };
+    // The mock-ups' two cases: a note's overlap, Retrigger; and the bend, Carry chosen.
+    view.run("view-arrangement", 0);
+    type(U"gg]j,kj");
+    INFO(view.message());
+    REQUIRE(view.pianoRoll().joinInspector() != nullptr);
+    save("note");
+    view.handle(Key::of(NamedKey::Escape), 0);
+    view.run("view-arrangement", 0);
+    type(U"ggjj]j,kj");
+    INFO(view.message());
+    REQUIRE(view.pianoRoll().joinInspector() != nullptr);
+    while (view.pianoRoll().joinInspector()->focused().stream.kind !=
+           modal::core::JoinStream::Kind::PitchBend)
+        type(U"j");
+    type(U"2");
+    save("bend");
+}

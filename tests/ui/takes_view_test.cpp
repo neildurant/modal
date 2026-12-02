@@ -2081,3 +2081,149 @@ TEST_CASE("a join where a rule is chosen is marked on its track in the arrangeme
     p.type(U"ga");
     CHECK(marks() == 1);
 }
+
+namespace
+{
+
+// joinsSong with a C4 in take 1 held across the join into take 2 at bar 2, which plays C4
+// again a beat into the bar: something to choose there.
+core::Song overlapSong(core::Ppqn ppqn)
+{
+    auto song = joinsSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    REQUIRE(song.updatePart(0, keys,
+                            [&](core::TrackContent& part)
+                            {
+                                part.takes[0].events.insert(
+                                    {bar - beat, core::Note{60, 90, beat * 3}});
+                                part.takes[1].events.insert({bar + beat, core::Note{60, 90, beat}});
+                            }));
+    return song;
+}
+
+} // namespace
+
+TEST_CASE("the join inspector opens from the arrangement in the piano roll, heard as rules change")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    const auto bar = ppqn.whole();
+    TakeWorkspace p{overlapSong(ppqn)};
+    p.ws.resize(112 * kCell.width, 28 * kCell.height, kCell);
+    const auto keys = p.document.song().tracks().front()->id();
+    const auto joins = [&] { return p.document.underlying().sections()[0]->content(keys)->joins; };
+    p.type(U"gal"); // bar 2 of Keys, the join at its start
+    REQUIRE(p.ws.shown() == ViewKind::Arrangement);
+    p.type(U",kj");
+    REQUIRE(p.ws.shown() == ViewKind::PianoRoll);
+    const auto* inspector = p.ws.pianoRoll().joinInspector();
+    REQUIRE(inspector != nullptr);
+    CHECK(inspector->place().join == core::Join{bar, 1, 2});
+    // At the join, on the overlapping note's pitch.
+    CHECK(p.ws.pianoRoll().time() == bar);
+    CHECK(p.ws.pianoRoll().cursor().pitch == 60);
+    CHECK(p.ws.pianoRoll().typingHint() == std::string{PianoRollView::kJoinInspectorHint});
+    // l steps the rule to Tie, heard at once but not yet kept.
+    p.type(U"l");
+    CHECK(inspector->focused().rule == core::JoinRule::Tie);
+    CHECK(p.document.hasPreview());
+    CHECK(joins().empty());
+    // A rule that isn't there is refused.
+    p.type(U"4");
+    CHECK(p.ws.message() == "C4 overlap has 3 choices");
+    // Escape leaves the song as it was.
+    p.press(Key::of(NamedKey::Escape));
+    CHECK(p.ws.pianoRoll().joinInspector() == nullptr);
+    CHECK_FALSE(p.ws.pianoRoll().typing());
+    CHECK(p.ws.message() == "Join inspector cancelled");
+    CHECK_FALSE(p.document.hasPreview());
+    CHECK_FALSE(p.document.canUndo());
+    CHECK(joins().empty());
+}
+
+TEST_CASE("the join inspector's rules are kept with Ctrl-Enter or its Keep button, and undone")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    const auto bar = ppqn.whole();
+    TakeWorkspace p{overlapSong(ppqn)};
+    p.ws.resize(112 * kCell.width, 28 * kCell.height, kCell);
+    const auto keys = p.document.song().tracks().front()->id();
+    const auto joins = [&] { return p.document.underlying().sections()[0]->content(keys)->joins; };
+    p.type(U"gr");
+    // From later in the bar, the join at its start.
+    p.ws.pianoRoll().setCursor({.track = keys, .tick = bar + ppqn.quarter() / 2, .pitch = 48});
+    SECTION("Ctrl-Enter")
+    {
+        p.type(U",kj2");
+        p.press(Key::of(NamedKey::Enter, kCtrl));
+    }
+    SECTION("Tab to Keep, then Enter")
+    {
+        p.type(U",kj2");
+        p.press(Key::of(NamedKey::Tab));
+        p.press(Key::of(NamedKey::Enter));
+    }
+    CHECK(p.ws.pianoRoll().joinInspector() == nullptr);
+    CHECK(p.ws.message() == "Rules kept at the join at 2:1 on Keys in A");
+    REQUIRE(joins().size() == 1);
+    CHECK(joins().front().rule == core::JoinRule::Tie);
+    p.type(U"u");
+    CHECK(joins().empty());
+}
+
+TEST_CASE("the join inspector's Cancel button, and Enter on an item, keep nothing")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    TakeWorkspace p{overlapSong(ppqn)};
+    p.ws.resize(112 * kCell.width, 28 * kCell.height, kCell);
+    p.type(U"gal,kjl");
+    // Enter on the item: the rule's already chosen, and the inspector stays.
+    p.press(Key::of(NamedKey::Enter));
+    REQUIRE(p.ws.pianoRoll().joinInspector() != nullptr);
+    p.press(Key::of(NamedKey::Tab));
+    p.press(Key::of(NamedKey::Tab));
+    CHECK(p.ws.pianoRoll().joinInspector()->button() == JoinInspector::Button::Cancel);
+    p.press(Key::of(NamedKey::Enter));
+    CHECK(p.ws.pianoRoll().joinInspector() == nullptr);
+    CHECK_FALSE(p.document.canUndo());
+}
+
+TEST_CASE("the join inspector is refused where there's no join or nothing to choose")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    SECTION("no join in the bar")
+    {
+        TakeWorkspace p{overlapSong(ppqn)};
+        p.type(U"gr,kj");
+        CHECK(p.ws.message() == "No join in this bar: ]j goes to the next");
+        CHECK(p.ws.pianoRoll().joinInspector() == nullptr);
+    }
+    SECTION("a join with nothing to choose")
+    {
+        TakeWorkspace p{joinsSong(ppqn)};
+        p.type(U"gal,kj");
+        CHECK(p.ws.message() ==
+              "Nothing to choose at the join at 2:1: no overlaps or changed values");
+        CHECK(p.ws.shown() == ViewKind::Arrangement);
+    }
+    SECTION("a take's own piano roll")
+    {
+        TakeWorkspace p{overlapSong(ppqn)};
+        p.ws.resize(112 * kCell.width, 32 * kCell.height, kCell);
+        p.type(U"ga,kvjj");
+        p.press(Key::of(NamedKey::Enter));
+        REQUIRE(p.ws.pianoRoll().editTarget()->take);
+        p.type(U",kj");
+        CHECK(p.ws.message() == "Joins are in the comp: Backspace to leave the take");
+        CHECK(p.ws.pianoRoll().joinInspector() == nullptr);
+    }
+    SECTION("the event list")
+    {
+        TakeWorkspace p{overlapSong(ppqn)};
+        p.type(U"ge");
+        p.ws.run("join-inspect", 0);
+        CHECK(p.ws.shown() == ViewKind::EventList);
+        CHECK(p.ws.pianoRoll().joinInspector() == nullptr);
+    }
+}

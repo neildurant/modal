@@ -439,6 +439,11 @@ constexpr std::array kSharedCommands{
                 .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
                 .count = true,
                 .where = onlyIn({Where::Tracks, Where::PianoRoll, Where::Lane})},
+    CommandInfo{.name = "join-inspect",
+                .description = "Choose how the takes meet at the join here, or the nearest in "
+                               "this bar, in the piano roll's inspector",
+                .title = "Inspect the join here",
+                .where = onlyIn({Where::Tracks, Where::PianoRoll, Where::Lane})},
     CommandInfo{.name = "take-new",
                 .description = "Make an empty take over the selected time or this section, "
                                "chosen to write into",

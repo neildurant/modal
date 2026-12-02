@@ -166,6 +166,8 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                     return chooseTakeRange();
                 if (name == "comp-choose-take")
                     return chooseTakeHere(call.count);
+                if (name == "join-inspect")
+                    return inspectJoin();
                 if (name == "take-new")
                     return newTakeCommand();
                 if (name == "take-duplicate")

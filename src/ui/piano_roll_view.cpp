@@ -1210,6 +1210,8 @@ bool PianoRollView::put(bool insert, bool ending, bool atPitch)
 
 std::optional<bool> PianoRollView::runTyping(std::string_view command)
 {
+    if (joinInspector_)
+        return runInJoin(command);
     if (laneChooser_)
     {
         if (command == "command-line-cancel")
@@ -6366,6 +6368,11 @@ void PianoRollView::addBars(Frame& frame, const Page& p) const
     std::ranges::move(cursorPlacePairs(song, meter(), time_, trackId()), std::back_inserter(right));
     frame.push_back(labelledBar(left, right, layout_.top[0], width_, cell_));
 
+    if (joinInspector_)
+    {
+        frame.push_back(joinInspectorRegion(*joinInspector_, song, layout_.top[1], cell_));
+        return;
+    }
     Rect listAt{};
     auto inspector = inspectorRegion(inspection(), layout_.top[1], width_, cell_,
                                      static_cast<int>(positionText(meter(), lastTick()).size()),
@@ -6979,6 +6986,12 @@ std::optional<std::string> PianoRollView::applyRamp(const core::ControllerRamp& 
 
 void PianoRollView::cancelEditing()
 {
+    if (joinInspector_)
+    {
+        joinInspector_->cancel();
+        joinInspector_.reset();
+        host_.stopTyping();
+    }
     if (editor_.panel())
     {
         editor_.abandon();
@@ -6986,6 +6999,106 @@ void PianoRollView::cancelEditing()
     }
     rampDraft_.reset();
     refresh();
+}
+
+void PianoRollView::inspectJoin(JoinInspector inspector, core::Tick at)
+{
+    const auto track = inspector.place().track;
+    joinInspector_.emplace(std::move(inspector));
+    auto here = cursor();
+    here.track = track;
+    here.tick = at;
+    setCursor(here);
+    showJoinItem();
+    host_.startTyping();
+    refresh();
+}
+
+void PianoRollView::showJoinItem()
+{
+    // A note's overlap brings its pitch into view, the cursor on it (decided 2 December 2026).
+    const auto& item = joinInspector_->focused();
+    if (item.stream.kind == core::JoinStream::Kind::Note && !inLane_)
+    {
+        auto here = cursor();
+        here.pitch = item.stream.number;
+        setCursor(here);
+    }
+}
+
+void PianoRollView::typeInJoin(char32_t character)
+{
+    auto& inspector = *joinInspector_;
+    std::optional<std::string> why;
+    if (character == U' ')
+    {
+        host_.togglePlayback(); // to hear the rules as they're chosen
+        return;
+    }
+    if (character == U'j' || character == U'k')
+    {
+        if (inspector.moveItem(character == U'j' ? 1 : -1))
+            showJoinItem();
+    }
+    else if (character == U'h' || character == U'l')
+        why = inspector.stepRule(character == U'l' ? 1 : -1);
+    else if (character >= U'1' && character <= U'9')
+        why = inspector.chooseRule(static_cast<std::size_t>(character - U'1'));
+    else
+        return;
+    if (why)
+        host_.refuse(*why, MessageKind::Information);
+    refresh();
+}
+
+std::optional<bool> PianoRollView::runInJoin(std::string_view command)
+{
+    auto& inspector = *joinInspector_;
+    using Button = JoinInspector::Button;
+    std::optional<std::string> why;
+    if (command == "command-line-cancel")
+    {
+        finishJoin(false);
+        return true;
+    }
+    if (command == "command-line-keep")
+    {
+        finishJoin(true);
+        return true;
+    }
+    if (command == "command-line-run")
+    {
+        // Enter presses the button Tab is on; on the items, the rules are already chosen.
+        if (inspector.button() != Button::None)
+            finishJoin(inspector.button() == Button::Keep);
+        return true;
+    }
+    if (command == "command-line-next" || command == "command-line-previous")
+        inspector.tab(command == "command-line-next" ? 1 : -1);
+    else if (command == "command-line-older" || command == "command-line-newer")
+    {
+        if (inspector.moveItem(command == "command-line-newer" ? 1 : -1))
+            showJoinItem();
+    }
+    else if (command == "command-line-left" || command == "command-line-right")
+        why = inspector.stepRule(command == "command-line-right" ? 1 : -1);
+    if (why)
+        host_.refuse(*why, MessageKind::Information);
+    refresh();
+    return true;
+}
+
+void PianoRollView::finishJoin(bool keep)
+{
+    std::string message = "Join inspector cancelled";
+    if (keep)
+        message = joinInspector_->keep(place());
+    else
+        joinInspector_->cancel();
+    joinInspector_.reset();
+    host_.stopTyping();
+    refresh();
+    host_.setMessage(std::move(message), MessageKind::Information);
 }
 
 void PianoRollView::rampFinished(bool kept)

@@ -11,6 +11,7 @@
 #include <modal/ui/commands.hpp>
 #include <modal/ui/inspector.hpp>
 #include <modal/ui/inspector_edit.hpp>
+#include <modal/ui/join_inspector.hpp>
 #include <modal/ui/view.hpp>
 
 #include <array>
@@ -114,9 +115,14 @@ public:
     void showPlayhead(core::Tick playhead, Follow follow) override;
     void stopPlayhead(std::optional<core::Tick> cursorTo) override;
     // Editing the inspector's fields, with e; or choosing the lane's controller from its list.
-    bool typing() const override { return editor_.active() || laneChooser_.has_value(); }
+    bool typing() const override
+    {
+        return editor_.active() || laneChooser_.has_value() || joinInspector_.has_value();
+    }
     std::optional<std::string> typingHint() const override
     {
+        if (joinInspector_)
+            return std::string{kJoinInspectorHint};
         if (rampDraft_)
             return std::string{kPanelHint} + "; Space plays";
         // On a ramp in the lane, how to change it (asked for 17 November 2026, after use).
@@ -135,6 +141,8 @@ public:
         // 17 November 2026); none of its fields takes a space.
         if (rampDraft_ && character == U' ')
             host_.togglePlayback();
+        else if (joinInspector_)
+            typeInJoin(character);
         else if (laneChooser_)
             laneChooser_->type(character);
         else
@@ -234,6 +242,17 @@ public:
     bool draftingRamp() const { return rampDraft_.has_value(); }
     // Cancels what's being edited in the inspector, as closing the window does first.
     void cancelEditing() override;
+
+    // The join inspector (, k j), on the inspector's panel, the keys its own until it's kept
+    // or cancelled; opened on a join at a time in the song, the cursor going there.
+    void inspectJoin(JoinInspector inspector, core::Tick at);
+    const JoinInspector* joinInspector() const
+    {
+        return joinInspector_ ? &*joinInspector_ : nullptr;
+    }
+    // What the status line says while it's open.
+    static constexpr std::string_view kJoinInspectorHint =
+        "j k items, h l or 1-3 rules; Tab goes on; Ctrl-Enter keeps, Escape cancels; Space plays";
 
 private:
     const core::MeterMap& meter() const;
@@ -520,6 +539,11 @@ private:
     bool zeroTyped_ = false;   // 0 typed in a controller's lane, for Enter to set 0
     std::optional<ChoiceList> laneChooser_;
     std::optional<RampDraft> rampDraft_;
+    std::optional<JoinInspector> joinInspector_;
+    void typeInJoin(char32_t character);
+    std::optional<bool> runInJoin(std::string_view command);
+    void finishJoin(bool keep);
+    void showJoinItem();
     std::vector<core::Lane> laneChoices_; // what laneChooser_'s choices are
     InspectorEditor editor_;
     int width_ = 0;

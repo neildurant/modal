@@ -3,6 +3,7 @@
 #include <modal/core/edit_target.hpp>
 #include <modal/core/takes.hpp>
 #include <modal/ui/event_text.hpp>
+#include <modal/ui/join_inspector.hpp>
 #include <modal/ui/view_parts.hpp>
 #include <modal/ui/workspace.hpp>
 
@@ -212,6 +213,32 @@ CommandResult Workspace::chooseTakeRange()
     endVisual();
     takeChoice_ = std::move(choice);
     layOut();
+    return {true};
+}
+
+CommandResult Workspace::inspectJoin()
+{
+    // Editing a take hides the comp its joins are in.
+    if (editingTake())
+        return {false, "Joins are in the comp: Backspace to leave the take", false, true};
+    if (recording_.pending())
+        return CommandResult::error("Recording: Space stops it first");
+    const auto cursor = view().cursor();
+    if (!cursor.track)
+        return CommandResult::error("Go to a track first");
+    const auto& song = document_.underlying();
+    const auto found = joinAt(song, *cursor.track, cursor.tick);
+    if (const auto* why = std::get_if<std::string>(&found))
+        return {false, *why, false, true};
+    const auto& place = std::get<JoinPlace>(found);
+    auto opened = JoinInspector::open(document_, place);
+    if (auto* why = std::get_if<std::string>(&opened))
+        return {false, std::move(*why), false, true};
+    endVisual();
+    // From the arrangement, in the piano roll, as gr goes there (decided 2 December 2026).
+    show(ViewKind::PianoRoll);
+    pianoRoll_->inspectJoin(std::get<JoinInspector>(std::move(opened)),
+                            song.sectionStart(place.section) + place.join.at);
     return {true};
 }
 
