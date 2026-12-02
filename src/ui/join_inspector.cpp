@@ -361,9 +361,9 @@ std::variant<JoinInspector, std::string> JoinInspector::open(core::Document& doc
     const auto& meter = song.meter(place.track);
     const auto where = joinPlaceText(meter, song.sectionStart(place.section) + place.join.at);
     const auto* part = song.sections()[place.section]->content(place.track);
-    if (part == nullptr || core::joinItems(*part, place.join).empty())
+    if (part == nullptr || !core::joinLimits(*part, place.join))
     {
-        return "Nothing to choose at the join at " + where + ": no overlaps or changed values";
+        return "No join at " + where;
     }
     if (document.hasPreview())
     {
@@ -384,17 +384,51 @@ JoinInspector::JoinInspector(core::Document& document, const JoinPlace& place,
     , place_(place)
     , part_(std::move(part))
     , original_(part_.joins)
+    , originalComp_(part_.comp)
+    , openedAt_(place.join.at)
     , items_(core::joinItems(part_, place.join))
 {
 }
 
 bool JoinInspector::changed() const
 {
-    return part_.joins != original_;
+    return part_.joins != original_ || part_.comp != originalComp_;
+}
+
+std::optional<core::JoinLimits> JoinInspector::limits() const
+{
+    return core::joinLimits(part_, place_.join);
+}
+
+bool JoinInspector::moveTo(core::Tick at)
+{
+    if (!core::moveJoin(part_, place_.join, at))
+    {
+        return false;
+    }
+    const auto stream = focused() ? std::optional{focused()->stream} : std::nullopt;
+    place_.join.at = at;
+    items_ = core::joinItems(part_, place_.join);
+    focus_ = 0;
+    if (stream)
+    {
+        if (const auto found = std::ranges::find(items_, *stream, &core::JoinItem::stream);
+            found != items_.end())
+        {
+            focus_ = static_cast<std::size_t>(found - items_.begin());
+        }
+    }
+    button_ = Button::None;
+    audition();
+    return true;
 }
 
 bool JoinInspector::moveItem(int by)
 {
+    if (items_.empty())
+    {
+        return false;
+    }
     const auto to = static_cast<std::ptrdiff_t>(focus_) + by;
     const auto clamped =
         std::clamp<std::ptrdiff_t>(to, 0, static_cast<std::ptrdiff_t>(items_.size()) - 1);
@@ -409,7 +443,11 @@ bool JoinInspector::moveItem(int by)
 
 std::optional<std::string> JoinInspector::stepRule(int by)
 {
-    const auto& item = focused();
+    if (!focused())
+    {
+        return std::string{kNothingToChoose};
+    }
+    const auto& item = *focused();
     const auto rules = core::joinRules(item.stream);
     const auto here = std::ranges::find(rules, item.rule) - rules.begin();
     for (auto i = here + by; i >= 0 && i < static_cast<std::ptrdiff_t>(rules.size()); i += by)
@@ -424,12 +462,17 @@ std::optional<std::string> JoinInspector::stepRule(int by)
 
 std::optional<std::string> JoinInspector::chooseRule(std::size_t index)
 {
-    const auto rules = core::joinRules(focused().stream);
+    if (!focused())
+    {
+        return std::string{kNothingToChoose};
+    }
+    const auto& item = *focused();
+    const auto rules = core::joinRules(item.stream);
     if (index >= rules.size())
     {
-        return joinItemName(focused()) + " has " + std::to_string(rules.size()) + " choices";
+        return joinItemName(item) + " has " + std::to_string(rules.size()) + " choices";
     }
-    if (auto why = joinRuleRefusal(focused(), rules[index], place_.join))
+    if (auto why = joinRuleRefusal(item, rules[index], place_.join))
     {
         return why;
     }
@@ -439,7 +482,7 @@ std::optional<std::string> JoinInspector::chooseRule(std::size_t index)
 std::optional<std::string> JoinInspector::choose(core::JoinRule rule)
 {
     button_ = Button::None;
-    const auto stream = focused().stream;
+    const auto stream = focused()->stream;
     if (!core::chooseJoinRule(part_, place_.join, stream, rule))
     {
         return std::nullopt;
@@ -474,11 +517,16 @@ void JoinInspector::tab(int by)
 
 void JoinInspector::audition()
 {
-    auto preview = [section = place_.section, track = place_.track,
-                    joins = part_.joins](const core::Song& song)
+    auto preview = [section = place_.section, track = place_.track, joins = part_.joins,
+                    comp = part_.comp](const core::Song& song)
     {
         auto shown = song;
-        shown.updatePart(section, track, [&](core::TrackContent& part) { part.joins = joins; });
+        shown.updatePart(section, track,
+                         [&](core::TrackContent& part)
+                         {
+                             part.comp = comp;
+                             part.joins = joins;
+                         });
         return shown;
     };
     if (audition_)
@@ -507,14 +555,25 @@ std::string JoinInspector::keep(const core::EditPlace& editPlace)
     }
     // Kept before the audition ends, so playback hears the rules once (as the take chooser
     // does).
-    document_->edit("Choose rules at a join", editPlace,
+    const bool moved = place_.join.at != openedAt_;
+    document_->edit(moved ? "Move a join" : "Choose rules at a join", editPlace,
                     [&](core::Song& edited)
                     {
                         edited.updatePart(place_.section, place_.track,
                                           [&](core::TrackContent& part)
-                                          { part.joins = part_.joins; });
+                                          {
+                                              part.comp = part_.comp;
+                                              part.joins = part_.joins;
+                                          });
                     });
     audition_.reset();
+    if (moved)
+    {
+        return "Join moved from " +
+               joinPlaceText(song.meter(place_.track),
+                             song.sectionStart(place_.section) + openedAt_) +
+               " to " + where.substr(std::string_view{"the join at "}.size());
+    }
     return "Rules kept at " + where;
 }
 
@@ -595,37 +654,37 @@ Region joinPanel(const JoinPlace& place, std::span<const core::JoinItem> items, 
     }
     region.under.push_back(
         {{x(dividerAt) + cell.width / 2, top, 1, bounds.height - 2 * top}, Role::Dim, 120});
+    // The focused item's detail.
     if (items.empty())
     {
         region.text.push_back(
-            {x(rightAt), row(0),
-             fit("Nothing to choose: no overlaps or changed values", columns - rightAt), dim});
-        return region;
+            {x(rightAt), row(0), fit(std::string{kNothingToChoose}, columns - rightAt), dim});
     }
-
-    // The focused item's detail.
-    const auto& item = items[focus];
-    const int room = columns - rightAt;
-    region.text.push_back(
-        {x(rightAt), row(0), fit(joinHeading(item, place.join, meter, start), room), title});
-    int at = rightAt;
-    for (const auto rule : core::joinRules(item.stream))
+    else
     {
-        auto label = U" " + decodeUtf8(joinRuleButton(item, rule)) + U" ";
-        const auto wide = static_cast<int>(label.size());
-        if (at + wide > columns)
-            break;
-        const Style style =
-            rule == item.rule ? (editing ? Style{Role::CursorText, Role::Cursor, kBold | kInset}
-                                         : Style{Role::Text, Role::Selection, kBold | kInset})
-            : joinRuleRefusal(item, rule, place.join) ? Style{Role::Dim, Role::Bar, kInset}
-                                                      : Style{Role::Text, Role::Bar, kInset};
-        region.text.push_back({x(at), row(1), std::move(label), style});
-        at += wide + 1;
+        const auto& item = items[focus];
+        const int room = columns - rightAt;
+        region.text.push_back(
+            {x(rightAt), row(0), fit(joinHeading(item, place.join, meter, start), room), title});
+        int at = rightAt;
+        for (const auto rule : core::joinRules(item.stream))
+        {
+            auto label = U" " + decodeUtf8(joinRuleButton(item, rule)) + U" ";
+            const auto wide = static_cast<int>(label.size());
+            if (at + wide > columns)
+                break;
+            const Style style =
+                rule == item.rule ? (editing ? Style{Role::CursorText, Role::Cursor, kBold | kInset}
+                                             : Style{Role::Text, Role::Selection, kBold | kInset})
+                : joinRuleRefusal(item, rule, place.join) ? Style{Role::Dim, Role::Bar, kInset}
+                                                          : Style{Role::Text, Role::Bar, kInset};
+            region.text.push_back({x(at), row(1), std::move(label), style});
+            at += wide + 1;
+        }
+        region.text.push_back({x(rightAt), row(2),
+                               fit(joinSentence(item, item.rule, place.join, meter, start), room),
+                               text});
     }
-    region.text.push_back({x(rightAt), row(2),
-                           fit(joinSentence(item, item.rule, place.join, meter, start), room),
-                           text});
 
     // Keep and Cancel, where any panel being edited has them.
     if (!editing)

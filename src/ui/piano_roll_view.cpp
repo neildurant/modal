@@ -1999,7 +1999,8 @@ core::Lane PianoRollView::lane() const
     // program, or leaving (decided 2 December 2026).
     if (joinInspector_)
     {
-        if (const auto shown = streamLane(joinInspector_->focused().stream))
+        const auto* item = joinInspector_->focused();
+        if (const auto shown = item ? streamLane(item->stream) : std::nullopt)
             return *shown;
     }
     const auto tracks = document_.song().tracks();
@@ -5285,10 +5286,11 @@ void PianoRollView::addRuler(Region& ruler, const TimeScale& scale, const Page& 
     // briefly as the other program signs, so it fits before the next. A program change the
     // join sends is a sign, lit; where it sends none, the program playing on is in brackets,
     // without one (decided 2 December 2026).
-    if (joinInspector_ && joinInspector_->focused().stream.kind == core::JoinStream::Kind::Program)
+    if (joinInspector_ && joinInspector_->focused() &&
+        joinInspector_->focused()->stream.kind == core::JoinStream::Kind::Program)
     {
         const auto& place = joinInspector_->place();
-        const auto& item = joinInspector_->focused();
+        const auto& item = *joinInspector_->focused();
         const auto at = song.sectionStart(place.section) + place.join.at;
         const auto value = item.rule == core::JoinRule::Carry     ? item.carried
                            : item.rule == core::JoinRule::AtEntry ? item.entry
@@ -5955,10 +5957,10 @@ void PianoRollView::addRegions(Frame& frame) const
     }
     // The join inspector's note overlap: what its rule doesn't play, labelled beside the dashes
     // on the row below, or above at the bottom (decided 2 December 2026).
-    if (joinInspector_)
+    if (joinInspector_ && joinInspector_->focused())
     {
         const auto& place = joinInspector_->place();
-        const auto& item = joinInspector_->focused();
+        const auto& item = *joinInspector_->focused();
         const auto mark = joinNoteMark(item, item.rule, place.join);
         const auto start = song.sectionStart(place.section);
         const int pitch = item.stream.number;
@@ -6245,11 +6247,11 @@ void PianoRollView::addPedalRegions(const LaneDrawing& d) const
 
 const core::JoinItem* PianoRollView::joinLaneItem(const core::Lane& shown) const
 {
-    if (!joinInspector_)
+    const auto* item = joinInspector_ ? joinInspector_->focused() : nullptr;
+    if (item == nullptr)
         return nullptr;
-    const auto& item = joinInspector_->focused();
     const auto stream = laneStream(shown);
-    return stream && *stream == item.stream ? &item : nullptr;
+    return stream && *stream == item->stream ? item : nullptr;
 }
 
 // The track's events as performed (see Song::performedEvents), where a join between takes makes
@@ -7243,11 +7245,11 @@ void PianoRollView::inspectJoin(JoinInspector inspector, core::Tick at)
 void PianoRollView::showJoinItem()
 {
     // A note's overlap brings its pitch into view, the cursor on it (decided 2 December 2026).
-    const auto& item = joinInspector_->focused();
-    if (item.stream.kind == core::JoinStream::Kind::Note && !inLane_)
+    const auto* item = joinInspector_->focused();
+    if (item != nullptr && item->stream.kind == core::JoinStream::Kind::Note && !inLane_)
     {
         auto here = cursor();
-        here.pitch = item.stream.number;
+        here.pitch = item->stream.number;
         setCursor(here);
     }
 }
@@ -7308,10 +7310,64 @@ std::optional<bool> PianoRollView::runInJoin(std::string_view command)
     }
     else if (command == "command-line-left" || command == "command-line-right")
         why = inspector.stepRule(command == "command-line-right" ? 1 : -1);
+    else if (command.starts_with("command-line-join-"))
+        why = moveJoin(command);
     if (why)
         host_.refuse(*why, MessageKind::Information);
     refresh();
     return true;
+}
+
+std::optional<std::string> PianoRollView::moveJoin(std::string_view command)
+{
+    // To the grid line before or after, or by a nudge, as a note moves; stopping at the edge of
+    // the time its takes cover, off the grid if need be, and refused there or at a join either
+    // side, saying where (decided 2 December 2026).
+    auto& inspector = *joinInspector_;
+    const auto limits = inspector.limits();
+    if (!limits)
+        return std::nullopt;
+    using Why = core::JoinLimit::Why;
+    const auto& song = document_.song();
+    const auto& place = inspector.place();
+    const auto start = song.sectionStart(place.section);
+    const auto at = start + place.join.at;
+    const bool earlier = command.ends_with("earlier");
+    const auto to = command.starts_with("command-line-join-nudge-") ? nudged(at, earlier ? -1 : 1)
+                    : earlier                                       ? gridBefore(at)
+                                                                    : gridAfter(at);
+    const auto& limit = earlier ? limits->earliest : limits->latest;
+    auto target = to - start;
+    if (earlier ? target < limit.at : target > limit.at)
+    {
+        const bool edge = limit.why == Why::IncomingStarts || limit.why == Why::OutgoingEnds;
+        if (!edge || place.join.at == limit.at)
+        {
+            const auto where = positionText(meter(), start + limit.edge);
+            const auto take = [&](std::uint32_t id)
+            { return id == 0 ? std::string{"None"} : "Take " + std::to_string(id); };
+            switch (limit.why)
+            {
+            case Why::IncomingStarts:
+                return take(place.join.incoming) + " starts at " + where;
+            case Why::OutgoingEnds:
+                return take(place.join.outgoing) + " ends at " + where;
+            case Why::JoinBefore:
+                return "The join before is at " + where;
+            case Why::JoinAfter:
+                return "The next join is at " + where;
+            case Why::PartStarts:
+                return take(place.join.outgoing) + " plays from " + where;
+            case Why::PartEnds:
+                return take(place.join.incoming) + " plays to " + where;
+            }
+        }
+        target = limit.at;
+    }
+    inspector.moveTo(target);
+    // The cursor goes with it, so it's on the join as it was opened on it.
+    time_ = start + target;
+    return std::nullopt;
 }
 
 void PianoRollView::finishJoin(bool keep)
@@ -7320,7 +7376,12 @@ void PianoRollView::finishJoin(bool keep)
     if (keep)
         message = joinInspector_->keep(place());
     else
+    {
         joinInspector_->cancel();
+        // Back on the join, where it was.
+        const auto& place = joinInspector_->place();
+        time_ = document_.song().sectionStart(place.section) + joinInspector_->openedAt();
+    }
     joinInspector_.reset();
     host_.stopTyping();
     refresh();

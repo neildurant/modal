@@ -143,14 +143,14 @@ TEST_CASE("the join inspector's choices are heard at once, and Cancel leaves the
           decltype(s.notes()){{s.at - 2 * s.beat, 3 * s.beat}, {s.at + s.beat, 2 * s.beat}});
     // Right steps to Tie, heard at once; the song beneath is unchanged.
     CHECK_FALSE(inspector.stepRule(1));
-    CHECK(inspector.focused().rule == JoinRule::Tie);
+    CHECK(inspector.focused()->rule == JoinRule::Tie);
     CHECK(inspector.changed());
     CHECK(s.heard > opening);
     CHECK(s.notes() == decltype(s.notes()){{s.at - 2 * s.beat, 5 * s.beat}});
     CHECK(s.part(s.document.underlying()).joins.empty());
     // Past the last rule, nothing changes.
     CHECK_FALSE(inspector.stepRule(1));
-    CHECK(inspector.focused().rule == JoinRule::KeepOutgoing);
+    CHECK(inspector.focused()->rule == JoinRule::KeepOutgoing);
     const auto atEnd = s.heard;
     CHECK_FALSE(inspector.stepRule(1));
     CHECK(s.heard == atEnd);
@@ -158,7 +158,7 @@ TEST_CASE("the join inspector's choices are heard at once, and Cancel leaves the
     CHECK(inspector.moveItem(1));
     CHECK_FALSE(inspector.moveItem(1));
     CHECK_FALSE(inspector.chooseRule(2));
-    CHECK(inspector.focused().rule == JoinRule::Next);
+    CHECK(inspector.focused()->rule == JoinRule::Next);
     CHECK(inspector.chooseRule(3) == "Pitch bend has 3 choices");
     // Cancelled: heard as it was, no undo step.
     const auto before = s.heard;
@@ -216,7 +216,8 @@ TEST_CASE("the join inspector refuses what it can't choose, and a join with noth
         CHECK(std::get<std::string>(again) == "Not while another preview is shown");
         inspector.cancel();
     }
-    // Without the takes' events, nothing overlaps and no value changes at the join.
+    // Without the takes' events, nothing overlaps and no value changes at the join, but it
+    // opens, to be moved, with nothing to choose.
     core::Song song = s.document.underlying();
     REQUIRE(song.updatePart(0, s.track,
                             [&](core::TrackContent& part)
@@ -225,10 +226,15 @@ TEST_CASE("the join inspector refuses what it can't choose, and a join with noth
                                 part.takes[1].events = {};
                             }));
     core::Document empty{std::move(song)};
-    const auto none = JoinInspector::open(empty, s.place());
-    REQUIRE(std::holds_alternative<std::string>(none));
-    CHECK(std::get<std::string>(none) ==
-          "Nothing to choose at the join at 3:1: no overlaps or changed values");
+    auto none = JoinInspector::open(empty, s.place());
+    REQUIRE(std::holds_alternative<JoinInspector>(none));
+    auto& clean = std::get<JoinInspector>(none);
+    CHECK(clean.items().empty());
+    CHECK(clean.focused() == nullptr);
+    CHECK_FALSE(clean.moveItem(1));
+    CHECK(clean.stepRule(1) == std::string{modal::ui::kNothingToChoose});
+    CHECK(clean.chooseRule(0) == std::string{modal::ui::kNothingToChoose});
+    clean.cancel();
 }
 
 TEST_CASE("the join inspector's Tab goes round the items and its buttons")

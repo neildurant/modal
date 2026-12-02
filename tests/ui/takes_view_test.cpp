@@ -2103,6 +2103,9 @@ core::Song overlapSong(core::Ppqn ppqn)
     return song;
 }
 
+// The style of the run of text containing some, wherever it is in the frame (below).
+std::optional<Style> drawn(const Frame& frame, std::u32string_view text);
+
 } // namespace
 
 TEST_CASE("the join inspector opens from the arrangement in the piano roll, heard as rules change")
@@ -2126,7 +2129,7 @@ TEST_CASE("the join inspector opens from the arrangement in the piano roll, hear
     CHECK(p.ws.pianoRoll().typingHint() == std::string{PianoRollView::kJoinInspectorHint});
     // l steps the rule to Tie, heard at once but not yet kept.
     p.type(U"l");
-    CHECK(inspector->focused().rule == core::JoinRule::Tie);
+    CHECK(inspector->focused()->rule == core::JoinRule::Tie);
     CHECK(p.document.hasPreview());
     CHECK(joins().empty());
     // A rule that isn't there is refused.
@@ -2189,7 +2192,7 @@ TEST_CASE("the join inspector's Cancel button, and Enter on an item, keep nothin
     CHECK_FALSE(p.document.canUndo());
 }
 
-TEST_CASE("the join inspector is refused where there's no join or nothing to choose")
+TEST_CASE("the join inspector is refused where there's no join, and opens with nothing to choose")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
     SECTION("no join in the bar")
@@ -2203,9 +2206,10 @@ TEST_CASE("the join inspector is refused where there's no join or nothing to cho
     {
         TakeWorkspace p{joinsSong(ppqn)};
         p.type(U"gal,kj");
-        CHECK(p.ws.message() ==
-              "Nothing to choose at the join at 2:1: no overlaps or changed values");
-        CHECK(p.ws.shown() == ViewKind::Arrangement);
+        REQUIRE(p.ws.pianoRoll().joinInspector() != nullptr);
+        CHECK(p.ws.pianoRoll().joinInspector()->items().empty());
+        CHECK(drawn(p.ws.frame(), U"Nothing to choose: no overlaps or changed values"));
+        CHECK(drawn(p.ws.frame(), U"[ Keep ]"));
     }
     SECTION("a take's own piano roll")
     {
@@ -2429,5 +2433,66 @@ TEST_CASE("a join the cursor stands on is shown in the inspector, and e or Enter
         REQUIRE(roll.currentJoin());
         p.press(Key::of(NamedKey::Enter));
         CHECK(roll.joinInspector() != nullptr);
+    }
+}
+
+TEST_CASE("the join inspector moves its join a grid step or a nudge, kept or cancelled with it")
+{
+    TakeWorkspace p{trialSong()};
+    p.ws.resize(112 * kCell.width, 32 * kCell.height, kCell);
+    const auto& song = [&]() -> const core::Song& { return p.document.song(); };
+    const auto retrigger = song().tracks()[0]->id();
+    const auto bar = song().ppqn().whole();
+    const auto eighth = song().ppqn().quarter() / 2;
+    const auto joins = [&] { return core::partJoins(*song().sections()[0]->content(retrigger)); };
+    p.type(U"gagg]j,kj"); // the Retrigger track's join at 3:1, take 2 starting at 2:1
+    auto& roll = p.ws.pianoRoll();
+    REQUIRE(roll.joinInspector() != nullptr);
+    const auto alt = [&](char32_t key) { p.press(Key::typed(key, kAlt)); };
+    alt(U'h');
+    // Moved in the inspector and heard, with the cursor; the song as it was until it's kept.
+    CHECK(roll.joinInspector()->place().join.at == 2 * bar - eighth);
+    CHECK(roll.cursor().tick == 2 * bar - eighth);
+    CHECK(drawn(p.ws.frame(), U"Take join · 2:4:480"));
+    CHECK(core::partJoins(*p.document.underlying().sections()[0]->content(retrigger)) ==
+          std::vector<core::Join>{{2 * bar, 1, 2}});
+    CHECK(joins() == std::vector<core::Join>{{2 * bar - eighth, 1, 2}});
+    SECTION("Escape puts it back, the cursor on it")
+    {
+        p.press(Key::of(NamedKey::Escape));
+        CHECK(joins() == std::vector<core::Join>{{2 * bar, 1, 2}});
+        CHECK(roll.cursor().tick == 2 * bar);
+        CHECK_FALSE(p.document.canUndo());
+    }
+    SECTION("Ctrl-Enter keeps the move and a rule as one step")
+    {
+        p.type(U"l");
+        p.press(Key::of(NamedKey::Enter, kCtrl));
+        CHECK(joins() == std::vector<core::Join>{{2 * bar - eighth, 1, 2}});
+        CHECK(p.ws.message() == "Join moved from 3:1 to 2:4:480 on Retrigger in Verse");
+        const auto& part = *song().sections()[0]->content(retrigger);
+        REQUIRE(part.joins.size() == 1);
+        CHECK(part.joins[0].at == 2 * bar - eighth);
+        p.type(U"u");
+        CHECK(joins() == std::vector<core::Join>{{2 * bar, 1, 2}});
+        CHECK(song().sections()[0]->content(retrigger)->joins.empty());
+    }
+    SECTION("later, and a nudge")
+    {
+        alt(U'l');
+        alt(U'l');
+        CHECK(roll.joinInspector()->place().join.at == 2 * bar + eighth);
+        p.press(Key::typed(U'l', kAlt | kShift));
+        CHECK(roll.joinInspector()->place().join.at > 2 * bar + eighth);
+        CHECK(roll.joinInspector()->place().join.at < 2 * bar + 2 * eighth);
+    }
+    SECTION("to take 2's start, then refused there")
+    {
+        for (int i = 1; i < 8; ++i)
+            alt(U'h');
+        CHECK(roll.joinInspector()->place().join.at == bar);
+        alt(U'h');
+        CHECK(p.ws.message() == "Take 2 starts at 2:1:000");
+        CHECK(roll.joinInspector()->place().join.at == bar);
     }
 }

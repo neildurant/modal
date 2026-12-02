@@ -934,6 +934,64 @@ bool chooseJoinRule(TrackContent& part, const Join& join, JoinStream stream, Joi
     return before != rule;
 }
 
+std::optional<JoinLimits> joinLimits(const TrackContent& part, const Join& join)
+{
+    using Why = JoinLimit::Why;
+    const auto ranges = partRanges(part);
+    const auto r = rangeAt(ranges, join.at);
+    if (r == 0 || r >= ranges.size() || joinInto(ranges, r) != join)
+    {
+        return std::nullopt;
+    }
+    const auto& before = ranges[r - 1];
+    const auto& after = ranges[r];
+    JoinLimits limits{
+        .earliest = {before.from + 1, r > 1 ? Why::JoinBefore : Why::PartStarts, before.from},
+        .latest = {after.to - 1, r + 1 < ranges.size() ? Why::JoinAfter : Why::PartEnds, after.to}};
+    if (const auto* incoming = part.take(join.incoming);
+        incoming != nullptr && incoming->from >= limits.earliest.at)
+    {
+        limits.earliest = {incoming->from, Why::IncomingStarts, incoming->from};
+    }
+    if (const auto* outgoing = part.take(join.outgoing);
+        outgoing != nullptr && outgoing->to <= limits.latest.at)
+    {
+        limits.latest = {outgoing->to, Why::OutgoingEnds, outgoing->to};
+    }
+    return limits;
+}
+
+bool moveJoin(TrackContent& part, const Join& join, Tick to)
+{
+    const auto limits = joinLimits(part, join);
+    if (!limits || to < limits->earliest.at || to > limits->latest.at)
+    {
+        return false;
+    }
+    if (to == join.at)
+    {
+        return true;
+    }
+    if (to < join.at)
+    {
+        assignTake(part, {to, join.at, join.incoming});
+    }
+    else
+    {
+        assignTake(part, {join.at, to, join.outgoing});
+    }
+    for (auto& choice : part.joins)
+    {
+        if (choice.at == join.at && choice.outgoing == join.outgoing &&
+            choice.incoming == join.incoming)
+        {
+            choice.at = to;
+        }
+    }
+    keepJoinChoices(part);
+    return true;
+}
+
 void keepJoinChoices(TrackContent& part)
 {
     if (part.joins.empty())

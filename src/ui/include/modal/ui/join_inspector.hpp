@@ -21,6 +21,10 @@ namespace modal::ui
 
 // A join between takes on a track: the section its part is in, and the join, in the part's
 // time.
+// What the inspector says at a join where the takes meet cleanly.
+inline constexpr std::string_view kNothingToChoose =
+    "Nothing to choose: no overlaps or changed values";
+
 struct JoinPlace
 {
     core::TrackId track;
@@ -82,8 +86,8 @@ std::string joinHeading(const core::JoinItem& item, const core::Join& join,
 class JoinInspector
 {
 public:
-    // Opens on a join, holding the audition; or why not: nothing to choose there, or another
-    // preview being shown.
+    // Opens on a join, holding the audition; or why not: another preview being shown. A join
+    // with nothing to choose opens too, to be moved (decided 2 December 2026).
     static std::variant<JoinInspector, std::string> open(core::Document& document,
                                                          const JoinPlace& place);
 
@@ -91,7 +95,15 @@ public:
     // What can be chosen, with the rules chosen so far.
     std::span<const core::JoinItem> items() const { return items_; }
     std::size_t focus() const { return focus_; }
-    const core::JoinItem& focused() const { return items_[focus_]; }
+    // None where there's nothing to choose.
+    const core::JoinItem* focused() const { return items_.empty() ? nullptr : &items_[focus_]; }
+
+    // Where the join can go, and moving it there, heard at once; false if it can't. Its items
+    // are listed again, the focus staying on its stream where it's still there.
+    std::optional<core::JoinLimits> limits() const;
+    bool moveTo(core::Tick at);
+    // Where it was when the inspector opened.
+    core::Tick openedAt() const { return openedAt_; }
 
     // Tab and Shift-Tab go round the items' focus and the Keep and Cancel buttons.
     enum class Button : std::uint8_t
@@ -102,7 +114,7 @@ public:
     };
     Button button() const { return button_; }
 
-    // Whether the rules differ from those at the join when it opened.
+    // Whether the rules or the join's place differ from when it opened.
     bool changed() const;
 
     // Moves among the items, stopping at the ends; false if there's nowhere to go.
@@ -113,8 +125,8 @@ public:
     std::optional<std::string> chooseRule(std::size_t index);
     void tab(int by);
 
-    // Keeps the rules as one undo step, if they changed, and ends the audition; says what it
-    // did. Cancelling ends the audition, the song as it was.
+    // Keeps the rules and the join's place as one undo step, if they changed, and ends the
+    // audition; says what it did. Cancelling ends the audition, the song as it was.
     std::string keep(const core::EditPlace& editPlace);
     void cancel();
 
@@ -127,6 +139,8 @@ private:
     JoinPlace place_;
     core::TrackContent part_; // the part with the rules chosen so far
     std::vector<core::JoinChoice> original_;
+    std::vector<core::TakeRange> originalComp_;
+    core::Tick openedAt_ = 0;
     std::vector<core::JoinItem> items_;
     std::size_t focus_ = 0;
     Button button_ = Button::None;

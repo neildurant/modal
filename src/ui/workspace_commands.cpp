@@ -797,6 +797,11 @@ constexpr std::array kSharedCommands{
     atPrompt("command-line-page-up", "A screen back in the matches of completion"),
     atPrompt("command-line-keep", "Keep what's been changed in the inspector, and leave it"),
     atPrompt("command-line-list", "Open a field's list of choices, in the inspector"),
+    atPrompt("command-line-join-earlier",
+             "Move the join onto the grid line before, in its inspector"),
+    atPrompt("command-line-join-later", "Move the join onto the next grid line, in its inspector"),
+    atPrompt("command-line-join-nudge-earlier", "Nudge the join earlier, in its inspector"),
+    atPrompt("command-line-join-nudge-later", "Nudge the join later, in its inspector"),
     atPrompt("command-line-older", "Recall the line run before"),
     atPrompt("command-line-newer", "Recall the line run after"),
 };

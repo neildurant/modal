@@ -258,7 +258,8 @@ public:
     }
     // What the status line says while it's open.
     static constexpr std::string_view kJoinInspectorHint =
-        "j k items, h l or 1-3 rules; Tab goes on; Ctrl-Enter keeps, Escape cancels; Space plays";
+        "j k items, h l or 1-3 rules, Alt-h Alt-l move it; Ctrl-Enter keeps, Escape cancels; "
+        "Space plays";
 
 private:
     const core::MeterMap& meter() const;
@@ -552,6 +553,8 @@ private:
     std::optional<bool> runInJoin(std::string_view command);
     void finishJoin(bool keep);
     void showJoinItem();
+    // Moves the join in the inspector a grid step or a nudge; why not, if it can't.
+    std::optional<std::string> moveJoin(std::string_view command);
     std::vector<core::Lane> laneChoices_; // what laneChooser_'s choices are
     InspectorEditor editor_;
     int width_ = 0;

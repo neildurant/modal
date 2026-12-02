@@ -611,6 +611,57 @@ TEST_CASE("a join sends no program already playing, as a synth may reload its so
     }
 }
 
+TEST_CASE("a join moves within the time both its takes cover, its choices with it")
+{
+    TwoTakes j{MODAL_ANY_PPQN()};
+    const auto beat = j.beat;
+    const auto at = j.at;
+    // Each take with a note a beat before the join: take 1's plays until the join moves over it.
+    j.takes({j.note(at - beat, 60, beat / 2), TwoTakes::bend(at - beat, 4096)},
+            {j.note(at - beat, 64, beat / 2), TwoTakes::bend(at + beat, -2048)});
+    const JoinStream bend{JoinStream::Kind::PitchBend, 0};
+    j.choose(bend, JoinRule::Carry);
+    using Why = JoinLimit::Why;
+    const auto limits = joinLimits(j.part(), j.join());
+    REQUIRE(limits);
+    // Take 2 starts a bar before the join; take 1 runs to the part's end.
+    CHECK(limits->earliest == JoinLimit{j.bar, Why::IncomingStarts, j.bar});
+    CHECK(limits->latest == JoinLimit{4 * j.bar - 1, Why::PartEnds, 4 * j.bar});
+    CHECK_FALSE(joinLimits(j.part(), {at + 1, 1, 2}));
+    const auto move = [&](Tick to)
+    {
+        bool moved = false;
+        j.song.updatePart(0, j.track,
+                          [&](TrackContent& part) { moved = moveJoin(part, j.join(), to); });
+        return moved;
+    };
+    SECTION("earlier, notes in the time it passes over changing take")
+    {
+        CHECK(j.notes(60) == std::vector<std::pair<Tick, Tick>>{{at - beat, beat / 2}});
+        REQUIRE(move(at - beat));
+        CHECK(partJoins(j.part()) == std::vector<Join>{{at - beat, 1, 2}});
+        CHECK(j.notes(60).empty());
+        CHECK(j.notes(64) == std::vector<std::pair<Tick, Tick>>{{at - beat, beat / 2}});
+        REQUIRE(j.part().joins.size() == 1);
+        CHECK(j.part().joins[0].at == at - beat);
+        CHECK(j.part().joins[0].rule == JoinRule::Carry);
+    }
+    SECTION("later")
+    {
+        REQUIRE(move(at + beat));
+        CHECK(partJoins(j.part()) == std::vector<Join>{{at + beat, 1, 2}});
+        REQUIRE(j.part().joins.size() == 1);
+        CHECK(j.part().joins[0].at == at + beat);
+    }
+    SECTION("to its limits, but not past them")
+    {
+        CHECK_FALSE(move(j.bar - 1));
+        CHECK_FALSE(move(4 * j.bar));
+        REQUIRE(move(j.bar));
+        CHECK(partJoins(j.part()) == std::vector<Join>{{j.bar, 1, 2}});
+    }
+}
+
 TEST_CASE("a choice at a join goes when the join does, and moves with it")
 {
     TwoTakes j{MODAL_ANY_PPQN()};

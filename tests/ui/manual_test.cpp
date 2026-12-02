@@ -252,7 +252,8 @@ TEST_CASE("the takes chapter's join holds take 1's G4 into the copy's G4", "[man
     REQUIRE(inspector != nullptr);
     const auto bar = ppqn.whole();
     CHECK(inspector->place().join.at == bar);
-    const auto& item = inspector->focused();
+    REQUIRE(inspector->focused() != nullptr);
+    const auto& item = *inspector->focused();
     CHECK(item.stream == core::JoinStream{core::JoinStream::Kind::Note, 67});
     CHECK(item.rule == core::JoinRule::Retrigger);
     // The text's labels, as each rule is chosen.

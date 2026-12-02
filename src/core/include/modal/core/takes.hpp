@@ -139,6 +139,37 @@ std::vector<JoinItem> joinItems(const TrackContent& part, const Join& join);
 // it is already.
 bool chooseJoinRule(TrackContent& part, const Join& join, JoinStream stream, JoinRule rule);
 
+// Where a join can be moved to (decided 2 December 2026): within the time both its takes
+// cover, and short of the joins either side and the ends of the part's ranges. Each limit is
+// the earliest or latest tick it can be at, with what sets it, to say so.
+struct JoinLimit
+{
+    enum class Why : std::uint8_t
+    {
+        IncomingStarts, // the incoming take's start
+        OutgoingEnds,   // the outgoing take's end
+        JoinBefore,
+        JoinAfter,
+        PartStarts, // where the first range starts
+        PartEnds,   // where the last ends
+    };
+    Tick at = 0;
+    Why why = Why::JoinBefore;
+    Tick edge = 0; // what sets it: a take's start or end, a join, or the part's start or end
+
+    friend bool operator==(const JoinLimit&, const JoinLimit&) = default;
+};
+struct JoinLimits
+{
+    JoinLimit earliest;
+    JoinLimit latest;
+};
+// Nothing if it isn't one of the part's joins.
+std::optional<JoinLimits> joinLimits(const TrackContent& part, const Join& join);
+// Moves a join: the outgoing range then ends, and the incoming one starts, there, notes starting
+// in the time between changing take, and the choices at the join going with it. False if it
+// isn't one of the part's joins, or the time is outside its limits.
+bool moveJoin(TrackContent& part, const Join& join, Tick to);
 // Removes choices whose join has gone, or whose rule doesn't suit their stream, and puts the
 // rest in order. Edits to a part do this, so a choice goes when its join does.
 void keepJoinChoices(TrackContent& part);
