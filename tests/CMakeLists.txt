@@ -83,6 +83,7 @@ add_executable(modal_tests
     ui/inspector_test.cpp
     ui/grid_cursor_test.cpp
     ui/key_notation_test.cpp
+    ui/join_inspector_test.cpp
     ui/list_chooser_test.cpp
     ui/keymap_test.cpp
     ui/layout_test.cpp

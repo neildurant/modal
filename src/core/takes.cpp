@@ -786,6 +786,7 @@ std::vector<JoinItem> joinItems(const TrackContent& part, const Join& join)
                 if (const auto value = stream.value(event))
                 {
                     made.next = value;
+                    made.nextAt = event.tick;
                     break;
                 }
             }

@@ -113,6 +113,7 @@ struct JoinItem
     std::optional<int> carried;
     std::optional<int> entry;
     std::optional<int> next;
+    std::optional<Tick> nextAt; // where next is
 };
 
 // What can be chosen at a join, notes first by pitch, then pedals, controllers, the program,

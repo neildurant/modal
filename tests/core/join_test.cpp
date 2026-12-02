@@ -492,6 +492,7 @@ TEST_CASE("pitch bend across a join can be carried or take the incoming take's n
     CHECK(items[0].carried == 4096);
     CHECK(items[0].entry == 0);
     CHECK(items[0].next == -2048);
+    CHECK(items[0].nextAt == at + beat);
     j.choose(bend, JoinRule::Carry);
     CHECK(j.bends() == Stream{{at - beat, 4096}, {at + beat, -2048}});
     j.choose(bend, JoinRule::Next);

@@ -1,0 +1,436 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include <modal/core/controllers.hpp>
+#include <modal/core/pitch.hpp>
+#include <modal/ui/event_text.hpp>
+#include <modal/ui/join_inspector.hpp>
+
+#include <algorithm>
+#include <cstdint>
+#include <cstdlib>
+#include <utility>
+
+namespace modal::ui
+{
+
+namespace
+{
+
+using Kind = core::JoinStream::Kind;
+using Rule = core::JoinRule;
+
+std::string trackName(const core::Song& song, core::TrackId id)
+{
+    const auto tracks = song.tracks();
+    for (std::size_t i = 0; i < tracks.size(); ++i)
+    {
+        if (tracks[i]->id() == id)
+            return tracks[i]->name.empty() ? "track " + std::to_string(i + 1) : tracks[i]->name;
+    }
+    return "the track";
+}
+
+std::string takeName(std::uint32_t take)
+{
+    return take == 0 ? std::string{"None"} : "Take " + std::to_string(take);
+}
+
+std::string pedalName(std::uint8_t controller)
+{
+    switch (controller)
+    {
+    case 64:
+        return "Sustain";
+    case 66:
+        return "Sostenuto";
+    case 67:
+        return "Soft";
+    default:
+        return {};
+    }
+}
+
+bool isPedal(const core::JoinStream& stream)
+{
+    return stream.kind == Kind::Controller && !pedalName(stream.number).empty();
+}
+
+// What a stream's values are of, in a sentence: "bend", "aftertouch", "program", "CC 7".
+std::string streamNoun(const core::JoinStream& stream)
+{
+    switch (stream.kind)
+    {
+    case Kind::PitchBend:
+        return "bend";
+    case Kind::Pressure:
+        return "aftertouch";
+    case Kind::Program:
+        return "program";
+    case Kind::Controller:
+        if (isPedal(stream))
+        {
+            auto name = pedalName(stream.number);
+            name.front() = static_cast<char>(name.front() - 'A' + 'a');
+            return name;
+        }
+        return "CC " + std::to_string(stream.number);
+    case Kind::Note:
+        break;
+    }
+    return core::pitchName(stream.number);
+}
+
+// A value as the inspector shows it: a bend signed from centre, +4096, others as they are.
+std::string valueText(const core::JoinStream& stream, int value)
+{
+    if (stream.kind == Kind::PitchBend && value > 0)
+    {
+        return "+" + std::to_string(value);
+    }
+    return std::to_string(value);
+}
+
+} // namespace
+
+std::variant<JoinPlace, std::string> joinAt(const core::Song& song, core::TrackId track,
+                                            core::Tick at)
+{
+    const auto& meter = song.meter(track);
+    const auto bar = meter.toBarBeatTick(at).bar;
+    const auto from = meter.barStart(bar);
+    const auto to = meter.barStart(bar + 1);
+    std::optional<core::Tick> nearest;
+    for (const auto time : core::joinTimes(song, track))
+    {
+        if (time >= from && time < to &&
+            (!nearest || std::abs(time - at) < std::abs(*nearest - at)))
+        {
+            nearest = time;
+        }
+    }
+    if (!nearest)
+    {
+        return std::string{"No join in this bar: ]j goes to the next"};
+    }
+    const auto section = song.sectionAt(*nearest);
+    const auto* part = song.sections()[section]->content(track);
+    const auto start = song.sectionStart(section);
+    for (const auto& join : core::partJoins(*part))
+    {
+        if (join.at + start == *nearest)
+        {
+            return JoinPlace{track, section, join};
+        }
+    }
+    return std::string{"No join in this bar: ]j goes to the next"};
+}
+
+std::string joinItemName(const core::JoinItem& item)
+{
+    const auto& stream = item.stream;
+    switch (stream.kind)
+    {
+    case Kind::Note:
+        return core::pitchName(stream.number) + " overlap";
+    case Kind::Controller:
+        if (isPedal(stream))
+        {
+            return pedalName(stream.number);
+        }
+        else
+        {
+            const auto name = core::controllerName(stream.number);
+            return "CC " + std::to_string(stream.number) + (name.empty() ? "" : " " + name);
+        }
+    case Kind::Program:
+        return "Program";
+    case Kind::PitchBend:
+        return "Pitch bend";
+    case Kind::Pressure:
+        return "Aftertouch";
+    }
+    return {};
+}
+
+std::string joinRuleName(core::JoinRule rule)
+{
+    switch (rule)
+    {
+    case Rule::Retrigger:
+        return "Retrigger";
+    case Rule::Tie:
+        return "Tie";
+    case Rule::KeepOutgoing:
+        return "Keep outgoing";
+    case Rule::Held:
+        return "Held";
+    case Rule::OutgoingRelease:
+        return "Outgoing release";
+    case Rule::IncomingOnly:
+        return "Incoming only";
+    case Rule::Carry:
+        return "Carry previous";
+    case Rule::AtEntry:
+        return "Value at entry";
+    case Rule::Next:
+        return "Next value";
+    }
+    return {};
+}
+
+std::string joinRuleButton(const core::JoinItem& item, core::JoinRule rule)
+{
+    const auto with = [&](std::string name, const std::optional<int>& value)
+    { return value ? name + " " + valueText(item.stream, *value) : name; };
+    switch (rule)
+    {
+    case Rule::Carry:
+        return with("Carry", item.carried);
+    case Rule::AtEntry:
+        return with("Entry", item.entry);
+    case Rule::Next:
+        return with("Next", item.next);
+    default:
+        return joinRuleName(rule);
+    }
+}
+
+std::optional<std::string> joinRuleRefusal(const core::JoinItem& item, core::JoinRule rule,
+                                           const core::Join& join)
+{
+    const auto noun = streamNoun(item.stream);
+    if (rule == Rule::AtEntry && !item.entry)
+    {
+        return takeName(join.incoming) + " has no " + noun + " before the join";
+    }
+    if (rule == Rule::Next && !item.next)
+    {
+        return takeName(join.incoming) + " has no " + noun + " after the join";
+    }
+    return std::nullopt;
+}
+
+std::string joinPlaceText(const core::MeterMap& meter, core::Tick tick)
+{
+    const auto place = meter.toBarBeatTick(tick);
+    if (place.tick == 0)
+    {
+        return std::to_string(place.bar) + ":" + std::to_string(place.beat);
+    }
+    return positionText(meter, tick);
+}
+
+std::string joinSentence(const core::JoinItem& item, core::JoinRule rule, const core::Join& join,
+                         const core::MeterMap& meter, core::Tick sectionStart)
+{
+    const auto at = [&](core::Tick tick) { return joinPlaceText(meter, sectionStart + tick); };
+    const auto outgoing = takeName(join.outgoing);
+    const auto incoming = takeName(join.incoming);
+    const auto noun = streamNoun(item.stream);
+    const auto value = [&](const std::optional<int>& v)
+    { return v ? valueText(item.stream, *v) : std::string{"?"}; };
+    switch (rule)
+    {
+    case Rule::Retrigger:
+        return "Release " + outgoing + " at " + at(item.incomingStart) + ", then play " + incoming +
+               " to " + at(item.incomingEnd) + ".";
+    case Rule::Tie:
+        return "Keep the first attack and hold one note to " +
+               at(std::max(item.outgoingEnd, item.incomingEnd)) + ".";
+    case Rule::KeepOutgoing:
+        return "Hold " + outgoing + " to " + at(item.outgoingEnd) + " and skip the " + incoming +
+               " note.";
+    case Rule::Held:
+        return "Hold the " + noun + " while either take holds it, then follow " + incoming + ".";
+    case Rule::OutgoingRelease:
+        return "Release the " + noun + " where " + outgoing + " does, whatever " + incoming +
+               " does.";
+    case Rule::IncomingOnly:
+        return "Follow " + incoming + "'s own " + noun + " from " + at(join.at) + ".";
+    case Rule::Carry:
+        if (item.nextAt)
+        {
+            return "Hold " + value(item.carried) + " until the first " + incoming + " " + noun +
+                   " at " + at(*item.nextAt) + ".";
+        }
+        return "Hold " + value(item.carried) + " through " + incoming + ".";
+    case Rule::AtEntry:
+        return "Set " + value(item.entry) + " at " + at(join.at) + ", as " + incoming +
+               " leaves it there" + (item.stream.kind == Kind::Program ? ", with its bank." : ".");
+    case Rule::Next:
+        return "Set " + value(item.next) + " at " + at(join.at) + ", " + incoming + "'s first " +
+               noun + " after it" + (item.stream.kind == Kind::Program ? ", with its bank." : ".");
+    }
+    return {};
+}
+
+std::variant<JoinInspector, std::string> JoinInspector::open(core::Document& document,
+                                                             const JoinPlace& place)
+{
+    const auto& song = document.underlying();
+    const auto& meter = song.meter(place.track);
+    const auto where = joinPlaceText(meter, song.sectionStart(place.section) + place.join.at);
+    const auto* part = song.sections()[place.section]->content(place.track);
+    if (part == nullptr || core::joinItems(*part, place.join).empty())
+    {
+        return "Nothing to choose at the join at " + where + ": no overlaps or changed values";
+    }
+    if (document.hasPreview())
+    {
+        return std::string{"Not while another preview is shown"};
+    }
+    JoinInspector inspector{document, place, *part};
+    inspector.audition();
+    if (!inspector.audition_)
+    {
+        return std::string{"Not while another preview is shown"};
+    }
+    return inspector;
+}
+
+JoinInspector::JoinInspector(core::Document& document, const JoinPlace& place,
+                             core::TrackContent part)
+    : document_(&document)
+    , place_(place)
+    , part_(std::move(part))
+    , original_(part_.joins)
+    , items_(core::joinItems(part_, place.join))
+{
+}
+
+bool JoinInspector::changed() const
+{
+    return part_.joins != original_;
+}
+
+bool JoinInspector::moveItem(int by)
+{
+    const auto to = static_cast<std::ptrdiff_t>(focus_) + by;
+    const auto clamped =
+        std::clamp<std::ptrdiff_t>(to, 0, static_cast<std::ptrdiff_t>(items_.size()) - 1);
+    button_ = Button::None;
+    if (static_cast<std::size_t>(clamped) == focus_)
+    {
+        return false;
+    }
+    focus_ = static_cast<std::size_t>(clamped);
+    return true;
+}
+
+std::optional<std::string> JoinInspector::stepRule(int by)
+{
+    const auto& item = focused();
+    const auto rules = core::joinRules(item.stream);
+    const auto here = std::ranges::find(rules, item.rule) - rules.begin();
+    for (auto i = here + by; i >= 0 && i < static_cast<std::ptrdiff_t>(rules.size()); i += by)
+    {
+        if (!joinRuleRefusal(item, rules[static_cast<std::size_t>(i)], place_.join))
+        {
+            return choose(rules[static_cast<std::size_t>(i)]);
+        }
+    }
+    return std::nullopt; // at the end, as a field's steps stop
+}
+
+std::optional<std::string> JoinInspector::chooseRule(std::size_t index)
+{
+    const auto rules = core::joinRules(focused().stream);
+    if (index >= rules.size())
+    {
+        return joinItemName(focused()) + " has " + std::to_string(rules.size()) + " choices";
+    }
+    if (auto why = joinRuleRefusal(focused(), rules[index], place_.join))
+    {
+        return why;
+    }
+    return choose(rules[index]);
+}
+
+std::optional<std::string> JoinInspector::choose(core::JoinRule rule)
+{
+    button_ = Button::None;
+    const auto stream = focused().stream;
+    if (!core::chooseJoinRule(part_, place_.join, stream, rule))
+    {
+        return std::nullopt;
+    }
+    // The items as listed when it opened, each with its rule now, so the list stays put even
+    // where going back to a default would leave an item out.
+    const auto now = core::joinItems(part_, place_.join);
+    for (auto& item : items_)
+    {
+        const auto found = std::ranges::find(now, item.stream, &core::JoinItem::stream);
+        if (found != now.end())
+        {
+            item = *found;
+        }
+        else
+        {
+            item.rule = core::defaultJoinRule(item.stream);
+            item.chosen = false;
+        }
+    }
+    audition();
+    return std::nullopt;
+}
+
+void JoinInspector::tab(int by)
+{
+    // Round the item, Keep and Cancel.
+    constexpr Button order[] = {Button::None, Button::Keep, Button::Cancel};
+    const auto here = std::ranges::find(order, button_) - std::begin(order);
+    button_ = order[static_cast<std::size_t>((here + by + 3) % 3)];
+}
+
+void JoinInspector::audition()
+{
+    auto preview = [section = place_.section, track = place_.track,
+                    joins = part_.joins](const core::Song& song)
+    {
+        auto shown = song;
+        shown.updatePart(section, track, [&](core::TrackContent& part) { part.joins = joins; });
+        return shown;
+    };
+    if (audition_)
+    {
+        audition_.change(std::move(preview));
+    }
+    else
+    {
+        audition_ =
+            document_->holdPreview(core::Document::PreviewKind::Audition, std::move(preview));
+    }
+}
+
+std::string JoinInspector::keep(const core::EditPlace& editPlace)
+{
+    const auto& song = document_->underlying();
+    const auto where = "the join at " +
+                       joinPlaceText(song.meter(place_.track),
+                                     song.sectionStart(place_.section) + place_.join.at) +
+                       " on " + trackName(song, place_.track) + " in " +
+                       song.sections()[place_.section]->name();
+    if (!changed())
+    {
+        audition_.reset();
+        return "No change at " + where;
+    }
+    // Kept before the audition ends, so playback hears the rules once (as the take chooser
+    // does).
+    document_->edit("Choose rules at a join", editPlace,
+                    [&](core::Song& edited)
+                    {
+                        edited.updatePart(place_.section, place_.track,
+                                          [&](core::TrackContent& part)
+                                          { part.joins = part_.joins; });
+                    });
+    audition_.reset();
+    return "Rules kept at " + where;
+}
+
+void JoinInspector::cancel()
+{
+    audition_.reset();
+}
+
+} // namespace modal::ui

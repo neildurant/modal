@@ -39,6 +39,7 @@ add_library(modal_ui STATIC
     file_commands.cpp
     inspector.cpp
     inspector_edit.cpp
+    join_inspector.cpp
     musical_time.cpp
     frame.cpp
     key_notation.cpp
