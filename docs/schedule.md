@@ -314,7 +314,7 @@ Deliver in this order, building on linear recording:
                 - [x] **Done** — 2d-1: labels on the notes, a pedal's and a controller's lane, and the program in the ruler. Accepted on trial 2 December 2026.
                 - [x] **Done** — 2d-2: a controller's or pedal's lane shown while its item is focused, for the view only. Accepted on trial 2 December 2026.
                 - [x] **Done** — 2d-2b: no program or value sent twice at a join, and the program sign showing whether the join sends one. Accepted on trial 2 December 2026.
-                - [ ] **To do** — 2d-3: the manual's section on joins, with a figure.
+                - [ ] **Doing** — 2d-3: the manual's section on joins, with a figure. Written 2 December 2026, awaiting review. See [status.md](status.md#join-labels-and-lanes-2-december-2026).
         - [x] **Done** — Share the core comp resolver and its source information across playback, views and Bake. Internal, no change in behaviour; see [status.md](status.md#shared-comp-resolver-1-december-2026). See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).
         - [x] **Done** — Make preview ownership and the playback source explicit before adding the inspector's audition. Internal, no change in behaviour; see [status.md](status.md#preview-ownership-and-playback-source-1-december-2026). See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).
     - [ ] **To do** — Move a focused join earlier or later (asked for 29 November 2026). See [design.md](design.md#take-stacks-and-comping).

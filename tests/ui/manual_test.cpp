@@ -87,6 +87,28 @@ struct Manual
         type(U"110");
     }
 
+    // The takes chapter's join: a copy of the melody's take with bar 2 a minor third higher,
+    // the original kept for bar 1, its G4 there held into bar 2, where the copy starts on a G4.
+    // Ends in the comp's piano roll with the join inspector open.
+    void join()
+    {
+        piano();
+        type(U",kN]b3>ib");
+        type(U"gg,kkkc");
+        press(NamedKey::Enter);
+        // Take 1's own G4, lengthened in the take, as bar 2 of the comp plays the copy's G4.
+        type(U"gaggKjj");
+        press(NamedKey::Enter);
+        type(U"gg");
+        press(NamedKey::Tab); // from bar 1's C4, to its E4, then the G4
+        press(NamedKey::Tab);
+        type(U"====");
+        press(NamedKey::Backspace);
+        type(U"K");
+        piano();
+        type(U"]j,kj");
+    }
+
     core::Document document;
     CommandRegistry registry;
     Workspace ws{registry, document};
@@ -219,6 +241,40 @@ TEST_CASE("the manual's tutorial song and worked edits agree", "[manual]")
         CHECK(m.document.song().ramps(melody).empty());
         CHECK(m.document.song().events(melody) == original.events(melody));
     }
+}
+
+TEST_CASE("the takes chapter's join holds take 1's G4 into the copy's G4", "[manual]")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Manual m{ppqn};
+    m.join();
+    const auto* inspector = m.ws.pianoRoll().joinInspector();
+    REQUIRE(inspector != nullptr);
+    const auto bar = ppqn.whole();
+    CHECK(inspector->place().join.at == bar);
+    const auto& item = inspector->focused();
+    CHECK(item.stream == core::JoinStream{core::JoinStream::Kind::Note, 67});
+    CHECK(item.rule == core::JoinRule::Retrigger);
+    // The text's labels, as each rule is chosen.
+    const auto shows = [&](std::u32string_view text)
+    {
+        for (const auto& region : m.ws.frame())
+        {
+            for (const auto& run : region.text)
+            {
+                if (run.text.find(text) != std::u32string::npos)
+                    return true;
+            }
+        }
+        return false;
+    };
+    CHECK(shows(U"Take 1 G4, released early"));
+    m.type(U"l");
+    CHECK(shows(U"Take 5 G4, tied over"));
+    m.type(U"l");
+    CHECK(shows(U"Take 5 G4, skipped"));
+    m.press(NamedKey::Escape);
+    CHECK(m.ws.pianoRoll().joinInspector() == nullptr);
 }
 
 TEST_CASE("render the manual's worked examples offscreen", "[.manual-images]")
@@ -360,4 +416,13 @@ TEST_CASE("render the manual's worked examples offscreen", "[.manual-images]")
     m.type(U"40");
     m.press(NamedKey::Enter);
     save("controller-ramp");
+
+    // A join with a note to resolve, its inspector open, in a song of its own.
+    Manual j{modal::core::kPpqn};
+    player.update(j.document.song());
+    j.ws.setPlayer(&player);
+    j.ws.resize(width, height, cell);
+    j.join();
+    window->draw(j.ws.frame(), theme);
+    CHECK(window->saveFrame(utf8Text(directory / "takes-join.bmp")));
 }

@@ -171,6 +171,8 @@ after counts multiply.
 | `, k b` | Bake the comp in place: what plays becomes one take |
 | Enter on a take's lane | Edit that take in the piano roll |
 | `, k t`, `5, k t` | Copy the Visual selection to a take chosen from a list, or to take 5 |
+| `]j`, `[j` | Go to the next or previous join between takes |
+| `, k j` | Inspect the join: `j` `k` items, `h` `l` or `1`–`3` rules, Ctrl-Enter keeps, Escape cancels |
 | `, l l`, `, l d`, `, l s` | Add, delete a label; section from a label |
 | `, l m`, `, l x` | List marks, delete marks by name |
 | `, m m`, `, m c`, `, m s` | Click mode, lead-in mode, Metronome page |

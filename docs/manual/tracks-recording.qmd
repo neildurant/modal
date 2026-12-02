@@ -641,6 +641,96 @@ that work on a whole take are named for the take, and those that work on
 what you hear are named for the comp, so the name tells you which you'll
 get.
 
+### Where takes meet: joins {#sec-take-joins}
+
+Wherever the comp changes from one take to another, the two performances
+meet, and they rarely meet cleanly. A note from the first take may still be
+sounding when the second starts the same note; the sustain pedal may be
+down in one take and up in the other; the first take may end with the
+pitch bend still raised, or the volume lower. Modal calls each of these
+places a **join**, and decides what happens there by a few rules, so the
+comp plays as a performance rather than two recordings butted together.
+
+The rules are chosen to sound natural without your doing anything:
+
+- **A note held across the join** that the next take plays again is
+  **retriggered**: the first take's note ends where the second starts it,
+  and the new note plays for its own length, as a player striking the key
+  again would.
+- **Pedals** (sustain, sostenuto and soft) are held at the join if either
+  take holds them there, and then follow the incoming take's own pedalling.
+  A pedal is never left down because a take ended without lifting it.
+- **Pitch bend and aftertouch** start from where the incoming take had
+  them, or from rest, so a bend left raised at the end of one take doesn't
+  put every note of the next out of tune.
+- **Other controllers and the program** carry on as they were, since a
+  change of volume or sound is usually something you set on purpose. A join
+  never sends the program that's already playing: some instruments reload
+  the sound on any program change, which can cut off held notes.
+
+A join into None, where you've silenced a passage, lets the outgoing notes
+and pedals finish as they were, and has nothing to choose. The start of a
+section isn't a join: each section's part stands on its own.
+
+The piano roll draws the comp as it's played. Each join is a thin line down
+through the notes in the colour of the incoming take. The part of a note
+that isn't played is dashed, a pedal lifted at a join is dashed, and one a
+join holds down is outlined. A value a join adds to a controller's line is
+a hollow dot. So what you see is what you hear, and anything a join
+changes is in front of you.
+
+`]j` and `[j` go to the next join and the one before, in the arrangement
+and the piano roll, as `]t` and `[t` go through takes. When a rule isn't
+right for a particular join, open the **join inspector** there with `, k j`
+(ta**k**es, **j**oin). From the arrangement it opens the piano roll; it
+works on the comp, not on a take you're editing on its own.
+
+![The join inspector at the start of bar 2, where the melody's comp passes from take 1 to its copy, take 5. Take 1's G4 is held into bar 2, where take 5 starts on a G4 too, so it is released early.](images/takes-join.png){#fig-takes-join fig-alt="Modal's piano roll with the join inspector in the panel at the top. On the left, Take join at 2:1:000 and one item, G4 overlap, set to Retrigger. On the right, the pitch and the two takes' extents, the buttons Retrigger, Tie and Keep outgoing, and the sentence Release Take 1 at 2:1, then play Take 5 to 2:2. In the notes, take 1's G4 from 1:3 stops at the join line, its unplayed part dashed and labelled Take 1 G4, released early."}
+
+The inspector takes over the panel at the top. On the left is the list of
+items at the join: each note that overlaps, and each pedal, controller,
+bend or the program that the two takes leave different. On the right is the
+focused item: what the two takes have, the rules it can take as buttons,
+and a sentence saying what the chosen one does. A join where the takes
+meet cleanly has nothing to list, and Modal says so rather than opening an
+empty inspector.
+
+Move among the items with `j` and `k`, or Down and Up. Step the focused
+item's rule with `h` and `l`, or Left and Right, or press `1`, `2` or `3`
+for the rule in that place. Each change is heard at once, so with Space
+playing the passage you can try the rules by ear. While the inspector is
+open, the piano roll labels what the rule does, and focusing a pedal or
+controller shows its lane for as long as you're on it, without changing
+the lane the track keeps.
+
+A note can be:
+
+- **Retrigger**, the default: `Take 1 G4, released early`.
+- **Tie**: the first attack is held to the later of the two ends, and the
+  second note isn't struck, for a legato line across the join
+  (`Take 5 G4, tied over`).
+- **Keep outgoing**: the first note plays to its own end, and the second
+  isn't played (`Take 5 G4, skipped`).
+
+A controller, bend, aftertouch or the program can **Carry** the value
+playing before the join, take the incoming take's value **at entry**, as
+it stood at the join in that take, or jump to its **next** value, the
+first it sets after the join, at the join itself. In the controller's lane
+each possible value is a line from the join, the chosen one solid and the
+others dimmed, each labelled. The program has no lane, so it shows in the
+ruler's row of program signs: `◆12 at entry` where the join sends a
+program change, and `(5 carried)` in brackets, without the sign, where it
+sends none and the program already playing goes on.
+
+Press Ctrl-Enter to keep the rules you've chosen, as one undoable edit, or
+Escape to leave the song as it was. Tab moves to the **[ Keep ]** and
+**[ Cancel ]** buttons, where Enter presses them. A join where a rule has
+been chosen is marked with a small square on the take band, so you can
+tell which joins you've adjusted. The choices belong to the join: if you
+move the takes in time, they move with it, and if the join goes, because
+one take is chosen across it, they go too. Baking the comp writes what the
+joins play as ordinary notes and events.
+
 ### Writing a take by hand {#sec-takes-by-hand}
 
 Alternatives don't have to be played in. You might want to try a different
