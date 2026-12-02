@@ -439,6 +439,13 @@ constexpr std::array kSharedCommands{
                 .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
                 .count = true,
                 .where = onlyIn({Where::Tracks, Where::PianoRoll, Where::Lane})},
+    CommandInfo{.name = "comp-bake-to-track",
+                .description = "Write what this track plays, or plays over the selection's time, "
+                               "to a new track below it or another track, as one plain take; a "
+                               "new track mutes this one",
+                .title = "Bake comp to track",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
+                .where = onlyIn({Where::Tracks, Where::PianoRoll, Where::Lane})},
     CommandInfo{.name = "put-as-take",
                 .description = "Put the yanked or deleted events as a new take on each track, "
                                "chosen over their time, or the selection's, what played there "

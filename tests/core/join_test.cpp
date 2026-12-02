@@ -363,6 +363,78 @@ TEST_CASE("playback, export, Bake and copies of the comp hear the join rules")
     CHECK(j.song.joinedNotes(j.track).empty());
 }
 
+TEST_CASE("baking the comp to another track writes what plays, the source left as it was")
+{
+    TwoTakes j{MODAL_ANY_PPQN()};
+    j.takes({j.note(j.at - j.beat, 72, 2 * j.beat), TwoTakes::pedal(j.at - j.beat, 127),
+             TwoTakes::pedal(j.at + j.beat, 0)},
+            {j.note(j.at + j.beat / 2, 72, j.beat)});
+    const ControllerRamp ramp{.lane = {.kind = Lane::Kind::Controller, .controller = 7},
+                              .start = 3 * j.bar,
+                              .length = j.beat,
+                              .from = 0,
+                              .to = 100};
+    REQUIRE(j.song.addRamp(j.track, ramp).done());
+    const auto copy = j.song.addTrack("Copy");
+    const auto performed = j.song.performedEvents(j.track);
+    const auto source = *j.song.sections()[0]->content(j.track);
+    const auto part = [&](std::size_t section) -> const TrackContent&
+    { return *j.song.sections()[section]->content(copy); };
+
+    SECTION("the whole track: what plays, one plain take, the ramp still a ramp")
+    {
+        const auto made = bakeCompToTrack(j.song, j.track, copy, 0, j.song.end());
+        REQUIRE(made != 0);
+        CHECK(j.song.performedEvents(copy) == performed);
+        CHECK(j.song.events(copy) == performed);
+        REQUIRE(part(0).takes.size() == 1);
+        CHECK(part(0).takes.front().id == made);
+        CHECK(part(0).comp.empty());
+        CHECK(part(0).ramps == std::vector<ControllerRamp>{ramp});
+        CHECK(*j.song.sections()[0]->content(j.track) == source);
+        CHECK(j.song.nextTakeId() == made + 1);
+    }
+    SECTION("across a section's start, one number in both")
+    {
+        j.song.splitSection(3 * j.bar, "B");
+        const auto made = bakeCompToTrack(j.song, j.track, copy, 0, j.song.end());
+        REQUIRE(made != 0);
+        CHECK(j.song.performedEvents(copy) == performed);
+        CHECK(part(0).takes.front().id == made);
+        CHECK(part(1).takes.front().id == made);
+    }
+    SECTION("a range over a track with music: what it had outside the range stays")
+    {
+        j.song.updateEvents(copy,
+                            [&](EventList& events)
+                            {
+                                events.insert(j.note(0, 40, j.beat));
+                                events.insert(j.note(j.at, 41, j.beat));
+                                events.insert(j.note(3 * j.bar, 42, j.beat));
+                            });
+        REQUIRE(bakeCompToTrack(j.song, j.track, copy, j.at, 3 * j.bar) != 0);
+        std::vector<std::pair<Tick, int>> notes;
+        for (const auto& event : j.song.performedEvents(copy).all())
+        {
+            if (const auto* note = std::get_if<Note>(&event.data))
+                notes.emplace_back(event.tick, note->pitch);
+        }
+        // Its own at bars 1 and 4, the 41 at the range's start gone; the source's 72 starting
+        // in the range, and not the one before it.
+        CHECK(notes ==
+              std::vector<std::pair<Tick, int>>{{0, 40}, {j.at + j.beat / 2, 72}, {3 * j.bar, 42}});
+        CHECK(part(0).takes.size() == 1);
+        CHECK(part(0).ramps.empty());
+    }
+    SECTION("nothing to bake")
+    {
+        CHECK(bakeCompToTrack(j.song, j.track, j.track, 0, j.song.end()) == 0);
+        CHECK(bakeCompToTrack(j.song, j.track, copy, j.bar, j.bar) == 0);
+        const auto empty = j.song.addTrack("Empty");
+        CHECK(bakeCompToTrack(j.song, empty, copy, 0, j.song.end()) == 0);
+    }
+}
+
 TEST_CASE("the join trial song reads, a case of each rule on a track of its own")
 {
     std::ifstream file{std::string{MODAL_FIXTURE_DIR} + "/joins.modal", std::ios::binary};

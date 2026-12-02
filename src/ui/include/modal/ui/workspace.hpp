@@ -1442,6 +1442,10 @@ private:
     // in its bar.
     CommandResult inspectJoin();
     CommandResult putAsTake();
+    CommandResult bakeCompToTrackCommand();
+    // Bakes the source's comp over the range to the destination, or to a new track below it.
+    CommandResult bakeCompToTrack(core::TrackId source, std::optional<core::TrackId> destination,
+                                  core::Tick from, core::Tick to);
     // Whether the view edits one take, which changes to the song's time, its part's ramps and
     // freezing aren't made from (agreed 29 November 2026).
     bool editingTake() const;

@@ -242,6 +242,101 @@ CommandResult Workspace::inspectJoin()
     return {true};
 }
 
+CommandResult Workspace::bakeCompToTrackCommand()
+{
+    // What the track plays, written to a new track below it, which mutes it, or to another
+    // track, replacing what that has over the time (agreed 2 December 2026). Its ramps go as
+    // ramps, as it bakes the takes, not the track.
+    if (editingTake())
+        return {false, "Bake the comp, not a take: Backspace to leave the take", false, true};
+    if (recording_.pending())
+        return CommandResult::error("Recording: Space stops it first");
+    if (shown() != ViewKind::Arrangement && shown() != ViewKind::PianoRoll)
+        return CommandResult::error("Bake comp to track in the arrangement or piano roll");
+    const auto source = view().cursor().track;
+    if (!source)
+        return CommandResult::error("Go to a track first");
+    const auto& song = document_.underlying();
+    core::Tick from = 0;
+    core::Tick to = song.end();
+    if (selection_)
+    {
+        const auto selected = view().selectionSpan();
+        if (!selected)
+            return CommandResult::error("Select some time first");
+        std::tie(from, to) = *selected;
+    }
+    if (song.performedEvents(*source).startingIn(from, to).empty())
+        return {false, "Nothing plays on " + trackName(song, *source) + " there to bake", false,
+                true};
+    std::vector<std::string> labels{"New track below, muting this one"};
+    std::vector<std::optional<core::TrackId>> destinations{std::nullopt};
+    for (const auto& track : song.tracks())
+    {
+        if (track->id() != *source)
+        {
+            labels.push_back(trackName(song, track->id()));
+            destinations.emplace_back(track->id());
+        }
+    }
+    ChoiceList list{std::move(labels), 0, true};
+    list.name("track");
+    chooser_.emplace("Bake comp to: ", std::move(list),
+                     [this, source = *source, from, to,
+                      destinations = std::move(destinations)](std::size_t chosen)
+                     { report(bakeCompToTrack(source, destinations[chosen], from, to)); });
+    return {true};
+}
+
+CommandResult Workspace::bakeCompToTrack(core::TrackId source,
+                                         std::optional<core::TrackId> destination, core::Tick from,
+                                         core::Tick to)
+{
+    const auto& song = document_.underlying();
+    const auto name = trackName(song, source);
+    const auto replaced = destination ? trackName(song, *destination) : std::string{};
+    const auto tracks = song.tracks();
+    const auto below = static_cast<std::size_t>(
+                           std::ranges::find(tracks, source, &core::Track::id) - tracks.begin()) +
+                       1;
+    std::uint32_t made = 0;
+    std::optional<core::TrackId> onto = destination;
+    document_.edit("Bake comp to track", view().place(),
+                   [&](core::Song& edited)
+                   {
+                       if (!onto)
+                       {
+                           // Sounding as the source does: its settings, under a name of its own.
+                           const auto settings = *edited.track(source);
+                           const auto id = edited.addTrack(below, settings.name + " comp");
+                           edited.updateTrack(id,
+                                              [&](core::Track& track)
+                                              {
+                                                  const auto named = track.name;
+                                                  track = settings.withId(id);
+                                                  track.name = named;
+                                                  track.mute = false;
+                                                  track.solo = false;
+                                              });
+                           edited.updateTrack(source,
+                                              [](core::Track& track) { track.mute = true; });
+                           onto = id;
+                       }
+                       made = core::bakeCompToTrack(edited, source, *onto, from, to);
+                   });
+    endVisual();
+    refresh();
+    if (made == 0)
+        return {false, "Nothing to bake on " + name, false, true};
+    const auto& now = document_.underlying();
+    const auto where = barsText(now, from, to);
+    if (!destination)
+        return {true, "Baked the comp of " + name + " to " + trackName(now, *onto) + ", " + where +
+                          "; " + name + " muted"};
+    return {true, "Baked the comp of " + name + " to " + replaced + ", " + where +
+                      ", replacing what it had there"};
+}
+
 CommandResult Workspace::putAsTake()
 {
     // The register as a new take on each track, chosen over its time, what played there kept

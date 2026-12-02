@@ -1201,6 +1201,107 @@ std::uint32_t bakeComp(Song& song, std::size_t section, TrackId track)
     return baked ? id : 0;
 }
 
+std::uint32_t bakeCompToTrack(Song& song, TrackId source, TrackId destination, Tick from, Tick to)
+{
+    if (source == destination || from >= to || from < 0)
+    {
+        return 0;
+    }
+    // Everything is read before the song changes, as each change rebuilds what it plays.
+    struct Piece
+    {
+        std::size_t section;
+        TrackContent part;
+    };
+    std::vector<Piece> pieces;
+    // What plays, the join rules applied.
+    const auto& played = song.performedEvents(source);
+    const auto& there = song.performedEvents(destination);
+    const auto id = song.nextTakeId();
+    for (std::size_t s = song.sectionAt(from); s < song.sections().size(); ++s)
+    {
+        const auto start = song.sectionStart(s);
+        const auto end = song.sectionStart(s + 1);
+        const auto first = std::max(from, start);
+        const auto last = std::min(to, end);
+        if (first >= last)
+        {
+            break;
+        }
+        const auto& section = *song.sections()[s];
+        const auto* had = section.content(destination);
+        const auto* sourcePart = section.content(source);
+        const auto in = played.startingIn(first, last);
+        if (in.empty() && (had == nullptr || there.startingIn(first, last).empty()) &&
+            (sourcePart == nullptr || sourcePart->ramps.empty()))
+        {
+            continue;
+        }
+        TrackContent part;
+        // The source's ramps go as ramps, making their events again.
+        if (sourcePart != nullptr)
+        {
+            for (const auto& ramp : sourcePart->ramps)
+            {
+                if (ramp.start >= first - start && ramp.start < last - start)
+                {
+                    part.ramps.push_back(ramp);
+                }
+            }
+        }
+        const auto copied = part.ramps.size();
+        Take take{id, 0, section.length(), 0, {}, 0};
+        const auto add = [&](std::span<const Event> events, bool ownedByCopies)
+        {
+            for (auto event : events)
+            {
+                event.tick -= start;
+                if (ownedByCopies &&
+                    std::ranges::any_of(part.ramps.begin(),
+                                        part.ramps.begin() + static_cast<std::ptrdiff_t>(copied),
+                                        [&](const ControllerRamp& ramp)
+                                        { return ramp.owns(event); }))
+                {
+                    continue;
+                }
+                take.events.insert(std::move(event));
+            }
+        };
+        add(there.startingIn(start, first), false);
+        add(in, true);
+        add(there.startingIn(last, end), false);
+        const auto inRange = [&](const ControllerRamp& ramp)
+        { return ramp.end() >= first - start && ramp.start < last - start; };
+        if (had != nullptr)
+        {
+            for (const auto& ramp : had->ramps)
+            {
+                if (!inRange(ramp))
+                {
+                    part.ramps.push_back(ramp);
+                }
+            }
+            take.colour = had->newTakeColour();
+        }
+        std::ranges::sort(part.ramps, {}, &ControllerRamp::start);
+        part.takes = {std::move(take)};
+        pieces.push_back({s, std::move(part)});
+    }
+    if (pieces.empty())
+    {
+        return 0;
+    }
+    song.reserveTakeIds(id + 1);
+    bool changed = false;
+    for (auto& piece : pieces)
+    {
+        changed = song.updatePart(piece.section, destination,
+                                  [&](TrackContent& part) { part = std::move(piece.part); }) ||
+                  changed;
+    }
+    return changed ? id : 0;
+}
+
 Discarded discardTake(Song& song, std::size_t section, TrackId track, std::uint32_t take)
 {
     if (section >= song.sections().size())

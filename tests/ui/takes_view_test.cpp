@@ -2606,3 +2606,59 @@ TEST_CASE("put as a take on the demo song, from each track")
         CHECK(p.ws.message().starts_with("Put "));
     }
 }
+
+TEST_CASE("bake comp to track writes what a track plays to a new track, or over another's")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    const auto bar = ppqn.whole();
+    TakeWorkspace p{putSong(ppqn)};
+    const auto keys = p.document.song().tracks()[0]->id();
+    const auto bass = p.document.song().tracks()[1]->id();
+    p.type(U"ga");
+
+    SECTION("to a new track below, muting this one, as one step")
+    {
+        const auto played = p.document.song().performedEvents(keys);
+        p.type(U",kB");
+        p.press(Key::of(NamedKey::Enter));
+        const auto& song = p.document.song();
+        const auto message = p.ws.message();
+        CHECK(message.starts_with("Baked the comp of Keys to Keys comp, bars 1–"));
+        CHECK(message.ends_with("; Keys muted"));
+        REQUIRE(song.tracks().size() == 3);
+        const auto& made = *song.tracks()[1];
+        CHECK(made.name == "Keys comp");
+        CHECK_FALSE(made.mute);
+        CHECK(song.track(keys)->mute);
+        CHECK(song.performedEvents(made.id()) == played);
+        CHECK(song.tracks()[2]->id() == bass);
+        p.type(U"u");
+        CHECK(p.ws.message() == "Undid: Bake comp to track");
+        CHECK(p.document.song().tracks().size() == 2);
+        CHECK_FALSE(p.document.song().track(keys)->mute);
+    }
+    SECTION("over the selection's time on another track, replacing what it had there")
+    {
+        p.type(U"vl,kB");
+        p.press(Key::of(NamedKey::Down));
+        p.press(Key::of(NamedKey::Enter));
+        CHECK(p.ws.message() ==
+              "Baked the comp of Keys to Bass, bars 1–2, replacing what it had there");
+        CHECK(p.ws.mode() == Mode::Normal);
+        const auto& song = p.document.song();
+        CHECK(pitchesIn(song, bass, 0, 2 * bar) == std::vector<std::uint8_t>{60, 62});
+        CHECK(pitchesIn(song, bass, 2 * bar, 4 * bar) == std::vector<std::uint8_t>{40});
+        CHECK_FALSE(song.track(keys)->mute);
+        CHECK(song.tracks().size() == 2);
+    }
+    SECTION("Escape leaves it; nothing playing is refused")
+    {
+        const auto before = p.document.song().performedEvents(bass);
+        p.type(U",kB");
+        p.press(Key::of(NamedKey::Escape));
+        CHECK(p.document.song().tracks().size() == 2);
+        CHECK(p.document.song().performedEvents(bass) == before);
+        p.type(U"jlv,kB");
+        CHECK(p.ws.message() == "Nothing plays on Bass there to bake");
+    }
+}
