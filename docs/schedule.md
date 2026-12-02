@@ -319,8 +319,8 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — Make preview ownership and the playback source explicit before adding the inspector's audition. Internal, no change in behaviour; see [status.md](status.md#preview-ownership-and-playback-source-1-december-2026). See the [architecture review](status.md#take-editing-architecture-review-30-november-2026).
     - [ ] **Doing** — Find and move joins (asked for 29 November 2026; plan agreed 2 December 2026). See [design.md](design.md#take-stacks-and-comping).
         - [x] **Done** — 3a: a join as the piano roll's current object where the cursor stands on it, off a note: lit, shown in the inspector, `e` or Enter editing it. Accepted on trial 2 December 2026. See [status.md](status.md#a-join-as-the-current-object-2-december-2026).
-        - [ ] **Doing** — 3b: moving it in the inspector, `Alt-h` / `Alt-l` and `Alt-Shift-h` / `Alt-Shift-l`, kept or cancelled with its rules. Built 2 December 2026, awaiting trial. See [status.md](status.md#moving-a-join-2-december-2026).
-        - [ ] **To do** — 3c: grammar and the manual's joins section.
+        - [x] **Done** — 3b: moving it in the inspector, `Alt-h` / `Alt-l` and `Alt-Shift-h` / `Alt-Shift-l`, kept or cancelled with its rules. Accepted on trial 2 December 2026. See [status.md](status.md#moving-a-join-2-december-2026).
+        - [ ] **Doing** — 3c: grammar and the manual's joins section.
     - [ ] **To do** — Put as a take: the register put as a new take over its span and chosen, with joins at its ends (agreed 2 December 2026). See [decisions.md](decisions.md#put-as-a-take-2-december-2026).
     - [ ] **To do** — Bake a comp to a chosen new or existing track.
     - [ ] **To do** — Palette support, manual updates and final validation.
