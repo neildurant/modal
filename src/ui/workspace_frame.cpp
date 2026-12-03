@@ -10,6 +10,7 @@
 #include <modal/ui/completion.hpp>
 #include <modal/ui/config.hpp>
 #include <modal/ui/event_edit.hpp>
+#include <modal/ui/file_commands.hpp>
 #include <modal/ui/key_notation.hpp>
 #include <modal/ui/palette.hpp>
 #include <modal/ui/settings.hpp>
@@ -72,10 +73,119 @@ Region Workspace::listingRegion() const
     return region;
 }
 
+namespace
+{
+
+struct SongTabName
+{
+    std::u32string full;
+    std::u32string compact;
+};
+
+std::vector<SongTabName> songTabNames(std::span<const OpenSong> songs)
+{
+    std::vector<std::string> labels;
+    labels.reserve(songs.size());
+    for (const auto& song : songs)
+        labels.push_back(song.title.empty() ? song.name : song.title);
+
+    auto shown = labels;
+    for (std::size_t i = 0; i < songs.size(); ++i)
+        if (labels[i] != songs[i].name && std::ranges::count(labels, labels[i]) > 1)
+            shown[i] += " · " + songs[i].name;
+
+    const auto withFiles = shown;
+    std::vector<SongTabName> names;
+    names.reserve(songs.size());
+    for (std::size_t i = 0; i < songs.size(); ++i)
+    {
+        std::string compact;
+        if (std::ranges::count(withFiles, shown[i]) > 1)
+        {
+            shown[i] += " · " + songs[i].location;
+            compact = utf8Text(utf8Path(songs[i].location).filename());
+        }
+        else if (shown[i] != labels[i])
+            compact = songs[i].name;
+        names.push_back({decodeUtf8(shown[i]), decodeUtf8(compact)});
+    }
+    return names;
+}
+
+std::u32string shortenSongTab(std::u32string name, std::size_t width, bool keepEnd)
+{
+    if (name.size() <= width)
+        return name;
+    if (width == 0)
+        return {};
+    const auto tail = keepEnd ? (width - 1) / 2 : 0;
+    return name.substr(0, width - tail - 1) + U"…" + name.substr(name.size() - tail);
+}
+
+} // namespace
+
+Region Workspace::songTabline() const
+{
+    Region region{.bounds = {0, 0, width_, songTablineHeight_},
+                  .background = Role::Panel,
+                  .text = {},
+                  .under = {},
+                  .over = {}};
+    const auto [songs, active] = openSongs_();
+    if (active >= songs.size())
+        return region;
+    const auto columns = static_cast<std::size_t>(std::max(1, width_ / cell_.width));
+    // Give each visible tab enough room for a short label. When there are more songs, keep a
+    // run of neighbours around the active one and show which ends have more.
+    constexpr std::size_t kTabColumns = 12;
+    const auto count = std::min(songs.size(), std::max<std::size_t>(1, columns / kTabColumns));
+    const auto first = std::min(active >= count / 2 ? active - count / 2 : 0, songs.size() - count);
+    const auto last = first + count;
+    const bool before = first > 0 && columns >= 3;
+    const bool after = last < songs.size() && columns >= 3;
+    const auto room = columns - before - after;
+    const auto labels = songTabNames(songs);
+    const auto tabWidth = [&](std::size_t i)
+    { return labels[i].full.size() + 2 + songs[i].modified; };
+    std::size_t total = 0;
+    for (auto i = first; i < last; ++i)
+        total += tabWidth(i);
+
+    int x = before ? cell_.width : 0;
+    const Style more{Role::Dim, Role::Panel, kPlain};
+    if (before)
+        region.text.push_back({0, 0, U"‹", more});
+    for (auto i = first; i < last; ++i)
+    {
+        const auto available = total <= room ? tabWidth(i) : room / count;
+        const bool modified = songs[i].modified;
+        const auto padding = available >= 4 ? 2U : 0U;
+        const auto labelRoom = available - padding - modified;
+        const auto& label = labels[i];
+        const bool abbreviated = label.full.size() > labelRoom && !label.compact.empty();
+        auto name =
+            shortenSongTab(abbreviated ? label.compact : label.full, labelRoom, abbreviated);
+        if (modified)
+            name += U"+";
+        if (padding != 0)
+            name = U" " + std::move(name) + U" ";
+        const Style style = i == active ? Style{Role::CursorText, Role::Cursor, kBold}
+                                        : Style{Role::BarText, Role::Bar, kPlain};
+        const int pixels = static_cast<int>(name.size()) * cell_.width;
+        region.text.push_back({x, 0, std::move(name), style});
+        x += pixels;
+    }
+    if (after)
+        region.text.push_back({x, 0, U"›", more});
+    return region;
+}
+
 Frame Workspace::frame() const
 {
     Frame frame;
     view().addRegions(frame);
+    if (songTablineHeight_ != 0)
+        frame.push_back(songTabline());
     if (keysPage_)
     {
         frame.push_back(keysRegion());

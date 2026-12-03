@@ -52,6 +52,7 @@ namespace modal::ui
 class Settings;
 class FileHost;
 struct OpenSong;
+struct OpenSongList;
 
 // Whether a command is an operator, waiting for a range or object: d, y, > and the others.
 bool isOperator(std::string_view command);
@@ -195,6 +196,9 @@ public:
     static constexpr std::int64_t kFrameInterval = 8;
 
     Frame frame() const;
+
+    void setOpenSongs(std::function<OpenSongList()> songs);
+    void setShowTabline(std::string_view value);
 
     // Runs a command through the registry with a count (0 for none), as a key bound to it
     // does, showing any message it gives.
@@ -814,6 +818,7 @@ private:
     }
     Rect statusRow() const { return layout_.bottom.back(); }
     bool zenLayout() const;
+    Region songTabline() const;
     bool editingInspector() const;
     CommandResult zen(std::string_view argument);
     // The prompt's line, on the message row, or at the top of the palette, whose matches stand
@@ -1262,6 +1267,9 @@ private:
     std::uint64_t trackMoves_ = 0;
     Mode mode_ = Mode::Normal;
     bool zen_ = false;
+    std::function<OpenSongList()> openSongs_;
+    std::string showTabline_ = "auto";
+    int songTablineHeight_ = 0;
     int width_ = 0;
     int height_ = 0;
     CellSize cell_{1, 1};

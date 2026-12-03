@@ -296,13 +296,20 @@ public:
                                    { return song.document && song.document->modified(); });
     }
 
+    OpenSongList openSongs() const
+    {
+        OpenSongList list{.songs = {}, .active = active_};
+        list.songs.reserve(songs_.size());
+        for (std::size_t i = 0; i < songs_.size(); ++i)
+            list.songs.push_back(describe(i));
+        return list;
+    }
+
     CommandResult selectSong()
     {
-        std::vector<OpenSong> choices;
-        for (std::size_t i = 0; i < songs_.size(); ++i)
-            choices.push_back(describe(i));
+        auto list = openSongs();
         host_.chooseSong(
-            std::move(choices), active_, [this, activation = activation_](auto index)
+            std::move(list.songs), list.active, [this, activation = activation_](auto index)
             { host_.report(activation == activation_ ? activate(index, false) : songChanged()); });
         return {true};
     }
@@ -792,6 +799,7 @@ std::function<std::vector<std::string>()> addFileCommands(CommandRegistry& regis
 {
     // Kept as long as the registry runs them.
     auto commands = std::make_shared<FileCommands>(recording, host, std::move(home));
+    host.setOpenSongs([commands] { return commands->openSongs(); });
     // Check before opening a dialog too; the callbacks above check again, as recording can
     // start while a dialog is waiting for its answer.
     const auto add = [&](const CommandInfo& info, auto run)

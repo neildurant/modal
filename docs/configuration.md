@@ -46,6 +46,8 @@ As well as the commands below, the prompt takes:
 
 File commands also accept paths typed directly at the prompt. `set songfolder=~/Music/Songs` names the folder songs are usually kept in: a song without a file starts its file picker and typed paths there, and Places offers it as Songs. Empty, the default, means the home folder. A song with a file keeps to its own folder. `set recentsongs=20` keeps more songs in the recent list (`, f r`, 12 by default), and `0` keeps none. `set backups=10` keeps more earlier versions of each song file, in the state directory (5 by default; `, f b` lists them), and `0` keeps none.
 
+`set showtabline=auto` shows the open-song strip when several songs are open. Use `always` to include a single open song, or `off` to hide the strip. Zen mode hides the strip while it is active in a view.
+
 Any command keys can be bound to can be run at the prompt too, by name, such as `:track-next`; one that takes a count takes it after its name, so `:cursor-down 3` moves down three rows. `write-config` and `quit` can't go in `modalrc`, and the movement and window commands can't either, since there's nothing to move when it runs; the file says so if they're there.
 
 ## Commands

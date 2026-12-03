@@ -15,14 +15,14 @@ WindowLayout layoutWindow(int width, int height, CellSize cell, int topBars, int
 }
 
 WindowLayout layoutWindow(int width, int height, CellSize cell, std::span<const int> topHeights,
-                          int bottomBars, int gap)
+                          int bottomBars, int gap, int topOffset)
 {
     WindowLayout layout;
     width = std::max(width, 0);
     height = std::max(height, 0);
     const int line = std::max(cell.height, 1);
 
-    int mainTop = 0;
+    int mainTop = topOffset;
     for (const int barHeight : topHeights)
     {
         layout.top.push_back({0, mainTop, width, barHeight});

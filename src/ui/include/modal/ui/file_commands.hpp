@@ -29,6 +29,12 @@ struct OpenSong
     bool imported = false;
 };
 
+struct OpenSongList
+{
+    std::vector<OpenSong> songs;
+    std::size_t active = 0;
+};
+
 // The window's title for a song: its title and then its file, or the file alone where the song
 // has no title, and [+] where it has unsaved changes.
 std::string windowTitle(const core::Document& song);
@@ -65,6 +71,7 @@ public:
 
     using SongChosen = std::function<void(std::size_t)>;
     virtual void chooseSong(std::vector<OpenSong>, std::size_t, SongChosen) {}
+    virtual void setOpenSongs(std::function<OpenSongList()>) {}
     virtual bool stopSongPlayback() { return true; }
 
     // The document has a new song, opened or new, to show from the start.

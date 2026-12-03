@@ -525,6 +525,21 @@ bool Workspace::zenLayout() const
     return zen_ && (current_ == arrange_.get() || current_ == pianoRoll_.get());
 }
 
+void Workspace::setOpenSongs(std::function<OpenSongList()> songs)
+{
+    openSongs_ = std::move(songs);
+    layOut();
+}
+
+void Workspace::setShowTabline(std::string_view value)
+{
+    if (showTabline_ != value)
+    {
+        showTabline_ = value;
+        layOut();
+    }
+}
+
 bool Workspace::editingInspector() const
 {
     return current_ == arrange_.get()
@@ -562,7 +577,11 @@ void Workspace::layOut()
         else
             heights.clear();
     }
-    layout_ = layoutWindow(width_, height_, cell_, heights, zen ? 1 : 2, cell_.height / 2);
+    const bool showTabs = !zen && openSongs_ && showTabline_ != "off" &&
+                          (showTabline_ == "always" || openSongs_().songs.size() > 1);
+    songTablineHeight_ = showTabs ? cell_.height : 0;
+    layout_ = layoutWindow(width_, height_, cell_, heights, zen ? 1 : 2, cell_.height / 2,
+                           songTablineHeight_);
     view().resize(layout_, width_, cell_);
 }
 

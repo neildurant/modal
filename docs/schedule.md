@@ -348,7 +348,10 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Session toggle, compact layout and Linux checks.
     - [x] **Done** — Manual and key reference, with both formats built.
     - [x] **Done** — Desktop trial accepted 3 December 2026. See [status.md](status.md#zen-mode-3-december-2026).
-- [ ] **To do** — A song tabline: an optional one-row strip showing open songs, like Vim's tabline, with the current one highlighted and modified songs marked.
+- [ ] **Doing** — Song tabline. See [design.md](design.md#open-songs).
+    - [x] **Done** — Open-song display, setting, narrow-window and Zen behaviour, with Linux checks.
+    - [x] **Done** — Manual and generated setting reference, with both formats built.
+    - [ ] **Doing** — Desktop trial. See [status.md](status.md#song-tabline-3-december-2026).
 - [ ] **To do** — Note names in notes: when a note bar is wide enough, show its name inside it.
 - [ ] **To do** — Expand-region: grow the selection note → chord → beat → bar → page → section → track, and shrink back. It's the friendliest selection tool you could offer newcomers, and cheap now that the text objects exist.
 - [ ] **To do** — Magit-style transient menus for transforms with several options (window, threshold, amount, toggles), as a richer form of the hint menu.

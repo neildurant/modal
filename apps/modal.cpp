@@ -444,6 +444,11 @@ public:
         view_.chooseSong(std::move(songs), active, std::move(done));
     }
 
+    void setOpenSongs(std::function<ui::OpenSongList()> songs) override
+    {
+        view_.setOpenSongs(std::move(songs));
+    }
+
     bool stopSongPlayback() override { return playback_.player().stop(); }
 
     void songReplaced() override { returnToSong(nullptr); }
@@ -517,6 +522,7 @@ std::string apply(ui::Settings& settings, ui::sdl::Window& window, ui::Workspace
     window.setMinimumCells(minimum.columns, minimum.rows);
     view.setTimeout(settings.integer("timeoutlen"));
     view.setHints(settings.flag("hints"), settings.integer("hintdelay"));
+    view.setShowTabline(settings.text("showtabline"));
     {
         // One key, which <leader> in the bindings stands for.
         const auto leader = ui::parseKeys(settings.text("leader"));

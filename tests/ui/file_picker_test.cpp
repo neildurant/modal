@@ -36,8 +36,13 @@ struct Pickers final : FileHost
         workspace.setFolders(temporary / "Config", temporary.path());
         workspace.setStateFolder(temporary / "State");
         workspace.setFileHost(this);
-        workspace.setLineHandler([this](const std::string& line)
-                                 { report(registry.runLine(line)); });
+        workspace.setLineHandler(
+            [this](const std::string& line)
+            {
+                const auto result = registry.runLine(line);
+                workspace.setShowTabline(config.settings.text("showtabline"));
+                report(result);
+            });
         workspace.resize(1200, 640, {10, 20});
         workspace.show(ViewKind::Arrangement);
         addFileCommands(registry, workspace.recordingSession(), *this, temporary.path());
@@ -65,6 +70,10 @@ struct Pickers final : FileHost
     void chooseSong(std::vector<OpenSong> songs, std::size_t active, SongChosen done) override
     {
         workspace.chooseSong(std::move(songs), active, std::move(done));
+    }
+    void setOpenSongs(std::function<OpenSongList()> songs) override
+    {
+        workspace.setOpenSongs(std::move(songs));
     }
     void quit() override { quitRequested = true; }
     void songReplaced() override { workspace.showSong(); }
@@ -1128,9 +1137,13 @@ TEST_CASE("open songs show titles and file names apart, and the window's title n
     const auto line = [&](std::u32string_view part) -> std::u32string
     {
         for (const auto& region : p.workspace.frame())
+        {
+            if (region.bounds.y == 0 || region.background != Role::Panel)
+                continue;
             for (const auto& run : region.text)
                 if (run.text.find(part) != std::u32string::npos)
                     return run.text;
+        }
         return {};
     };
     const auto titled = line(U"Dawn.modal");
@@ -1148,6 +1161,80 @@ TEST_CASE("open songs show titles and file names apart, and the window's title n
     CHECK(windowTitle(p.document) == "Sketch (unsaved) [+] – Modal");
     p.type(U"[f");
     CHECK(p.workspace.message() == "Song 2 of 3: Evening");
+}
+
+TEST_CASE("the song tabline follows live song names, edits, switching and the window layout")
+{
+    Pickers p;
+    p.makeSong("Dawn.modal", "Morning");
+    p.makeSong("Day.modal", "Morning");
+    const auto tabs = [&]
+    {
+        const auto frame = p.workspace.frame();
+        const auto row = std::ranges::find_if(frame,
+                                              [](const Region& region)
+                                              {
+                                                  return region.bounds.y == 0 &&
+                                                         region.bounds.height == 20 &&
+                                                         region.background == Role::Panel;
+                                              });
+        return row != frame.end() ? row->text : std::vector<TextRun>{};
+    };
+    const auto active = [&](std::u32string_view label)
+    {
+        return std::ranges::any_of(tabs(),
+                                   [&](const TextRun& tab)
+                                   {
+                                       return tab.style.background == Role::Cursor &&
+                                              tab.text.find(label) != std::u32string::npos;
+                                   });
+    };
+
+    p.type(U":e Dawn\n");
+    CHECK(tabs().empty());
+    p.type(U":e Day\n");
+    const auto both = tabs();
+    REQUIRE(both.size() == 2);
+    CHECK(both[0].text == U" Morning · Dawn.modal ");
+    CHECK(both[1].text == U" Morning · Day.modal ");
+    CHECK(active(U"Day.modal"));
+    p.workspace.resize(240, 640, {10, 20});
+    REQUIRE(tabs().size() == 2);
+    CHECK(tabs()[0].text == U" Dawn.modal ");
+    CHECK(active(U"Day.modal"));
+    p.workspace.resize(1200, 640, {10, 20});
+    p.type(U"[f:title Evening\n]f");
+    const auto changed = tabs();
+    REQUIRE(changed.size() == 2);
+    CHECK(changed[0].text == U" Evening+ ");
+    CHECK(active(U"Morning"));
+    p.type(U"[f:w\n");
+    CHECK(active(U"Evening "));
+
+    p.type(U",Tz");
+    CHECK(tabs().empty());
+    p.type(U"ge");
+    CHECK(active(U"Evening"));
+    p.type(U"ga");
+    CHECK(tabs().empty());
+    p.type(U":zen off\n:new\n");
+    CHECK(active(U"Untitled 3"));
+    p.workspace.resize(160, 640, {10, 20});
+    CHECK(active(U"Untitled 3"));
+    REQUIRE(tabs().size() == 2);
+    CHECK(tabs().front().text == U"‹");
+    p.type(U"[f");
+    CHECK(active(U"Morning"));
+
+    p.type(U":set showtabline=off\n");
+    CHECK(tabs().empty());
+    p.type(U":set showtabline=auto\n:song-close\n:song-close\n");
+    CHECK(tabs().empty());
+    p.type(U":set showtabline=always\n");
+    CHECK(active(U"Untitled 3"));
+    p.type(U":set showtabline=invalid\n");
+    CHECK(p.workspace.message() == "showtabline must be auto, always or off");
+    CHECK(active(U"Untitled 3"));
 }
 
 TEST_CASE("each open song keeps its own punch range")

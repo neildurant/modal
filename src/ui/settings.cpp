@@ -87,6 +87,9 @@ Settings::Settings()
           setting("recentsongs",
                   "How many song files opened or saved the recent list (, f r) keeps; 0 keeps none",
                   std::int64_t{12}, 0, 100),
+          setting("showtabline",
+                  "When to show the open-song strip: auto with several songs, always, or off",
+                  std::string{"auto"}),
           setting("songfolder",
                   "The folder songs are usually kept in, where the file picker starts for a new "
                   "song and which Places offers as Songs; empty for the home folder",
@@ -212,6 +215,8 @@ std::string Settings::set(std::string_view name, std::string_view text)
             *fraction > core::NoteFraction{8, 1})
             return "timingunit must be grid or a note fraction from 1/128 to 8/1";
     }
+    if (name == "showtabline" && text != "auto" && text != "always" && text != "off")
+        return "showtabline must be auto, always or off";
     const std::string range = numberText(setting->minimum) + " to " + numberText(setting->maximum);
     const auto inRange = [&](double value)
     { return value >= setting->minimum && value <= setting->maximum; };

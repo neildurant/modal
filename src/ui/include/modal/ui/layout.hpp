@@ -33,6 +33,6 @@ WindowLayout layoutWindow(int width, int height, CellSize cell, int topBars, int
 // pixels, so the blocks there stand apart: the event list's inspector, two lines and some
 // padding, and its track's bar.
 WindowLayout layoutWindow(int width, int height, CellSize cell, std::span<const int> topHeights,
-                          int bottomBars, int gap);
+                          int bottomBars, int gap, int topOffset = 0);
 
 } // namespace modal::ui

@@ -157,6 +157,17 @@ same, as they move between tabs in a web browser. The message row names the
 song reached and its place, such as `Song 2 of 3: Morning`, by its
 title where it has one and otherwise by its file.
 
+With several songs open, the **song tabline** at the top of the window
+shows them in that same order, with the current one highlighted. A `+`
+beside a name means the song has unsaved edits. The tab uses the song's
+title or, if it has none, its filename or numbered Untitled name. File
+details distinguish songs with the same name. When space is short,
+the current song stays in view, and `‹` or `›` shows which way more tabs lie.
+
+Use `:set showtabline=always` to see the strip with one song open,
+`:set showtabline=off` to hide it, or `:set showtabline=auto` to restore the
+default. Zen mode hides the strip in the arrangement and piano roll.
+
 `:song-close` closes the current song and requires `!` if it has unsaved
 edits. The last close leaves a new untitled song. `:q` (or `:qa`) quits only
 when all open songs have been saved or are unchanged. `:wq` saves the current
