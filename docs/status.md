@@ -31,7 +31,7 @@ The initial desktop trial passed. The follow-up adds remembered settings, exact 
 
 Follow-up validation: whole-tree formatting passed. Native GCC and Clang Debug each built and passed 1,496 tests, with three MIDI tests skipped. Workspace tests cover several previews from one baseline, cancellation, keeping and undo, remembered state round-tripping and exact repeat. A fake-clock transport test hears the preview's changed timing through the engine at both PPQNs. The offscreen example was refreshed, both manual formats built, and the HTML explanation and PDF page 48 were checked.
 
-Follow-up desktop trial pending. Select a phrase with notes away from the quantise grid, use `, x q`, change Strength or Swing, and press Enter on Preview. Use Space to listen from the play-from marker. Preview again with a different value, then Ctrl-Enter to keep. Reopen to check the kept values, or Cancel a fresh preview to check that the original timing comes back.
+The follow-up desktop trial passed on 3 December 2026, completing the Quantise inspector. The next inspector trial is the metronome, as agreed, before applying the shared controls to further transforms.
 
 ### Expand-region, 3 December 2026
 

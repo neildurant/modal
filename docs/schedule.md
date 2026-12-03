@@ -363,11 +363,11 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Desktop trial accepted 3 December 2026. See [status.md](status.md#expand-region-3-december-2026).
 - [ ] **Doing** — Command inspector for settings that can be edited together.
     - [x] **Done** — Initial quantise inspector, Linux checks, manual and desktop trial. See [status.md](status.md#quantise-command-inspector-3-december-2026).
-    - [ ] **Doing** — Remember kept quantise settings and preserve exact repeat.
-    - [ ] **Doing** — Quantise audition with Preview, Keep and Cancel, Linux checks, manual and desktop trial.
+    - [x] **Done** — Remember kept quantise settings and preserve exact repeat.
+    - [x] **Done** — Quantise audition with Preview, Keep and Cancel, Linux checks, manual and desktop trial.
+    - [ ] **To do** — Try the inspector for metronome and lead-in settings.
     - [ ] **To do** — Extend the inspector to transforms that ask several questions in turn. Consider preview where comparison helps.
     - [ ] **To do** — Use drop-down fields in single prompts that offer choices.
-    - [ ] **To do** — Try the inspector for metronome and lead-in settings.
 - [ ] **To do** — Convenient default-note length and velocity controls, including the proposed length menu.
 - [ ] **To do** — Mute selection - arrangement view. User can mute selections of bars from playing
 - [ ] **To do** — Mute selection/note - piano roll view. User can mute selections of notes from playing
