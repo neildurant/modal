@@ -357,10 +357,10 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Manual, piano-roll guide and generated setting reference, with both formats built.
     - [x] **Done** — Short drum labels after the first trial, with Linux checks, offscreen renders and manual update.
     - [x] **Done** — Desktop trial accepted 3 December 2026. See [status.md](status.md#note-names-in-bars-3-december-2026).
-- [ ] **Doing** — Expand-region. See [design.md](design.md#editing-grammar).
+- [x] **Done** — Expand-region. See [design.md](design.md#editing-grammar).
     - [x] **Done** — Musical scopes and reversible selection steps, with Linux checks.
     - [x] **Done** — Manual and key reference, with both formats built.
-    - [ ] **Doing** — Desktop trial. See [status.md](status.md#expand-region-3-december-2026).
+    - [x] **Done** — Desktop trial accepted 3 December 2026. See [status.md](status.md#expand-region-3-december-2026).
 - [ ] **To do** — Magit-style transient menus for transforms with several options (window, threshold, amount, toggles), as a richer form of the hint menu.
 - [ ] **To do** — Convenient default-note length and velocity controls, including the proposed length menu.
 - [ ] **To do** — Mute selection - arrangement view. User can mute selections of bars from playing
