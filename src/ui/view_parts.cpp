@@ -16,6 +16,8 @@
 #include <cmath>
 #include <cstdint>
 #include <iterator>
+#include <map>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -590,7 +592,10 @@ void inspectorValue(Region& region, const InspectorField& field, std::u32string 
         const bool asField = field.freeText && field.editable;
         if (asField)
         {
-            text.resize(box, U' ');
+            if (rightAligned)
+                text.insert(0, box - text.size(), U' ');
+            else
+                text.resize(box, U' ');
             addField(region, x, y, columns, cell);
         }
         if (rightAligned)
@@ -835,12 +840,19 @@ CommandLayout layOutGroups(const Inspection& inspection, int room, std::string_v
             rows.emplace_back();
         rows.back().push_back(i);
     }
-    // Each group's label column, then its slots' widths, labels included.
+    // Each group's label column, then its slots' widths, labels included, alike for rows of
+    // the same number of fields, so a click's Vel lines up with the other's; a row of one field
+    // is as wide as its own value needs.
     struct Sized
     {
         int label = 0;
-        std::vector<int> slots;
+        std::map<std::size_t, std::vector<int>> slots; // by the row's number of fields
         int width = 0;
+    };
+    const auto labelOf = [&](std::size_t slot, const InspectorField& field)
+    {
+        const bool labelled = slot > 0 && !field.button && !field.heading.empty();
+        return labelled ? static_cast<int>(decodeUtf8(field.heading).size()) + 1 : 0;
     };
     std::vector<Sized> sizes;
     for (const auto& group : groups)
@@ -850,44 +862,50 @@ CommandLayout layOutGroups(const Inspection& inspection, int room, std::string_v
         {
             const auto& first = inspection.fields[row.front()];
             sized.label = std::max(sized.label, static_cast<int>(decodeUtf8(first.heading).size()));
-            for (std::size_t slot = 1; slot <= row.size(); ++slot)
+            auto& slots = sized.slots[row.size()];
+            slots.resize(row.size());
+            for (std::size_t slot = 0; slot < row.size(); ++slot)
             {
-                if (sized.slots.size() < slot)
-                    sized.slots.push_back(0);
-                const auto& field = inspection.fields[row[slot - 1]];
-                const bool labelled = slot > 1 && !field.button;
-                const int width =
-                    valueWidth(field) +
-                    (labelled ? static_cast<int>(decodeUtf8(field.heading).size()) + 1 : 0);
-                sized.slots[slot - 1] = std::max(sized.slots[slot - 1], width);
+                const auto& field = inspection.fields[row[slot]];
+                slots[slot] = std::max(slots[slot], valueWidth(field) + labelOf(slot, field));
             }
         }
         sized.label += 3; // indented a cell under the group's name, then two before the values
-        sized.width = sized.label;
-        for (const auto slot : sized.slots)
-            sized.width += slot + 1;
-        sized.width = std::max(sized.width, static_cast<int>(decodeUtf8(group.name).size()));
+        int widest = 0;
+        for (const auto& [count, slots] : sized.slots)
+        {
+            int width = 0;
+            for (const auto slot : slots)
+                width += slot + 1;
+            widest = std::max(widest, width);
+        }
+        sized.width =
+            std::max(sized.label + widest, static_cast<int>(decodeUtf8(group.name).size()));
         sizes.push_back(std::move(sized));
     }
-    // Every group where there's room; where there isn't, the first and the one being edited,
-    // or the second, as the Metronome page keeps the focused lead-in group (decided
-    // 3 December 2026).
+    // Every group where there's room (decided 3 December 2026). Where there isn't, the first
+    // and the one being edited, or the second, as the Metronome page keeps the focused lead-in
+    // group; and where those two don't fit, the one being edited alone.
+    std::optional<std::size_t> editedGroup;
+    for (std::size_t g = 0; g < groups.size(); ++g)
+        for (const auto& row : groups[g].rows)
+            for (const auto i : row)
+                if (fieldKey(inspection.fields[i]) == editing)
+                    editedGroup = g;
     std::vector<std::size_t> shown(groups.size());
     for (std::size_t g = 0; g < groups.size(); ++g)
         shown[g] = g;
-    int total = 0;
-    for (const auto& sized : sizes)
-        total += sized.width + kGap;
-    if (total - kGap > room && groups.size() > 2)
+    const auto widthOf = [&](const std::vector<std::size_t>& these)
     {
-        std::size_t focused = 1;
-        for (std::size_t g = 1; g < groups.size(); ++g)
-            for (const auto& row : groups[g].rows)
-                for (const auto i : row)
-                    if (fieldKey(inspection.fields[i]) == editing)
-                        focused = g;
-        shown = {0, focused};
-    }
+        int width = -kGap;
+        for (const auto g : these)
+            width += sizes[g].width + kGap;
+        return width;
+    };
+    if (widthOf(shown) > room && groups.size() > 2)
+        shown = {0, editedGroup.value_or(0) == 0 ? 1 : *editedGroup};
+    if (widthOf(shown) > room && groups.size() > 1)
+        shown = {editedGroup.value_or(0)};
     CommandLayout layout;
     int x = 0;
     for (const auto g : shown)
@@ -898,17 +916,17 @@ CommandLayout layOutGroups(const Inspection& inspection, int room, std::string_v
         layout.rows = std::max(layout.rows, static_cast<int>(rows.size()));
         for (std::size_t r = 0; r < rows.size(); ++r)
         {
+            auto slots = sized.slots.at(rows[r].size());
+            if (rows[r].size() == 1)
+                slots = {valueWidth(inspection.fields[rows[r].front()])};
             int at = x + sized.label;
             for (std::size_t slot = 0; slot < rows[r].size(); ++slot)
             {
                 const auto i = rows[r][slot];
-                const auto& field = inspection.fields[i];
-                const bool labelled = slot > 0 && !field.button;
-                const int label =
-                    labelled ? static_cast<int>(decodeUtf8(field.heading).size()) + 1 : 0;
+                const int label = labelOf(slot, inspection.fields[i]);
                 layout.places.push_back(
-                    {i, at + label, static_cast<int>(r), sized.slots[slot] - label, labelled});
-                at += sized.slots[slot] + 1;
+                    {i, at + label, static_cast<int>(r), slots[slot] - label, label > 0});
+                at += slots[slot] + 1;
             }
         }
         x += sized.width + kGap;
@@ -983,12 +1001,11 @@ void addCommandInspectorRegion(Frame& frame, const Inspection& inspection, Rect 
                                        decodeUtf8(field.heading),
                                        {Role::Dim, Role::Panel, kPlain}});
             }
-            const bool numeric = !field.freeText && field.choices.empty() && !field.button &&
-                                 !field.value.empty() &&
+            const bool numeric = field.choices.empty() && !field.button && !field.value.empty() &&
                                  std::isdigit(static_cast<unsigned char>(field.value[0])) != 0 &&
                                  field.value.find_first_not_of("0123456789") == std::string::npos;
             inspectorValue(region, field, decodeUtf8(field.value), margin + place.x * cell.width, y,
-                           place.width - 1, cell, &editor, numeric, &listAt);
+                           place.width, cell, &editor, numeric, &listAt);
         }
     }
     else

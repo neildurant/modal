@@ -869,7 +869,8 @@ TEST_CASE("a sample of the Metronome page and the Ports and Tracks views", "[.sa
             window->draw(view.frame(), *builtInTheme("dark"));
             CHECK(window->saveFrame(base + "-" + page + "-" + name + ".bmp"));
         };
-        type(U",ms");
+        type(U":metronome-page");
+        view.handle(Key::of(NamedKey::Enter), 0);
         save("metronome");
         type(U"jjjl");
         save("metronome-test");
@@ -1205,6 +1206,51 @@ TEST_CASE("a sample of the quantise command inspector", "[.sample]")
     view.handle(Key::of(NamedKey::Enter), 0);
     window->draw(view.frame(), *builtInTheme("light"));
     CHECK(window->saveFrame(base + "-quantise-move.bmp"));
+}
+
+TEST_CASE("a sample of the metronome inspector", "[.sample]")
+{
+    // Over the arrangement, wide in darker with the downbeat's velocity being edited, the
+    // Port list open in light, and narrow on Before recording.
+    const char* path = std::getenv("MODAL_SAMPLE_BMP");
+    std::string base = path != nullptr ? path : "sample.bmp";
+    base = base.substr(0, base.rfind('.'));
+    for (const auto& [name, width] : {std::pair{"wide", 1400}, {"narrow", 900}})
+    {
+        auto window = offscreen(width, 700);
+        modal::core::Document document{demoSong()};
+        CommandRegistry registry;
+        Workspace view{registry, document};
+        view.resize(window->pixelWidth(), window->pixelHeight(), window->cellSize());
+        const auto press = [&](NamedKey key, int times = 1)
+        {
+            for (int i = 0; i < times; ++i)
+                view.handle(Key::of(key), 0);
+        };
+        for (const char32_t key : std::u32string_view{U",ms"})
+            view.handle(Key::typed(key), 0);
+        REQUIRE(view.mode() == Mode::CommandLine);
+        if (std::string_view{name} == "wide")
+        {
+            press(NamedKey::Tab, 4);
+            for (const char32_t digit : std::u32string_view{U"96"})
+                view.handle(Key::typed(digit), 0);
+            window->draw(view.frame(), *builtInTheme("darker"));
+            CHECK(window->saveFrame(base + "-metronome-inspector.bmp"));
+            press(NamedKey::Escape); // what was typed put back
+            for (int i = 0; i < 3; ++i)
+                view.handle(Key::of(NamedKey::Tab, kShift), 0); // back to Port
+            press(NamedKey::Enter);
+            window->draw(view.frame(), *builtInTheme("light"));
+            CHECK(window->saveFrame(base + "-metronome-inspector-port.bmp"));
+        }
+        else
+        {
+            press(NamedKey::Tab, 17);
+            window->draw(view.frame(), *builtInTheme("darker"));
+            CHECK(window->saveFrame(base + "-metronome-inspector-narrow.bmp"));
+        }
+    }
 }
 
 TEST_CASE("a sample of the velocity lane", "[.sample]")

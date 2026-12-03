@@ -373,10 +373,15 @@ TEST_CASE("the command inspector lays out grouped fields in a column for each gr
             twoEdited = true;
     CHECK(twoEdited);
 
-    // Too narrow for every group: the first, with the one being edited.
+    // Too narrow for every group: the first, with the one being edited; narrower, the one being
+    // edited alone.
     Frame narrow;
-    addCommandInspectorRegion(narrow, inspection, {0, 0, 500, 5 * kCell.height}, kCell, editor);
+    addCommandInspectorRegion(narrow, inspection, {0, 0, 600, 5 * kCell.height}, kCell, editor);
     CHECK(find(narrow, U"Clicks"));
     CHECK(find(narrow, U"Before recording"));
     CHECK_FALSE(find(narrow, U"Before playback"));
+    Frame narrower;
+    addCommandInspectorRegion(narrower, inspection, {0, 0, 300, 5 * kCell.height}, kCell, editor);
+    CHECK_FALSE(find(narrower, U"Clicks"));
+    CHECK(find(narrower, U"Before recording"));
 }

@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "support/fake_clock.hpp"
+#include "support/playback.hpp"
+
+#include <modal/core/document.hpp>
+#include <modal/core/player.hpp>
+#include <modal/ui/window_commands.hpp>
+#include <modal/ui/workspace.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+using namespace modal;
+using namespace modal::ui;
+
+namespace
+{
+
+// A song with a track, its metronome on the default output, and a player to hear clicks.
+struct Inspecting
+{
+    explicit Inspecting(core::Ppqn ppqn = core::kPpqn)
+        : document(song(ppqn))
+    {
+        registry.add(windowCommands());
+        ws.resize(1400, 700, {10, 20});
+        player.update(document.song());
+        ws.setPlayer(&player);
+    }
+    static core::Song song(core::Ppqn ppqn)
+    {
+        core::Song s{ppqn};
+        s.addTrack("Piano");
+        return s;
+    }
+    void type(std::u32string_view keys)
+    {
+        for (auto c : keys)
+            ws.handle(Key::typed(c), 0);
+    }
+    void press(NamedKey key, Modifiers modifiers = kNoModifiers)
+    {
+        ws.handle(Key::of(key, modifiers), 0);
+    }
+    void tab(int times = 1)
+    {
+        for (int i = 0; i < times; ++i)
+            press(NamedKey::Tab);
+    }
+    // What's typed, then Enter, setting the field the inspector is on.
+    void enter(std::u32string_view typed)
+    {
+        type(typed);
+        press(NamedKey::Enter);
+    }
+    std::u32string text() const
+    {
+        std::u32string all;
+        for (const auto& region : ws.frame())
+            for (const auto& run : region.text)
+                all += run.text + U"|";
+        return all;
+    }
+    std::vector<std::uint8_t> lastSent()
+    {
+        engine.step();
+        return sink.sent.empty() ? std::vector<std::uint8_t>{} : sink.sent.back().bytes;
+    }
+
+    test::RecordingSink sink;
+    test::FakeClock clock;
+    core::Engine engine{sink, clock};
+    core::Player player{engine, [](std::string_view) { return core::DestinationId{1}; }};
+    core::Document document;
+    CommandRegistry registry;
+    Workspace ws{registry, document};
+};
+
+bool contains(const std::u32string& text, std::u32string_view part)
+{
+    return text.find(part) != std::u32string::npos;
+}
+
+// The Tab stops from the first field: the metronome's ten, then each lead-in group's six.
+constexpr int kToDownbeat = 3;
+constexpr int kToPlaybackBefore = 10;
+constexpr int kToRecordingCountIn = 17;
+
+} // namespace
+
+TEST_CASE("the leader then m and s, or :metronome, opens the metronome inspector over the view")
+{
+    Inspecting c;
+    const auto view = c.ws.shown();
+    c.type(U",ms");
+    CHECK(c.ws.shown() == view);
+    CHECK(c.ws.mode() == Mode::CommandLine);
+    const auto text = c.text();
+    for (const auto* part : {U"Metronome settings|",
+                             U"Metronome|",
+                             U"Before playback|",
+                             U"Before recording|",
+                             U"Plays|",
+                             U"While recording",
+                             U"Port|",
+                             U"Channel|",
+                             U"Downbeat|",
+                             U"Hi Wood Block",
+                             U"Vel|",
+                             U" Test ",
+                             U"Low Wood Block",
+                             U"Length|",
+                             U"Count-in|",
+                             U"Pre-roll|",
+                             U"Loop lead-in|",
+                             U"[ Preview ]",
+                             U"[ Keep ]",
+                             U"[ Cancel ]",
+                             U"Preview to hear it with the song"})
+    {
+        CAPTURE(encodeUtf8(part));
+        CHECK(contains(text, part));
+    }
+    c.press(NamedKey::Escape);
+    CHECK(c.ws.mode() == Mode::Normal);
+    CHECK_FALSE(contains(c.text(), U"Metronome settings|"));
+
+    c.registry.runLine("metronome");
+    CHECK(contains(c.text(), U"Metronome settings|"));
+    CHECK(c.ws.shown() == view);
+}
+
+TEST_CASE("the metronome inspector's changes are a draft, kept together as one undo step")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    Inspecting c{ppqn};
+    const auto before = c.document.song();
+    c.type(U",ms");
+
+    c.tab(2);
+    c.enter(U"5"); // the channel
+    c.tab();
+    c.enter(U"C2"); // the downbeat, heard on the draft's channel
+    CHECK(c.lastSent() == std::vector<std::uint8_t>{0x94, 36, 110});
+    c.tab();
+    c.enter(U"90");
+    CHECK(c.lastSent() == std::vector<std::uint8_t>{0x94, 36, 90});
+    c.tab();
+    c.sink.sent.clear();
+    c.press(NamedKey::Enter); // Test
+    CHECK(c.lastSent() == std::vector<std::uint8_t>{0x94, 36, 90});
+    CHECK(contains(c.text(), U"Bass Drum 1"));
+
+    // Before recording's count-in, apart from Before playback's of the same name.
+    c.tab(kToRecordingCountIn - kToDownbeat - 2);
+    c.enter(U"3");
+    c.tab();
+    c.type(U"b"); // its unit, chosen from its list by letter
+    c.press(NamedKey::Enter);
+
+    // Nothing in the song yet.
+    CHECK(c.document.song() == before);
+
+    c.press(NamedKey::Enter, kCtrl);
+    CHECK(c.ws.mode() == Mode::Normal);
+    CHECK(c.ws.message() == "Metronome settings kept");
+    const auto& song = c.document.song();
+    CHECK(song.metronome.channel == 5);
+    CHECK(song.metronome.downbeatNote == 36);
+    CHECK(song.metronome.downbeatVelocity == 90);
+    CHECK(song.countIn.beats == 3);
+    CHECK(song.playbackLeadIn == before.playbackLeadIn);
+
+    c.type(U"u");
+    CHECK(c.document.song() == before);
+    CHECK_FALSE(c.document.canUndo());
+}
+
+TEST_CASE("cancelling the metronome inspector leaves the song as it was")
+{
+    Inspecting c;
+    const auto before = c.document.song();
+    c.type(U",ms");
+    c.tab(2);
+    c.enter(U"20");
+    CHECK(c.ws.message() == "The channel is from 1 to 16");
+    c.press(NamedKey::Escape); // what was typed put back
+    c.enter(U"6");
+    c.tab(kToPlaybackBefore - 2);
+    c.type(U"c");
+    c.press(NamedKey::Enter); // Before playback: a count-in
+    c.press(NamedKey::Escape);
+    CHECK(c.ws.mode() == Mode::Normal);
+    CHECK(c.document.song() == before);
+    CHECK_FALSE(c.document.canUndo());
+
+    // Keeping with nothing changed makes no undo step.
+    c.type(U",ms");
+    c.press(NamedKey::Enter, kCtrl);
+    CHECK(c.ws.message() == "The metronome's settings are as they were");
+    CHECK_FALSE(c.document.canUndo());
+}
+
+TEST_CASE("the metronome inspector's Preview puts the draft in place to hear with the song")
+{
+    Inspecting c;
+    c.type(U",ms");
+    c.tab(2);
+    c.enter(U"5");
+    for (int i = 0; i < 5; ++i)
+        c.press(NamedKey::Tab, kShift); // back round past Cancel and Keep to Preview
+    c.press(NamedKey::Enter);
+    REQUIRE(c.document.hasPreview());
+    CHECK(c.document.song().metronome.channel == 5);
+    // Clicking while recording only would be silent with the song: the preview clicks.
+    CHECK(c.document.song().metronome.when == core::MetronomeSettings::When::Always);
+    CHECK(c.document.underlying().metronome.channel == 10);
+    CHECK(contains(c.text(), U"Preview shown"));
+
+    // The preview follows the draft once shown.
+    c.tab(5); // Keep, Cancel, then round to the channel
+    c.enter(U"7");
+    CHECK(c.document.song().metronome.channel == 7);
+
+    // Space plays the song with it.
+    c.type(U" ");
+    CHECK(c.player.playing());
+    c.type(U" ");
+
+    c.press(NamedKey::Escape);
+    CHECK_FALSE(c.document.hasPreview());
+    CHECK(c.document.song().metronome.channel == 10);
+    CHECK(c.document.song().metronome.when == core::MetronomeSettings::When::Recording);
+}
+
+TEST_CASE("in a narrow window the metronome inspector shows the lead-in group being edited")
+{
+    Inspecting c;
+    c.ws.resize(900, 700, {10, 20});
+    c.type(U",ms");
+    auto text = c.text();
+    CHECK(contains(text, U"Metronome|"));
+    CHECK(contains(text, U"Before playback|"));
+    CHECK_FALSE(contains(text, U"Before recording|"));
+    c.tab(kToRecordingCountIn);
+    text = c.text();
+    CHECK(contains(text, U"Metronome|"));
+    CHECK(contains(text, U"Before recording|"));
+    CHECK_FALSE(contains(text, U"Before playback|"));
+
+    // Narrower still, the group being edited alone.
+    c.ws.resize(600, 700, {10, 20});
+    text = c.text();
+    CHECK_FALSE(contains(text, U"Metronome|"));
+    CHECK(contains(text, U"Before recording|"));
+    for (int i = 0; i < kToRecordingCountIn; ++i)
+        c.press(NamedKey::Tab, kShift);
+    text = c.text();
+    CHECK(contains(text, U"Metronome|"));
+    CHECK_FALSE(contains(text, U"Before recording|"));
+}

@@ -14,6 +14,8 @@
 namespace modal::ui
 {
 
+class ViewHost;
+
 // The song's metronome and what comes before playback and recording, taken together: what the
 // Metronome page edits one field at a time and the Metronome inspector edits as a draft
 // (decided 3 December 2026). Both read, set and step a field with the functions below, so
@@ -94,6 +96,10 @@ std::string metronomeText(const MetronomeSetup& setup, MetronomeSetting setting,
 InspectorField metronomeEditField(const MetronomeSetup& setup, MetronomeSetting setting,
                                   MetronomeField field, bool playback,
                                   const std::vector<std::string>& ports);
+
+// The outputs the click can go to: the default first, as an empty name, then the enabled
+// outputs by alias.
+std::vector<std::string> metronomePorts(const ViewHost& host);
 
 // What setting or stepping a field did: why not, or else what changed, to say.
 struct MetronomeChange

@@ -27,6 +27,8 @@ public:
     // Sets a field from what's typed, or steps it; why not, if it can't be.
     virtual std::optional<std::string> set(const std::string& heading, const std::string& text) = 0;
     virtual std::optional<std::string> step(const std::string& heading, int steps) = 0;
+    // Enter on a field that's a button, by its key.
+    virtual void press(const std::string& /*key*/) {}
     // Whether the draft has a Preview button, and showing what it would do without changing the
     // song.
     virtual bool previews() const { return false; }

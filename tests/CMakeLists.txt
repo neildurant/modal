@@ -106,6 +106,7 @@ add_executable(modal_tests
     ui/tracks_view_test.cpp
     ui/takes_view_test.cpp
     ui/transport_test.cpp
+    ui/metronome_inspector_test.cpp
     ui/metronome_view_test.cpp
     ui/window_test.cpp
 )

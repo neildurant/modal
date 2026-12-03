@@ -3,6 +3,8 @@
 #include <modal/core/note_fraction.hpp>
 #include <modal/core/pitch.hpp>
 #include <modal/ui/metronome_setup.hpp>
+#include <modal/ui/ports.hpp>
+#include <modal/ui/view.hpp>
 #include <modal/ui/view_parts.hpp>
 
 #include <algorithm>
@@ -266,6 +268,22 @@ InspectorField metronomeEditField(const MetronomeSetup& setup, Setting setting, 
         for (const auto& port : ports)
             result.choices.push_back(portName(port));
         result.narrowing = true;
+    }
+    return result;
+}
+
+std::vector<std::string> metronomePorts(const ViewHost& host)
+{
+    std::vector<std::string> result{""}; // the default
+    if (const auto* table = host.portTable())
+    {
+        for (auto& name : table->offered(PortDirection::Output))
+            result.push_back(std::move(name));
+    }
+    else
+    {
+        for (auto& name : host.outputPorts())
+            result.push_back(std::move(name));
     }
     return result;
 }

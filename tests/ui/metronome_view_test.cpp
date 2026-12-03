@@ -33,7 +33,7 @@ struct Clicking
         ws.resize(1200, 600, {10, 20});
         player.update(document.song());
         ws.setPlayer(&player);
-        type(U",ms");
+        registry.runLine("metronome-page");
     }
     void type(std::u32string_view keys)
     {
@@ -75,7 +75,7 @@ bool contains(const std::u32string& text, std::u32string_view part)
 
 } // namespace
 
-TEST_CASE("the leader then m and s, or :metronome, shows every metronome and count-in setting")
+TEST_CASE("the metronome page, :metronome-page, shows every metronome and count-in setting")
 {
     Clicking c;
     CHECK(c.ws.shown() == ViewKind::Metronome);
@@ -108,7 +108,7 @@ TEST_CASE("the leader then m and s, or :metronome, shows every metronome and cou
     }
     CHECK(contains(text, U"When the metronome clicks")); // the inspector says what it is
     c.type(U"ga");
-    c.registry.runLine("metronome");
+    c.registry.runLine("metronome-page");
     CHECK(c.ws.shown() == ViewKind::Metronome);
 }
 

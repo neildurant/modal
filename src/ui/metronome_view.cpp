@@ -87,18 +87,7 @@ void MetronomeView::restore(const core::EditPlace& place)
 
 std::vector<std::string> MetronomeView::ports() const
 {
-    std::vector<std::string> result{""}; // the default
-    if (const auto* table = host_.portTable())
-    {
-        for (auto& name : table->offered(PortDirection::Output))
-            result.push_back(std::move(name));
-    }
-    else
-    {
-        for (auto& name : host_.outputPorts())
-            result.push_back(std::move(name));
-    }
-    return result;
+    return metronomePorts(host_);
 }
 
 std::string MetronomeView::text(Setting setting, Field field, bool playback) const

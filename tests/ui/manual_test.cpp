@@ -362,7 +362,8 @@ TEST_CASE("render the manual's worked examples offscreen", "[.manual-images]")
     m.press(NamedKey::Escape);
     m.type(U"gtgg");
     save("tracks");
-    m.type(U",ms");
+    m.type(U":metronome-page");
+    m.press(NamedKey::Enter);
     save("metronome");
     // The second section armed as a punch range, then cleared so the guides don't show it.
     m.type(U"gagg]s,PP");

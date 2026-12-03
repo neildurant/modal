@@ -24,6 +24,7 @@ add_library(modal_ui STATIC
     workspace_paste.cpp
     workspace_punch.cpp
     workspace_takes.cpp
+    workspace_metronome.cpp
     config.cpp
     drum_maps.cpp
     workspace_drum_maps.cpp

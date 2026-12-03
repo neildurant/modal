@@ -369,7 +369,10 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — Share the page's field rules as functions on the settings (`metronome_setup.hpp`). Internal.
         - [x] **Done** — One command draft in the Workspace (`command_draft.hpp`), quantise its first kind. Internal.
         - [x] **Done** — The inspector strip laid out by groups, fields known by a key, buttons among fields.
-        - [ ] **To do** — The Metronome inspector on `, m s` and `:metronome`: Test, Preview, Apply and Cancel; tests, renders and docs; desktop trial; then the manual.
+        - [ ] **Doing** — The Metronome inspector on `, m s` and `:metronome`. See [status.md](status.md#metronome-inspector-3-december-2026).
+            - [x] **Done** — Test, Preview, Keep and Cancel; Workspace tests, offscreen renders, design, grammar and decisions.
+            - [ ] **To do** — Desktop trial, and whether the page stays.
+            - [ ] **To do** — The manual, key reference and README.
     - [ ] **To do** — Extend the inspector to transforms that ask several questions in turn. Consider preview where comparison helps.
     - [ ] **To do** — Use drop-down fields in single prompts that offer choices.
 - [ ] **To do** — Convenient default-note length and velocity controls, including the proposed length menu.

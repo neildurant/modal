@@ -614,6 +614,8 @@ private:
             portControl_.change(table);
     }
     void auditionClick(bool downbeat) override;
+    // A song's click, as auditionClick plays the song's own: a draft's, before it's kept.
+    void auditionClick(const core::Song& song, bool downbeat);
     void auditionNote(core::TrackId track, const core::Event& note) override;
     void lookForPorts() override
     {
@@ -1168,12 +1170,15 @@ private:
     void askSettings(const std::string& op, const OperatorTarget& target, Answers answers);
     // The command inspector's draft, if one is open, and its fields' editing.
     friend class QuantizeDraft;
+    friend class MetronomeDraft;
     std::unique_ptr<CommandDraft> commandDraft_;
     InspectorEditor commandEditor_;
     void openCommandDraft(std::unique_ptr<CommandDraft> draft, std::string_view first);
     std::optional<bool> runCommandDraft(std::string_view command);
     void closeCommandDraft();
     void openQuantizeInspector(const OperatorTarget& target, const Answers& answers);
+    // The metronome's and lead-ins' settings together over the view (, m s, :metronome).
+    void openMetronomeInspector();
     bool quantizeHasPedals(const OperatorTarget& target, const Quantizing& how) const;
     bool applyQuantize(const OperatorTarget& target, const Quantizing& how);
     int commandInspectorRows() const;

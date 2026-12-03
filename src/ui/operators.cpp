@@ -2585,6 +2585,7 @@ std::optional<bool> Workspace::runCommandDraft(std::string_view command)
         },
         .preview = [this] { commandDraft_->preview(); },
         .commit = [this] { return commandDraft_->commit(); },
+        .press = [this](const std::string& key) { commandDraft_->press(key); },
     };
     return commandEditor_.run(command, *this, hooks);
 }

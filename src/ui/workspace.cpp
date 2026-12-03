@@ -2629,6 +2629,11 @@ std::optional<bool> Workspace::runShowCommand(std::string_view command, int coun
         show(ViewKind::Metronome);
         return true;
     }
+    if (command == "metronome-inspect")
+    {
+        openMetronomeInspector();
+        return true;
+    }
     if (command == "view-tracks")
     {
         show(ViewKind::Tracks);
@@ -3542,7 +3547,12 @@ bool Workspace::record()
 
 void Workspace::auditionClick(bool downbeat)
 {
-    if (player_ != nullptr && !player_->auditionClick(document_.song(), downbeat) && !clickPort())
+    auditionClick(document_.song(), downbeat);
+}
+
+void Workspace::auditionClick(const core::Song& song, bool downbeat)
+{
+    if (player_ != nullptr && !player_->auditionClick(song, downbeat) && !clickPort())
     {
         setMessage("No click to hear: no metronome port or default output", MessageKind::Warning);
     }
