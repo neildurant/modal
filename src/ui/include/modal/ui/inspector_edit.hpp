@@ -52,6 +52,8 @@ public:
         std::function<void(bool kept)> finished = {};
         std::function<void()> preview = {};
         std::function<bool()> commit = {};
+        // Enter on a field that's a button, by its key.
+        std::function<void(const std::string& key)> press = {};
     };
 
     // The panel's buttons, which Tab reaches after its fields.
@@ -89,7 +91,7 @@ public:
     // Takes a panel's changes back and closes it, without a word, as closing the window does.
     void abandon();
 
-    // The field being edited, by its heading, and what's typed in it.
+    // The field being edited, by its key (its heading unless it has one), and what's typed in it.
     const std::string& heading() const { return *heading_; }
     const CommandLine& line() const { return line_; }
     // Whether the next character typed replaces the value, shown by highlighting all of it.
@@ -119,7 +121,9 @@ private:
     bool finish(bool keep, ViewHost& host, const Hooks& hooks);
 
     std::optional<std::string> heading_;
-    std::string last_; // the heading of the field it was last on
+    std::string last_;       // the key of the field it was last on
+    std::string name_;       // the heading of the one it's on, for its list's messages
+    bool pressable_ = false; // on a field that's a button
     CommandLine line_;
     bool fresh_ = true; // typing, Backspace and Delete replace the value; other keys keep it
     std::optional<ChoiceList> list_;

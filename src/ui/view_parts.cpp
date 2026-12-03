@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <iterator>
@@ -500,8 +501,17 @@ void inspectorValue(Region& region, const InspectorField& field, std::u32string 
 {
     if (columns < 1)
         return;
-    const bool edited = editor && editor->active() && editor->heading() == field.heading;
+    const bool edited = editor && editor->active() && editor->heading() == fieldKey(field);
     const auto box = static_cast<std::size_t>(columns);
+    if (field.button)
+    {
+        // A chip, short of the row's top and bottom, lit as the cursor while Tab is on it.
+        Style style = edited ? Style{Role::CursorText, Role::Cursor, kPlain}
+                             : Style{Role::Text, Role::Background, kPlain};
+        style.attributes |= kInset;
+        region.text.push_back({x, y, U" " + decodeUtf8(field.heading) + U" ", style});
+        return;
+    }
     if (edited && field.suggestions && editor->list() == nullptr && columns >= 3)
     {
         auto typed = field;
@@ -736,7 +746,7 @@ Region inspectorRegion(const Inspection& inspection, Rect bounds, int width, Cel
         auto title = decodeUtf8(field.heading);
         auto text = decodeUtf8(field.value);
         const bool edited =
-            editor != nullptr && editor->active() && editor->heading() == field.heading;
+            editor != nullptr && editor->active() && editor->heading() == fieldKey(field);
         if (edited && editor->list() == nullptr)
         {
             text = editor->line().text();
@@ -769,8 +779,170 @@ Region inspectorRegion(const Inspection& inspection, Rect bounds, int width, Cel
     return tintedWhileEditing(std::move(region), editor);
 }
 
+namespace
+{
+
+// Where the command inspector puts each field of an inspection whose fields are in groups: a
+// column for each group, a row for each field that starts one, and on it the fields that
+// follow, each slot as wide as its widest in the group, so Vel lines up from row to row.
+struct CommandPlace
+{
+    std::size_t field;
+    int x;         // in cells, from the margin
+    int row;       // from the first row of fields
+    int width;     // the value's box
+    bool labelled; // its heading before it, on a row it doesn't start
+};
+struct CommandGroup
+{
+    std::string name;
+    int x;
+};
+struct CommandLayout
+{
+    std::vector<CommandGroup> groups;
+    std::vector<CommandPlace> places;
+    int rows = 0;
+};
+
+int valueWidth(const InspectorField& field)
+{
+    if (field.button)
+        return static_cast<int>(decodeUtf8(field.heading).size()) + 2;
+    auto width = static_cast<int>(decodeUtf8(field.value).size());
+    for (const auto& choice : field.choices)
+        width = std::max(width, static_cast<int>(decodeUtf8(choice).size()));
+    width += field.choices.empty() ? 1 : 2; // a cell for the cursor, or the arrow
+    return std::clamp(width, 4, 22);
+}
+
+CommandLayout layOutGroups(const Inspection& inspection, int room, std::string_view editing)
+{
+    constexpr int kGap = 3;
+    struct Group
+    {
+        std::string name;
+        std::vector<std::vector<std::size_t>> rows;
+    };
+    std::vector<Group> groups;
+    for (std::size_t i = 0; i < inspection.fields.size(); ++i)
+    {
+        const auto& field = inspection.fields[i];
+        if (groups.empty() || groups.back().name != field.group)
+            groups.push_back({field.group, {}});
+        auto& rows = groups.back().rows;
+        if (rows.empty() || !field.sameRow)
+            rows.emplace_back();
+        rows.back().push_back(i);
+    }
+    // Each group's label column, then its slots' widths, labels included.
+    struct Sized
+    {
+        int label = 0;
+        std::vector<int> slots;
+        int width = 0;
+    };
+    std::vector<Sized> sizes;
+    for (const auto& group : groups)
+    {
+        Sized sized;
+        for (const auto& row : group.rows)
+        {
+            const auto& first = inspection.fields[row.front()];
+            sized.label = std::max(sized.label, static_cast<int>(decodeUtf8(first.heading).size()));
+            for (std::size_t slot = 1; slot <= row.size(); ++slot)
+            {
+                if (sized.slots.size() < slot)
+                    sized.slots.push_back(0);
+                const auto& field = inspection.fields[row[slot - 1]];
+                const bool labelled = slot > 1 && !field.button;
+                const int width =
+                    valueWidth(field) +
+                    (labelled ? static_cast<int>(decodeUtf8(field.heading).size()) + 1 : 0);
+                sized.slots[slot - 1] = std::max(sized.slots[slot - 1], width);
+            }
+        }
+        sized.label += 3; // indented a cell under the group's name, then two before the values
+        sized.width = sized.label;
+        for (const auto slot : sized.slots)
+            sized.width += slot + 1;
+        sized.width = std::max(sized.width, static_cast<int>(decodeUtf8(group.name).size()));
+        sizes.push_back(std::move(sized));
+    }
+    // Every group where there's room; where there isn't, the first and the one being edited,
+    // or the second, as the Metronome page keeps the focused lead-in group (decided
+    // 3 December 2026).
+    std::vector<std::size_t> shown(groups.size());
+    for (std::size_t g = 0; g < groups.size(); ++g)
+        shown[g] = g;
+    int total = 0;
+    for (const auto& sized : sizes)
+        total += sized.width + kGap;
+    if (total - kGap > room && groups.size() > 2)
+    {
+        std::size_t focused = 1;
+        for (std::size_t g = 1; g < groups.size(); ++g)
+            for (const auto& row : groups[g].rows)
+                for (const auto i : row)
+                    if (fieldKey(inspection.fields[i]) == editing)
+                        focused = g;
+        shown = {0, focused};
+    }
+    CommandLayout layout;
+    int x = 0;
+    for (const auto g : shown)
+    {
+        const auto& sized = sizes[g];
+        layout.groups.push_back({groups[g].name, x});
+        const auto& rows = groups[g].rows;
+        layout.rows = std::max(layout.rows, static_cast<int>(rows.size()));
+        for (std::size_t r = 0; r < rows.size(); ++r)
+        {
+            int at = x + sized.label;
+            for (std::size_t slot = 0; slot < rows[r].size(); ++slot)
+            {
+                const auto i = rows[r][slot];
+                const auto& field = inspection.fields[i];
+                const bool labelled = slot > 0 && !field.button;
+                const int label =
+                    labelled ? static_cast<int>(decodeUtf8(field.heading).size()) + 1 : 0;
+                layout.places.push_back(
+                    {i, at + label, static_cast<int>(r), sized.slots[slot] - label, labelled});
+                at += sized.slots[slot] + 1;
+            }
+        }
+        x += sized.width + kGap;
+    }
+    return layout;
+}
+
+bool grouped(const Inspection& inspection)
+{
+    return std::ranges::any_of(inspection.fields,
+                               [](const InspectorField& field) { return !field.group.empty(); });
+}
+
+int ungroupedColumns(int width, CellSize cell)
+{
+    return width / std::max(cell.width, 1) >= 56 ? 2 : 1;
+}
+
+} // namespace
+
+int commandInspectorRows(const Inspection& inspection, int width, CellSize cell)
+{
+    // The title, the fields, and the buttons' row; and in groups, the groups' names.
+    if (grouped(inspection))
+    {
+        const int room = std::max((width - 2 * BarSpacing::forCell(cell).margin) / cell.width, 1);
+        return 3 + layOutGroups(inspection, room, {}).rows;
+    }
+    const int columns = ungroupedColumns(width, cell);
+    return 2 + (static_cast<int>(inspection.fields.size()) + columns - 1) / columns;
+}
+
 void addCommandInspectorRegion(Frame& frame, const Inspection& inspection, Rect bounds,
-                               CellSize cell, const InspectorEditor& editor, int columns)
+                               CellSize cell, const InspectorEditor& editor)
 {
     Region region{.bounds = bounds, .background = Role::Panel, .text = {}, .under = {}, .over = {}};
     const int margin = BarSpacing::forCell(cell).margin;
@@ -782,19 +954,61 @@ void addCommandInspectorRegion(Frame& frame, const Inspection& inspection, Rect 
         title = title.substr(0, titleRoom - 1) + U"…";
     region.text.push_back({margin, top, std::move(title), {Role::Accent, Role::Panel, kBold}});
     Rect listAt{};
-    constexpr int kLabelWidth = 10;
-    constexpr int kGroupWidth = 27;
-    for (std::size_t i = 0; i < inspection.fields.size(); ++i)
+    if (grouped(inspection))
     {
-        const auto& field = inspection.fields[i];
-        const int index = static_cast<int>(i);
-        const int start = (index % columns) * kGroupWidth;
-        const int x = margin + start * cell.width;
-        const int y = top + (1 + index / columns) * cell.height;
-        region.text.push_back({x, y, decodeUtf8(field.heading), {Role::Dim, Role::Panel, kPlain}});
-        inspectorValue(region, field, decodeUtf8(field.value), x + kLabelWidth * cell.width, y,
-                       std::min(kGroupWidth - kLabelWidth - 3, room - start - kLabelWidth), cell,
-                       &editor, false, &listAt);
+        const auto layout =
+            layOutGroups(inspection, room, editor.active() ? editor.heading() : std::string{});
+        for (const auto& group : layout.groups)
+            region.text.push_back({margin + group.x * cell.width,
+                                   top + cell.height,
+                                   decodeUtf8(group.name),
+                                   {Role::Text, Role::Panel, kBold}});
+        for (const auto& place : layout.places)
+        {
+            const auto& field = inspection.fields[place.field];
+            const int y = top + (2 + place.row) * cell.height;
+            if (place.labelled)
+            {
+                auto label = decodeUtf8(field.heading);
+                const int x = margin + (place.x - static_cast<int>(label.size()) - 1) * cell.width;
+                region.text.push_back({x, y, std::move(label), {Role::Dim, Role::Panel, kPlain}});
+            }
+            else if (!field.sameRow)
+            {
+                // The row's own heading, in the group's label column.
+                const auto group = std::ranges::find_if(layout.groups, [&](const CommandGroup& g)
+                                                        { return g.name == field.group; });
+                region.text.push_back({margin + (group->x + 1) * cell.width,
+                                       y,
+                                       decodeUtf8(field.heading),
+                                       {Role::Dim, Role::Panel, kPlain}});
+            }
+            const bool numeric = !field.freeText && field.choices.empty() && !field.button &&
+                                 !field.value.empty() &&
+                                 std::isdigit(static_cast<unsigned char>(field.value[0])) != 0 &&
+                                 field.value.find_first_not_of("0123456789") == std::string::npos;
+            inspectorValue(region, field, decodeUtf8(field.value), margin + place.x * cell.width, y,
+                           place.width - 1, cell, &editor, numeric, &listAt);
+        }
+    }
+    else
+    {
+        constexpr int kLabelWidth = 10;
+        constexpr int kGroupWidth = 27;
+        const int columns = ungroupedColumns(bounds.width, cell);
+        for (std::size_t i = 0; i < inspection.fields.size(); ++i)
+        {
+            const auto& field = inspection.fields[i];
+            const int index = static_cast<int>(i);
+            const int start = (index % columns) * kGroupWidth;
+            const int x = margin + start * cell.width;
+            const int y = top + (1 + index / columns) * cell.height;
+            region.text.push_back(
+                {x, y, decodeUtf8(field.heading), {Role::Dim, Role::Panel, kPlain}});
+            inspectorValue(region, field, decodeUtf8(field.value), x + kLabelWidth * cell.width, y,
+                           std::min(kGroupWidth - kLabelWidth - 3, room - start - kLabelWidth),
+                           cell, &editor, false, &listAt);
+        }
     }
     addPanelButtons(region, &editor, cell);
     frame.push_back(tintedWhileEditing(std::move(region), &editor));

@@ -291,3 +291,92 @@ TEST_CASE("an inspector's values are dim but while editing, and a panel has Keep
     editor.abandon();
     CHECK_FALSE(editor.active());
 }
+
+TEST_CASE("the command inspector lays out grouped fields in a column for each group")
+{
+    constexpr CellSize kCell{10, 20};
+    const Inspection inspection{
+        "Settings",
+        {{.heading = "Plays",
+          .value = "Always",
+          .editable = true,
+          .choices = {"Off", "Always"},
+          .group = "Clicks"},
+         {.heading = "Downbeat", .value = "E5", .editable = true, .group = "Clicks"},
+         {.heading = "Vel", .value = "110", .editable = true, .group = "Clicks", .sameRow = true},
+         {.heading = "Test",
+          .value = {},
+          .editable = true,
+          .group = "Clicks",
+          .sameRow = true,
+          .button = true},
+         {.heading = "Count-in",
+          .value = "1",
+          .editable = true,
+          .key = "play/Count-in",
+          .group = "Before playback"},
+         {.heading = "Count-in",
+          .value = "2",
+          .editable = true,
+          .key = "rec/Count-in",
+          .group = "Before recording"}}};
+    const auto texts = [](const Frame& frame)
+    {
+        std::vector<const TextRun*> runs;
+        for (const auto& run : frame.front().text)
+            runs.push_back(&run);
+        return runs;
+    };
+    const auto find = [&](const Frame& frame, std::u32string_view text) -> const TextRun*
+    {
+        for (const auto* run : texts(frame))
+            if (run->text.starts_with(text))
+                return run;
+        return nullptr;
+    };
+
+    // The title, the groups' names, two rows of settings and the buttons' row.
+    CHECK(commandInspectorRows(inspection, 1200, kCell) == 5);
+    InspectorEditor editor;
+    REQUIRE(editor.openDraft(inspection, "rec/Count-in"));
+    CHECK(editor.heading() == "rec/Count-in");
+    Frame wide;
+    addCommandInspectorRegion(wide, inspection, {0, 0, 1200, 5 * kCell.height}, kCell, editor);
+    const auto* clicks = find(wide, U"Clicks");
+    const auto* playback = find(wide, U"Before playback");
+    const auto* recording = find(wide, U"Before recording");
+    REQUIRE(clicks);
+    REQUIRE(playback);
+    REQUIRE(recording);
+    CHECK(clicks->x < playback->x);
+    CHECK(playback->x < recording->x);
+    CHECK(playback->y == clicks->y);
+    // Vel follows the downbeat on its row, labelled, and Test is a chip after it.
+    const auto* downbeat = find(wide, U"Downbeat");
+    const auto* vel = find(wide, U"Vel");
+    const auto* test = find(wide, U" Test ");
+    REQUIRE(downbeat);
+    REQUIRE(vel);
+    REQUIRE(test);
+    CHECK(vel->y == downbeat->y);
+    CHECK(test->y == downbeat->y);
+    CHECK(test->x > vel->x);
+    CHECK((test->style.attributes & kInset) != 0);
+    // The field edited is known by its key: Before recording's count-in, not playback's.
+    const auto* one = find(wide, U"1");
+    REQUIRE(one);
+    CHECK(one->style.background != Role::Selection);
+    bool twoEdited = false;
+    for (const auto* run : texts(wide))
+        if (run->text.find(U'2') != std::u32string::npos &&
+            run->style.background == Role::Selection)
+            twoEdited = true;
+    CHECK(twoEdited);
+
+    // Too narrow for every group: the first, with the one being edited.
+    Frame narrow;
+    addCommandInspectorRegion(narrow, inspection, {0, 0, 500, 5 * kCell.height}, kCell, editor);
+    CHECK(find(narrow, U"Clicks"));
+    CHECK(find(narrow, U"Before recording"));
+    CHECK_FALSE(find(narrow, U"Before playback"));
+}

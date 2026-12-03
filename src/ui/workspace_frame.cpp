@@ -255,7 +255,7 @@ Frame Workspace::frame() const
 
 int Workspace::commandInspectorRows() const
 {
-    return width_ / std::max(cell_.width, 1) >= 56 ? 4 : 6;
+    return ui::commandInspectorRows(commandDraft_->inspection(), width_, cell_);
 }
 
 void Workspace::addCommandInspector(Frame& frame) const
@@ -263,8 +263,7 @@ void Workspace::addCommandInspector(Frame& frame) const
     const int rows = commandInspectorRows();
     const auto message = messageRow();
     const Rect bounds{0, message.y - rows * cell_.height, width_, rows * cell_.height};
-    addCommandInspectorRegion(frame, commandDraft_->inspection(), bounds, cell_, commandEditor_,
-                              rows == 4 ? 2 : 1);
+    addCommandInspectorRegion(frame, commandDraft_->inspection(), bounds, cell_, commandEditor_);
 }
 
 std::string Workspace::operatorAbout() const

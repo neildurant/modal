@@ -368,7 +368,7 @@ Deliver in this order, building on linear recording:
     - [ ] **Doing** — Try the inspector for metronome and lead-in settings (plan agreed 3 December 2026, with Preview; the page kept as `:metronome-page` until the trial decides).
         - [x] **Done** — Share the page's field rules as functions on the settings (`metronome_setup.hpp`). Internal.
         - [x] **Done** — One command draft in the Workspace (`command_draft.hpp`), quantise its first kind. Internal.
-        - [ ] **To do** — The inspector strip laid out by groups, fields named by group and heading.
+        - [x] **Done** — The inspector strip laid out by groups, fields known by a key, buttons among fields.
         - [ ] **To do** — The Metronome inspector on `, m s` and `:metronome`: Test, Preview, Apply and Cancel; tests, renders and docs; desktop trial; then the manual.
     - [ ] **To do** — Extend the inspector to transforms that ask several questions in turn. Consider preview where comparison helps.
     - [ ] **To do** — Use drop-down fields in single prompts that offer choices.

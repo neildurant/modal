@@ -30,7 +30,7 @@ std::optional<std::size_t> indexOf(const Inspection& inspection, std::string_vie
 {
     for (std::size_t i = 0; i < inspection.fields.size(); ++i)
     {
-        if (inspection.fields[i].editable && inspection.fields[i].heading == heading)
+        if (inspection.fields[i].editable && fieldKey(inspection.fields[i]) == heading)
         {
             return i;
         }
@@ -109,9 +109,11 @@ void InspectorEditor::abandon()
 void InspectorEditor::show(const Inspection& inspection, std::size_t index)
 {
     const auto& field = inspection.fields[index];
-    heading_ = field.heading;
-    last_ = field.heading;
-    line_.open(decodeUtf8(editText(field)));
+    heading_ = fieldKey(field);
+    last_ = fieldKey(field);
+    name_ = field.heading;
+    pressable_ = field.button;
+    line_.open(decodeUtf8(field.button ? std::string{} : editText(field)));
     fresh_ = true;
     list_.reset();
     choices_ = field.choices;
@@ -137,6 +139,8 @@ void InspectorEditor::show(const Inspection& inspection, std::size_t index)
 void InspectorEditor::showButton(std::string_view button)
 {
     heading_ = std::string{button};
+    name_ = std::string{button};
+    pressable_ = false;
     line_.open({});
     fresh_ = true;
     list_.reset();
@@ -152,7 +156,7 @@ void InspectorEditor::openList()
         return;
     }
     list_.emplace(choices_, current_.value_or(0), narrowing_);
-    list_->name(lowered(*heading_)); // "No port matches"
+    list_->name(lowered(name_)); // "No port matches"
 }
 
 void InspectorEditor::move(const Inspection& inspection, int by)
@@ -163,7 +167,7 @@ void InspectorEditor::move(const Inspection& inspection, int by)
     {
         if (field.editable)
         {
-            stops.push_back(field.heading);
+            stops.push_back(fieldKey(field));
         }
     }
     if (stops.empty())
@@ -210,7 +214,7 @@ void InspectorEditor::reshow(const Inspection& inspection)
 
 void InspectorEditor::type(char32_t character)
 {
-    if (onButton())
+    if (onButton() || pressable_)
     {
         return;
     }
@@ -322,6 +326,12 @@ std::optional<bool> InspectorEditor::runPanel(std::string_view command, ViewHost
         {
             return finish(*heading_ == confirmButton(), host, hooks);
         }
+        if (pressable_)
+        {
+            if (hooks.press)
+                hooks.press(*heading_);
+            return true;
+        }
         if (!list_ && !choices_.empty() && (!suggestions_ || fresh_))
         {
             openList();
@@ -356,7 +366,7 @@ std::optional<bool> InspectorEditor::runPanel(std::string_view command, ViewHost
         list_->run(command);
         return true;
     }
-    if (onButton())
+    if (onButton() || pressable_)
     {
         return true;
     }

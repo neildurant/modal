@@ -34,9 +34,24 @@ struct InspectorField
     std::vector<std::string> choices = {};
     bool narrowing = false;
     bool suggestions = false; // the list offers values the field also accepts by typing
+    // In the command inspector (decided 3 December 2026): what editing knows the field by where
+    // its heading isn't unique, as Count-in under both Before playback and Before recording;
+    // the column of settings it's in; whether it follows the field before on its row, its
+    // heading a short label before it, as a click's Vel; and whether it's a button, which
+    // Enter presses, as a click's Test.
+    std::string key = {};
+    std::string group = {};
+    bool sameRow = false;
+    bool button = false;
 
     friend bool operator==(const InspectorField&, const InspectorField&) = default;
 };
+
+// What editing knows a field by: its key, or else its heading.
+inline const std::string& fieldKey(const InspectorField& field)
+{
+    return field.key.empty() ? field.heading : field.key;
+}
 
 // What the inspector shows for a row (decided in milestone 4): the kind of row, and every
 // property of what's there, including what the row can't show: a note's end, a controller's
