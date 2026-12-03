@@ -3,6 +3,7 @@
 #pragma once
 
 #include <modal/ui/inspector_edit.hpp>
+#include <modal/ui/metronome_setup.hpp>
 #include <modal/ui/view.hpp>
 
 #include <array>
@@ -22,29 +23,9 @@ namespace modal::ui
 class MetronomeView final : public View
 {
 public:
-    // The rows, top to bottom.
-    enum class Setting
-    {
-        Plays,
-        Port,
-        Channel,
-        Downbeat,
-        Beat,
-        Length,
-        Mode,
-        CountIn,
-        PreRoll,
-        LoopLeadIn,
-    };
-    // The fields a row may have: its value; for a click its velocity and a button to play it;
-    // for a count-in or pre-roll whether it's in bars or beats.
-    enum class Field
-    {
-        Value,
-        Velocity,
-        Test,
-        Unit,
-    };
+    // The rows, top to bottom, and a row's fields.
+    using Setting = MetronomeSetting;
+    using Field = MetronomeField;
 
     MetronomeView(core::Document& document, ViewHost& host);
     std::string_view name() const override { return "the metronome page"; }
@@ -73,9 +54,7 @@ public:
     Setting setting() const { return kSettings[row_]; }
     Field field() const { return field_; }
 
-    static constexpr std::array<Setting, 10> kSettings{
-        Setting::Plays,  Setting::Port, Setting::Channel, Setting::Downbeat, Setting::Beat,
-        Setting::Length, Setting::Mode, Setting::CountIn, Setting::PreRoll,  Setting::LoopLeadIn};
+    static constexpr auto kSettings = kMetronomeSettings;
 
 private:
     // What a field shows, and what editing it starts with.
@@ -87,8 +66,8 @@ private:
     // Sets a field from what's typed, or steps it; why not, if it can't.
     std::optional<std::string> set(const std::string& typed);
     std::optional<std::string> step(int steps);
-    // Puts a changed song in as an undo step, saying what changed.
-    void change(const std::string& what, const core::Song& changed);
+    // Puts changed settings in as an undo step, saying what changed; why not, if refused.
+    std::optional<std::string> change(const MetronomeChange& changed, const MetronomeSetup& setup);
     Inspection inspection() const;
     std::vector<std::string> ports() const;
 

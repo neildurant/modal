@@ -13,6 +13,7 @@ add_library(modal_ui STATIC
     palette.cpp
     ports.cpp
     ports_view.cpp
+    metronome_setup.cpp
     metronome_view.cpp
     remembered.cpp
     backups.cpp
