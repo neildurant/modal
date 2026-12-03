@@ -5431,7 +5431,7 @@ void PianoRollView::addRegions(Frame& frame) const
     CellGrid keys{keyColumns, rows};
     for (int row = 0; row < drawnRows; ++row)
     {
-        const auto pitch = pitchAt(row);
+        const auto pitch = static_cast<std::uint8_t>(pitchAt(row));
         const bool named = hasDrumName(pitch);
         auto name = nameOf(pitch);
         const auto room = static_cast<std::size_t>(std::max(keyColumns - 2, 0));

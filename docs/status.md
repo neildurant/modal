@@ -31,6 +31,8 @@ The first desktop trial accepted the labels and toggle, and found that short dru
 
 Desktop trial of the drum abbreviations accepted 3 December 2026, completing note names in bars.
 
+Hosted Windows Debug and Release rejected an implicit conversion from the keyboard row's integer pitch to the MIDI pitch type. The conversion is explicit again, as it was before the keyboard and note bars shared their naming code. Hosted checks on the fix are pending.
+
 ### Song tabline, 3 December 2026
 
 The song tabline reads the same live song descriptions as Open songs. It highlights the active song, marks unsaved edits with `+` and shortens labels or hides distant tabs when space runs out. `showtabline` controls visibility, with the strip suppressed in Zen mode.
