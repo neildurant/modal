@@ -9,6 +9,7 @@
 #include <modal/core/transforms.hpp>
 #include <modal/ui/arrange_view.hpp>
 #include <modal/ui/bar.hpp>
+#include <modal/ui/command_draft.hpp>
 #include <modal/ui/command_line.hpp>
 #include <modal/ui/commands.hpp>
 #include <modal/ui/drum_maps.hpp>
@@ -1165,22 +1166,14 @@ private:
                    std::function<void(std::size_t)> use);
     CommandResult foldPianoRoll(bool toggle);
     void askSettings(const std::string& op, const OperatorTarget& target, Answers answers);
-    struct QuantizeDraft
-    {
-        OperatorTarget target;
-        Quantizing how;
-        std::uint64_t version;
-        std::size_t openingKeys;
-        std::optional<bool> pedals = std::nullopt;
-        core::Document::PreviewHold preview = {};
-    };
-    std::optional<QuantizeDraft> quantizeDraft_;
+    // The command inspector's draft, if one is open, and its fields' editing.
+    friend class QuantizeDraft;
+    std::unique_ptr<CommandDraft> commandDraft_;
     InspectorEditor commandEditor_;
+    void openCommandDraft(std::unique_ptr<CommandDraft> draft, std::string_view first);
+    std::optional<bool> runCommandDraft(std::string_view command);
+    void closeCommandDraft();
     void openQuantizeInspector(const OperatorTarget& target, const Answers& answers);
-    Inspection quantizeInspection() const;
-    std::optional<bool> runQuantizeInspector(std::string_view command);
-    void closeQuantizeInspector();
-    bool useQuantizeDraft(bool keep);
     bool quantizeHasPedals(const OperatorTarget& target, const Quantizing& how) const;
     bool applyQuantize(const OperatorTarget& target, const Quantizing& how);
     int commandInspectorRows() const;

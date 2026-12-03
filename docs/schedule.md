@@ -367,7 +367,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Quantise audition with Preview, Keep and Cancel, Linux checks, manual and desktop trial.
     - [ ] **Doing** — Try the inspector for metronome and lead-in settings (plan agreed 3 December 2026, with Preview; the page kept as `:metronome-page` until the trial decides).
         - [x] **Done** — Share the page's field rules as functions on the settings (`metronome_setup.hpp`). Internal.
-        - [ ] **To do** — One command draft in the Workspace, quantise its first kind. Internal.
+        - [x] **Done** — One command draft in the Workspace (`command_draft.hpp`), quantise its first kind. Internal.
         - [ ] **To do** — The inspector strip laid out by groups, fields named by group and heading.
         - [ ] **To do** — The Metronome inspector on `, m s` and `:metronome`: Test, Preview, Apply and Cancel; tests, renders and docs; desktop trial; then the manual.
     - [ ] **To do** — Extend the inspector to transforms that ask several questions in turn. Consider preview where comparison helps.
