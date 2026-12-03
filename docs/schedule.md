@@ -332,11 +332,11 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — The schedule's finished entries closed; a test that every default key runs a described command in a mode it works in; the takes keys in `modalrc` in order; the manual's reference tables regenerated.
         - [x] **Done** — A review of the manual's takes section for order, repetition and terms, its key reference rows and figures. Accepted on review 2 December 2026.
         - [x] **Done** — Final validation: the full Windows build and tests, CI for Linux, and an end-to-end trial covering the source lanes' final review.
-- [ ] **Doing** — Count-in and pre-roll choices between passes (plan agreed 2 December 2026).
+- [x] **Done** — Count-in and pre-roll choices between passes (plan agreed 2 December 2026, done 3 December 2026).
     - [x] **Done** — The setting, saved with the song, and the recording lead-in at each wrap, with timing tests.
     - [x] **Done** — The Metronome page's field under Before recording: built 2 December 2026, trial passed 3 December 2026. See [status.md](status.md#lead-in-between-loop-recording-passes-2-december-2026).
     - [x] **Done** — Grammar, design and decisions.
-    - [ ] **Doing** — The manual beside loop recording: written 3 December 2026, awaiting review.
+    - [x] **Done** — The manual beside loop recording: accepted 3 December 2026.
 - [ ] **To do** — Takes in the palette with `$` (agreed 2 December 2026; details when built). See [design.md](design.md#take-stacks-and-comping).
 
 Resolve the related [design questions](design.md#to-decide) before implementation.
