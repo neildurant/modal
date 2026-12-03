@@ -352,11 +352,11 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Open-song display, setting, narrow-window and Zen behaviour, with Linux checks.
     - [x] **Done** — Manual and generated setting reference, with both formats built.
     - [x] **Done** — Desktop trial accepted 3 December 2026. See [status.md](status.md#song-tabline-3-december-2026).
-- [ ] **Doing** — Note names in piano-roll bars. See [design.md](design.md#views).
+- [x] **Done** — Note names in piano-roll bars. See [design.md](design.md#views).
     - [x] **Done** — Labels, global setting, offscreen renders and Linux checks.
     - [x] **Done** — Manual, piano-roll guide and generated setting reference, with both formats built.
     - [x] **Done** — Short drum labels after the first trial, with Linux checks, offscreen renders and manual update.
-    - [ ] **Doing** — Desktop trial. See [status.md](status.md#note-names-in-bars-3-december-2026).
+    - [x] **Done** — Desktop trial accepted 3 December 2026. See [status.md](status.md#note-names-in-bars-3-december-2026).
 - [ ] **To do** — Expand-region: grow the selection note → chord → beat → bar → page → section → track, and shrink back. It's the friendliest selection tool you could offer newcomers, and cheap now that the text objects exist.
 - [ ] **To do** — Magit-style transient menus for transforms with several options (window, threshold, amount, toggles), as a richer form of the hint menu.
 - [ ] **To do** — Convenient default-note length and velocity controls, including the proposed length menu.
