@@ -337,12 +337,10 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — The Metronome page's field under Before recording: built 2 December 2026, trial passed 3 December 2026. See [status.md](status.md#lead-in-between-loop-recording-passes-2-december-2026).
     - [x] **Done** — Grammar, design and decisions.
     - [x] **Done** — The manual beside loop recording: accepted 3 December 2026.
-- [ ] **Doing** — Takes in the palette with `$`. See [design.md](design.md#take-stacks-and-comping).
+- [x] **Done** — Takes in the palette with `$`. See [design.md](design.md#take-stacks-and-comping).
     - [x] **Done** — Search results, arrangement jump, Workspace tests and Linux checks.
     - [x] **Done** — Manual and key reference, with both formats built.
-    - [ ] **Doing** — Desktop trial. See [status.md](status.md#takes-in-the-palette-3-december-2026).
-
-Resolve the related [design questions](design.md#to-decide) before implementation.
+    - [x] **Done** — Desktop trial accepted 3 December 2026. See [status.md](status.md#takes-in-the-palette-3-december-2026).
 
 ## 12. Miscellaneous features
 
