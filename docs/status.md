@@ -27,7 +27,9 @@ The piano roll labels the visible body of a note with its pitch or mapped drum n
 
 Validation: native Linux GCC and Clang Debug each built and passed 1,490 tests with three MIDI skips. The Workspace test covers pitched and mapped names, fitting and the global toggle at two PPQNs. Offscreen samples show the text on ordinary and selected notes in darker, dark and light themes, and show how labels give way at a wider zoom. The piano-roll guide was regenerated offscreen. The generated settings reference and both manual formats were rebuilt.
 
-Desktop trial pending. Open the piano roll on a track with notes, use `zi` and `zo` to see the labels come and go as the bars change width, and use `, T n` to hide and restore them. Try `:set nonotenames` and `:set notenames` to set the preference directly.
+The first desktop trial accepted the labels and toggle, and found that short drum notes would benefit from abbreviations. The follow-up uses initials for several words and an ellipsis for a single word. Both Linux Debug presets again passed 1,490 tests with three MIDI skips, and whole-tree formatting passed. Offscreen dark and light renders showed `CHH`, `OHH`, `Sna…` and the full `Kick` side by side. Both manual formats built with the updated Notes chapter.
+
+Desktop trial of the follow-up pending. Open a drum track with several mapped names and use `zi` or `zo` to see full names, abbreviations and plain bars at different widths. Check that `, T n` hides and restores the labels.
 
 ### Song tabline, 3 December 2026
 

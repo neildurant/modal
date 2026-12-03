@@ -273,6 +273,24 @@ std::uint8_t bodyAlpha(std::uint8_t velocity)
     return static_cast<std::uint8_t>(velocityAlpha(velocity) * 3 / 5);
 }
 
+std::u32string shortDrumName(std::u32string_view name, std::size_t room)
+{
+    std::u32string initials;
+    bool wordStart = true;
+    for (const auto c : name)
+    {
+        const bool separator = c == U' ' || c == U'\t' || c == U'-' || c == U'‐' || c == U'‑';
+        if (wordStart && !separator)
+            initials.push_back(c >= U'a' && c <= U'z' ? c - U'a' + U'A' : c);
+        wordStart = separator;
+    }
+    if (initials.size() > 1 && initials.size() <= room)
+        return initials;
+    if (initials.size() == 1 && room > 1)
+        return std::u32string{name.substr(0, room - 1)} + U'…';
+    return {};
+}
+
 } // namespace
 
 std::span<const CommandInfo> PianoRollView::commands()
@@ -5741,7 +5759,11 @@ void PianoRollView::addRegions(Frame& frame) const
                     if (host_.noteNames() && nameRoom > 0 && rowTop + h <= notesHeight)
                     {
                         auto name = nameOf(note->pitch);
-                        if (std::ssize(name) <= nameRoom)
+                        const auto room = static_cast<std::size_t>(nameRoom);
+                        if (name.size() > room)
+                            name = hasDrumName(note->pitch) ? shortDrumName(name, room)
+                                                            : std::u32string{};
+                        if (!name.empty())
                             notes.text.push_back({x0 + start + padding,
                                                   rowTop,
                                                   std::move(name),

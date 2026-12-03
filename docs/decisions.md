@@ -1069,6 +1069,8 @@ Show open songs at the top of the window in the chooser's order, so the row refl
 
 Use the same name as the piano-roll keyboard, including the track's mapped drum name. A full label gets padding inside the visible sounding body, leaving the attack legible, and short bars stay plain. The global `notenames` setting starts on, with `, T n` next to the other display toggles. Themes provide `note-text` for legibility over the note's colour.
 
+After trial, use initials such as `CHH` for Closed Hi-Hat where the full drum name is too long. Shorten a single word with an ellipsis. This gives short drum notes a chance to show a label and keeps the full names in the keyboard and inspector.
+
 ## Bake comp to track (2 December 2026)
 
 Baking to a new track mutes the source in the same step, as both playing would double every note, and `, t m` unmutes it. The new track copies the source's settings, so it sounds as the source did. The source's controller ramps go as ramps rather than as their events: `, k` commands work on takes, so Bake comp to track bakes the takes and not the track, and the ramps can be baked separately with `, c R`. Without a selection it covers the whole song, as a comp usually runs through it and Bake comp in place already covers a section; in Visual mode it covers the selection's time. Over an existing track, the part of each section it reaches becomes one plain take, keeping what that track played outside the time, so the result is ordinary events, as the design asks.

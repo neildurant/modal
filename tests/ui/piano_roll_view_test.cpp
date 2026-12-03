@@ -711,11 +711,25 @@ TEST_CASE("piano-roll notes show pitch or drum names when the visible bar has ro
                                          });
                     });
     r.ws.refresh();
+    const auto narrower = labels();
+    CHECK(std::ranges::find(narrower, U"CHHWP") == narrower.end());
     r.type(U"zi");
     const auto drums = labels();
     CHECK(std::ranges::find(drums, U"Snare") != drums.end());
+    CHECK(std::ranges::find(drums, U"CHHWP") != drums.end());
     CHECK(std::ranges::find(drums, U"Closed hi-hat with pedal") == drums.end());
     CHECK(std::ranges::find(drums, U"G1") == drums.end());
+
+    r.document.edit("Rename drum", {},
+                    [&](core::Song& song)
+                    {
+                        song.updateTrack(bass, [](core::Track& track)
+                                         { track.drumMap->notes[31] = "Tambourinearticulation"; });
+                    });
+    r.ws.refresh();
+    const auto shortened = labels();
+    CHECK(std::ranges::any_of(shortened, [](const auto& name)
+                              { return name.starts_with(U"Tamb") && name.ends_with(U'…'); }));
 
     r.type(U"ga,Tn");
     CHECK(r.ws.message() == "Note names hidden");

@@ -1548,6 +1548,13 @@ TEST_CASE("a sample of drum names and saved-map comparison", "[.sample][.manual-
     view.handle(Key::of(NamedKey::Tab, kShift), 0);
     save("");
     save("-light", "light");
+    if (manual == nullptr)
+    {
+        type(U"zizi");
+        save("-note-labels");
+        save("-note-labels-light", "light");
+        type(U"z0");
+    }
     type(U",tk");
     save("-chooser");
     save("-chooser-light", "light");

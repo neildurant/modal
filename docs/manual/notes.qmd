@@ -14,8 +14,11 @@ the numeric pitch in the inspector gives an unambiguous comparison.
 
 Wide note bars show their pitch name, such as `F#3`, or their instrument
 name on a track with a drum map. The full name appears when it fits in
-the visible part of the bar. `, T n` toggles names across all songs and
-tracks. To start with plain bars, add `set nonotenames` to `modalrc`.
+the visible part of the bar. Short drum bars can use initials, such as
+`CHH` for Closed Hi-Hat, or shorten a single word with an ellipsis. The
+keyboard and inspector still give the full drum name. `, T n` toggles
+names inside bars across all songs and tracks. To start with plain bars,
+add `set nonotenames` to `modalrc`.
 
 ## The grid is a ruler
 
