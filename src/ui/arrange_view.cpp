@@ -1723,15 +1723,20 @@ void ArrangeView::addRegions(Frame& frame) const
                      selected, host_.movingTracks(), host_.ownMeter(),
                      player != nullptr && player->recording(), host_.armedRanges(),
                      host_.takeChoice());
-    const auto track = trackId() ? page_.track() + 1 : 0;
-    // Where the cursor is: its bar's start, or on the strip its section's.
-    const auto strip = page_.stripCursor();
-    const auto at = strip ? document_.song().sectionStart(*strip)
-                          : meter().barStart(meter().toBarBeatTick(page_.time()).bar);
-    frame.push_back(
-        trackBarRegion(document_.song(), track, at, meter(), layout_.top[0], width_, cell_));
+    if (layout_.top.empty())
+        return;
+    if (layout_.top.size() > 1)
+    {
+        const auto track = trackId() ? page_.track() + 1 : 0;
+        // Where the cursor is: its bar's start, or on the strip its section's.
+        const auto strip = page_.stripCursor();
+        const auto at = strip ? document_.song().sectionStart(*strip)
+                              : meter().barStart(meter().toBarBeatTick(page_.time()).bar);
+        frame.push_back(
+            trackBarRegion(document_.song(), track, at, meter(), layout_.top[0], width_, cell_));
+    }
     const auto last = std::max<core::Tick>(document_.song().end() - 1, 0);
-    frame.push_back(inspectorRegion(inspection(), layout_.top[1], width_, cell_,
+    frame.push_back(inspectorRegion(inspection(), layout_.top.back(), width_, cell_,
                                     static_cast<int>(positionText(meter(), last).size()), &editor_,
                                     nullptr, onStrip()));
 }

@@ -584,6 +584,80 @@ TEST_CASE(
     CHECK(p.ws.message() == "Also: zi"); // Zoom in, the best match
 }
 
+TEST_CASE("Zen mode follows the writing views and brings back the inspector while editing")
+{
+    Paletting p;
+    const auto atTop = [&](Role role)
+    {
+        return std::ranges::any_of(p.ws.frame(), [&](const Region& region)
+                                   { return region.bounds.y == 0 && region.background == role; });
+    };
+    const auto messageRow = [&]
+    {
+        const auto frame = p.ws.frame();
+        return std::ranges::any_of(frame,
+                                   [&](const Region& region)
+                                   {
+                                       return region.background == Role::MessageLine &&
+                                              region.bounds.y ==
+                                                  frame.back().bounds.y - kCell.height;
+                                   });
+    };
+    const auto command = [&](std::u32string_view line)
+    {
+        p.type(line);
+        p.press(Key::of(NamedKey::Enter));
+    };
+
+    REQUIRE(atTop(Role::Bar));
+    const auto cursor = p.ws.arrangement().cursor();
+    p.type(U",Tz");
+    CHECK(p.ws.message() == "Zen mode on");
+    CHECK_FALSE(atTop(Role::Bar));
+    CHECK(p.ws.arrangement().cursor() == cursor);
+    CHECK(messageRow());
+    p.type(U"l");
+    CHECK_FALSE(messageRow());
+    p.type(U"gse");
+    REQUIRE(p.ws.arrangement().inspectorEditor().active());
+    CHECK(atTop(Role::Panel));
+    p.press(Key::of(NamedKey::Escape));
+    CHECK_FALSE(p.ws.arrangement().inspectorEditor().active());
+    p.type(U"j");
+
+    p.type(U"ge");
+    CHECK(p.ws.shown() == ViewKind::EventList);
+    CHECK(atTop(Role::Bar));
+    p.type(U"gr");
+    REQUIRE(p.ws.shown() == ViewKind::PianoRoll);
+    CHECK_FALSE(atTop(Role::Bar));
+    command(U":zen on");
+    CHECK_FALSE(atTop(Role::Bar));
+    command(U":zen perhaps");
+    CHECK(p.ws.message() == "Use :zen, :zen on or :zen off");
+    CHECK_FALSE(atTop(Role::Bar));
+
+    p.type(U"oe");
+    REQUIRE(p.ws.pianoRoll().inspectorEditor().active());
+    const auto editor = p.ws.frame();
+    CHECK(
+        std::ranges::any_of(editor, [](const Region& region)
+                            { return region.bounds.y == 0 && region.background == Role::Panel; }));
+    p.press(Key::of(NamedKey::Escape));
+    CHECK_FALSE(p.ws.pianoRoll().inspectorEditor().active());
+    CHECK_FALSE(atTop(Role::Bar));
+
+    p.type(U":zen of");
+    p.press(Key::of(NamedKey::Tab));
+    CHECK(p.ws.commandLine().text().starts_with(U"zen off"));
+    p.press(Key::of(NamedKey::Enter));
+    CHECK(atTop(Role::Bar));
+    command(U":zen off");
+    CHECK(atTop(Role::Bar));
+    command(U":zen");
+    CHECK_FALSE(atTop(Role::Bar));
+}
+
 TEST_CASE("the : prompt shows the arguments a command takes, and the palette asks for them")
 {
     Paletting p;

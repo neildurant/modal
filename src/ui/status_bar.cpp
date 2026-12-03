@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <utility>
 
 namespace modal::ui
 {
@@ -60,6 +61,7 @@ Bar statusBar(const StatusBarState& state, int width, CellSize cell)
         HideMeter,
         HideTempo,
         HidePunch,
+        Compact,
     };
     constexpr std::array kStages{Stage::Full,         Stage::HideModified,    Stage::JoinGroups,
                                  Stage::ShortSection, Stage::ShortIndicators, Stage::HideSettings,
@@ -107,6 +109,8 @@ Bar statusBar(const StatusBarState& state, int width, CellSize cell)
             stateStyle = {Role::IndicatorLitText, Role::IndicatorArm, kBold};
         }
         segments.push_back({" " + padText(word, 7, false) + " ", stateStyle});
+        if (stage == Stage::Compact)
+            return segments;
         gap();
         segments.push_back({" " + place.position + "  " + place.time + " ", style});
         if (stage < Stage::HideMeter)
@@ -128,6 +132,31 @@ Bar statusBar(const StatusBarState& state, int width, CellSize cell)
         }
         return segments;
     };
+    // Give each chip a little space above and below it.
+    const auto inset = [&]
+    {
+        for (auto* side : {&bottom.left, &bottom.right})
+            for (auto& segment : *side)
+                if (segment.style.background != bottom.background)
+                    segment.style.attributes |= kInset;
+    };
+    if (state.compactPosition)
+    {
+        for (auto& segment : transport(Stage::Compact))
+            bottom.left.push_back(std::move(segment));
+        bottom.left.push_back({"  " + *state.compactPosition, kBarText});
+        if (state.editedTake)
+            bottom.left.push_back({"  Take " + std::to_string(*state.editedTake), kBarText});
+        if (state.modified)
+        {
+            bottom.left.push_back({"  ", kBarText});
+            bottom.left.push_back({" + ", {Role::IndicatorLitText, Role::Warning, kBold}});
+        }
+        if (state.inputLost)
+            bottom.right.push_back({" IN LOST ", {Role::IndicatorLitText, Role::Warning, kBold}});
+        inset();
+        return bottom;
+    }
     // The indicators (decided 12 November 2026): each always in its place, as wide whatever it
     // says, dim when off and lit in its own colour when on, or the warning colour when something's
     // wrong; in groups, recording, then the settings, then the input, then unsaved changes.
@@ -277,12 +306,7 @@ Bar statusBar(const StatusBarState& state, int width, CellSize cell)
     const auto right = indicators(kStages[stage]);
     bottom.left.insert(bottom.left.end(), left.begin(), left.end());
     bottom.right.insert(bottom.right.end(), right.begin(), right.end());
-    // Every field a chip on the bar, a little short of its top and bottom, so the bar reads as
-    // what they stand on however closely they're packed (decided 12 November 2026, after use).
-    for (auto* side : {&bottom.left, &bottom.right})
-        for (auto& segment : *side)
-            if (segment.style.background != bottom.background)
-                segment.style.attributes |= kInset;
+    inset();
     return bottom;
 }
 

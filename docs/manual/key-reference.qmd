@@ -13,6 +13,7 @@ hint menus. A sequence written without spaces is typed one key at a time.
 | `gt`, `gm`; `gs` in the arrangement | Tracks, Ports; section strip |
 | `gl` / Escape | Enter the piano roll's lane / return to notes |
 | Backspace | Previous view |
+| `, T z`, `:zen`, `:zen on`, `:zen off` | Zen mode in the arrangement and piano roll |
 | Ctrl-PageDown / Ctrl-PageUp | Next / previous track |
 | Ctrl-P, `, :` | Command palette |
 | `$` in the palette | Find a take and jump to its lane in the arrangement |

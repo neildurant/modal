@@ -805,10 +805,17 @@ private:
     // Tracks view's rows do, all following the cursor's track.
     bool toggleTracks(TrackField field);
 
-    // The two rows along the bottom (decided 12 November 2026): the message row, always there,
-    // and the status line under it.
-    Rect messageRow() const { return layout_.bottom.front(); }
+    // The message row is reserved in the usual layout and drawn over the view in Zen mode.
+    Rect messageRow() const
+    {
+        auto row = statusRow();
+        row.y -= row.height;
+        return row;
+    }
     Rect statusRow() const { return layout_.bottom.back(); }
+    bool zenLayout() const;
+    bool editingInspector() const;
+    CommandResult zen(std::string_view argument);
     // The prompt's line, on the message row, or at the top of the palette, whose matches stand
     // on the message row.
     Region promptRegion() const;
@@ -1254,6 +1261,7 @@ private:
     std::optional<TrackMove> trackMove_;
     std::uint64_t trackMoves_ = 0;
     Mode mode_ = Mode::Normal;
+    bool zen_ = false;
     int width_ = 0;
     int height_ = 0;
     CellSize cell_{1, 1};

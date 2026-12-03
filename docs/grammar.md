@@ -319,12 +319,14 @@ The leader is `,` (the `leader` setting). Its groups:
 | `, S` | Select |
 | `, x` | Transforms |
 | `, v` | Views: `t` Tracks, `a` arrangement, `r` piano roll (as `gr`), `e` event list |
-| `, T` | Toggles: `Space` rewind, `a` audition notes, `g` grid advance, `q` bypass playback quantise, `m` quantise marks, `b` the tint of bars in a track's own meter |
+| `, T` | Toggles: `Space` rewind, `a` audition notes, `g` grid advance, `q` bypass playback quantise, `m` quantise marks, `b` the tint of bars in a track's own meter, `z` Zen mode |
 | `, n` | Default note from this one |
 | `, :` | The command palette (also `Ctrl-p`) |
 | `, ?` | The keys here |
 
 In the command palette, `$` lists takes. Type a take number, track name or section name to narrow the list. Enter jumps to the chosen piece's lane in the arrangement, opening the lanes on that track. Ctrl-o returns to the previous place.
+
+`, T z` or `:zen` toggles Zen mode in the arrangement and piano roll. `:zen on` and `:zen off` set it explicitly.
 
 ## Playing
 

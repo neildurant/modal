@@ -1057,6 +1057,10 @@ Loop recording gets its own Loop lead-in, under Before recording, rather than sh
 
 Agreed 3 December 2026: each section piece is a separate result, as a pass can keep the same number across sections and each piece can be chosen independently. Show the take number, track, section and bar span so the pieces are distinguishable. Enter goes to the take's lane in the arrangement, where the surrounding music is visible and the usual Enter opens it for editing.
 
+## Zen mode (3 December 2026)
+
+Zen is shared by the arrangement and piano roll so changing editing view keeps the same amount of screen space for the music. Its key is `, T z`, with the other switches. `:zen` toggles it and `:zen on` and `:zen off` can set it in a single command. The inspector appears while editing, and short-lived messages and prompts use the line above the status without resizing the music area. The compact status keeps recording feedback, including lost input, and identifies a take being edited.
+
 ## Bake comp to track (2 December 2026)
 
 Baking to a new track mutes the source in the same step, as both playing would double every note, and `, t m` unmutes it. The new track copies the source's settings, so it sounds as the source did. The source's controller ramps go as ramps rather than as their events: `, k` commands work on takes, so Bake comp to track bakes the takes and not the track, and the ramps can be baked separately with `, c R`. Without a selection it covers the whole song, as a comp usually runs through it and Bake comp in place already covers a section; in Visual mode it covers the selection's time. Over an existing track, the part of each section it reaches becomes one plain take, keeping what that track played outside the time, so the result is ordinary events, as the design asks.

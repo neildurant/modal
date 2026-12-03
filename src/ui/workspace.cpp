@@ -130,6 +130,8 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                 {
                     return port(call.arguments);
                 }
+                if (name == "zen")
+                    return zen(call.arguments);
                 if (name == "countin" || name == "preroll")
                 {
                     return countIn(call.arguments, name == "preroll");
@@ -518,6 +520,31 @@ void Workspace::resize(int width, int height, CellSize cell)
     layOut();
 }
 
+bool Workspace::zenLayout() const
+{
+    return zen_ && (current_ == arrange_.get() || current_ == pianoRoll_.get());
+}
+
+bool Workspace::editingInspector() const
+{
+    return current_ == arrange_.get()
+               ? arrange_->inspectorEditor().active()
+               : pianoRoll_->inspectorEditor().active() || pianoRoll_->joinInspector();
+}
+
+CommandResult Workspace::zen(std::string_view argument)
+{
+    if (!argument.empty() && argument != "on" && argument != "off")
+        return CommandResult::error("Use :zen, :zen on or :zen off");
+    const bool enabled = argument.empty() ? !zen_ : argument == "on";
+    if (zen_ != enabled)
+    {
+        zen_ = enabled;
+        layOut();
+    }
+    return {true, zen_ ? "Zen mode on" : "Zen mode off"};
+}
+
 void Workspace::layOut()
 {
     if (width_ == 0)
@@ -526,7 +553,16 @@ void Workspace::layOut()
     }
     // The view's own bar and the inspector, each with half a line after it, then the view, and
     // the status line at the bottom.
-    layout_ = layoutWindow(width_, height_, cell_, view().topHeights(cell_), 2, cell_.height / 2);
+    auto heights = view().topHeights(cell_);
+    const bool zen = zenLayout();
+    if (zen)
+    {
+        if (editingInspector())
+            heights.erase(heights.begin());
+        else
+            heights.clear();
+    }
+    layout_ = layoutWindow(width_, height_, cell_, heights, zen ? 1 : 2, cell_.height / 2);
     view().resize(layout_, width_, cell_);
 }
 
@@ -757,6 +793,8 @@ bool Workspace::handle(const Key& key, std::int64_t now)
     const auto punch = document_.song().punch;
     const auto loop = document_.song().loop;
     const bool changed = recordChange(key, now);
+    if (zenLayout() && editingInspector() != !layout_.top.empty())
+        layOut();
     auditionHere(version);
     registers_.settle(); // what a yank or delete took in the key, the history and "0 keeping it
     noteRanges(identity, punch, loop);

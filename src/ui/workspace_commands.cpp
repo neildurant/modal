@@ -796,6 +796,10 @@ constexpr std::array kSharedCommands{
                 .description = "Show the conductor's list in the event list: its tempos, "
                                "meters, sections and labels"},
     CommandInfo{.name = "view-back", .description = "Go back to the view shown before"},
+    CommandInfo{.name = "zen",
+                .description = "Toggle Zen mode or set it on or off",
+                .usage = "[on|off]",
+                .choices = {Choices::OnOff}},
     atPrompt("command-line-run", "Run the command line"),
     atPrompt("command-line-cancel", "Close the command line"),
     atPrompt("command-line-backspace", "Delete the character before the cursor"),

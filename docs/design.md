@@ -285,6 +285,8 @@ Any velocity transform, and the pedal offset, can run interactively: run the com
 
 ## Views
 
+**Zen mode.** `, T z` and `:zen` toggle one session-wide display preference. `:zen on` and `:zen off` set it explicitly. The arrangement and piano roll share it. Other views use their usual layout. In Zen mode, the music, rulers and lanes fill the main area. The header and idle inspector give way, and the inspector appears during an edit. A compact status line keeps the mode, transport state, cursor position, edited take number when applicable and unsaved changes visible. Messages and prompts appear above it when needed.
+
 The arrangement is the home view; Enter on a track opens it in the piano roll for detailed editing, and the event list shows the exact data. All three share one cursor position and selection, so switching views (or `, v`) never loses your place. A status line and transport bar are always visible.
 
 - **One cursor, shown by each view (decided for milestone 5).** The cursor is one position in the song, shared by the views: a track, a time (a tick) and a pitch, and the note it's on, if any. The arrangement shows it as the bar of that track holding the time; the piano roll as a crosshair at the time and pitch; the event list as the row at the time, or the note's own row when the cursor is on a note, so going from the event list to the piano roll and back lands on the same row. Opening the piano roll from the arrangement keeps the time (not snapping to the bar's start) and takes the pitch last used on that track, or the middle of its notes the first time; going back, the cursor is on the bar holding it. Each view keeps its own scroll and zoom, so a view comes back as it was left, as Vim's buffers do.

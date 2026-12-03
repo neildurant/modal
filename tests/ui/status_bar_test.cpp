@@ -100,6 +100,29 @@ TEST_CASE("status presentation gives every transport phase its established text 
             CHECK((run.style.attributes & kInset) != 0);
 }
 
+TEST_CASE("the Zen status line keeps recording and the edit destination visible")
+{
+    auto state = stateWithTransport();
+    state.transport->state = StatusBarState::TransportState::Recording;
+    state.transport->pass = 2;
+    state.compactPosition = "3:2:000";
+    state.editedTake = 8;
+    state.modified = true;
+    const auto region = render(state, 410);
+    CHECK(contains(region, U"NORMAL"));
+    CHECK(contains(region, U"● REC 2"));
+    CHECK(contains(region, U"3:2:000"));
+    CHECK(contains(region, U"Take 8"));
+    CHECK(contains(region, U"+"));
+    CHECK_FALSE(contains(region, U"1:1:000"));
+    CHECK_FALSE(contains(region, U"REPLACE"));
+
+    state.inputLost = true;
+    const auto narrow = render(state, 310);
+    CHECK(contains(narrow, U"● REC 2"));
+    CHECK(field(narrow, U"IN LOST").style.background == Role::Warning);
+}
+
 TEST_CASE("status presentation distinguishes armed recording settings from transport activity")
 {
     auto state = stateWithTransport();

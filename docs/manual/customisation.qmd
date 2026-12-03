@@ -43,6 +43,19 @@ over the current state; deleting a line from the file does not reverse a
 change already made in the running application. Restarting begins again
 from the defaults before applying the remaining lines.
 
+## Making room for the music
+
+Zen mode gives more of the window to the notes or bars while you write.
+The header and inspector disappear, leaving the music, its rulers and any
+open lanes. A compact status line tells you the cursor position and whether
+Modal is playing or recording. Prompts and messages appear when needed,
+and the inspector returns while you edit its fields or a join.
+
+Use `, T z` to switch Zen mode on or off. The arrangement and piano roll
+share the switch. You can check a track setting or open the event list
+with their usual layout, then return to the music in Zen mode.
+Use `:zen on` or `:zen off` to set it explicitly. `:zen` by itself toggles it.
+
 ## File locations
 
 | Kind | Linux | Windows |

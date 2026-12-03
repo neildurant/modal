@@ -6506,7 +6506,7 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
 // the cursor is. The grid is here as the track's own, not in the status line with what's
 // the same in every view (decided 12 November 2026), padded so what follows stays put; the
 // note a new one would be is in the inspector, being the cursor's (decided November 2026).
-void PianoRollView::addBars(Frame& frame, const Page& p) const
+void PianoRollView::addHeader(Frame& frame, const Page& p) const
 {
     const auto& song = document_.song();
     std::vector<BarPair> left;
@@ -6565,21 +6565,29 @@ void PianoRollView::addBars(Frame& frame, const Page& p) const
                      kDropBars});
     std::ranges::move(cursorPlacePairs(song, meter(), time_, trackId()), std::back_inserter(right));
     frame.push_back(labelledBar(left, right, layout_.top[0], width_, cell_));
+}
 
+void PianoRollView::addBars(Frame& frame, const Page& p) const
+{
+    if (layout_.top.empty())
+        return;
+    if (layout_.top.size() > 1)
+        addHeader(frame, p);
+    const auto& song = document_.song();
     if (joinInspector_)
     {
-        frame.push_back(joinInspectorRegion(*joinInspector_, song, layout_.top[1], cell_));
+        frame.push_back(joinInspectorRegion(*joinInspector_, song, layout_.top.back(), cell_));
         return;
     }
     if (const auto join = currentJoin())
     {
         const auto* part = song.sections()[join->section]->content(join->track);
         frame.push_back(joinPanelRegion(*join, core::joinItems(*part, join->join), song,
-                                        layout_.top[1], cell_));
+                                        layout_.top.back(), cell_));
         return;
     }
     Rect listAt{};
-    auto inspector = inspectorRegion(inspection(), layout_.top[1], width_, cell_,
+    auto inspector = inspectorRegion(inspection(), layout_.top.back(), width_, cell_,
                                      static_cast<int>(positionText(meter(), lastTick()).size()),
                                      &editor_, &listAt, true);
     if (trackId())

@@ -351,6 +351,7 @@ private:
     const core::JoinItem* joinLaneItem(const core::Lane& shown) const;
     // The view's bar and the inspector, above the ruler.
     void addBars(Frame& frame, const Page& page) const;
+    void addHeader(Frame& frame, const Page& page) const;
 
     // The track's name, or its number if it has none, for messages.
     std::string trackName() const;

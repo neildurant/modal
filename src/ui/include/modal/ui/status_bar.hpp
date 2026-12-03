@@ -71,6 +71,8 @@ struct StatusBarState
     bool inputActive = false;
     bool inputLost = false;
     bool modified = false; // unsaved changes, the file's name being on the title bar and Ctrl-g
+    std::optional<std::string> compactPosition = std::nullopt;
+    std::optional<std::uint32_t> editedTake = std::nullopt;
 };
 
 // Builds the permanent bottom line, preserving fixed field widths and the agreed order

@@ -344,7 +344,10 @@ Deliver in this order, building on linear recording:
 
 ## 12. Miscellaneous features
 
-- [ ] **To do** — Zen mode, like Doom's zen or Vim's Goyo: hide everything except the piano roll or arrangement and a minimal status line, for focused writing.
+- [ ] **Doing** — Zen mode in the arrangement and piano roll. See [design.md](design.md#views).
+    - [x] **Done** — Session toggle, compact layout and Linux checks.
+    - [x] **Done** — Manual and key reference, with both formats built.
+    - [ ] **Doing** — Desktop trial. See [status.md](status.md#zen-mode-3-december-2026).
 - [ ] **To do** — A song tabline: an optional one-row strip showing open songs, like Vim's tabline, with the current one highlighted and modified songs marked.
 - [ ] **To do** — Note names in notes: when a note bar is wide enough, show its name inside it.
 - [ ] **To do** — Expand-region: grow the selection note → chord → beat → bar → page → section → track, and shrink back. It's the friendliest selection tool you could offer newcomers, and cheap now that the text objects exist.

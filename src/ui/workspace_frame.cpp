@@ -130,7 +130,9 @@ Frame Workspace::frame() const
     }
     if (filePicker_ && !question_)
         frame.push_back(filePickerRegion());
-    frame.push_back(messageRowRegion());
+    auto messageRow = messageRowRegion();
+    if (!zenLayout() || prompt_.palette || !messageRow.text.empty() || !messageRow.under.empty())
+        frame.push_back(std::move(messageRow));
     if (mode_ == Mode::CommandLine && !view().typing())
     {
         frame.push_back(promptRegion());
@@ -495,6 +497,13 @@ Bar Workspace::statusBar() const
     state.inputActive = inputLitUntil_.has_value();
     state.inputLost = lostWhileRecording();
     state.modified = document_.modified();
+    if (zenLayout())
+    {
+        state.compactPosition = view().position(view().cursor().tick);
+        if (current_ == pianoRoll_.get())
+            if (const auto target = pianoRoll_->editedTake())
+                state.editedTake = target->take->take;
+    }
     return modal::ui::statusBar(state, width_, cell_);
 }
 
