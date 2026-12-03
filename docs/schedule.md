@@ -334,8 +334,9 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — Final validation: the full Windows build and tests, CI for Linux, and an end-to-end trial covering the source lanes' final review.
 - [ ] **Doing** — Count-in and pre-roll choices between passes (plan agreed 2 December 2026).
     - [x] **Done** — The setting, saved with the song, and the recording lead-in at each wrap, with timing tests.
-    - [ ] **Doing** — The Metronome page's field under Before recording: built 2 December 2026, awaiting trial with a keyboard. See [status.md](status.md#lead-in-between-loop-recording-passes-2-december-2026).
-    - [ ] **To do** — Grammar, design and decisions, and the manual beside loop recording.
+    - [x] **Done** — The Metronome page's field under Before recording: built 2 December 2026, trial passed 3 December 2026. See [status.md](status.md#lead-in-between-loop-recording-passes-2-december-2026).
+    - [x] **Done** — Grammar, design and decisions.
+    - [ ] **Doing** — The manual beside loop recording.
 - [ ] **To do** — Takes in the palette with `$` (agreed 2 December 2026; details when built). See [design.md](design.md#take-stacks-and-comping).
 
 Resolve the related [design questions](design.md#to-decide) before implementation.
