@@ -342,7 +342,9 @@ you hear the lead-in once and the chorus repeats continuously. Choose
 before each repeat. With a count-in, **Every pass** gives you a fresh click
 before each repeat. With **Before** set to **None**, the loop stays seamless.
 Press Space again to hear a change to the loop's lead-in settings. The recording
-settings can keep a different lead-in.
+group has its own **Loop lead-in**, for recording a loop
+(@sec-loop-recording), so you can practise with seamless repeats and still
+record with a count-in before each pass.
 
 For recording, `, m c` cycles the three choices. Set exact lengths with
 `:countin 2`, `:countin 3 beats`, `:preroll 2` or `:preroll 3 beats`. Use
@@ -462,15 +464,31 @@ recording:
 
 Arm a loop as for playback (@sec-loop-playback), for example a section with
 `, L L`, and press `R`. Playback starts with the recording lead-in from the
-Metronome page, and the first pass begins at the loop's start. After that the
-loop goes round seamlessly, with no lead-in between passes. The transport
+Metronome page, and the first pass begins at the loop's start. The transport
 shows which pass is being recorded: `● REC 1`, `● REC 2` and so on.
+
+What happens between passes is the recording group's **Loop lead-in** on the
+Metronome page. With **First pass**, the usual choice, the lead-in comes once
+and the loop then goes round seamlessly, so you can keep playing from one pass
+into the next. With **Every pass**, the lead-in comes again before each pass.
+Choose it when you want a moment to reset between attempts:
+
+- With a **count-in**, the music stops at the loop's end and the click counts
+  you in to the next pass. The transport shows `● COUNT`.
+- With a **pre-roll**, each pass starts with the music before the loop, say
+  the last bar of the verse before a chorus, so you come in with the song
+  each time. The transport shows `● PRE`.
+
+Only the loop's own time is recorded. Notes played during a lead-in are left
+out, as they are before any recording starts, except a note or pedal you're
+already holding as the pass begins, which is recorded from the loop's start.
 
 Each pass goes into the song as the playhead returns to the loop's start,
 saying **Recorded pass 2 onto Drums**, and each pass is its own undo step.
 So after overdubbing the kick, snare and hi-hat, `u` takes back the hi-hat
 and keeps the kick and snare. Press Space to stop. Stopping partway through a
-pass keeps what you played in it up to the stop. In replace mode, the rest of
+pass keeps what you played in it up to the stop, and stopping during a lead-in
+between passes keeps the passes already finished. In replace mode, the rest of
 the loop keeps the pass before. If you played nothing in that last pass,
 Modal says so and leaves the song as the previous pass left it.
 
@@ -479,7 +497,9 @@ instance after listening to it a few times. Press `R` and recording starts at
 the loop's next pass, or at its start if the playhead hasn't reached the loop
 yet. The transport shows `● PRE` until then, and in replace mode the tracks
 being recorded fall silent at once, so you can hear that recording is
-waiting. Stopping before the pass begins records nothing.
+waiting. Stopping before the pass begins records nothing. Recording joined
+this way keeps the playback's lead-in between passes, as the loop was already
+playing with it; start from stopped for the recording lead-in.
 
 A loop and a punch range can't both be used for one recording. With both
 switched on, `R` is refused: switch one off with `, L t` or `, P t`. While
