@@ -31,7 +31,9 @@ The initial desktop trial passed. The follow-up adds remembered settings, exact 
 
 Follow-up validation: whole-tree formatting passed. Native GCC and Clang Debug each built and passed 1,496 tests, with three MIDI tests skipped. Workspace tests cover several previews from one baseline, cancellation, keeping and undo, remembered state round-tripping and exact repeat. A fake-clock transport test hears the preview's changed timing through the engine at both PPQNs. The offscreen example was refreshed, both manual formats built, and the HTML explanation and PDF page 48 were checked.
 
-The follow-up desktop trial passed on 3 December 2026, completing the Quantise inspector. The next inspector trial is the metronome, as agreed, before applying the shared controls to further transforms.
+The follow-up desktop trial passed on 3 December 2026, completing the Quantise inspector. Main contains the initial inspector (`e2dfde3`), preview and remembered settings (`7d3d3b1`), and the accepted trial (`51a7734`). Hosted CI and the manual workflow were still running at handoff. Check the latest runs on `main` before starting the next step. The Sequencer Plus Gold PDF and `work/` mock-ups are untracked.
+
+**Next trial.** Propose the Metronome inspector plan for review before coding. The agreed direction is for `, m s` and `:metronome` to open it over the current view, keeping its Metronome, Before playback and Before recording groups. Reuse the existing field validation and choices. Test should play the draft click through its chosen route. Apply should save the settings as one undo step, and Cancel should discard the draft. Keep the quick `, m m` and `, m c` controls. The work order is in [milestone 12](schedule.md#12-miscellaneous-features).
 
 ### Expand-region, 3 December 2026
 
