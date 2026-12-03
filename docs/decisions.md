@@ -1071,6 +1071,10 @@ Use the same name as the piano-roll keyboard, including the track's mapped drum 
 
 After trial, use initials such as `CHH` for Closed Hi-Hat where the full drum name is too long. Shorten a single word with an ellipsis. This gives short drum notes a chance to show a label and keeps the full names in the keyboard and inspector.
 
+## A command inspector (3 December 2026)
+
+The proposal began as a hint menu with a key per setting. Most Modal commands have a handful of fields, so the existing inspector's Tab navigation is enough and makes it possible to revisit settings in any order. A bottom strip keeps the target in view. Use the same fields and drop-downs as the inspector, with Apply because a pending command takes effect on confirmation. Try quantise first, then extend it to multi-setting commands and bring drop-downs to single questions with choices. The metronome is a second use for the same controls, with its click tests and the separate playback and recording groups, accessible over the music.
+
 ## Expand-region (3 December 2026)
 
 Use `]v` and `[v` as the pair for growing and shrinking Visual selections. The steps follow musical boundaries so zoom and window size do not determine what an operator takes. `, S v` serves selection of what's on screen. Counts on objects and manual endpoint movements cover intermediate sizes. A growing selection keeps its members and skips a scope that is too small or identical. Shrink restores the preceding step, including a hand-made starting selection.

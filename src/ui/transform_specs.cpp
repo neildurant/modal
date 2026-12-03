@@ -245,10 +245,8 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
             {.name = "transform-quantize",
              .aliases = "quantize quantise",
              .usage = "[GRID] [strength=100%] [swing=50%] [move=starts]",
-             .description = "Quantise the notes a range or object takes, asking in turn for "
-                            "the grid (the track's, at Enter), how far onto it, the swing and "
-                            "what to move (starts, ends, both or lengths); Enter throughout "
-                            "does what q does",
+             .description = "Quantise the notes a range or object takes, with a choice of "
+                            "grid, strength, swing and what moves (starts, ends, both or lengths)",
              .asks = Asks::InTurn,
              .label = "Quantise {}",
              .examples = "",

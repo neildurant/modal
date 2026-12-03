@@ -288,7 +288,7 @@ Velocities stop at 1 and 127. Steps one after another on a note undo together, a
 
 ## Transforms
 
-`!` then a range and a key, or the leader's `, x` and a key then a range, or `:` and the transform's name. Those that ask, ask each setting in turn, Enter taking the default shown.
+`!` then a range and a key, or the leader's `, x` and a key then a range, or `:` and the transform's name. For transforms with questions at the prompt, Enter takes the default shown.
 
 - **Pitch and time:** `t` transpose by semitones, `T` in a key, `i` invert, `I` in a key, `x` retrograde (also `, c x`), `q` quantise (asking how), `s` stretch, `n` note lengths, `h` humanise, `y` split at a note to a track.
 - **Velocity:** `v` velocity, `l` lift, `L` lower, `M` limit, `r` ramp, `c` compress, `e` expand, `p` phrase.
@@ -301,6 +301,8 @@ Velocities stop at 1 and 127. Steps one after another on a note undo together, a
 - **Pedalling,** `, x P`: `r` re-pedal at chord changes, `t` re-time the pedalling, `b` pedal each bar or beat, `c` clean up, `x` clear a pedal, `o` offset, `k` bake the sustain into notes.
 
 `2!!` transforms this bar and the next.
+
+**Quantise inspector.** With several settings to ask for, Quantise shows the target and a draft of Grid, Strength, Swing and Move. Tab and Shift-Tab go round the fields and **[ Apply ]** and **[ Cancel ]**. Up and Down step a value. Enter sets typed values, opens a choice list or presses the focused button. Alt-Down opens the list on Grid or Move. In a list, Enter takes the highlighted value. Grid also takes a typed fraction such as `1/8t`; `grid` uses each track's editing grid. Ctrl-Enter applies the draft from any field. Escape closes an open list or puts back the unaccepted typing, then abandons the draft.
 
 ## The leader
 

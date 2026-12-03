@@ -202,6 +202,8 @@ Frame Workspace::frame() const
     {
         frame.push_back(hintRegion(*shown));
     }
+    if (quantizeDraft_)
+        addCommandInspector(frame);
     if (const auto lines = messageLines(); !lines.empty())
     {
         frame.push_back(messageRegion(lines));
@@ -243,12 +245,26 @@ Frame Workspace::frame() const
     auto messageRow = messageRowRegion();
     if (!zenLayout() || prompt_.palette || !messageRow.text.empty() || !messageRow.under.empty())
         frame.push_back(std::move(messageRow));
-    if (mode_ == Mode::CommandLine && !view().typing())
+    if (mode_ == Mode::CommandLine && !view().typing() && !quantizeDraft_)
     {
         frame.push_back(promptRegion());
     }
     frame.push_back(statusRegion()); // last, never covered
     return frame;
+}
+
+int Workspace::commandInspectorRows() const
+{
+    return width_ / std::max(cell_.width, 1) >= 56 ? 4 : 6;
+}
+
+void Workspace::addCommandInspector(Frame& frame) const
+{
+    const int rows = commandInspectorRows();
+    const auto message = messageRow();
+    const Rect bounds{0, message.y - rows * cell_.height, width_, rows * cell_.height};
+    addCommandInspectorRegion(frame, quantizeInspection(), bounds, cell_, commandEditor_,
+                              rows == 4 ? 2 : 1);
 }
 
 std::string Workspace::operatorAbout() const
@@ -436,6 +452,10 @@ Bar Workspace::messageBar(bool withMessage) const
         if (withMessage)
             row.left.push_back({message_, {role, Role::MessageLine, kPlain}});
     }
+    else if (quantizeDraft_)
+    {
+        row.left.push_back({"Tab moves · Ctrl-Enter applies · Esc cancels", text});
+    }
     else if (drumMapChoice_)
     {
         if (drumMapChoice_->stage == DrumMapChoice::Stage::Review)
@@ -551,9 +571,9 @@ Bar Workspace::statusBar() const
     state.mode = drumMapChoice_ || filePicker_ || eventInsertChoice_ || songChoice_ ||
                          trackImportChoice_ || recentChoice_ || backupChoice_ || chooser_
                      ? StatusMode::Edit
-                 : freezeChoice_   ? StatusMode::Freeze
-                 : trackMove_      ? StatusMode::Move
-                 : view().typing() ? StatusMode::Edit
+                 : freezeChoice_                     ? StatusMode::Freeze
+                 : trackMove_                        ? StatusMode::Move
+                 : quantizeDraft_ || view().typing() ? StatusMode::Edit
                  : mode_ == Mode::Visual || (mode_ == Mode::CommandLine && selection_)
                      ? StatusMode::Visual
                      : StatusMode::Normal;

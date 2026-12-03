@@ -361,7 +361,11 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Musical scopes and reversible selection steps, with Linux checks.
     - [x] **Done** — Manual and key reference, with both formats built.
     - [x] **Done** — Desktop trial accepted 3 December 2026. See [status.md](status.md#expand-region-3-december-2026).
-- [ ] **To do** — Magit-style transient menus for transforms with several options (window, threshold, amount, toggles), as a richer form of the hint menu.
+- [ ] **Doing** — Command inspector for settings that can be edited together.
+    - [ ] **Doing** — Quantise inspector, Linux checks, manual and desktop trial.
+    - [ ] **To do** — Extend the inspector to transforms that ask several questions in turn.
+    - [ ] **To do** — Use drop-down fields in single prompts that offer choices.
+    - [ ] **To do** — Try the inspector for metronome and lead-in settings.
 - [ ] **To do** — Convenient default-note length and velocity controls, including the proposed length menu.
 - [ ] **To do** — Mute selection - arrangement view. User can mute selections of bars from playing
 - [ ] **To do** — Mute selection/note - piano roll view. User can mute selections of notes from playing

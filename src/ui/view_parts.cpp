@@ -502,6 +502,19 @@ void inspectorValue(Region& region, const InspectorField& field, std::u32string 
         return;
     const bool edited = editor && editor->active() && editor->heading() == field.heading;
     const auto box = static_cast<std::size_t>(columns);
+    if (edited && field.suggestions && editor->list() == nullptr && columns >= 3)
+    {
+        auto typed = field;
+        typed.choices.clear();
+        typed.suggestions = false;
+        inspectorValue(region, typed, std::move(text), x, y, columns - 2, cell, editor,
+                       rightAligned);
+        region.text.push_back({x + (columns - 2) * cell.width,
+                               y,
+                               std::u32string{U' ', ChoiceList::kArrow},
+                               {Role::Text, Role::Selection, kPlain}});
+        return;
+    }
     // A field chosen from a list: its value, then an arrow at its right.
     const bool listed = !field.choices.empty() || (edited && editor->list() != nullptr);
     if (listed && box >= 3)
@@ -607,9 +620,12 @@ void addPanelButtons(Region& region, const InspectorEditor* editor, CellSize cel
     if (!editing)
         return;
     const int margin = BarSpacing::forCell(cell).margin;
-    int x = region.bounds.width - margin - kPanelButtonColumns * cell.width;
+    const auto confirm = editor->confirmButton();
+    const int columns =
+        kPanelButtonColumns + static_cast<int>(confirm.size() - InspectorEditor::kKeep.size());
+    int x = std::max(margin, region.bounds.width - margin - columns * cell.width);
     const int y = panelButtonsY(region.bounds, cell);
-    for (const auto button : {InspectorEditor::kKeep, InspectorEditor::kCancel})
+    for (const auto button : {confirm, InspectorEditor::kCancel})
     {
         const bool on = editing && editor->heading() == button;
         auto text = U"[ " + decodeUtf8(button) + U" ]";
@@ -747,6 +763,38 @@ Region inspectorRegion(const Inspection& inspection, Rect bounds, int width, Cel
     if (buttons)
         addPanelButtons(region, editor, cell);
     return tintedWhileEditing(std::move(region), editor);
+}
+
+void addCommandInspectorRegion(Frame& frame, const Inspection& inspection, Rect bounds,
+                               CellSize cell, const InspectorEditor& editor, int columns)
+{
+    Region region{.bounds = bounds, .background = Role::Panel, .text = {}, .under = {}, .over = {}};
+    const int margin = BarSpacing::forCell(cell).margin;
+    const int room = std::max((bounds.width - 2 * margin) / cell.width, 1);
+    const int top = cell.height / 4;
+    auto title = decodeUtf8(inspection.kind);
+    const auto titleRoom = static_cast<std::size_t>(room);
+    if (title.size() > titleRoom)
+        title = title.substr(0, titleRoom - 1) + U"…";
+    region.text.push_back({margin, top, std::move(title), {Role::Accent, Role::Panel, kBold}});
+    Rect listAt{};
+    constexpr int kLabelWidth = 10;
+    constexpr int kGroupWidth = 27;
+    for (std::size_t i = 0; i < inspection.fields.size(); ++i)
+    {
+        const auto& field = inspection.fields[i];
+        const int index = static_cast<int>(i);
+        const int start = (index % columns) * kGroupWidth;
+        const int x = margin + start * cell.width;
+        const int y = top + (1 + index / columns) * cell.height;
+        region.text.push_back({x, y, decodeUtf8(field.heading), {Role::Dim, Role::Panel, kPlain}});
+        inspectorValue(region, field, decodeUtf8(field.value), x + kLabelWidth * cell.width, y,
+                       std::min(kGroupWidth - kLabelWidth - 3, room - start - kLabelWidth), cell,
+                       &editor, false, &listAt);
+    }
+    addPanelButtons(region, &editor, cell);
+    frame.push_back(tintedWhileEditing(std::move(region), &editor));
+    addChoiceList(frame, &editor, listAt, {0, 0, bounds.width, bounds.bottom()}, cell);
 }
 
 void addRowSigns(Region& region, std::vector<RowSign> signs, CellSize cell)

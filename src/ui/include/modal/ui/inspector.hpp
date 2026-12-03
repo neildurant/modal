@@ -33,6 +33,7 @@ struct InspectorField
     // whether typing narrows the list, as for ports, rather than choosing by first letter.
     std::vector<std::string> choices = {};
     bool narrowing = false;
+    bool suggestions = false; // the list offers values the field also accepts by typing
 
     friend bool operator==(const InspectorField&, const InspectorField&) = default;
 };

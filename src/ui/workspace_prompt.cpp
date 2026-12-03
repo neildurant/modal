@@ -90,6 +90,10 @@ std::optional<bool> Workspace::runCommandLine(std::string_view command)
     {
         return false;
     }
+    if (quantizeDraft_)
+    {
+        return runQuantizeInspector(command);
+    }
     if (view().typing())
     {
         return view().runTyping(command);
@@ -205,7 +209,7 @@ std::optional<bool> Workspace::runCommandLine(std::string_view command)
         {
             lineHandler_(text);
         }
-        if (fromVisual)
+        if (fromVisual && !quantizeDraft_)
             endVisual();
         return true;
     }
@@ -1330,7 +1334,7 @@ std::u32string Workspace::promptLabel() const
 
 bool Workspace::promptRowShown() const
 {
-    return mode_ == Mode::CommandLine && !view().typing() && !prompt_.palette;
+    return mode_ == Mode::CommandLine && !view().typing() && !prompt_.palette && !quantizeDraft_;
 }
 
 Rect Workspace::panelBase() const

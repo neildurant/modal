@@ -1178,6 +1178,35 @@ TEST_CASE("a sample of search matches", "[.sample]")
     CHECK(window->saveFrame(base + "-search-events.bmp"));
 }
 
+TEST_CASE("a sample of the quantise command inspector", "[.sample]")
+{
+    auto window = offscreen(1000, 600);
+    const char* path = std::getenv("MODAL_SAMPLE_BMP");
+    std::string base = path != nullptr ? path : "sample.bmp";
+    base = base.substr(0, base.rfind('.'));
+
+    modal::core::Document document{demoSong()};
+    CommandRegistry registry;
+    Workspace view{registry, document};
+    view.resize(window->pixelWidth(), window->pixelHeight(), window->cellSize());
+    view.show(ViewKind::PianoRoll);
+    view.handle(Key::of(NamedKey::PageDown, kCtrl), 0); // Bass
+    for (const char32_t key : std::u32string_view{U"]sv12l,xq"})
+        view.handle(Key::typed(key), 0);
+    REQUIRE(view.mode() == Mode::CommandLine);
+    view.handle(Key::of(NamedKey::Tab), 0);
+    view.handle(Key::of(NamedKey::Tab), 0);
+    for (const char32_t digit : std::u32string_view{U"60"})
+        view.handle(Key::typed(digit), 0);
+    window->draw(view.frame(), *builtInTheme("darker"));
+    CHECK(window->saveFrame(base + "-quantise.bmp"));
+
+    view.handle(Key::of(NamedKey::Tab), 0);
+    view.handle(Key::of(NamedKey::Enter), 0);
+    window->draw(view.frame(), *builtInTheme("light"));
+    CHECK(window->saveFrame(base + "-quantise-move.bmp"));
+}
+
 TEST_CASE("a sample of the velocity lane", "[.sample]")
 {
     // The piano roll's velocity lane with the cursor in it, chords fanned out, then a Ctrl-v

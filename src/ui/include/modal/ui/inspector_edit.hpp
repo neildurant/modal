@@ -54,6 +54,7 @@ public:
 
     // The panel's buttons, which Tab reaches after its fields.
     static constexpr std::string_view kKeep = "Keep";
+    static constexpr std::string_view kApply = "Apply";
     static constexpr std::string_view kCancel = "Cancel";
 
     // Starts editing a table's cell, on the field it was last on if there is one, or else the
@@ -63,15 +64,22 @@ public:
     // unless the caller has begun one already, as making a ramp does.
     bool openPanel(const Inspection& inspection, core::Document& document,
                    const core::EditPlace& place, std::string_view heading = {}, bool begun = false);
+    // An inspector whose fields belong to a draft instead of a document edit group.
+    bool openDraft(const Inspection& inspection, std::string_view heading);
     void close()
     {
         heading_.reset();
         list_.reset();
+        draft_ = false;
     }
     bool active() const { return heading_.has_value(); }
     // Whether it's editing in a panel, and on one of its buttons.
-    bool panel() const { return document_ != nullptr && active(); }
-    bool onButton() const { return active() && (*heading_ == kKeep || *heading_ == kCancel); }
+    bool panel() const { return active() && (document_ != nullptr || draft_); }
+    std::string_view confirmButton() const { return draft_ ? kApply : kKeep; }
+    bool onButton() const
+    {
+        return panel() && (*heading_ == confirmButton() || *heading_ == kCancel);
+    }
     // Takes a panel's changes back and closes it, without a word, as closing the window does.
     void abandon();
 
@@ -111,9 +119,11 @@ private:
     std::optional<ChoiceList> list_;
     std::vector<std::string> choices_;
     bool narrowing_ = false;
+    bool suggestions_ = false;
     std::string shown_;
     std::optional<std::size_t> current_; // the choice the field is on
-    core::Document* document_ = nullptr; // while editing in a panel
+    core::Document* document_ = nullptr; // while editing the song in a panel
+    bool draft_ = false;
 };
 
 // What the status line says while a panel is being edited.

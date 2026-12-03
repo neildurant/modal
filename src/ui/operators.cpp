@@ -12,6 +12,7 @@
 #include <modal/core/transforms.hpp>
 #include <modal/ui/event_text.hpp>
 #include <modal/ui/frame.hpp>
+#include <modal/ui/track_fields.hpp>
 #include <modal/ui/view_parts.hpp>
 #include <modal/ui/workspace.hpp>
 
@@ -248,6 +249,18 @@ void Workspace::askSettings(const std::string& op, const OperatorTarget& target,
     // The first setting not yet given asked for, its default at Enter; an answer may give
     // others as NAME=VALUE, which aren't then asked for. Once all are given, done.
     const auto settings = transformSettings(op);
+    if (op == "transform-quantize" &&
+        std::ranges::count_if(settings,
+                              [&](const auto& setting)
+                              {
+                                  return std::ranges::find(answers, setting.name,
+                                                           &Answers::value_type::first) ==
+                                         answers.end();
+                              }) > 1)
+    {
+        openQuantizeInspector(target, answers);
+        return;
+    }
     for (std::size_t i = 0; i < settings.size(); ++i)
     {
         const std::string name{settings[i].name};
@@ -2238,61 +2251,215 @@ std::string Workspace::gridOf(const OperatorTarget& target) const
     return shared ? core::toString(*shared) : std::string{"grid"};
 }
 
+namespace
+{
+
+constexpr std::array kQuantizeFields{
+    std::pair{std::string_view{"Grid"}, std::string_view{}},
+    std::pair{std::string_view{"Strength"}, std::string_view{"strength"}},
+    std::pair{std::string_view{"Swing"}, std::string_view{"swing"}},
+    std::pair{std::string_view{"Move"}, std::string_view{"move"}},
+};
+using QuantizeMove = core::QuantizeHow::Move;
+constexpr std::array kQuantizeMoves{
+    std::pair{std::string_view{"starts"}, QuantizeMove::Starts},
+    std::pair{std::string_view{"ends"}, QuantizeMove::Ends},
+    std::pair{std::string_view{"both"}, QuantizeMove::Both},
+    std::pair{std::string_view{"lengths"}, QuantizeMove::Lengths},
+};
+
+std::optional<std::string> setQuantizeSetting(Quantizing& how, std::string_view name,
+                                              std::string_view value)
+{
+    value = trimmed(value);
+    if (name.empty())
+    {
+        const auto grid = core::parseNoteFraction(value);
+        if (value != "grid" && !grid)
+            return "Not a grid: " + std::string{value} + "; type a note length, as 1/16, or grid";
+        how.grid = grid;
+        return {};
+    }
+    if (name == "strength" || name == "swing")
+    {
+        const bool strength = name == "strength";
+        const auto percent = percentUpTo(value, 100);
+        if (!percent || (!strength && (*percent < core::PlaybackQuantize::kMinSwing ||
+                                       *percent > core::PlaybackQuantize::kMaxSwing)))
+        {
+            return strength
+                       ? "Not a strength: " + std::string{value} + "; type 0% to 100%"
+                       : "Not a swing: " + std::string{value} + "; type 25% to 75%, 50% straight";
+        }
+        (strength ? how.strength : how.swing) = *percent;
+        return {};
+    }
+    if (name == "move")
+    {
+        const auto found =
+            std::ranges::find(kQuantizeMoves, value, &decltype(kQuantizeMoves)::value_type::first);
+        if (found == kQuantizeMoves.end())
+            return "Not what to move: " + std::string{value} +
+                   "; type starts, ends, both or lengths";
+        how.move = found->second;
+        return {};
+    }
+    return "Quantise takes strength=, swing= and move=, not " + std::string{name} + "=";
+}
+
+} // namespace
+
+void Workspace::openQuantizeInspector(const OperatorTarget& target, const Answers& answers)
+{
+    Quantizing how{.grid = core::parseNoteFraction(gridOf(target))};
+    std::string_view first;
+    for (const auto& [heading, name] : kQuantizeFields)
+    {
+        const auto given = std::ranges::find(answers, name, &Answers::value_type::first);
+        if (given == answers.end())
+        {
+            if (first.empty())
+                first = heading;
+        }
+        else if (auto why = setQuantizeSetting(how, name, given->second))
+        {
+            refuse(std::move(*why), MessageKind::Warning);
+            return;
+        }
+    }
+    for (const auto& [name, value] : answers)
+    {
+        if (std::ranges::find(kQuantizeFields, name,
+                              &decltype(kQuantizeFields)::value_type::second) ==
+            kQuantizeFields.end())
+        {
+            refuse("Quantise takes strength=, swing= and move=, not " + name + "=",
+                   MessageKind::Warning);
+            return;
+        }
+    }
+    quantizeDraft_ = QuantizeDraft{target, how, document_.version()};
+    commandEditor_.openDraft(quantizeInspection(), first);
+    startTyping();
+    layOut();
+}
+
+Inspection Workspace::quantizeInspection() const
+{
+    const auto& how = quantizeDraft_->how;
+    const auto move =
+        std::ranges::find(kQuantizeMoves, how.move, &decltype(kQuantizeMoves)::value_type::second);
+    auto lengths = choices(Choices::Length, {});
+    std::vector<std::string> moves;
+    for (const auto& [name, value] : kQuantizeMoves)
+        moves.emplace_back(name);
+    return {.kind = "Quantise · " + quantizeDraft_->target.what,
+            .fields = {
+                {.heading = std::string{kQuantizeFields[0].first},
+                 .value = how.grid ? core::toString(*how.grid) : "grid",
+                 .editable = true,
+                 .freeText = true,
+                 .choices = std::move(lengths),
+                 .suggestions = true},
+                {.heading = std::string{kQuantizeFields[1].first},
+                 .value = std::to_string(how.strength) + "%",
+                 .editable = true,
+                 .freeText = true},
+                {.heading = std::string{kQuantizeFields[2].first},
+                 .value = std::to_string(how.swing) + "%",
+                 .editable = true,
+                 .freeText = true},
+                {.heading = std::string{kQuantizeFields[3].first},
+                 .value = std::string{move->first},
+                 .editable = true,
+                 .choices = std::move(moves)},
+            }};
+}
+
+std::optional<bool> Workspace::runQuantizeInspector(std::string_view command)
+{
+    InspectorEditor::Hooks hooks{
+        .inspection = [this] { return quantizeInspection(); },
+        .set =
+            [this](const std::string& heading, const std::string& text)
+        {
+            const auto field = std::ranges::find(kQuantizeFields, heading,
+                                                 &decltype(kQuantizeFields)::value_type::first);
+            return setQuantizeSetting(quantizeDraft_->how, field->second, text);
+        },
+        .step = [this](const std::string& heading, int steps) -> std::optional<std::string>
+        {
+            auto& how = quantizeDraft_->how;
+            if (heading == kQuantizeFields[0].first)
+            {
+                const auto current =
+                    how.grid.value_or(core::parseNoteFraction(gridOf(quantizeDraft_->target))
+                                          .value_or(core::Track::kDefaultGrid));
+                how.grid = stepQuantizeGrid(current, steps);
+            }
+            else if (heading == kQuantizeFields[1].first)
+                how.strength = std::clamp(how.strength + 5 * steps, 0, 100);
+            else if (heading == kQuantizeFields[2].first)
+                how.swing = std::clamp(how.swing + steps, core::PlaybackQuantize::kMinSwing,
+                                       core::PlaybackQuantize::kMaxSwing);
+            return {};
+        },
+        .finished =
+            [this](bool apply)
+        {
+            auto draft = *std::exchange(quantizeDraft_, std::nullopt);
+            layOut();
+            if (apply)
+                applyQuantize(draft.target, draft.how);
+            if (!question_)
+                endVisual();
+        },
+    };
+    if (quantizeDraft_->version != document_.version())
+    {
+        closeQuantizeInspector();
+        layOut();
+        refuse("The song changed while Quantise was open; select the notes again",
+               MessageKind::Warning);
+        return true;
+    }
+    return commandEditor_.run(command, *this, hooks);
+}
+
+void Workspace::closeQuantizeInspector()
+{
+    if (!quantizeDraft_)
+        return;
+    quantizeDraft_.reset();
+    commandEditor_.close();
+    stopTyping();
+    endVisual();
+}
+
 bool Workspace::quantizeAsked(std::string_view /*name*/, const OperatorTarget& target,
                               const std::string& text)
 {
-    using Move = core::QuantizeHow::Move;
     const auto said = told(text, {});
     Quantizing how;
-    if (said.amount != "grid")
+    if (auto why = setQuantizeSetting(how, {}, said.amount))
     {
-        how.grid = core::parseNoteFraction(said.amount);
-        if (!how.grid)
+        refuse(std::move(*why), MessageKind::Warning);
+        return true;
+    }
+    for (const auto& [name, value] : said.options)
+    {
+        if (auto why = setQuantizeSetting(how, name, value))
         {
-            refuse("Not a grid: " + said.amount + "; type a note length, as 1/16, or grid",
-                   MessageKind::Warning);
+            refuse(std::move(*why), MessageKind::Warning);
             return true;
         }
     }
-    for (const auto& [option, value] : said.options)
-    {
-        if (option == "strength" || option == "swing")
-        {
-            const bool strength = option == "strength";
-            const auto percent = percentUpTo(value, 100);
-            if (!percent || (!strength && (*percent < 25 || *percent > 75)))
-            {
-                refuse(strength ? "Not a strength: " + value + "; type 0% to 100%"
-                                : "Not a swing: " + value + "; type 25% to 75%, 50% straight",
-                       MessageKind::Warning);
-                return true;
-            }
-            (strength ? how.strength : how.swing) = *percent;
-        }
-        else if (option == "move")
-        {
-            const std::array<std::pair<std::string_view, Move>, 4> kMoves{
-                {{"starts", Move::Starts},
-                 {"ends", Move::Ends},
-                 {"both", Move::Both},
-                 {"lengths", Move::Lengths}}};
-            const auto found =
-                std::ranges::find(kMoves, value, &std::pair<std::string_view, Move>::first);
-            if (found == kMoves.end())
-            {
-                refuse("Not what to move: " + value + "; type starts, ends, both or lengths",
-                       MessageKind::Warning);
-                return true;
-            }
-            how.move = found->second;
-        }
-        else
-        {
-            refuse("Quantise takes strength=, swing= and move=, not " + option + "=",
-                   MessageKind::Warning);
-            return true;
-        }
-    }
+    return applyQuantize(target, how);
+}
+
+bool Workspace::applyQuantize(const OperatorTarget& target, const Quantizing& how)
+{
+    using Move = core::QuantizeHow::Move;
     // With pedals there and starts moving, asking whether they go with their notes, as q does.
     const auto& song = document_.song();
     const bool starts = how.move == Move::Starts || how.move == Move::Both;

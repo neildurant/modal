@@ -387,38 +387,41 @@ std::optional<std::string> setTrackField(core::Track& track, TrackField field,
     return {};
 }
 
+core::NoteFraction stepQuantizeGrid(core::NoteFraction now, int steps)
+{
+    // Coarser or finer through the straight and triplet lengths, from wherever it is.
+    constexpr std::array<core::NoteFraction, 12> kSteps{{{1, 1},
+                                                         {1, 2},
+                                                         {1, 3},
+                                                         {1, 4},
+                                                         {1, 6},
+                                                         {1, 8},
+                                                         {1, 12},
+                                                         {1, 16},
+                                                         {1, 24},
+                                                         {1, 32},
+                                                         {1, 48},
+                                                         {1, 64}}};
+    // The first at or shorter than it, or with steps up the one longer just before it.
+    const auto shorter =
+        std::ranges::find_if(kSteps, [&](core::NoteFraction f) { return !(now < f); });
+    auto at = shorter - kSteps.begin();
+    if (steps > 0 && (shorter == kSteps.end() || *shorter != now))
+    {
+        --at; // to the next longer is already a step
+        --steps;
+    }
+    at = std::clamp<std::ptrdiff_t>(at - steps, 0, static_cast<std::ptrdiff_t>(kSteps.size()) - 1);
+    return kSteps[static_cast<std::size_t>(at)];
+}
+
 std::optional<std::string> stepTrackField(core::Track& track, TrackField field, int steps,
                                           bool fine, core::Ppqn ppqn)
 {
     auto& quantize = track.quantize;
     if (field == TrackField::QuantizeGrid)
     {
-        // Coarser or finer through the straight and triplet lengths, from wherever it is.
-        constexpr std::array<core::NoteFraction, 12> kSteps{{{1, 1},
-                                                             {1, 2},
-                                                             {1, 3},
-                                                             {1, 4},
-                                                             {1, 6},
-                                                             {1, 8},
-                                                             {1, 12},
-                                                             {1, 16},
-                                                             {1, 24},
-                                                             {1, 32},
-                                                             {1, 48},
-                                                             {1, 64}}};
-        const auto now = quantize.grid.value_or(track.grid);
-        // The first at or shorter than it, or with steps up the one longer just before it.
-        const auto shorter =
-            std::ranges::find_if(kSteps, [&](core::NoteFraction f) { return !(now < f); });
-        auto at = shorter - kSteps.begin();
-        if (steps > 0 && (shorter == kSteps.end() || *shorter != now))
-        {
-            --at; // to the next longer is already a step
-            --steps;
-        }
-        at = std::clamp<std::ptrdiff_t>(at - steps, 0,
-                                        static_cast<std::ptrdiff_t>(kSteps.size()) - 1);
-        quantize.grid = kSteps[static_cast<std::size_t>(at)];
+        quantize.grid = stepQuantizeGrid(quantize.grid.value_or(track.grid), steps);
         return {};
     }
     if (field == TrackField::QuantizeStrength)

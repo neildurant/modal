@@ -75,6 +75,7 @@ std::string_view toggleLetter(TrackField field);
 std::string_view trackFieldDescription(TrackField field);
 std::optional<std::string> setTrackField(core::Track& track, TrackField field,
                                          std::string_view text, core::Ppqn ppqn);
+core::NoteFraction stepQuantizeGrid(core::NoteFraction grid, int steps);
 std::optional<std::string> stepTrackField(core::Track& track, TrackField field, int steps,
                                           bool fine, core::Ppqn ppqn);
 

@@ -32,11 +32,9 @@ Transforms use the editing language's targets. There are three useful routes:
 - A named `:` command takes the Visual selection, or otherwise the current
   bar. It can specify exact arguments and be found through the palette.
 
-A transform that needs several parameters asks for them in turn. Enter takes
-the displayed default; Tab offers choices where available. Parameters already
-supplied at the command line need not be entered again. This makes a named
-command such as `:quantize 1/8 swing=60` an entry into the same operation,
-not a separate system to learn.
+Some transforms ask for parameters in turn. Enter takes the displayed
+default and Tab offers choices where available. Parameters supplied on the
+command line can fill in answers in advance.
 
 The reference in @sec-transform-reference lists command syntax and parameter
 defaults. The following sections explain the musical distinctions behind them.
@@ -47,6 +45,22 @@ defaults. The following sections explain the musical distinctions behind them.
 quantises starts to the track's editing grid. The extended quantise transform
 also offers a grid, strength, swing and the choice of starts, ends, both or
 lengths.
+
+When there are several answers to review, quantise opens an inspector below
+the music. The heading names the target, and all four values are visible at
+once. For instance, to add swing to a selected bass phrase, press `, x q`,
+Tab to Swing and type `60`. The grid, strength and what moves keep their
+shown values.
+
+![The Quantise inspector beneath the piano roll, with Swing being edited.](images/quantise-inspector.png){#fig-quantise-inspector fig-alt="The Bass piano roll shows selected notes. The inspector below lists Grid, Strength, Swing and Move and offers Apply and Cancel."}
+
+Tab and Shift-Tab move through the fields and the Apply and Cancel buttons.
+Up and Down step the current value. Enter sets a typed value, opens a choice
+list or presses a button. Alt-Down opens the suggestions on Grid, where you
+can also type a length such as `1/8t`. The Move list offers starts, ends, both
+and lengths. Enter takes the highlighted choice. Ctrl-Enter applies from
+any field. Escape closes a list or puts back unaccepted typing first, then
+discards the draft. The notes stay where they are until you apply.
 
 Strength controls how far a note moves towards its target. At 100% it reaches
 the target; a smaller percentage retains some of the played deviation.

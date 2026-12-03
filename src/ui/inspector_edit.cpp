@@ -85,6 +85,15 @@ bool InspectorEditor::openPanel(const Inspection& inspection, core::Document& do
     return true;
 }
 
+bool InspectorEditor::openDraft(const Inspection& inspection, std::string_view heading)
+{
+    draft_ = true;
+    if (open(inspection, heading))
+        return true;
+    close();
+    return false;
+}
+
 void InspectorEditor::abandon()
 {
     if (document_ != nullptr)
@@ -105,16 +114,18 @@ void InspectorEditor::show(const Inspection& inspection, std::size_t index)
     list_.reset();
     choices_ = field.choices;
     narrowing_ = field.narrowing;
+    suggestions_ = field.suggestions;
     shown_ = field.value;
     current_.reset();
     if (!field.choices.empty())
     {
         // On what it's set to, by its words whatever their case.
         const auto at = std::ranges::find(field.choices, lowered(editText(field)), lowered);
-        current_ =
-            static_cast<std::size_t>(at == field.choices.end() ? 0 : at - field.choices.begin());
+        if (at != field.choices.end() || !suggestions_)
+            current_ = static_cast<std::size_t>(
+                at == field.choices.end() ? 0 : at - field.choices.begin());
         // In a table's cell the list opens with the field; in a panel, when asked for.
-        if (document_ == nullptr)
+        if (!panel())
         {
             openList();
         }
@@ -140,7 +151,6 @@ void InspectorEditor::openList()
     }
     list_.emplace(choices_, current_.value_or(0), narrowing_);
     list_->name(lowered(*heading_)); // "No port matches"
-    current_ = list_->chosen();
 }
 
 void InspectorEditor::move(const Inspection& inspection, int by)
@@ -159,9 +169,9 @@ void InspectorEditor::move(const Inspection& inspection, int by)
         close();
         return;
     }
-    if (document_ != nullptr)
+    if (panel())
     {
-        stops.emplace_back(kKeep);
+        stops.emplace_back(confirmButton());
         stops.emplace_back(kCancel);
     }
     const auto here = std::ranges::find(stops, *heading_);
@@ -200,7 +210,7 @@ void InspectorEditor::type(char32_t character)
     {
         return;
     }
-    if (!list_ && document_ != nullptr && !choices_.empty())
+    if (!list_ && panel() && !choices_.empty() && !suggestions_)
     {
         openList(); // a letter on a choice field opens its list at what it starts
     }
@@ -251,11 +261,11 @@ bool InspectorEditor::setHere(ViewHost& host, const Hooks& hooks)
 bool InspectorEditor::finish(bool keep, ViewHost& host, const Hooks& hooks)
 {
     auto* document = std::exchange(document_, nullptr);
-    if (keep)
+    if (document && keep)
     {
         document->endGroup();
     }
-    else if (!document->cancelGroup())
+    else if (document && !document->cancelGroup())
     {
         document_ = document;
         host.refuse(document->takeRefusal().value_or("The changes can't be taken back now"),
@@ -298,9 +308,9 @@ std::optional<bool> InspectorEditor::runPanel(std::string_view command, ViewHost
     {
         if (onButton())
         {
-            return finish(*heading_ == kKeep, host, hooks);
+            return finish(*heading_ == confirmButton(), host, hooks);
         }
-        if (!list_ && !choices_.empty())
+        if (!list_ && !choices_.empty() && (!suggestions_ || fresh_))
         {
             openList();
             return true;
@@ -313,8 +323,10 @@ std::optional<bool> InspectorEditor::runPanel(std::string_view command, ViewHost
     }
     if (command == "command-line-list")
     {
-        if (!list_)
+        if (!list_ && (!suggestions_ || fresh_ || setHere(host, hooks)))
         {
+            if (suggestions_ && !fresh_)
+                reshow(hooks.inspection());
             openList();
         }
         return true;
@@ -342,7 +354,7 @@ std::optional<bool> InspectorEditor::runPanel(std::string_view command, ViewHost
         // choice before or after, round from the last to the first.
         const int by = command == "command-line-older" ? 1 : -1;
         std::optional<std::string> why;
-        if (!choices_.empty())
+        if (!choices_.empty() && !suggestions_)
         {
             const auto size = static_cast<int>(choices_.size());
             const auto at = static_cast<int>(current_.value_or(0));
@@ -373,7 +385,7 @@ std::optional<bool> InspectorEditor::runPanel(std::string_view command, ViewHost
 std::optional<bool> InspectorEditor::run(std::string_view command, ViewHost& host,
                                          const Hooks& hooks)
 {
-    if (document_ != nullptr)
+    if (panel())
     {
         return runPanel(command, host, hooks);
     }

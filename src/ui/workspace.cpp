@@ -586,8 +586,11 @@ void Workspace::layOut()
     const bool showTabs = !zen && openSongs_ && showTabline_ != "off" &&
                           (showTabline_ == "always" || openSongs_().songs.size() > 1);
     songTablineHeight_ = showTabs ? cell_.height : 0;
-    layout_ = layoutWindow(width_, height_, cell_, heights, zen ? 1 : 2, cell_.height / 2,
-                           songTablineHeight_);
+    layout_ = layoutWindow(width_, height_, cell_, heights,
+                           quantizeDraft_ ? 2 + commandInspectorRows()
+                           : zen          ? 1
+                                          : 2,
+                           cell_.height / 2, songTablineHeight_);
     view().resize(layout_, width_, cell_);
 }
 
@@ -603,6 +606,7 @@ void Workspace::refresh()
 
 void Workspace::resetForSong()
 {
+    closeQuantizeInspector();
     regionGrowth_.reset();
     closeTakeChoice();
     songChoice_.reset();
@@ -654,6 +658,7 @@ struct Workspace::SongPlace
 
 std::shared_ptr<void> Workspace::leaveSong()
 {
+    closeQuantizeInspector();
     recordJump(here()); // switching songs is a jump, for Ctrl-o
     if (selection_)
         endVisual();
@@ -769,6 +774,7 @@ void Workspace::switchTo(View& view, bool remember, bool fresh)
         return;
     }
     closeTakeChoice();
+    closeQuantizeInspector();
     // Leaving the piano roll leaves the take it edits (agreed 29 November 2026).
     if (current_ == pianoRoll_.get())
         pianoRoll_->editTake(std::nullopt);
@@ -892,6 +898,11 @@ void Workspace::sendValue(core::TrackId track, const core::EventData& data)
 
 void Workspace::cancelDrafts()
 {
+    if (quantizeDraft_)
+    {
+        closeQuantizeInspector();
+        layOut();
+    }
     closeTakeChoice();
     view().cancelEditing();
 }
@@ -1459,7 +1470,11 @@ bool Workspace::takeKey(const Key& key, std::int64_t now)
         const auto match = keymap_.match(Mode::CommandLine, keys);
         if (match.binding == nullptr && !match.longer)
         {
-            if (view().typing())
+            if (quantizeDraft_)
+            {
+                commandEditor_.type(key.character);
+            }
+            else if (view().typing())
             {
                 view().type(key.character);
             }
@@ -3155,7 +3170,7 @@ bool Workspace::operateOnSelection(std::string_view command, int count)
     // Ended once the view has taken it; while the operator asks something, at the prompt as ^
     // does or yes or no as q does about pedalling, it stays shown until the answer or Escape,
     // though what's changed is already taken (decided October 2026).
-    if (!prompt_.answer && !question_)
+    if (!prompt_.answer && !question_ && !quantizeDraft_)
     {
         endVisual();
     }

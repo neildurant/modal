@@ -1606,42 +1606,52 @@ TEST_CASE("The key question offers the key the notes fit best, and Tab the best 
     CHECK(std::get<core::Note>(events[1].data).pitch == 67);
 }
 
-TEST_CASE("The menu's quantise asks for the grid, strength, swing and what to move, Enter "
-          "throughout doing what q does")
+TEST_CASE("Quantise reviews its settings together before it moves notes")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
     Operating o{ppqn};
     const auto q = o.q;
-    const auto enter = [&](int times)
-    {
-        for (int i = 0; i < times; ++i)
-        {
-            o.press(NamedKey::Enter);
-        }
-    };
-    const auto label = [&]
+    const auto keep = [&] { o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0); };
+    const auto shown = [&](std::u32string_view text)
     {
         const auto frame = o.ws.frame();
-        return frame[frame.size() - 2].text.front().text;
+        return std::ranges::any_of(frame,
+                                   [text](const Region& region)
+                                   {
+                                       return std::ranges::any_of(
+                                           region.text, [text](const auto& run)
+                                           { return run.text.find(text) != std::u32string::npos; });
+                                   });
     };
     // The C2 a sixty-fourth after bar 5's start, the pedal just after it.
     o.type(U"gr4]b!!q");
-    CHECK(label() == U"Quantise C2 in Bass, to a grid of (1/16): ");
-    enter(4);
+    CHECK(shown(U"Quantise · C2 in Bass"));
+    CHECK(shown(U"Strength"));
+    CHECK(shown(U"Swing"));
+    CHECK(shown(U"[ Apply ]"));
+    keep();
     CHECK(o.ws.message() == "Move the pedalling with its notes? (y/n)");
     o.type(U"n");
     CHECK(o.notes()[3] == std::pair{core::Tick{16 * q}, 36});
     o.type(U"u!!q");
-    enter(1);
+    o.press(NamedKey::Tab);
     o.type(U"50%");
-    enter(3);
+    CHECK(o.notes()[3] == std::pair{core::Tick{16 * q + q / 16}, 36});
+    keep();
     o.type(U"n");
     CHECK(o.notes()[3] == std::pair{core::Tick{16 * q + q / 32}, 36});
     // Its end onto the grid, its start kept: no question about the pedalling.
     o.type(U"u!!q");
-    enter(3);
-    o.type(U"ends");
-    enter(1);
+    o.press(NamedKey::Tab);
+    o.press(NamedKey::Tab);
+    o.press(NamedKey::Tab);
+    o.press(NamedKey::Enter);
+    CHECK(shown(U"lengths"));
+    o.press(NamedKey::Down);
+    o.press(NamedKey::Enter);
+    CHECK(shown(U"[ Apply ]"));
+    o.press(NamedKey::Tab);
+    o.press(NamedKey::Enter);
     const auto& events = o.document.song().events(o.document.song().tracks()[0]->id());
     const auto c2 = std::ranges::find_if(events.all(), [&](const core::Event& e)
                                          { return e.tick == 16 * q + q / 16; });
@@ -1649,10 +1659,46 @@ TEST_CASE("The menu's quantise asks for the grid, strength, swing and what to mo
     CHECK(std::get<core::Note>(c2->data).duration == 3 * q / 16);
     o.ws.setLineHandler([&](const std::string& line) { o.registry.runLine(line); });
     o.type(U"u:quantize 1/8 swing=90");
-    enter(1);
-    // Given the grid and the swing, asking for the strength and what to move.
-    enter(2);
+    o.press(NamedKey::Enter);
     CHECK(o.ws.message() == "Not a swing: 90; type 25% to 75%, 50% straight");
+    CHECK_FALSE(shown(U"[ Apply ]"));
+}
+
+TEST_CASE("Quantise edits a visible draft and Escape leaves a selection's notes alone")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    Operating o{ppqn};
+    o.ws.setLineHandler([&](const std::string& line) { o.registry.runLine(line); });
+    o.type(U"gr4]bV");
+    const auto notes = o.notes();
+    const auto cursor = o.ws.pianoRoll().cursor();
+    const auto version = o.document.version();
+    o.type(U":quantize");
+    o.press(NamedKey::Enter);
+    REQUIRE(o.ws.pianoRoll().selectionStatus());
+    o.ws.handle(Key::of(NamedKey::Down, kAlt), 0);
+    o.press(NamedKey::Escape); // close Grid suggestions
+    o.type(U"1/8t");
+    o.press(NamedKey::Tab); // accept the typed grid
+    o.press(NamedKey::Tab);
+    o.type(U"90");
+    o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+    CHECK(o.ws.message().starts_with("Not a swing: 90"));
+    o.press(NamedKey::Escape); // discard the invalid field edit
+    CHECK(o.ws.pianoRoll().selectionStatus());
+    o.press(NamedKey::Escape); // abandon the draft
+    CHECK_FALSE(o.ws.pianoRoll().selectionStatus());
+    CHECK(o.ws.pianoRoll().cursor() == cursor);
+    CHECK(o.notes() == notes);
+    CHECK(o.document.version() == version);
+
+    // With all options given, the command goes straight to quantising.
+    o.type(U":quantize 1/8t strength=100 swing=50 move=ends");
+    o.press(NamedKey::Enter);
+    CHECK(o.document.version() > version);
+    CHECK(o.notes() == notes);
+    o.type(U"u");
+    CHECK(o.ws.message().starts_with("Undid: Quantise"));
 }
 
 TEST_CASE("Stretch asks for a ratio, and note lengths for legato, a length or a percentage")
@@ -1760,7 +1806,7 @@ TEST_CASE("The pedalling tools act on the range's time in the piano roll, where 
     CHECK(o.pedals() == std::vector<core::Tick>{20 * q});
 }
 
-TEST_CASE("Every transform takes the defaults it offers, Enter throughout")
+TEST_CASE("Every transform takes the defaults it offers")
 {
     for (const auto& spec : Workspace::transformSpecs())
     {
@@ -1769,6 +1815,8 @@ TEST_CASE("Every transform takes the defaults it offers, Enter throughout")
         o.type(U"gr:");
         o.type(decodeUtf8(spec.name));
         o.press(NamedKey::Enter);
+        if (spec.name == "transform-quantize")
+            o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
         for (int i = 0; i < 8 && o.ws.mode() == Mode::CommandLine; ++i)
         {
             o.press(NamedKey::Enter);
@@ -1856,8 +1904,7 @@ TEST_CASE("Transforms at their edges: across tracks, names with spaces, before t
     const auto end = song.song().end();
     o.type(U"G:quantize 1/16 move=both");
     o.press(NamedKey::Enter);
-    o.press(NamedKey::Enter);
-    o.press(NamedKey::Enter);
+    o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
     CHECK(song.song().end() == end);
 }
 

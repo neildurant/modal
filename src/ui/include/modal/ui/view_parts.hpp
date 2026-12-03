@@ -113,6 +113,9 @@ Region inspectorRegion(const Inspection& inspection, Rect bounds, int width, Cel
                        int positionWidth, const InspectorEditor* editor = nullptr,
                        Rect* listAt = nullptr, bool panel = false);
 
+void addCommandInspectorRegion(Frame& frame, const Inspection& inspection, Rect bounds,
+                               CellSize cell, const InspectorEditor& editor, int columns);
+
 // How many columns a panel's Keep and Cancel buttons take, and where their row is.
 inline constexpr int kPanelButtonColumns = 20; // "[ Keep ]  [ Cancel ]"
 int panelButtonsY(Rect bounds, CellSize cell);

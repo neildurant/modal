@@ -1155,6 +1155,21 @@ private:
                    std::function<void(std::size_t)> use);
     CommandResult foldPianoRoll(bool toggle);
     void askSettings(const std::string& op, const OperatorTarget& target, Answers answers);
+    struct QuantizeDraft
+    {
+        OperatorTarget target;
+        Quantizing how;
+        std::uint64_t version;
+    };
+    std::optional<QuantizeDraft> quantizeDraft_;
+    InspectorEditor commandEditor_;
+    void openQuantizeInspector(const OperatorTarget& target, const Answers& answers);
+    Inspection quantizeInspection() const;
+    std::optional<bool> runQuantizeInspector(std::string_view command);
+    void closeQuantizeInspector();
+    bool applyQuantize(const OperatorTarget& target, const Quantizing& how);
+    int commandInspectorRows() const;
+    void addCommandInspector(Frame& frame) const;
     std::string optionsCommand() const;
     // Search (/C1): what the last looks for, as read and as typed, and whether it went
     // forwards (* or /) or back (#), which n keeps to, as in Vim; and gn's run through matches
