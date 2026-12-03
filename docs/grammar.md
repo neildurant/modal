@@ -319,7 +319,7 @@ The leader is `,` (the `leader` setting). Its groups:
 | `, S` | Select |
 | `, x` | Transforms |
 | `, v` | Views: `t` Tracks, `a` arrangement, `r` piano roll (as `gr`), `e` event list |
-| `, T` | Toggles: `Space` rewind, `a` audition notes, `g` grid advance, `q` bypass playback quantise, `m` quantise marks, `b` the tint of bars in a track's own meter, `z` Zen mode |
+| `, T` | Toggles: `Space` rewind, `a` audition notes, `g` grid advance, `q` bypass playback quantise, `m` quantise marks, `b` the tint of bars in a track's own meter, `n` names inside piano-roll notes, `z` Zen mode |
 | `, n` | Default note from this one |
 | `, :` | The command palette (also `Ctrl-p`) |
 | `, ?` | The keys here |

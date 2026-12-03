@@ -293,6 +293,7 @@ std::string base16ThemeText(const Base16Scheme& scheme)
         {Role::Take2, magenta},
         {Role::Take3, cyan},
         {Role::Take4, green},
+        {Role::NoteText, base(0x07)},
     }};
 
     std::string text = "\" " + (scheme.name.empty() ? std::string{"A base16 scheme"} : scheme.name);

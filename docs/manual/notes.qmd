@@ -12,6 +12,11 @@ to navigate through music without accidentally moving it.
 Pitch names use C4 for MIDI note 60. Octave labels differ between sequencers;
 the numeric pitch in the inspector gives an unambiguous comparison.
 
+Wide note bars show their pitch name, such as `F#3`, or their instrument
+name on a track with a drum map. The full name appears when it fits in
+the visible part of the bar. `, T n` toggles names across all songs and
+tracks. To start with plain bars, add `set nonotenames` to `modalrc`.
+
 ## The grid is a ruler
 
 The **editing grid** is a track's time step. With an eighth-note grid, the

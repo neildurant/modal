@@ -770,6 +770,8 @@ constexpr std::array kSharedCommands{
     CommandInfo{.name = "own-meter-toggle",
                 .description = "Tint, or stop tinting, the arrangement's bars where a track has a "
                                "meter of its own"},
+    CommandInfo{.name = "note-names-toggle",
+                .description = "Show or hide names inside piano-roll notes"},
     CommandInfo{.name = "thru-toggle", .description = "Turn MIDI Thru on or off for every track"},
     CommandInfo{.name = "rewind-toggle",
                 .description = "Turn rewind on or off: whether the play-from marker stays put "

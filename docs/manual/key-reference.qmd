@@ -14,6 +14,7 @@ hint menus. A sequence written without spaces is typed one key at a time.
 | `gl` / Escape | Enter the piano roll's lane / return to notes |
 | Backspace | Previous view |
 | `, T z`, `:zen`, `:zen on`, `:zen off` | Zen mode in the arrangement and piano roll |
+| `, T n` | Show or hide names inside piano-roll notes |
 | Ctrl-PageDown / Ctrl-PageUp | Next / previous track |
 | Ctrl-P, `, :` | Command palette |
 | `$` in the palette | Find a take and jump to its lane in the arrangement |

@@ -401,7 +401,7 @@ TEST_CASE("render the manual's worked examples offscreen", "[.manual-images]")
           {{viewWidth, cell.height / 2, U"1 Track / position"},
            {viewWidth - 8 * cell.width, 3 * cell.height, U"2 Inspector"},
            {viewWidth / 2, 9 * cell.height, U"7 Time ruler"},
-           {viewWidth / 3, 19 * cell.height, U"8 Notes"},
+           {4 * viewWidth / 5, 21 * cell.height, U"8 Notes"},
            {viewWidth / 2, height - 3 * cell.height, U"9 Controller lane"},
            {viewWidth - 3 * cell.width, height - 3 * cell.height / 2, U"5 Message row"},
            {viewWidth - 3 * cell.width, height - cell.height / 2, U"6 Status line"}});

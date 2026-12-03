@@ -265,6 +265,7 @@ public:
 
     // Whether to tint the bars where a track has a meter of its own (ownmeter).
     virtual bool ownMeter() const = 0;
+    virtual bool noteNames() const { return true; }
     virtual const TakeChoice* takeChoice() const { return nullptr; }
     virtual std::span<const core::TrackId> expandedTakeTracks() const { return {}; }
     // Where the punch range armed in the song is, to show it in the ruler.

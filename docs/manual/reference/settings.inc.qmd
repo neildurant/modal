@@ -35,6 +35,7 @@
 | `` sustaintails `` | `` on `` | Whether the piano roll draws a tail after each note the sustain pedal holds past its end, to where the pedal lifts |
 | `` sustaintint `` | `` off `` | Whether the piano roll tints its notes faintly wherever the sustain pedal is down |
 | `` ownmeter `` | `` on `` | Whether the arrangement tints a track's bars where it has a meter of its own, rather than following the song's |
+| `` notenames `` | `` on `` | Whether wide piano-roll notes show their names |
 | `` rewind `` | `` on `` | Whether the play-from marker, which Space plays from, stays put when playback stops (on), or moves to where it stopped (off) |
 
 : Application settings and startup defaults. {#tbl-settings tbl-colwidths="[26,12,62]"}

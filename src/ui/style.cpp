@@ -65,6 +65,7 @@ constexpr std::array<std::string_view, kRoleCount> kRoleNames{
     "take-2",
     "take-3",
     "take-4",
+    "note-text",
 };
 
 std::optional<int> hexDigit(char c)

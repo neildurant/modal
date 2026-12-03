@@ -195,6 +195,8 @@ std::optional<std::string> Workspace::toggleTitle(std::string_view command) cons
     {
         return std::string{"Own meter tint: "} + (ownMeter_ ? "on" : "off");
     }
+    if (command == "note-names-toggle")
+        return "Note names: " + onOff(noteNames_);
     if (command == "grid-advance-toggle")
     {
         return std::string{"O moves on by: "} +

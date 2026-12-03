@@ -681,6 +681,51 @@ TEST_CASE("the note under the piano roll's cursor is the current note, which the
                               }));
 }
 
+TEST_CASE("piano-roll notes show pitch or drum names when the visible bar has room")
+{
+    Rolling r{GENERATE(core::kPpqn, core::Ppqn{96})};
+    const auto labels = [&]
+    {
+        std::vector<std::u32string> found;
+        for (const auto& region : r.ws.frame())
+            for (const auto& run : region.text)
+                if (run.style.foreground == Role::NoteText)
+                    found.push_back(run.text);
+        return found;
+    };
+
+    r.type(U"8jzi"); // bring the E1 at the start into view
+    const auto pitched = labels();
+    CHECK(std::ranges::find(pitched, U"E1") != pitched.end());
+    const auto bass = r.document.song().tracks()[0]->id();
+    r.document.edit("Name drums", {},
+                    [&](core::Song& song)
+                    {
+                        song.updateTrack(bass,
+                                         [](core::Track& track)
+                                         {
+                                             core::DrumMap map;
+                                             map.notes[28] = "Snare";
+                                             map.notes[31] = "Closed hi-hat with pedal";
+                                             track.drumMap = std::move(map);
+                                         });
+                    });
+    r.ws.refresh();
+    r.type(U"zi");
+    const auto drums = labels();
+    CHECK(std::ranges::find(drums, U"Snare") != drums.end());
+    CHECK(std::ranges::find(drums, U"Closed hi-hat with pedal") == drums.end());
+    CHECK(std::ranges::find(drums, U"G1") == drums.end());
+
+    r.type(U"ga,Tn");
+    CHECK(r.ws.message() == "Note names hidden");
+    r.type(U"grzizi");
+    CHECK(labels().empty());
+    CHECK(contains(r.textOn(Role::Background), U"Snare")); // the keyboard still names it
+    r.type(U",Tn");
+    CHECK_FALSE(labels().empty());
+}
+
 TEST_CASE("the piano roll shares the cursor with the other views")
 {
     Rolling r;

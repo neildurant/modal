@@ -225,6 +225,7 @@ public:
     void setThru(bool on);
     void setQuantizeMarks(bool marks) { quantizeMarks_ = marks; }
     void setOwnMeter(bool tint) { ownMeter_ = tint; }
+    void setNoteNames(bool names) { noteNames_ = names; }
     void setSustainShown(bool tails, bool tint)
     {
         sustainTails_ = tails;
@@ -590,6 +591,7 @@ private:
     std::vector<core::TrackId> movingTracks() const override;
     bool quantizeMarks() const override { return quantizeMarks_; }
     bool ownMeter() const override { return ownMeter_; }
+    bool noteNames() const override { return noteNames_; }
     bool sustainTails() const override { return sustainTails_; }
     bool sustainTint() const override { return sustainTint_; }
     std::vector<std::string> outputPorts() const override
@@ -1222,7 +1224,8 @@ private:
     bool ownMeter_ = true;
     bool sustainTails_ = true; // sustaintails
     bool sustainTint_ = false; // sustaintint
-    bool refused_ = false;     // the last key's command, refused or given up
+    bool noteNames_ = true;
+    bool refused_ = false; // the last key's command, refused or given up
     std::chrono::milliseconds humanizeTime_{10};
     int humanizeVelocity_ = 8;
     std::mt19937_64 random_{std::random_device{}()};

@@ -181,6 +181,7 @@ Settings::Settings()
                   "Whether the arrangement tints a track's bars where it has a meter of its own, "
                   "rather than following the song's",
                   true),
+          setting("notenames", "Whether wide piano-roll notes show their names", true),
           setting("rewind",
                   "Whether the play-from marker, which Space plays from, stays put when "
                   "playback stops (on), or moves to where it stopped (off)",

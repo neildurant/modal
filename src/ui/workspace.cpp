@@ -2463,6 +2463,15 @@ std::optional<bool> Workspace::runToggleCommand(std::string_view command)
                    MessageKind::Information);
         return true;
     }
+    if (command == "note-names-toggle")
+    {
+        if (lineHandler_)
+            lineHandler_("set notenames!");
+        else
+            noteNames_ = !noteNames_;
+        setMessage(noteNames_ ? "Note names shown" : "Note names hidden", MessageKind::Information);
+        return true;
+    }
     if (command == "own-meter-toggle")
     {
         if (lineHandler_)

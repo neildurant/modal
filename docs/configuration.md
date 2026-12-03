@@ -125,6 +125,7 @@ After keys that start longer bindings, such as `g`, `z`, `]` or the leader, and 
 | `sustaintails` | `on` | Whether the piano roll draws a thin tail after each note the sustain pedal holds past its end, to where the pedal lifts; `, T s` turns it on or off |
 | `sustaintint` | `off` | Whether the piano roll tints its notes faintly wherever the sustain pedal is down; `, T S` turns it on or off |
 | `ownmeter` | `on` | Whether the arrangement tints a track's bars where it has a meter of its own, rather than following the song's; `, T b` turns it on or off |
+| `notenames` | `on` | Show the pitch or drum name inside piano-roll notes when it fits. `, T n` toggles it |
 | `rewind`     | `on`    | Whether the play-from marker, which Space plays from, stays put when playback stops (`on`), or moves to where it stopped (`off`) |
 
 ## Themes
@@ -157,6 +158,7 @@ The roles are:
 | `field` | the background of a field free text is typed into, such as a track's name or a port's alias, so it shows as one even when empty, and of a field chosen from a drop-down list |
 | `grid-line`, `beat-line`, `bar-line` | lines in timelines |
 | `note`, `label` | notes, and labels |
+| `note-text` | the name shown inside a piano-roll note |
 | `density-1` to `density-4` | how busy a stretch of a track is in the arrangement, from sparse to dense |
 | `own-meter` | laid over a track's bars in the arrangement, partly transparent, where it has a meter of its own |
 | `track-rows` | behind the arrangement's track rows, across the names, buttons and bars |

@@ -5404,16 +5404,18 @@ void PianoRollView::addRegions(Frame& frame) const
     const auto rowOf = [&](int pitch) { return rowsByPitch.index[pitch] - firstRow; };
     const auto shown = [&](int pitch)
     { return pitch >= 0 && pitch < 128 && rowOf(pitch) >= 0 && rowOf(pitch) < rows; };
+    const auto hasDrumName = [&](std::uint8_t pitch) { return map && !map->notes[pitch].empty(); };
+    const auto nameOf = [&](std::uint8_t pitch)
+    { return decodeUtf8(hasDrumName(pitch) ? map->notes[pitch] : core::pitchName(pitch)); };
 
     // The keyboard: each row's note name, the black keys' rows shaded faintly, the C's bold
     // and the cursor's pitch highlighted.
     CellGrid keys{keyColumns, rows};
     for (int row = 0; row < drawnRows; ++row)
     {
-        const int pitch = pitchAt(row);
-        const bool named = map && !map->notes[static_cast<std::size_t>(pitch)].empty();
-        auto name = decodeUtf8(named ? map->notes[static_cast<std::size_t>(pitch)]
-                                     : core::pitchName(static_cast<std::uint8_t>(pitch)));
+        const auto pitch = pitchAt(row);
+        const bool named = hasDrumName(pitch);
+        auto name = nameOf(pitch);
         const auto room = static_cast<std::size_t>(std::max(keyColumns - 2, 0));
         if (named && name.size() > room)
         {
@@ -5733,6 +5735,18 @@ void PianoRollView::addRegions(Frame& frame) const
                     notes.under.push_back({{x0 + start, y, noteWidth - start, h - 2 * inset},
                                            role,
                                            bodyAlpha(note->velocity)});
+                    const int rowTop = y - inset;
+                    const int padding = cell_.width / 2;
+                    const int nameRoom = (noteWidth - start - 2 * padding) / cell_.width;
+                    if (host_.noteNames() && nameRoom > 0 && rowTop + h <= notesHeight)
+                    {
+                        auto name = nameOf(note->pitch);
+                        if (std::ssize(name) <= nameRoom)
+                            notes.text.push_back({x0 + start + padding,
+                                                  rowTop,
+                                                  std::move(name),
+                                                  {Role::NoteText, Role::Background, kPlain}});
+                    }
                 }
                 if (played < end && played < p.end)
                 {

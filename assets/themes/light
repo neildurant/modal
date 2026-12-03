@@ -20,6 +20,7 @@ highlight grid-line    #d5d8e2
 highlight beat-line    #c4c8da
 highlight bar-line     #a8aecb
 highlight note         #587539
+highlight note-text    #1a1b26
 highlight note-selected #b15c00
 highlight take-1 #2952a3
 highlight take-2 #75449e

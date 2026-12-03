@@ -285,6 +285,8 @@ Any velocity transform, and the pedal offset, can run interactively: run the com
 
 ## Views
 
+**Note names in the piano roll.** The visible, sounding part of a note bar shows the same pitch or drum name as the keyboard when the full label fits with padding. The global `notenames` setting is on by default, and `, T n` toggles it for the session.
+
 **Zen mode.** `, T z` and `:zen` toggle one session-wide display preference. `:zen on` and `:zen off` set it explicitly. The arrangement and piano roll share it. Other views use their usual layout. In Zen mode, the music, rulers and lanes fill the main area. The header and idle inspector give way, and the inspector appears during an edit. A compact status line keeps the mode, transport state, cursor position, edited take number when applicable and unsaved changes visible. Messages and prompts appear above it when needed.
 
 The arrangement is the home view; Enter on a track opens it in the piano roll for detailed editing, and the event list shows the exact data. All three share one cursor position and selection, so switching views (or `, v`) never loses your place. A status line and transport bar are always visible.
