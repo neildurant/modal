@@ -156,6 +156,7 @@ With `gn`, an operator changes the next match and moves on to the one after; `.`
 - **`|` cuts notes crossing the edges** for the selection, so operators take only the parts inside; before an operator in Normal mode, for that one (`|d]b`).
 - **`:` on a selection** runs a command that takes a range over it (`gsvie:label-to-section` for the whole song).
 - **Selecting from the leader,** `, S`: `b` the bar, `s` the section, `t` the track, `v` what's shown; with a capital (`, S B`, `S`, `T`, `V`) only the search's matches in it, which operators then take; `, S m` in Visual mode keeps only the matches in what's selected; `gn` selects the match at the cursor or the next.
+- **Grow and shrink:** `]v` starts or grows a selection through note or event, chord, beat, bar, section and track, skipping any step that cannot enlarge the selection. The arrangement starts at bar on the current track. The section strip grows from the section's events to the whole song. `[v` restores the previous selection and cursor.
 
 ## Putting and registers
 

@@ -1338,6 +1338,14 @@ std::string barsText(const core::MeterMap& meter, core::Tick from, core::Tick to
                          : "bars " + std::to_string(first) + "–" + std::to_string(last);
 }
 
+std::pair<core::Tick, core::Tick> beatSpan(const core::MeterMap& meter, core::Tick at)
+{
+    auto beat = meter.toBarBeatTick(at);
+    beat.tick = 0;
+    const auto from = meter.toTick(beat).value();
+    return {from, meter.beatAtOrAfter(from + 1)};
+}
+
 std::optional<core::EventQuery> queryFor(const core::EventData& data)
 {
     core::EventQuery query;

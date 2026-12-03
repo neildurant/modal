@@ -32,6 +32,7 @@ hint menus. A sequence written without spaces is typed one key at a time.
 | `[b` / `]b` | Previous / next bar line |
 | `{` / `}` | Same position a bar earlier / later |
 | `[s` / `]s`, `[l` / `]l` | Previous / next section, label |
+| `]v` / `[v` | Start or grow a musical selection / go back one selection step |
 | Tab / Shift-Tab | Next / previous note, event in a lane, or occupied arrangement bar |
 | `(` / `)` | Previous / next chord |
 | Up / Down (or `k` / `j`); `K` / `J` | Piano-roll semitone movement; octave movement |

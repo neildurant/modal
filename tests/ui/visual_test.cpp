@@ -130,6 +130,124 @@ TEST_CASE("v in the arrangement selects bars on every track, following the curso
     CHECK(s.ws.mode() == Mode::Normal);
 }
 
+TEST_CASE("Expand-region in the piano roll grows by musical scope and restores exact objects")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    Selecting s{ppqn};
+    const auto beat = ppqn.quarter();
+    const auto bass = s.document.song().tracks()[0]->id();
+    s.document.edit("Add notes", {},
+                    [&](core::Song& song)
+                    {
+                        song.updateEvents(bass,
+                                          [&](core::EventList& events)
+                                          {
+                                              events.insert({0, core::Note{43, 90, 2 * beat}});
+                                              events.insert({beat / 2, core::Note{45, 90, beat}});
+                                              events.insert({2 * beat, core::Note{46, 90, beat}});
+                                          });
+                    });
+    s.ws.refresh();
+    s.type(U"gr");
+    const SongCursor start{bass, 0, 40};
+    s.ws.pianoRoll().setCursor(start);
+    const auto span = [&] { return s.ws.pianoRoll().selectionSpan(); };
+
+    s.type(U"]v");
+    CHECK(s.ws.message() == "Selected note");
+    CHECK(s.ws.mode() == Mode::Visual);
+    s.type(U"]v");
+    CHECK(s.ws.message() == "Selected chord");
+    CHECK(span() == std::pair{core::Tick{0}, 2 * beat});
+    s.type(U"zi]v");
+    CHECK(s.ws.message() == "Selected beat");
+    CHECK(span() == std::pair{core::Tick{0}, beat});
+    s.type(U"]v]v]v");
+    CHECK(s.ws.message() == "Selected track");
+    CHECK(span() == std::pair{core::Tick{0}, s.document.song().end()});
+    s.type(U"[v[v[v");
+    CHECK(span() == std::pair{core::Tick{0}, beat});
+    s.type(U"y");
+    CHECK(s.ws.registerEvents().size() == 3);
+
+    s.ws.pianoRoll().setCursor(start);
+    s.type(U"]v]v]v[vy");
+    REQUIRE(s.ws.registerEvents().size() == 2);
+    CHECK(std::get<core::Note>(s.ws.registerEvents().back().data).pitch == 43);
+    s.ws.pianoRoll().setCursor(start);
+    s.type(U"]v]v[v[v");
+    CHECK(s.ws.mode() == Mode::Normal);
+    CHECK(s.ws.pianoRoll().cursor() == start);
+
+    // An arpeggiated chord can start either side of a beat line.
+    const auto beforeBeat = beat - beat / 32;
+    s.document.edit("Cross the beat", {},
+                    [&](core::Song& song)
+                    {
+                        song.updateEvents(bass,
+                                          [&](core::EventList& events)
+                                          {
+                                              events.insert({beforeBeat, core::Note{50, 90, beat}});
+                                              events.insert({beat, core::Note{52, 90, beat}});
+                                          });
+                    });
+    s.ws.refresh();
+    s.ws.pianoRoll().setCursor({bass, beforeBeat, 50});
+    s.type(U"]v]v");
+    REQUIRE(s.ws.message() == "Selected chord");
+    s.type(U"]v");
+    CHECK(s.ws.message() == "Selected bar");
+    s.type(U"[vy");
+    CHECK(s.ws.registerEvents().size() == 2);
+}
+
+TEST_CASE("Expand-region keeps the arrangement selection's tracks and skips a section it crosses")
+{
+    Selecting s;
+    s.type(U"3l]v");
+    CHECK(s.selected() == "bar 4 of Bass");
+    s.type(U"]v");
+    CHECK(s.selected() == "bars 3–5 of Bass");
+    s.type(U"]v[v[v");
+    CHECK(s.selected() == "bar 4 of Bass");
+    s.type(U"[v");
+    CHECK(s.ws.arrangement().page().bar() == 4);
+    CHECK(s.ws.mode() == Mode::Normal);
+
+    s.type(U"gglvl]v"); // bars 2–3, across a section boundary, on every track
+    CHECK(s.selected() == s.bars(1, 8));
+    s.type(U"[v");
+    CHECK(s.selected() == s.bars(2, 3));
+    s.type(U"]vh[v");
+    CHECK(s.ws.message() == "No earlier selection to restore");
+    CHECK(s.selected() == s.bars(1, 7));
+
+    s.press(NamedKey::Escape);
+    s.type(U"gsgg]v]v");
+    CHECK(s.ws.message() == "Selected whole song");
+    s.type(U"y");
+    REQUIRE(s.ws.registerArea().tracks.size() == 2);
+    CHECK(s.ws.registerArea().tracks[0].size() == 8);
+    CHECK(s.ws.registerArea().tracks[1].size() == 8);
+}
+
+TEST_CASE("Expand-region in the event list skips empty or identical scopes")
+{
+    Selecting s;
+    s.type(U"gegg");
+    const auto& rows = s.ws.eventList().list().rows();
+    const auto first = std::ranges::find(rows, RowKind::Event, &EventRow::kind);
+    REQUIRE(first != rows.end());
+    if (first != rows.begin())
+        s.type(decodeUtf8(std::to_string(first - rows.begin())) + U"j");
+    s.type(U"]v");
+    CHECK(s.ws.message() == "Selected event");
+    s.type(U"]v");
+    CHECK(s.ws.message() == "Selected section");
+    s.type(U"[vy");
+    CHECK(s.ws.registerEvents().size() == 1);
+}
+
 TEST_CASE("an object in Visual mode selects what an operator takes with it, on this track")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});

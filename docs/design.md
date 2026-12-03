@@ -117,6 +117,8 @@ The model is immutable at the edit level: each edit produces a new song state, s
 
 ## Editing grammar
 
+**Expand-region.** `]v` starts or grows a Visual selection and `[v` reverses one growth step. In the piano roll's notes area the scopes are note, chord, beat, bar, section and track. A track's event list begins with the event, the arrangement begins with the current track's bar, and the section strip goes from a section's events to the whole song. Chords and time ranges follow the existing selection rules, taking notes by their starts. A hand-made selection grows from its current bounds, and the arrangement keeps its selected tracks. Skip scopes that make no change or fail to contain the selection. Shrinking restores the preceding selection and cursor. Moving an endpoint or changing the song, view or selection ends the sequence.
+
 Editing follows Vim's model: `[count] operator [count] range-or-object`, with `.` to repeat the last change. Every key, what it takes and where, is in [grammar.md](grammar.md), which describes the grammar as it is; how each part was decided, with the dates and the reasons, is in [decisions.md](decisions.md), under the same headings.
 
 **Principles (decided over milestones 4 to 6, made consistent in November 2026).**

@@ -132,6 +132,12 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                 }
                 if (name == "zen")
                     return zen(call.arguments);
+                if (name == "selection-grow" || name == "selection-shrink")
+                {
+                    if (!offered(name))
+                        return {sayWhereFor(name)};
+                    return name == "selection-grow" ? growRegion() : shrinkRegion();
+                }
                 if (name == "countin" || name == "preroll")
                 {
                     return countIn(call.arguments, name == "preroll");
@@ -597,6 +603,7 @@ void Workspace::refresh()
 
 void Workspace::resetForSong()
 {
+    regionGrowth_.reset();
     closeTakeChoice();
     songChoice_.reset();
     chooser_.reset();
@@ -3055,6 +3062,14 @@ void Workspace::widenSelection()
 {
     // Once the cursor moves, the selection is from its anchor to the cursor again, as v's, the
     // object's exact time and starts let go: V's whole rows, or the rest's ends.
+    if (regionGrowth_ && !regionStillCurrent())
+        regionGrowth_.reset();
+    if (regionGrowth_ && mode_ == Mode::Visual && selection_->object)
+    {
+        // Scrolling and zooming can change the view's place while leaving this selection intact.
+        selection_->object->after = view().place();
+        regionGrowth_->current.selection->object->after = selection_->object->after;
+    }
     if (mode_ == Mode::Visual && selection_ && selection_->movedNotes &&
         view().place() != selection_->movedNotes->after)
     {
@@ -3244,6 +3259,7 @@ bool Workspace::putOverSelection()
 
 void Workspace::endVisual()
 {
+    regionGrowth_.reset();
     if (selection_)
     {
         lastSelection_ = SavedSelection{*selection_, view().cursor(), beforeObject_};

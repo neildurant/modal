@@ -72,6 +72,7 @@ add_library(modal_ui STATIC
     workspace_loop.cpp
     workspace_macros.cpp
     workspace_prompt.cpp
+    workspace_region.cpp
     workspace_search.cpp
 )
 modal_embed_file(TARGET modal_ui

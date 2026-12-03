@@ -249,6 +249,24 @@ Escape ends a selection. `gv` selects the last selection again. Once you
 have selected music, an operator acts immediately; it does not wait for
 another target. Pressing `o` in Visual mode swaps which end you are moving.
 
+### Growing a selection through musical units
+
+Use `]v` when you want a larger musical unit around the cursor. In the
+piano roll's notes area it starts at the note, then grows through its chord,
+beat, bar, section and track. A track's event list starts with the event. In the arrangement
+it starts with the current track's bar, and on the section strip it goes
+from the current section's events to the whole song.
+
+Each press adds a larger scope that contains the selection. A chord with
+one note gives way to the beat. A selection across a section boundary can
+grow straight to the track. If you've already selected bars on several
+arrangement tracks, those tracks stay selected as the time grows.
+
+`[v` goes back one step and restores the cursor and the selection you had.
+If you started with a selection you made by hand, you can shrink back to
+it. Moving an endpoint starts a new sequence. For a specific intermediate
+size, an object with a count is still useful, such as `v2ib` for two bars.
+
 ## Copy, put and repeat
 
 Modal calls copying **yanking**, because `y` is its operator. The copied

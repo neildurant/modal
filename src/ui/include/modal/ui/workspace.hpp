@@ -882,6 +882,27 @@ private:
         std::optional<Selection> beforeObject;
     };
     std::optional<SavedSelection> lastSelection_;
+    struct RegionStep
+    {
+        std::optional<Selection> selection;
+        std::optional<Selection> beforeObject;
+        core::EditPlace place;
+        SongCursor cursor;
+        std::optional<std::size_t> index;
+        std::size_t next = 0;
+    };
+    struct RegionGrowth
+    {
+        std::uint64_t version;
+        RegionStep current;
+        std::vector<RegionStep> previous;
+    };
+    std::optional<RegionGrowth> regionGrowth_;
+    bool regionStillCurrent() const;
+    RegionStep regionStep(std::size_t next) const;
+    void restoreRegionStep(const RegionStep& step);
+    CommandResult growRegion();
+    CommandResult shrinkRegion();
     // A command in Visual mode, or nothing to run it as in Normal mode; and ending it.
     std::optional<bool> runVisual(std::string_view command, int count);
     void selectObject(std::string_view command, int count);

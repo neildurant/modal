@@ -138,6 +138,8 @@ struct Selection
         core::EditPlace at;
         core::EditPlace after;
         bool moved = false; // operators take the moved selection rather than resolving it again
+
+        friend bool operator==(const Object&, const Object&) = default;
     };
     std::optional<Object> object = std::nullopt;
 
@@ -163,6 +165,8 @@ struct Selection
     // Whether its moving edge has been set with k or j, after which it no longer takes the
     // value of the events the cursor goes to (decided 15 November 2026, after use).
     bool valuesSet = false;
+
+    friend bool operator==(const Selection&, const Selection&) = default;
 };
 
 // What an operator other than d and y takes over a range or object (decided for milestone 6):

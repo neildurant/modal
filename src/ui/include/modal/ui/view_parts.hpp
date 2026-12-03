@@ -364,6 +364,7 @@ std::optional<std::string> shorteningCuts(const core::Song& song, std::size_t se
                                           std::int64_t bars);
 // The bars a span of time covers, as words in a meter: "bar 3", "bars 3–5".
 std::string barsText(const core::MeterMap& meter, core::Tick from, core::Tick to);
+std::pair<core::Tick, core::Tick> beatSpan(const core::MeterMap& meter, core::Tick at);
 
 // What the ranges to boundaries in time take, the same in each view, for the hint menu: "to
 // the next bar line", "from the section's start", "to the end of the song".

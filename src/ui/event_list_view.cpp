@@ -996,7 +996,8 @@ std::optional<EventListView::Rows> EventListView::rowsFor(std::string_view motio
         // it, and ie, the song as far as this track goes: every row, taken as bars from the start.
         return Rows{0, list_.rows().size() - 1, core::Tick{0}, document_.song().end()};
     }
-    if (motion == "operator-line" || motion == "object-bar-contents" || isSectionObject(motion))
+    if (motion == "operator-line" || motion == "object-bar-contents" || motion == "object-beat" ||
+        isSectionObject(motion))
     {
         // dd, ib: the rows of the cursor's bar and as many after it as the count says less one,
         // taken as bars; is the same for sections.
@@ -1005,7 +1006,9 @@ std::optional<EventListView::Rows> EventListView::rowsFor(std::string_view motio
         const auto bar = meter.toBarBeatTick(tick).bar;
         auto from = meter.barStart(bar);
         auto to = meter.barStart(bar + std::max(count, 1));
-        if (isSectionObject(motion))
+        if (motion == "object-beat")
+            std::tie(from, to) = beatSpan(meter, tick);
+        else if (isSectionObject(motion))
         {
             const auto range = sectionsFrom(document_.song(), tick, count);
             from = range.from;
@@ -1021,7 +1024,7 @@ std::optional<EventListView::Rows> EventListView::rowsFor(std::string_view motio
         {
             return std::nullopt;
         }
-        return Rows{first, last, from, to - from};
+        return motion == "object-beat" ? Rows{first, last} : Rows{first, last, from, to - from};
     }
     const auto from = row_;
     run(motion, count);

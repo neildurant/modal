@@ -229,6 +229,10 @@ constexpr std::array kSharedCommands{
     CommandInfo{.name = "select-section", .description = "Select this section, as vis does"},
     CommandInfo{.name = "select-track", .description = "Select the track, as vit does"},
     CommandInfo{.name = "select-visible", .description = "Select what's shown"},
+    CommandInfo{.name = "selection-grow", .description = "Start or grow a musical selection"},
+    CommandInfo{.name = "selection-shrink",
+                .description = "Go back one selection step",
+                .modes = modeBit(Mode::Visual)},
     CommandInfo{.name = "select-matches-bar",
                 .description = "Select the matches of the last search in this bar"},
     CommandInfo{.name = "select-matches-section",
@@ -891,7 +895,7 @@ std::span<const CommandInfo> Workspace::commands()
         // Where the views' commands do something, kept here beside each other, since a view
         // runs commands others describe; a test runs each binding offered in each place.
         using enum Where;
-        const std::array<std::pair<std::string_view, std::uint8_t>, 140> where{{
+        const std::array<std::pair<std::string_view, std::uint8_t>, 142> where{{
             {"track-import", onlyIn({Tracks, Strip, PianoRoll, EventList, TrackList, Lane})},
             {"ports-refresh", onlyIn({PortList})},
             {"tracks-mute-toggle", onlyIn({Tracks, TrackList})},
@@ -920,6 +924,8 @@ std::span<const CommandInfo> Workspace::commands()
             {"visual-box", onlyIn({Tracks, Strip, PianoRoll})},
             {"cut-at-edges", onlyIn({Tracks, PianoRoll})},
             {"visual-again", onlyIn({Tracks, Strip, PianoRoll, EventList, TrackList})},
+            {"selection-grow", onlyIn({Tracks, Strip, PianoRoll, EventList})},
+            {"selection-shrink", onlyIn({Tracks, Strip, PianoRoll, EventList})},
             {"scroll-page-right", onlyIn({Tracks, PianoRoll})},
             {"operator-humanize", onlyIn({Tracks, Strip, PianoRoll, EventList})},
             {"operator-velocity", onlyIn({Tracks, Strip, PianoRoll, EventList})},

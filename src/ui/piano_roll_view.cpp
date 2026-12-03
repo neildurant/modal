@@ -546,16 +546,13 @@ std::optional<std::pair<core::Tick, core::Tick>> PianoRollView::selected() const
         return std::nullopt;
     }
     std::pair<core::Tick, core::Tick> span;
-    if (selection->kind == SelectionKind::Rows)
+    if (selection->span)
     {
-        // V: the page's time when it started, or an object's.
-        span = selection->span.value_or(std::pair{page().start, page().end});
-    }
-    else if (selection->kind == SelectionKind::Box && selection->span)
-    {
-        // A note's or a chord's, as an object selected it, its time; takes() keeps to its
-        // starts.
         span = *selection->span;
+    }
+    else if (selection->kind == SelectionKind::Rows)
+    {
+        span = {page().start, page().end};
     }
     else
     {
@@ -721,6 +718,11 @@ std::optional<std::pair<core::Tick, core::Tick>> PianoRollView::objectSpan(std::
     else if (object == "object-visible")
     {
         return std::pair{viewStart_, std::min(viewEnd(viewStart_), song.end())};
+    }
+    else if (object == "object-beat")
+    {
+        const auto [from, to] = beatSpan(meter(), time_);
+        return std::pair{from, std::min(to, song.end())};
     }
     else if (isSectionObject(object))
     {
@@ -4702,7 +4704,7 @@ bool PianoRollView::operate(std::string_view op, std::string_view motion, int co
     {
         return true;
     }
-    const auto span = timeSpan(motion, count);
+    const auto span = motion == "object-beat" ? objectSpan(motion, count) : timeSpan(motion, count);
     return span && operateOn(op, notesIn(span->first, span->second), span->first,
                              span->second - span->first);
 }
@@ -4859,6 +4861,10 @@ std::optional<OperatorTarget> PianoRollView::target(std::string_view motion, int
     else if (motion == "object-track" || motion == "object-song")
     {
         span = std::pair{core::Tick{0}, song.end()};
+    }
+    else if (motion == "object-beat")
+    {
+        span = objectSpan(motion, count);
     }
     else if (motion == "visual")
     {
