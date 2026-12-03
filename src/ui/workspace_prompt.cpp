@@ -882,7 +882,7 @@ std::optional<char> Workspace::palettePrefix() const
     // A first character that searches something else than the commands.
     const auto& text = prompt_.line.text();
     if (!text.empty() &&
-        std::u32string_view{U"@#'?~"}.find(text.front()) != std::u32string_view::npos)
+        std::u32string_view{U"@#$'?~"}.find(text.front()) != std::u32string_view::npos)
     {
         return static_cast<char>(text.front());
     }
@@ -894,7 +894,8 @@ std::vector<PaletteItem> Workspace::prefixItems(char prefix) const
     // Each kind of item shows the details that help choose it.
     const auto& song = document_.song();
     std::vector<PaletteItem> items;
-    const auto item = [&](std::string id, std::string title, std::string about)
+    const auto item = [&](std::string id, std::string title, std::string about,
+                          std::optional<core::EditTarget> takeTarget = std::nullopt)
     {
         items.push_back({.name = std::move(id),
                          .title = std::move(title),
@@ -903,7 +904,8 @@ std::vector<PaletteItem> Workspace::prefixItems(char prefix) const
                          .offered = true,
                          .keys = {},
                          .usage = {},
-                         .rank = 0});
+                         .rank = 0,
+                         .takeTarget = takeTarget});
     };
     if (prefix == '@')
     {
@@ -929,6 +931,32 @@ std::vector<PaletteItem> Workspace::prefixItems(char prefix) const
                  "track " + std::to_string(i + 1) + ", " +
                      (track.port.empty() ? std::string{"the default port"} : track.port) +
                      ", channel " + std::to_string(track.channel));
+        }
+    }
+    else if (prefix == '$')
+    {
+        const auto tracks = song.tracks();
+        for (std::size_t i = 0; i < song.sections().size(); ++i)
+        {
+            const auto& section = *song.sections()[i];
+            const auto start = song.sectionStart(i);
+            for (std::size_t trackIndex = 0; trackIndex < tracks.size(); ++trackIndex)
+            {
+                const auto& track = *tracks[trackIndex];
+                const auto* part = section.content(track.id());
+                if (!part || part->takes.empty())
+                    continue;
+                const auto name =
+                    track.name.empty() ? "Track " + std::to_string(trackIndex + 1) : track.name;
+                const auto& meter = song.meter(track.id());
+                for (const auto& take : part->takes)
+                {
+                    item({}, "Take " + std::to_string(take.id),
+                         name + " · " + section.name() + " · " +
+                             barsText(meter, start + take.from, start + take.to),
+                         core::EditTarget{track.id(), core::TakeRef{section.id(), take.id}});
+                }
+            }
         }
     }
     else if (prefix == '\'')
@@ -982,11 +1010,17 @@ bool Workspace::inSongOrder() const
 std::vector<PaletteItem> Workspace::paletteShown() const
 {
     const auto prefix = palettePrefix();
-    const auto items = prefix ? prefixItems(*prefix) : paletteItems();
+    auto items = prefix ? prefixItems(*prefix) : paletteItems();
     auto query = encodeUtf8(prompt_.line.text());
     if (prefix)
     {
         query.erase(0, 1);
+    }
+    if (prefix == '$' && !query.empty() && query.find_first_not_of("0123456789") == query.npos)
+    {
+        // A number looks for the take's number, regardless of which bars it covers.
+        std::erase_if(items, [&](const PaletteItem& item)
+                      { return !std::to_string(item.takeTarget->take->take).starts_with(query); });
     }
     std::vector<PaletteItem> shown;
     for (const auto i : paletteMatches(items, query, inSongOrder()))
@@ -998,7 +1032,7 @@ std::vector<PaletteItem> Workspace::paletteShown() const
 
 bool Workspace::runPrefixItem(char prefix, const PaletteItem& item)
 {
-    // Going to a section, a track or a label, or a setting on the : prompt to change.
+    // Going to a place in the song, or putting a setting on the : prompt to change.
     const auto& song = document_.song();
     if (prefix == '?')
     {
@@ -1010,6 +1044,30 @@ bool Workspace::runPrefixItem(char prefix, const PaletteItem& item)
     }
     prompt_.line.clear();
     mode_ = selection_ ? Mode::Visual : Mode::Normal;
+    if (item.takeTarget)
+    {
+        const auto& target = *item.takeTarget;
+        const auto found = core::targetTake(song, target);
+        if (!found)
+            return false;
+        const auto tick = song.sectionStart(found->section) + found->take->from;
+        const auto take = found->take->id;
+        const auto identity = song.identity();
+        endVisual();
+        if (shown() == ViewKind::Arrangement)
+            jumped(view().cursor());
+        else
+            open(ViewKind::Arrangement);
+        view().setCursor({.track = target.track, .tick = tick, .pitch = std::nullopt});
+        auto& expanded = expandedTakeTracks_[identity];
+        if (std::ranges::find(expanded, target.track) == expanded.end())
+        {
+            expanded.push_back(target.track);
+            layOut();
+        }
+        view().setCursorTake(take);
+        return true;
+    }
     if (item.name.starts_with("mark "))
     {
         const bool done = goToMark(static_cast<char32_t>(item.name.back()), 0);
@@ -1176,8 +1234,10 @@ Region Workspace::paletteRegion() const
                   .over = {}};
     if (shown.empty())
     {
-        region.text.push_back(
-            {margin, pad, U"No command matches", {Role::Dim, Role::Panel, kPlain}});
+        region.text.push_back({margin,
+                               pad,
+                               palettePrefix() == '$' ? U"No takes match" : U"No command matches",
+                               {Role::Dim, Role::Panel, kPlain}});
         return region;
     }
     const auto count = std::min(rows, shown.size() - first);

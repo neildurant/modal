@@ -1053,7 +1053,9 @@ Loop recording gets its own Loop lead-in, under Before recording, rather than sh
 
 ## Takes in the palette (2 December 2026)
 
-`$` is the palette's prefix for takes, beside `@` for sections, `#` for tracks, `'` for labels and marks and `?` for settings. The question had been open since takes were designed; the details wait until it's built.
+`$` is the palette's prefix for takes, beside `@` for sections, `#` for tracks, `'` for labels and marks and `?` for settings.
+
+Agreed 3 December 2026: each section piece is a separate result, as a pass can keep the same number across sections and each piece can be chosen independently. Show the take number, track, section and bar span so the pieces are distinguishable. Enter goes to the take's lane in the arrangement, where the surrounding music is visible and the usual Enter opens it for editing.
 
 ## Bake comp to track (2 December 2026)
 

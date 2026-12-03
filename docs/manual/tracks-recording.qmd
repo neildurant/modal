@@ -825,6 +825,13 @@ whole instead, including the parts of it you can't currently hear: to tidy
 the second half of take 3 before deciding whether to use it, say, while the
 comp plays take 5 there.
 
+To find a take elsewhere in the song, open the command palette with Ctrl-P
+and type `$`. Each row shows the take number, track, section and bars. Type
+`$9` to look up take 9 by number, or `$Bass` to find takes on the Bass track.
+A take spanning two sections has a row for each piece. Choose the piece
+with Enter to jump to its start on the take's lane in the arrangement.
+Ctrl-O takes you back to where you were.
+
 With a track's lanes open in the arrangement, Down (`j`) steps from the
 track's row onto its lanes, one row each, None's first. Enter on a take's
 lane opens the piano roll on that take, just as Enter on the track's row

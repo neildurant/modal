@@ -15,6 +15,7 @@ hint menus. A sequence written without spaces is typed one key at a time.
 | Backspace | Previous view |
 | Ctrl-PageDown / Ctrl-PageUp | Next / previous track |
 | Ctrl-P, `, :` | Command palette |
+| `$` in the palette | Find a take and jump to its lane in the arrangement |
 | `, ?` | Keys available here |
 | `:` | Named command line |
 | Escape | Cancel waiting keys, a prompt or a selection |

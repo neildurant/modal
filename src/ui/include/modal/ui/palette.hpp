@@ -2,7 +2,10 @@
 
 #pragma once
 
+#include <modal/core/edit_target.hpp>
+
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -27,6 +30,7 @@ struct PaletteItem
     std::vector<std::string> keys = {};
     std::string usage = {}; // its arguments, as [N] [METER], shown after its title
     double rank = 0;
+    std::optional<core::EditTarget> takeTarget = std::nullopt;
 };
 
 // The items a query matches, by index, best first: a key that's exactly it (zh, J), then the

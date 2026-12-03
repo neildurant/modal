@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "support/punch_song.hpp"
+
 #include <modal/core/document.hpp>
+#include <modal/core/takes.hpp>
 #include <modal/ui/config.hpp>
 #include <modal/ui/demo_song.hpp>
 #include <modal/ui/palette.hpp>
@@ -9,6 +12,7 @@
 #include <modal/ui/workspace.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <array>
 #include <cstdint>
@@ -143,7 +147,8 @@ namespace
 
 struct Paletting
 {
-    Paletting()
+    explicit Paletting(core::Song song = demoSong())
+        : document(std::move(song))
     {
         registry.add(windowCommands());
         ws.resize(120 * kCell.width, 30 * kCell.height, kCell);
@@ -214,7 +219,7 @@ struct Paletting
         return text;
     }
 
-    core::Document document{demoSong()};
+    core::Document document;
     CommandRegistry registry;
     Workspace ws{registry, document};
 };
@@ -451,6 +456,83 @@ TEST_CASE("a first character searches other things: @ sections, # tracks, ' labe
     CHECK(p.ws.mode() == Mode::CommandLine);
     CHECK(p.ws.commandLine().text() ==
           U"set hintdelay=" + decodeUtf8(formatValue(settings.find("hintdelay")->value)));
+}
+
+TEST_CASE("the palette finds each piece of a take and jumps to its arrangement lane")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = modal::test::punchSong(ppqn);
+    REQUIRE(song.renameSection(1, "Chorus"));
+    const auto keys = song.tracks().front()->id();
+    song.addTrack("Bass");
+    const auto bass = song.tracks().back()->id();
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    const auto boundary = song.sectionStart(1);
+    const auto start = boundary - beat;
+    core::EventList notes;
+    notes.insert({start, core::Note{60, 90, beat}});
+    notes.insert({boundary, core::Note{62, 90, beat}});
+    song.addRecordedTake(bass, start, boundary + beat, 0, notes);
+    const auto take = song.sections()[0]->content(bass)->takes.front().id;
+    const auto empty = core::newTake(song, 1, keys, 0, bar);
+    REQUIRE(empty != 0);
+    Paletting p{std::move(song)};
+    const auto title = [](auto id) { return U"Take " + decodeUtf8(std::to_string(id)); };
+
+    p.type(U"gr");
+    REQUIRE(p.ws.shown() == ViewKind::PianoRoll);
+    const auto version = p.document.version();
+    p.open();
+    p.type(U"$");
+    CHECK(p.rows() == std::vector{title(take), title(empty), title(take)});
+    const auto frame = p.ws.frame();
+    const auto shows = [&](std::u32string_view description)
+    {
+        return std::ranges::any_of(frame,
+                                   [&](const Region& region)
+                                   {
+                                       return std::ranges::find(region.text, description,
+                                                                &TextRun::text) !=
+                                              region.text.end();
+                                   });
+    };
+    CHECK(shows(U"Bass · A · bar 2"));
+    CHECK(shows(U"Bass · Chorus · bar 3"));
+    p.type(decodeUtf8(std::to_string(take)));
+    REQUIRE(p.rows() == std::vector{title(take), title(take)});
+    p.press(Key::of(NamedKey::Enter));
+    CHECK(p.ws.shown() == ViewKind::Arrangement);
+    CHECK(p.ws.arrangement().page().track() == 1);
+    CHECK(p.ws.arrangement().page().time() == start);
+    CHECK(p.ws.arrangement().page().laneTake() == take);
+    p.press(Key::typed(U'o', kCtrl));
+    CHECK(p.ws.shown() == ViewKind::PianoRoll);
+
+    p.open();
+    p.type(U"$bass");
+    REQUIRE(p.rows() == std::vector{title(take), title(take)});
+    p.press(Key::of(NamedKey::Down));
+    p.press(Key::of(NamedKey::Enter));
+    CHECK(p.ws.arrangement().page().time() == boundary);
+    CHECK(p.ws.arrangement().page().laneTake() == take);
+
+    p.open();
+    p.type(U"$" + decodeUtf8(std::to_string(empty)));
+    CHECK(p.rows() == std::vector{title(empty)}); // the number also occurs in another row's bars
+    p.press(Key::of(NamedKey::Escape));
+    CHECK(p.ws.arrangement().page().laneTake() == take);
+
+    p.open();
+    p.type(U"$chorus");
+    REQUIRE(p.rows() == std::vector{title(empty), title(take)});
+    p.press(Key::of(NamedKey::Enter));
+    CHECK(p.ws.arrangement().page().track() == 0);
+    CHECK(p.ws.arrangement().page().laneTake() == empty);
+    CHECK(p.document.version() == version);
+    p.type(U"''");
+    CHECK(p.ws.arrangement().page().track() == 1);
+    CHECK(p.ws.arrangement().page().time() == boundary);
 }
 
 TEST_CASE(

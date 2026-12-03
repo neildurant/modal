@@ -184,6 +184,7 @@ or setting.
 | --- | --- | --- |
 | `@` | Sections | `@Answer` finds the Answer section |
 | `#` | Tracks | `#Bass` finds the Bass track |
+| `$` | Takes | `$8` finds take 8 |
 | `'` | Labels and marks | `'Answer starts` finds a label at that position |
 | `?` | Settings | `?audition` finds the audition setting and shows its value |
 | `~` | Named drum pitches on the current piano-roll track | `~snare` lists the mapped snare articulations |

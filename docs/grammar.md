@@ -324,6 +324,8 @@ The leader is `,` (the `leader` setting). Its groups:
 | `, :` | The command palette (also `Ctrl-p`) |
 | `, ?` | The keys here |
 
+In the command palette, `$` lists takes. Type a take number, track name or section name to narrow the list. Enter jumps to the chosen piece's lane in the arrangement, opening the lanes on that track. Ctrl-o returns to the previous place.
+
 ## Playing
 
 While recording or waiting for its take to finish after stopping, save, export, open, new and quit (including `!` and the window's close button) are refused, with `Stop recording first` while recording and `Finishing the take: try again in a moment` in the moment after stopping, as `R` is then.
