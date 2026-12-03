@@ -27,7 +27,11 @@ The command inspector trial is in [milestone 12](schedule.md#12-miscellaneous-fe
 
 Validation: whole-tree formatting passed. Native GCC and Clang Debug each built and passed 1,494 tests, with three MIDI tests skipped. Workspace coverage includes draft edits, dropdowns, invalid values, cancellation and undo, at two PPQNs. Offscreen renders checked the selected passage and the Move list in darker and light themes. The transform reference was regenerated, and the manual built as HTML and PDF, with the quantise figure and its explanation checked.
 
-Desktop trial pending. Select a passage in the piano roll and press `, x q`. Tab to Swing and set 60%, or open the Move list with Enter and choose Ends. Try applying with Ctrl-Enter, undo with `u`, then reopen and discard a draft with Escape.
+The initial desktop trial passed. The follow-up adds remembered settings, exact repeat and a temporary audible preview with Preview, Keep and Cancel. The audition uses the original notes for each calculation and keeps the underlying song untouched until Keep. Preview is an option to consider for other bottom inspectors where comparison helps.
+
+Follow-up validation: whole-tree formatting passed. Native GCC and Clang Debug each built and passed 1,496 tests, with three MIDI tests skipped. Workspace tests cover several previews from one baseline, cancellation, keeping and undo, remembered state round-tripping and exact repeat. A fake-clock transport test hears the preview's changed timing through the engine at both PPQNs. The offscreen example was refreshed, both manual formats built, and the HTML explanation and PDF page 48 were checked.
+
+Follow-up desktop trial pending. Select a phrase with notes away from the quantise grid, use `, x q`, change Strength or Swing, and press Enter on Preview. Use Space to listen from the play-from marker. Preview again with a different value, then Ctrl-Enter to keep. Reopen to check the kept values, or Cancel a fresh preview to check that the original timing comes back.
 
 ### Expand-region, 3 December 2026
 

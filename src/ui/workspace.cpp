@@ -875,6 +875,8 @@ std::optional<Workspace::Heard> Workspace::noteHeardHere() const
 
 void Workspace::auditionHere(std::uint64_t versionBefore)
 {
+    if (quantizeDraft_)
+        return; // Space auditions the draft through the transport.
     // Heard as the cursor lands on a note by any move (decided 12 November 2026), but not as a
     // Visual selection grows, nor as the song changes: an added note or one moved to a new
     // pitch is heard by the view's asking.
@@ -1409,12 +1411,15 @@ bool Workspace::takeKey(const Key& key, std::int64_t now)
         {
             refuse("Nothing done", MessageKind::Information);
         }
-        if (!question_)
+        if (!question_ && !quantizeDraft_)
         {
             endVisual(); // a selection the question was about
         }
         return true;
     }
+    if (quantizeDraft_ && key == Key::typed(U' ') && !commandEditor_.list())
+        return transport("play-toggle");
+
     // The list of keys takes the keys while it shows: q, Escape or ? closes it, j and k (or the
     // arrows and Page Down and Up) turn its pages, and other keys do nothing.
     if (keysPage_)

@@ -1075,6 +1075,9 @@ After trial, use initials such as `CHH` for Closed Hi-Hat where the full drum na
 
 The proposal began as a hint menu with a key per setting. Most Modal commands have a handful of fields, so the existing inspector's Tab navigation is enough and makes it possible to revisit settings in any order. A bottom strip keeps the target in view. Use the same fields and drop-downs as the inspector, with Apply because a pending command takes effect on confirmation. Try quantise first, then extend it to multi-setting commands and bring drop-downs to single questions with choices. The metronome is a second use for the same controls, with its click tests and the separate playback and recording groups, accessible over the music.
 
+
+**Remembering and auditioning quantise (agreed 3 December 2026 after the first trial).** The last settings kept in the inspector suit another pass over the same material and are kept in the machine's remembered state. The track-relative grid stays relative. Repeat preserves the accepted options, so stepping Strength or Swing is only part of choosing the value the first time. The existing audition preview can show and play each calculation from the original notes. Keep commits the current settings and Cancel lets the preview go. Consider this pattern for other bottom inspectors when someone can judge the edit by comparing the results in context.
+
 ## Expand-region (3 December 2026)
 
 Use `]v` and `[v` as the pair for growing and shrinking Visual selections. The steps follow musical boundaries so zoom and window size do not determine what an operator takes. `, S v` serves selection of what's on screen. Counts on objects and manual endpoint movements cover intermediate sizes. A growing selection keeps its members and skips a scope that is too small or identical. Shrink restores the preceding step, including a hand-made starting selection.

@@ -454,7 +454,10 @@ Bar Workspace::messageBar(bool withMessage) const
     }
     else if (quantizeDraft_)
     {
-        row.left.push_back({"Tab moves · Ctrl-Enter applies · Esc cancels", text});
+        row.left.push_back({quantizeDraft_->preview
+                                ? "Preview shown · Space plays · Ctrl-Enter keeps · Esc cancels"
+                                : "Tab moves · Preview auditions · Ctrl-Enter keeps · Esc cancels",
+                            text});
     }
     else if (drumMapChoice_)
     {

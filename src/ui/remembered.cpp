@@ -139,6 +139,11 @@ bool Remembered::forgetSong(std::string_view path)
     return std::erase_if(songs_, [&](const RecentSong& song) { return song.path == path; }) > 0;
 }
 
+void Remembered::setQuantizeArguments(std::string arguments)
+{
+    quantizeArguments_ = std::move(arguments);
+}
+
 std::string Remembered::text() const
 {
     std::string text =
@@ -157,6 +162,8 @@ std::string Remembered::text() const
     {
         text += "lane " + lane + "\n";
     }
+    if (!quantizeArguments_.empty())
+        text += "quantize " + quantizeArguments_ + "\n";
     // In key notation, which has no spaces: "macro a 3>>j".
     for (const auto& [name, keys] : macros_)
     {
@@ -211,6 +218,11 @@ Remembered Remembered::read(std::string_view text)
                     afterSong = true;
                 }
             }
+            continue;
+        }
+        if (line.starts_with("quantize "))
+        {
+            remembered.setQuantizeArguments(std::string{line.substr(9)});
             continue;
         }
         const auto parts = words(line);

@@ -61,6 +61,9 @@ public:
     bool forgetSong(std::string_view path);
     std::span<const RecentSong> songs() const { return songs_; }
 
+    const std::string& quantizeArguments() const { return quantizeArguments_; }
+    void setQuantizeArguments(std::string arguments);
+
     // The macros, a to z, as their keys; setting one to no keys forgets it.
     void setMacro(char32_t name, std::vector<Key> keys);
     const std::vector<Key>* macro(char32_t name) const;
@@ -87,6 +90,7 @@ private:
     std::vector<std::string> lanes_;
     std::map<char32_t, std::vector<Key>> macros_;
     std::vector<RecentSong> songs_;
+    std::string quantizeArguments_;
 };
 
 } // namespace modal::ui

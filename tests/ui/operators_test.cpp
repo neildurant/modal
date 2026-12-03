@@ -1628,9 +1628,9 @@ TEST_CASE("Quantise reviews its settings together before it moves notes")
     CHECK(shown(U"Quantise · C2 in Bass"));
     CHECK(shown(U"Strength"));
     CHECK(shown(U"Swing"));
-    CHECK(shown(U"[ Apply ]"));
+    CHECK(shown(U"[ Keep ]"));
     keep();
-    CHECK(o.ws.message() == "Move the pedalling with its notes? (y/n)");
+    CHECK(o.ws.message() == "Move the pedalling with its notes? (y/n, Escape stops)");
     o.type(U"n");
     CHECK(o.notes()[3] == std::pair{core::Tick{16 * q}, 36});
     o.type(U"u!!q");
@@ -1643,14 +1643,16 @@ TEST_CASE("Quantise reviews its settings together before it moves notes")
     // Its end onto the grid, its start kept: no question about the pedalling.
     o.type(U"u!!q");
     o.press(NamedKey::Tab);
+    o.type(U"100");
     o.press(NamedKey::Tab);
     o.press(NamedKey::Tab);
     o.press(NamedKey::Enter);
     CHECK(shown(U"lengths"));
     o.press(NamedKey::Down);
     o.press(NamedKey::Enter);
-    CHECK(shown(U"[ Apply ]"));
-    o.press(NamedKey::Tab);
+    CHECK(shown(U"[ Keep ]"));
+    o.press(NamedKey::Tab); // Preview
+    o.press(NamedKey::Tab); // Keep
     o.press(NamedKey::Enter);
     const auto& events = o.document.song().events(o.document.song().tracks()[0]->id());
     const auto c2 = std::ranges::find_if(events.all(), [&](const core::Event& e)
@@ -1661,7 +1663,7 @@ TEST_CASE("Quantise reviews its settings together before it moves notes")
     o.type(U"u:quantize 1/8 swing=90");
     o.press(NamedKey::Enter);
     CHECK(o.ws.message() == "Not a swing: 90; type 25% to 75%, 50% straight");
-    CHECK_FALSE(shown(U"[ Apply ]"));
+    CHECK_FALSE(shown(U"[ Keep ]"));
 }
 
 TEST_CASE("Quantise edits a visible draft and Escape leaves a selection's notes alone")
@@ -1699,6 +1701,81 @@ TEST_CASE("Quantise edits a visible draft and Escape leaves a selection's notes 
     CHECK(o.notes() == notes);
     o.type(U"u");
     CHECK(o.ws.message().starts_with("Undid: Quantise"));
+}
+
+TEST_CASE("Quantise auditions from the original notes and remembers only kept settings")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    Operating o{ppqn};
+    const auto version = o.document.version();
+    const auto original = o.notes();
+    int persisted = 0;
+    o.ws.setRemembered({}, [&](const Remembered&) { ++persisted; });
+    o.type(U"gr4]b!!q");
+    const auto strength = [&](std::u32string_view value)
+    {
+        o.type(value);
+        for (int tab = 0; tab < 3; ++tab)
+            o.press(NamedKey::Tab);
+        o.press(NamedKey::Enter); // Preview
+    };
+    o.press(NamedKey::Tab);
+    strength(U"50");
+    CHECK(o.ws.message().starts_with("Move the pedalling with its notes?"));
+    o.type(U"n");
+    CHECK(o.ws.mode() == Mode::CommandLine);
+    CHECK(o.document.previewKind() == core::Document::PreviewKind::Audition);
+    CHECK(o.document.playbackSong() == o.document.song());
+    CHECK(o.document.version() == version);
+    CHECK(o.notes()[3].first == 16 * o.q + o.q / 32);
+    CHECK(persisted == 0);
+    const auto backToStrength = [&]
+    {
+        for (int tab = 0; tab < 3; ++tab)
+            o.ws.handle(Key::of(NamedKey::Tab, kShift), 0);
+    };
+    backToStrength();
+    strength(U"100");
+    CHECK(o.notes()[3].first == 16 * o.q);
+    backToStrength();
+    strength(U"50");
+    CHECK(o.notes()[3].first == 16 * o.q + o.q / 32);
+    o.press(NamedKey::Escape);
+    CHECK_FALSE(o.document.hasPreview());
+    CHECK(o.document.version() == version);
+    CHECK(o.notes() == original);
+    CHECK(persisted == 0);
+
+    o.type(U"!!q");
+    o.press(NamedKey::Tab);
+    o.type(U"50");
+    o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+    o.type(U"n");
+    CHECK(o.notes()[3].first == 16 * o.q + o.q / 32);
+    CHECK(persisted == 1);
+    const auto saved = Remembered::read(o.ws.remembered().text());
+    CHECK(saved.quantizeArguments() == "grid strength=50 swing=50 move=starts");
+
+    Operating reopened{ppqn};
+    reopened.ws.setRemembered(saved, {});
+    reopened.type(U"gr4]b!!q");
+    reopened.press(NamedKey::Tab);
+    reopened.press(NamedKey::Up); // remembered 50% to 55%
+    for (int tab = 0; tab < 3; ++tab)
+        reopened.press(NamedKey::Tab);
+    reopened.press(NamedKey::Enter);
+    reopened.type(U"n");
+    const auto moved = reopened.notes();
+    REQUIRE(reopened.document.hasPreview());
+    reopened.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+    CHECK_FALSE(reopened.document.hasPreview());
+    CHECK(reopened.notes() == moved);
+    CHECK(reopened.ws.remembered().quantizeArguments() == "grid strength=55 swing=50 move=starts");
+    reopened.type(U"u.");
+    CHECK(reopened.ws.mode() == Mode::Normal);
+    CHECK(reopened.notes() == moved);
+    reopened.type(U"u");
+    CHECK(reopened.notes() == original);
 }
 
 TEST_CASE("Stretch asks for a ratio, and note lengths for legato, a length or a percentage")

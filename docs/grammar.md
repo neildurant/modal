@@ -302,7 +302,7 @@ Velocities stop at 1 and 127. Steps one after another on a note undo together, a
 
 `2!!` transforms this bar and the next.
 
-**Quantise inspector.** With several settings to ask for, Quantise shows the target and a draft of Grid, Strength, Swing and Move. Tab and Shift-Tab go round the fields and **[ Apply ]** and **[ Cancel ]**. Up and Down step a value. Enter sets typed values, opens a choice list or presses the focused button. Alt-Down opens the list on Grid or Move. In a list, Enter takes the highlighted value. Grid also takes a typed fraction such as `1/8t`; `grid` uses each track's editing grid. Ctrl-Enter applies the draft from any field. Escape closes an open list or puts back the unaccepted typing, then abandons the draft.
+**Quantise inspector.** With several settings to ask for, Quantise shows the target and a draft of Grid, Strength, Swing and Move. Tab and Shift-Tab go round the fields and **[ Preview ]**, **[ Keep ]** and **[ Cancel ]**. Up and Down step a value. Enter sets typed values, opens a choice list or presses the focused button. Alt-Down opens the list on Grid or Move. In a list, Enter takes the highlighted value. Grid also takes a typed fraction such as `1/8t`; `grid` uses each track's editing grid. Preview shows the draft applied to the original notes, and Space starts or stops playback at the usual place. Keep or Ctrl-Enter commits the current settings as one undo step and remembers them for next time. Escape closes an open list or puts back unaccepted typing, then abandons the draft and preview. Dot repeats the settings and pedal choice of the last change from the inspector.
 
 ## The leader
 

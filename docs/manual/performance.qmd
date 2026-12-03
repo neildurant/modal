@@ -52,15 +52,26 @@ once. For instance, to add swing to a selected bass phrase, press `, x q`,
 Tab to Swing and type `60`. The grid, strength and what moves keep their
 shown values.
 
-![The Quantise inspector beneath the piano roll, with Swing being edited.](images/quantise-inspector.png){#fig-quantise-inspector fig-alt="The Bass piano roll shows selected notes. The inspector below lists Grid, Strength, Swing and Move and offers Apply and Cancel."}
+![The Quantise inspector beneath the piano roll, with Swing being edited.](images/quantise-inspector.png){#fig-quantise-inspector fig-alt="The Bass piano roll shows selected notes. The inspector below lists Grid, Strength, Swing and Move and offers Preview, Keep and Cancel."}
 
-Tab and Shift-Tab move through the fields and the Apply and Cancel buttons.
-Up and Down step the current value. Enter sets a typed value, opens a choice
-list or presses a button. Alt-Down opens the suggestions on Grid, where you
-can also type a length such as `1/8t`. The Move list offers starts, ends, both
-and lengths. Enter takes the highlighted choice. Ctrl-Enter applies from
-any field. Escape closes a list or puts back unaccepted typing first, then
-discards the draft. The notes stay where they are until you apply.
+Tab and Shift-Tab move through the fields and the Preview, Keep and Cancel
+buttons. Up and Down step the current value. Enter sets a typed value, opens
+a choice list or presses a button. Alt-Down opens the suggestions on Grid,
+where you can also type a length such as `1/8t`. The Move list offers starts,
+ends, both and lengths. Enter takes the highlighted choice.
+
+Press Preview to see the new timing while the inspector stays open. Space
+plays or stops at the usual transport position so you can hear it too.
+Previewing again starts from the original notes, so trying two strengths
+lets you compare them directly. Keep, or Ctrl-Enter from any field,
+commits the current settings as one undo step. Escape closes a list or
+puts back unaccepted typing first. Escape again, or Cancel, restores the
+original notes and discards the draft.
+
+The next time you open the inspector, even in another song or after a restart,
+it starts with the last settings you kept. Choose `grid` if you want the
+quantise grid to follow each track. A value supplied on the command line
+takes precedence. Dot repeats the values used for the previous edit.
 
 Strength controls how far a note moves towards its target. At 100% it reaches
 the target; a smaller percentage retains some of the played deviation.
@@ -76,7 +87,7 @@ merely because its starts were corrected.
 
 Pedalling can follow the moved notes, retain its original timing or ask each
 time, according to `quantizepedal`. The default is `follow`. The extended
-quantise dialogue asks about the pedalling explicitly. Notes that cannot
+quantise inspector asks about pedalling the first time you preview or keep a draft that moves note starts with pedals in the target. Notes that cannot
 move safely because of a collision can remain in place and be reported;
 read the result rather than assuming every requested target was reached.
 

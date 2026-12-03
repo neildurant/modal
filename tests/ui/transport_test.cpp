@@ -3101,6 +3101,47 @@ TEST_CASE("the take keys choose among a section's stack in order")
     CHECK(p.ws.message() == "No takes on Keys in B");
 }
 
+TEST_CASE("Space plays the Quantise audition while its inspector stays open")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = test::songAt(ppqn);
+    const auto track = song.addTrack();
+    song.updateEvents(track, [&](core::EventList& events)
+                      { events.insert({ppqn.quarter() / 4, core::Note{60, 90, ppqn.quarter()}}); });
+    Playing p{std::move(song)};
+    p.document.setListener([&](const auto& playing) { p.player.update(playing); });
+    p.type(U"gr!ibq1/4");
+    for (int tab = 0; tab < 4; ++tab)
+        p.press(Key::of(NamedKey::Tab));
+    p.press(Key::of(NamedKey::Enter)); // Preview
+    REQUIRE(p.document.hasPreview());
+    CHECK(p.document.underlying().events(track)[0].tick == ppqn.quarter() / 4);
+    CHECK(p.document.playbackSong().events(track)[0].tick == 0);
+    const auto sounded = [&]
+    {
+        return std::ranges::any_of(p.sink.sent,
+                                   [](const test::Sent& sent)
+                                   {
+                                       return sent.bytes.size() == 3 &&
+                                              (sent.bytes[0] & 0xf0) == 0x90 &&
+                                              sent.bytes[1] == 60 && sent.bytes[2] != 0;
+                                   });
+    };
+    p.type(U" ");
+    p.runFor(50ms);
+    CHECK(sounded());
+    CHECK(p.ws.mode() == Mode::CommandLine);
+    p.type(U" ");
+    p.runFor(50ms);
+    p.press(Key::of(NamedKey::Escape));
+    CHECK_FALSE(p.document.hasPreview());
+    p.player.setMarker(0);
+    p.sink.sent.clear();
+    p.type(U" ");
+    p.runFor(50ms);
+    CHECK_FALSE(sounded());
+}
+
 TEST_CASE("the take chooser's choices are heard as they're made and kept only by Enter")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});

@@ -1518,10 +1518,11 @@ bool Workspace::transform(std::string_view op, int amount, std::string_view moti
     return false;
 }
 
-bool Workspace::quantize(const OperatorTarget& target, bool pedals, const Quantizing& how)
+bool Workspace::quantize(const OperatorTarget& target, bool pedals, const Quantizing& how,
+                         core::Song* preview)
 {
     using Move = core::QuantizeHow::Move;
-    const auto& song = document_.song();
+    const auto& song = quantizeDraft_ ? document_.underlying() : document_.song();
     std::string title = "Quantise " + target.what;
     if (how.grid)
     {
@@ -1564,7 +1565,8 @@ bool Workspace::quantize(const OperatorTarget& target, bool pedals, const Quanti
                                    .move = how.move,
                                    .step = [step](core::Tick) { return step; },
                                    .nearestEnd = nearestEnd});
-        });
+        },
+        &song, preview);
 }
 
 bool Workspace::cleanControlsAsked(std::string_view name, const OperatorTarget& target,
@@ -2241,7 +2243,10 @@ std::string Workspace::gridOf(const OperatorTarget& target) const
     std::optional<core::NoteFraction> shared;
     for (const auto& part : target.parts)
     {
-        const auto grid = song.track(part.target.track)->grid;
+        const auto* track = song.track(part.target.track);
+        if (!track)
+            return "grid";
+        const auto grid = track->grid;
         if (shared && *shared != grid)
         {
             return "grid";
@@ -2307,11 +2312,42 @@ std::optional<std::string> setQuantizeSetting(Quantizing& how, std::string_view 
     return "Quantise takes strength=, swing= and move=, not " + std::string{name} + "=";
 }
 
+std::optional<Quantizing> readQuantizeArguments(std::string_view arguments)
+{
+    const auto said = told(arguments, {});
+    Quantizing how;
+    if (setQuantizeSetting(how, {}, said.amount))
+        return std::nullopt;
+    for (const auto& [name, value] : said.options)
+        if (setQuantizeSetting(how, name, value))
+            return std::nullopt;
+    return how;
+}
+
+std::string quantizeArguments(const Quantizing& how)
+{
+    const auto move =
+        std::ranges::find(kQuantizeMoves, how.move, &decltype(kQuantizeMoves)::value_type::second);
+    return (how.grid ? core::toString(*how.grid) : "grid") +
+           " strength=" + std::to_string(how.strength) + " swing=" + std::to_string(how.swing) +
+           " move=" + std::string{move->first};
+}
+
 } // namespace
 
 void Workspace::openQuantizeInspector(const OperatorTarget& target, const Answers& answers)
 {
-    Quantizing how{.grid = core::parseNoteFraction(gridOf(target))};
+    if (const auto repeated = std::exchange(repeat_.playbackQuantize, std::nullopt))
+    {
+        quantize(target, repeated->pedals, repeated->how);
+        return;
+    }
+    if (document_.hasPreview())
+    {
+        refuse("Quantise cannot open while another preview is shown");
+        return;
+    }
+    Quantizing how = readQuantizeArguments(remembered_.quantizeArguments()).value_or(Quantizing{});
     std::string_view first;
     for (const auto& [heading, name] : kQuantizeFields)
     {
@@ -2338,8 +2374,8 @@ void Workspace::openQuantizeInspector(const OperatorTarget& target, const Answer
             return;
         }
     }
-    quantizeDraft_ = QuantizeDraft{target, how, document_.version()};
-    commandEditor_.openDraft(quantizeInspection(), first);
+    quantizeDraft_ = QuantizeDraft{target, how, document_.version(), repeat_.changeKeys.size()};
+    commandEditor_.openDraft(quantizeInspection(), first, true);
     startTyping();
     layOut();
 }
@@ -2349,6 +2385,13 @@ Inspection Workspace::quantizeInspection() const
     const auto& how = quantizeDraft_->how;
     const auto move =
         std::ranges::find(kQuantizeMoves, how.move, &decltype(kQuantizeMoves)::value_type::second);
+    auto grid = how.grid ? core::toString(*how.grid) : std::string{"grid"};
+    if (!how.grid)
+    {
+        const auto trackGrid = gridOf(quantizeDraft_->target);
+        if (trackGrid != "grid")
+            grid += " (" + trackGrid + ")";
+    }
     auto lengths = choices(Choices::Length, {});
     std::vector<std::string> moves;
     for (const auto& [name, value] : kQuantizeMoves)
@@ -2356,7 +2399,7 @@ Inspection Workspace::quantizeInspection() const
     return {.kind = "Quantise · " + quantizeDraft_->target.what,
             .fields = {
                 {.heading = std::string{kQuantizeFields[0].first},
-                 .value = how.grid ? core::toString(*how.grid) : "grid",
+                 .value = std::move(grid),
                  .editable = true,
                  .freeText = true,
                  .choices = std::move(lengths),
@@ -2405,15 +2448,14 @@ std::optional<bool> Workspace::runQuantizeInspector(std::string_view command)
             return {};
         },
         .finished =
-            [this](bool apply)
+            [this](bool)
         {
-            auto draft = *std::exchange(quantizeDraft_, std::nullopt);
+            closeQuantizeInspector();
             layOut();
-            if (apply)
-                applyQuantize(draft.target, draft.how);
-            if (!question_)
-                endVisual();
+            refresh();
         },
+        .preview = [this] { useQuantizeDraft(false); },
+        .commit = [this] { return useQuantizeDraft(true); },
     };
     if (quantizeDraft_->version != document_.version())
     {
@@ -2426,11 +2468,77 @@ std::optional<bool> Workspace::runQuantizeInspector(std::string_view command)
     return commandEditor_.run(command, *this, hooks);
 }
 
+bool Workspace::useQuantizeDraft(bool keep)
+{
+    auto& draft = *quantizeDraft_;
+    if (document_.hasPreview() && !draft.preview)
+    {
+        refuse("Quantise cannot run while another preview is shown");
+        return false;
+    }
+    if (quantizeHasPedals(draft.target, draft.how) && !draft.pedals)
+    {
+        const auto answer = [this, keep](bool follow)
+        {
+            if (quantizeDraft_->version != document_.version())
+            {
+                runQuantizeInspector("command-line-cancel");
+                return;
+            }
+            quantizeDraft_->pedals = follow;
+            if (keep)
+                runQuantizeInspector("command-line-keep");
+            else
+                useQuantizeDraft(false);
+        };
+        ask(
+            "Move the pedalling with its notes?", [answer] { answer(true); },
+            [answer] { answer(false); }, [] {});
+        return false;
+    }
+    const bool pedals = draft.pedals.value_or(false) && quantizeHasPedals(draft.target, draft.how);
+    if (!keep)
+    {
+        auto result = document_.underlying();
+        quantize(draft.target, pedals, draft.how, &result);
+        if (!refused_)
+        {
+            auto preview = [document = &document_, version = draft.version,
+                            result = std::move(result)](const core::Song& song)
+            { return document->version() == version ? result : song; };
+            if (draft.preview)
+                draft.preview.change(std::move(preview));
+            else
+                draft.preview = document_.holdPreview(core::Document::PreviewKind::Audition,
+                                                      std::move(preview));
+            refresh();
+        }
+        return false;
+    }
+    quantize(draft.target, pedals, draft.how);
+    if (refused_)
+        return false;
+    auto arguments = quantizeArguments(draft.how);
+    if (arguments != remembered_.quantizeArguments())
+    {
+        remembered_.setQuantizeArguments(std::move(arguments));
+        rememberedChanged();
+    }
+    if (!repeat_.replaying && draft.openingKeys > 0)
+    {
+        // Replay takes the target again and applies the accepted values directly.
+        repeat_.changeKeys.resize(draft.openingKeys);
+        repeat_.changeQuantize = QuantizeRepeat{draft.how, pedals};
+    }
+    return true;
+}
+
 void Workspace::closeQuantizeInspector()
 {
     if (!quantizeDraft_)
         return;
     quantizeDraft_.reset();
+    question_.reset();
     commandEditor_.close();
     stopTyping();
     endVisual();
@@ -2457,18 +2565,20 @@ bool Workspace::quantizeAsked(std::string_view /*name*/, const OperatorTarget& t
     return applyQuantize(target, how);
 }
 
-bool Workspace::applyQuantize(const OperatorTarget& target, const Quantizing& how)
+bool Workspace::quantizeHasPedals(const OperatorTarget& target, const Quantizing& how) const
 {
     using Move = core::QuantizeHow::Move;
+    const auto& song = quantizeDraft_ ? document_.underlying() : document_.song();
+    return (how.move == Move::Starts || how.move == Move::Both) &&
+           std::ranges::any_of(
+               target.parts, [&](const OperatorTarget::Part& part)
+               { return core::hasPedals(*core::targetEvents(song, part.target), part.events); });
+}
+
+bool Workspace::applyQuantize(const OperatorTarget& target, const Quantizing& how)
+{
     // With pedals there and starts moving, asking whether they go with their notes, as q does.
-    const auto& song = document_.song();
-    const bool starts = how.move == Move::Starts || how.move == Move::Both;
-    const bool pedalled =
-        starts &&
-        std::ranges::any_of(
-            target.parts, [&](const OperatorTarget::Part& part)
-            { return core::hasPedals(*core::targetEvents(song, part.target), part.events); });
-    if (!pedalled)
+    if (!quantizeHasPedals(target, how))
     {
         return quantize(target, false, how);
     }
@@ -2479,7 +2589,8 @@ bool Workspace::applyQuantize(const OperatorTarget& target, const Quantizing& ho
 }
 
 bool Workspace::changeEvents(std::string title, const OperatorTarget& target,
-                             const EventsChange& change)
+                             const EventsChange& change, const core::Song* original,
+                             core::Song* preview)
 {
     for (const auto& part : target.parts)
     {
@@ -2490,7 +2601,7 @@ bool Workspace::changeEvents(std::string title, const OperatorTarget& target,
         }
     }
     // Each track's events as changed, or the first refusal; then all of them as one change.
-    const auto& song = document_.song();
+    const auto& song = original ? *original : document_.song();
     std::vector<core::EventList> changed;
     // A ramp's points are left alone, being made from it, and the ramps counted, to say so
     // (decided 17 November 2026): only those the change would have changed, so remapping a
@@ -2585,17 +2696,28 @@ bool Workspace::changeEvents(std::string title, const OperatorTarget& target,
                    MessageKind::Information);
         return true;
     }
-    document_.edit(std::move(title), view().place(),
-                   [&](core::Song& s)
-                   {
-                       for (std::size_t i = 0; i < changed.size(); ++i)
-                       {
-                           core::updateTargetEvents(s, target.parts[i].target,
-                                                    [&](core::EventList& events)
-                                                    { events = changed[i]; });
-                       }
-                   });
-    refresh();
+    const auto apply = [&](core::Song& edited)
+    {
+        for (std::size_t i = 0; i < changed.size(); ++i)
+        {
+            core::updateTargetEvents(edited, target.parts[i].target,
+                                     [&](core::EventList& events) { events = changed[i]; });
+        }
+    };
+    if (preview)
+        apply(*preview);
+    else
+    {
+        if (!document_.edit(std::move(title), view().place(), apply))
+        {
+            if (auto why = document_.takeRefusal())
+            {
+                refuse(std::move(*why));
+                return true;
+            }
+        }
+        refresh();
+    }
     if (skipped > 0)
     {
         auto said = ramps + " left alone (, c R makes one events)";
