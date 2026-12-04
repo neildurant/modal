@@ -2363,6 +2363,7 @@ TEST_CASE("Split's settings panel shows the notes leaving as its note steps by s
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
     Operating o{ppqn};
+    o.ws.setLineHandler([&](const std::string& line) { o.registry.runLine(line); });
     const auto& song = o.document.song();
     const auto keep = [&] { o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0); };
     const auto pitches = [&]
@@ -2383,10 +2384,15 @@ TEST_CASE("Split's settings panel shows the notes leaving as its note steps by s
     CHECK(pitches().size() == all.size() - 1);
     o.press(NamedKey::Down); // F#1, still taking G1 alone; then below it, E1
     CHECK(pitches().size() == all.size() - 1);
-    // Below, the side remembered, and to a track named with a space.
+    // Below, the side remembered, and to a track named with a space. Up and Down on To track
+    // go from a new track's name to the tracks there are.
     o.press(NamedKey::Tab);
     o.press(NamedKey::Up);
     o.press(NamedKey::Tab);
+    o.press(NamedKey::Down);
+    INFO(o.ws.message());
+    CHECK(o.ws.message().empty());
+    o.ws.handle(Key::of(NamedKey::Backspace), 0);
     o.type(U"Low End");
     keep();
     REQUIRE(song.tracks().size() == 3);
@@ -2397,6 +2403,27 @@ TEST_CASE("Split's settings panel shows the notes leaving as its note steps by s
     o.type(U"u");
     CHECK(pitches() == all);
     CHECK(song.tracks().size() == 2);
+    // A side the transform refuses, stepped to from a list, is shown with why, rather than
+    // seeming not to move: below C1 in bar 1, as remembered, then above it, then below again.
+    o.type(U"gg!!yC1");
+    o.press(NamedKey::Tab);
+    CHECK(o.ws.message() == "No notes below C1 to move");
+    o.press(NamedKey::Down); // above
+    INFO(o.ws.message());
+    CHECK(o.ws.message().empty());
+    CHECK(pitches().size() == all.size() - 2);
+    o.press(NamedKey::Up); // below
+    CHECK(o.ws.message() == "No notes below C1 to move");
+    CHECK(pitches() == all);
+    o.press(NamedKey::Escape);
+    o.press(NamedKey::Escape);
+    CHECK(pitches() == all);
+    // Values in any case at the : prompt.
+    o.type(U":split G1 side=ABOVE to=Up");
+    o.press(NamedKey::Enter);
+    REQUIRE(song.tracks().size() == 3);
+    CHECK(pitches().size() == all.size() - 1);
+    o.type(U"u");
 }
 
 TEST_CASE("Re-pedalling pedal regions selected in the sustain lane takes the chords under them")

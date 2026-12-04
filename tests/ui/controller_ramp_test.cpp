@@ -1157,6 +1157,14 @@ TEST_CASE("remap's panel lists the types beside from and to, each type keeping i
     CHECK(r.document.song() == before);
     CHECK(r.document.version() == version);
 
+    // Up at an empty To steps on from From, cc1 to cc2, shown at once.
+    r.type(U",xmib");
+    r.ws.handle(Key::of(NamedKey::Up), 0);
+    CHECK(shows(U"cc2"));
+    CHECK(cleanupValues(r, 2) == std::vector<int>{10});
+    r.type(U"\x1b");
+    CHECK(r.document.song() == before);
+
     // A number at To: cc1 becomes cc11, undone as one step and repeated with dot.
     r.type(U",xmib11");
     keep();
@@ -1232,7 +1240,8 @@ TEST_CASE("remap's panel lists the types beside from and to, each type keeping i
     r.line(U"remap type=program 12 to=13");
     CHECK(programs() == std::vector<int>{5, 13});
     r.type(U"u");
-    r.line(U"remap cc7 to=cc10");
+    r.line(U"remap CC7 to=Cc10"); // in any case
+    CHECK(r.ws.messageKind() != MessageKind::Warning);
     CHECK(cleanupValues(r, 10) == std::vector<int>{40});
     r.type(U"u");
     CHECK(r.document.song() == before);

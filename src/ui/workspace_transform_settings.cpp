@@ -54,6 +54,19 @@ std::optional<std::string> steppedPitch(std::string_view text, int steps)
     return core::pitchName(static_cast<std::uint8_t>(std::clamp(*pitch + steps, 0, 127)));
 }
 
+// A controller stepped by one, within MIDI's: cc1 to cc2, in any case. Nothing for what isn't.
+std::optional<std::string> steppedController(std::string_view text, int steps)
+{
+    if (text.size() < 3 || (text[0] | 0x20) != 'c' || (text[1] | 0x20) != 'c')
+        return std::nullopt;
+    int value = 0;
+    const auto digits = text.substr(2);
+    const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), value);
+    if (error != std::errc{} || end != digits.data() + digits.size())
+        return std::nullopt;
+    return "cc" + std::to_string(std::clamp(value + steps, 0, 127));
+}
+
 } // namespace
 
 // The settings of a transform that asks them in turn, as a draft in the settings panel
@@ -90,7 +103,12 @@ public:
             choose(*setting, text);
         else
             answerOf(*setting) = text;
-        return show();
+        // Kept, with why the transform refuses it, so another setting can be changed to suit
+        // it, as Split's side for its note (found on trial, 4 December 2026); Keep refuses until
+        // it's taken.
+        if (auto why = show())
+            workspace_.refuse(std::move(*why), MessageKind::Warning);
+        return std::nullopt;
     }
     std::optional<std::string> step(const std::string& heading, int steps) override;
     bool commit() override { return use(true); }
@@ -223,27 +241,48 @@ std::optional<std::string> TransformDraft::step(const std::string& heading, int 
     const auto setting = settingOf(heading);
     if (!setting)
         return std::nullopt;
-    auto& answer = answerOf(*setting);
-    const auto before = answer;
+    const auto& wanted = transformSettings(op_)[*setting];
+    const auto before = answerOf(*setting);
     const bool wasAccepted = accepted_;
     const auto values = workspace_.settingValues(op_, *setting, &target_, answers_);
-    if (const auto at = std::ranges::find(values, answer); at != values.end())
+    // Remap's To steps by number, any of its type rather than those the range holds, and
+    // empty, on from its From: cc1 to cc2 (found on trial, 4 December 2026, where Up and Down
+    // did nothing there).
+    const bool remapTo = op_ == "transform-remap" && wanted.name == "to";
+    auto from = before;
+    if (from.empty() && remapTo)
+        from = answerOf(*setting - 1);
+    std::string next;
+    bool numbered = true; // a number, note or controller rather than one of a list
+    if (const auto at = remapTo ? values.end() : std::ranges::find(values, from);
+        at != values.end())
     {
         const auto index =
             std::clamp<std::ptrdiff_t>((at - values.begin()) + steps, 0, std::ssize(values) - 1);
-        answer = values[static_cast<std::size_t>(index)];
+        next = values[static_cast<std::size_t>(index)];
+        numbered = false;
     }
-    else if (auto stepped = steppedNumber(answer, steps, transformSettings(op_)[*setting]))
-        answer = std::move(*stepped);
-    else if (auto pitch = steppedPitch(answer, steps))
-        answer = std::move(*pitch);
+    else if (auto number = steppedNumber(from, steps, wanted))
+        next = std::move(*number);
+    else if (auto pitch = steppedPitch(from, steps))
+        next = std::move(*pitch);
+    else if (auto controller = steppedController(from, steps))
+        next = std::move(*controller);
+    else if (!values.empty())
+    {
+        // What isn't one it offers, as a new track's name, goes to the first it does.
+        next = values.front();
+        numbered = false;
+    }
     else
         return std::nullopt;
-    // A step the transform refuses, as a lift past its press, isn't taken where the draft was
-    // taken before it: stepping stops at the last value it takes, without a word, as at a
-    // setting's own limits (decided after trial, 4 December 2026).
+    answerOf(*setting) = std::move(next);
+    // A number the transform refuses, as a lift past its press, isn't taken where the draft
+    // was taken before it: stepping stops at the last value it takes, without a word, as at a
+    // setting's own limits (decided after trial, 4 December 2026). A choice from a list is
+    // shown with why it's refused, rather than seeming not to move (found on trial).
     auto why = show();
-    if (why && wasAccepted)
+    if (why && wasAccepted && numbered)
     {
         answerOf(*setting) = before;
         show();

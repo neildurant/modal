@@ -1471,8 +1471,15 @@ std::vector<std::string> Workspace::settingValues(std::string_view op, std::size
     }
     if (wanted.tracks)
     {
+        // Those the notes could go to: not one they're on (found on trial, 4 December 2026).
         for (const auto& track : songToChange().tracks())
-            found.push_back(track->name);
+        {
+            const bool from = target != nullptr &&
+                              std::ranges::any_of(target->parts, [&](const auto& part)
+                                                  { return part.target.track == track->id(); });
+            if (!from)
+                found.push_back(track->name);
+        }
     }
     if (op == "transform-remap" && setting > 0 && target != nullptr)
         found = remapChoices(givenAnswer(answers, "type"), *target);

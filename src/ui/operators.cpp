@@ -170,10 +170,22 @@ std::string_view trimmed(std::string_view text)
     return text.substr(start, text.find_last_not_of(" \t") - start + 1);
 }
 
+// Words as Modal reads them, in any case: CC1 as cc1, Program as program (found on trial,
+// 4 December 2026).
+std::string lowerAscii(std::string_view text)
+{
+    std::string lower{text};
+    for (auto& c : lower)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return lower;
+}
+
 // A continuous stream shared by the controller shaping commands.
-std::optional<core::ControlStreams> controlStream(std::string_view text, bool all = false)
+std::optional<core::ControlStreams> controlStream(std::string_view given, bool all = false)
 {
     using Kind = core::ControlStreams::Kind;
+    const auto lower = lowerAscii(given);
+    const std::string_view text = lower;
     if (all && text == "all")
     {
         return core::ControlStreams{};
@@ -215,9 +227,10 @@ std::optional<int> semitones(std::string_view text)
 }
 
 // The type a remapping's from says when typed in full: cc1, program 5 or C1; or nothing.
-std::string remapType(std::string_view from)
+std::string remapType(std::string_view given)
 {
-    from = trimmed(from);
+    const auto lower = lowerAscii(trimmed(given));
+    const std::string_view from = lower;
     if (from.size() > 2 && from.starts_with("cc") &&
         std::isdigit(static_cast<unsigned char>(from[2])) != 0)
     {
@@ -317,7 +330,9 @@ void Workspace::askSettings(const std::string& op, const OperatorTarget& target,
                 {
                     answers.emplace_back(option, given);
                 }
-                const auto amount = told(text, {}).amount;
+                auto amount = told(text, {}).amount;
+                if (op == "transform-remap" && name == "type")
+                    amount = lowerAscii(amount);
                 if (op == "transform-remap" && name == "type" && amount != "program" &&
                     amount != "controller" && amount != "note" && !remapType(amount).empty())
                 {
@@ -360,9 +375,13 @@ std::string Workspace::settingsText(std::string_view op, const Answers& answers)
             std::ranges::find(answers, std::string{setting.name}, &Answers::value_type::first);
         if (given == answers.end())
             continue;
-        text += (setting.name.empty() ? given->second
-                                      : std::string{setting.name} + "=" + given->second) +
-                " ";
+        // One of its values in any case, as that value: Above as above.
+        auto value = given->second;
+        const auto lower = lowerAscii(value);
+        if (const auto same = std::ranges::find(setting.values, std::string_view{lower});
+            same != setting.values.end())
+            value = std::string{*same};
+        text += (setting.name.empty() ? value : std::string{setting.name} + "=" + value) + " ";
     }
     for (const auto& [name, value] : answers)
     {
@@ -738,6 +757,58 @@ bool Workspace::openTransformMenu(OperatorTarget target)
     return true;
 }
 
+namespace
+{
+
+// A transform's arguments with each of a setting's own values as it writes them, whatever the
+// case typed (side=ABOVE as side=above), the rest as typed; to= and what follows, a track's
+// name, left as it is.
+std::string ownValues(std::string_view op, std::string_view arguments)
+{
+    const auto settings = transformSettings(op);
+    // A word as the setting it gives writes it, where it's one of that setting's values.
+    const auto own = [&](std::string_view name,
+                         std::string_view value) -> std::optional<std::string>
+    {
+        const auto wanted = std::ranges::find(settings, name, &TransformSetting::name);
+        if (wanted == settings.end())
+            return std::nullopt;
+        const auto lower = lowerAscii(value);
+        const auto same = std::ranges::find(wanted->values, std::string_view{lower});
+        if (same == wanted->values.end())
+            return std::nullopt;
+        return std::string{*same};
+    };
+    std::string result;
+    std::size_t at = 0;
+    bool amountSeen = false;
+    while (at < arguments.size())
+    {
+        const auto start = arguments.find_first_not_of(" \t,", at);
+        if (start == std::string_view::npos || arguments.substr(start).starts_with("to="))
+        {
+            result += arguments.substr(at);
+            break;
+        }
+        const auto end = std::min(arguments.find_first_of(" \t,", start), arguments.size());
+        result += arguments.substr(at, start - at);
+        const auto word = arguments.substr(start, end - start);
+        std::optional<std::string> changed;
+        if (const auto equals = word.find('='); equals != std::string_view::npos)
+        {
+            if (auto value = own(word.substr(0, equals), word.substr(equals + 1)))
+                changed = std::string{word.substr(0, equals + 1)} + *value;
+        }
+        else if (!std::exchange(amountSeen, true))
+            changed = own({}, word);
+        result += changed ? *changed : std::string{word};
+        at = end;
+    }
+    return result;
+}
+
+} // namespace
+
 CommandResult Workspace::transformLine(std::string_view name, std::string_view arguments)
 {
     // At the : prompt, the selection's events, or else the cursor's bar's, as a doubled
@@ -773,7 +844,7 @@ CommandResult Workspace::transformLine(std::string_view name, std::string_view a
         presetTarget_.reset();
         return {true};
     }
-    applyTransform(name, *target, std::string{arguments});
+    applyTransform(name, *target, ownValues(name, arguments));
     return {true};
 }
 
@@ -1814,7 +1885,7 @@ bool Workspace::thinAsked(std::string_view /*name*/, const OperatorTarget& targe
 {
     const auto said = told(text, {});
     core::ControlStreams what;
-    const auto& which = said.amount;
+    const auto which = lowerAscii(said.amount);
     if (which == "bend")
     {
         what.kind = core::ControlStreams::Kind::Bend;
@@ -2016,11 +2087,11 @@ bool Workspace::remapAsked(std::string_view /*name*/, const OperatorTarget& targ
     {
         if (option == "to")
         {
-            to = value;
+            to = lowerAscii(value);
         }
         else if (option == "type")
         {
-            type = value;
+            type = lowerAscii(value);
         }
         else
         {
@@ -2028,7 +2099,7 @@ bool Workspace::remapAsked(std::string_view /*name*/, const OperatorTarget& targ
             return true;
         }
     }
-    const auto from = said.amount;
+    const auto from = lowerAscii(said.amount);
     if (type.empty())
     {
         type = remapType(from);

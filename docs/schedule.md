@@ -421,6 +421,7 @@ Build on milestone 8's input and monitoring. Settle the Insert-mode palette/step
 ## 15. Views and section navigation
 
 - [ ] **To do** — Ghost notes, with remembered per-track choices.
+    - [ ] **To do** — A settings draft showing the notes a transform takes away (Split's, filter's) as ghosts where they were, so a draft that empties the view isn't disconcerting (asked for on trial, 4 December 2026).
 - [ ] **To do** — Open selected arrangement tracks as one editable track plus ghosts.
 - [ ] **To do** — Split piano-roll panes synchronised in time, with independent pitch scrolling.
 - [ ] **To do** — Extract the piano roll's controller lane before adding simultaneous lanes. See the [maintainability review](status.md#maintainability-review-30-november-2026).
