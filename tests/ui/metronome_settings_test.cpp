@@ -52,7 +52,7 @@ struct Inspecting
         for (int i = 0; i < times; ++i)
             press(NamedKey::Tab);
     }
-    // What's typed, then Enter, setting the field the inspector is on.
+    // What's typed, then Enter, setting the field the panel is on.
     void enter(std::u32string_view typed)
     {
         type(typed);
@@ -93,7 +93,8 @@ constexpr int kToRecordingCountIn = 17;
 
 } // namespace
 
-TEST_CASE("the leader then m and s, or :metronome, opens the metronome inspector over the view")
+TEST_CASE(
+    "the leader then m and s, or :metronome, opens the metronome settings panel over the view")
 {
     Inspecting c;
     const auto view = c.ws.shown();
@@ -135,7 +136,7 @@ TEST_CASE("the leader then m and s, or :metronome, opens the metronome inspector
     CHECK(c.ws.shown() == view);
 }
 
-TEST_CASE("the metronome inspector's changes are a draft, kept together as one undo step")
+TEST_CASE("the metronome settings panel's changes are a draft, kept together as one undo step")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
     Inspecting c{ppqn};
@@ -181,7 +182,7 @@ TEST_CASE("the metronome inspector's changes are a draft, kept together as one u
     CHECK_FALSE(c.document.canUndo());
 }
 
-TEST_CASE("cancelling the metronome inspector leaves the song as it was")
+TEST_CASE("cancelling the metronome settings panel leaves the song as it was")
 {
     Inspecting c;
     const auto before = c.document.song();
@@ -206,7 +207,7 @@ TEST_CASE("cancelling the metronome inspector leaves the song as it was")
     CHECK_FALSE(c.document.canUndo());
 }
 
-TEST_CASE("the metronome inspector's Preview puts the draft in place to hear with the song")
+TEST_CASE("the metronome settings panel's Preview puts the draft in place to hear with the song")
 {
     Inspecting c;
     c.type(U",ms");
@@ -238,7 +239,7 @@ TEST_CASE("the metronome inspector's Preview puts the draft in place to hear wit
     CHECK(c.document.song().metronome.when == core::MetronomeSettings::When::Recording);
 }
 
-TEST_CASE("in a narrow window the metronome inspector shows the lead-in group being edited")
+TEST_CASE("in a narrow window the metronome settings panel shows the lead-in group being edited")
 {
     Inspecting c;
     c.ws.resize(900, 700, {10, 20});

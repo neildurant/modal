@@ -113,14 +113,14 @@ Region inspectorRegion(const Inspection& inspection, Rect bounds, int width, Cel
                        int positionWidth, const InspectorEditor* editor = nullptr,
                        Rect* listAt = nullptr, bool panel = false);
 
-// The command inspector's strip (decided 3 December 2026): its title, then its fields, two to a
+// The settings panel's strip (decided 3 December 2026): its title, then its fields, two to a
 // row where there's room; or, where they're in groups, a column for each group, with its name,
 // a row for each setting and the fields after it on its row; the buttons at the bottom right.
 // Where the groups don't fit, the first shows with the one being edited.
-void addCommandInspectorRegion(Frame& frame, const Inspection& inspection, Rect bounds,
-                               CellSize cell, const InspectorEditor& editor);
+void addSettingsPanelRegion(Frame& frame, const Inspection& inspection, Rect bounds, CellSize cell,
+                            const InspectorEditor& editor);
 // How many rows of cells the strip takes for an inspection, at a window's width.
-int commandInspectorRows(const Inspection& inspection, int width, CellSize cell);
+int settingsPanelRows(const Inspection& inspection, int width, CellSize cell);
 
 // How many columns a panel's Keep and Cancel buttons take, and where their row is.
 inline constexpr int kPanelButtonColumns = 20; // "[ Keep ]  [ Cancel ]"

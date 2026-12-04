@@ -1179,7 +1179,7 @@ TEST_CASE("a sample of search matches", "[.sample]")
     CHECK(window->saveFrame(base + "-search-events.bmp"));
 }
 
-TEST_CASE("a sample of the quantise command inspector", "[.sample]")
+TEST_CASE("a sample of the quantise settings panel", "[.sample]")
 {
     auto window = offscreen(1000, 600);
     const char* path = std::getenv("MODAL_SAMPLE_BMP");
@@ -1208,7 +1208,7 @@ TEST_CASE("a sample of the quantise command inspector", "[.sample]")
     CHECK(window->saveFrame(base + "-quantise-move.bmp"));
 }
 
-TEST_CASE("a sample of the metronome inspector", "[.sample]")
+TEST_CASE("a sample of the metronome settings panel", "[.sample]")
 {
     // Over the arrangement, wide in darker with the downbeat's velocity being edited, the
     // Port list open in light, and narrow on Before recording.
@@ -1236,19 +1236,19 @@ TEST_CASE("a sample of the metronome inspector", "[.sample]")
             for (const char32_t digit : std::u32string_view{U"96"})
                 view.handle(Key::typed(digit), 0);
             window->draw(view.frame(), *builtInTheme("darker"));
-            CHECK(window->saveFrame(base + "-metronome-inspector.bmp"));
+            CHECK(window->saveFrame(base + "-metronome-settings.bmp"));
             press(NamedKey::Escape); // what was typed put back
             for (int i = 0; i < 3; ++i)
                 view.handle(Key::of(NamedKey::Tab, kShift), 0); // back to Port
             press(NamedKey::Enter);
             window->draw(view.frame(), *builtInTheme("light"));
-            CHECK(window->saveFrame(base + "-metronome-inspector-port.bmp"));
+            CHECK(window->saveFrame(base + "-metronome-settings-port.bmp"));
         }
         else
         {
             press(NamedKey::Tab, 17);
             window->draw(view.frame(), *builtInTheme("darker"));
-            CHECK(window->saveFrame(base + "-metronome-inspector-narrow.bmp"));
+            CHECK(window->saveFrame(base + "-metronome-settings-narrow.bmp"));
         }
     }
 }

@@ -587,9 +587,9 @@ void Workspace::layOut()
                           (showTabline_ == "always" || openSongs_().songs.size() > 1);
     songTablineHeight_ = showTabs ? cell_.height : 0;
     layout_ = layoutWindow(width_, height_, cell_, heights,
-                           commandDraft_ ? 2 + commandInspectorRows()
-                           : zen         ? 1
-                                         : 2,
+                           settingsDraft_ ? 2 + settingsPanelRows()
+                           : zen          ? 1
+                                          : 2,
                            cell_.height / 2, songTablineHeight_);
     view().resize(layout_, width_, cell_);
 }
@@ -606,7 +606,7 @@ void Workspace::refresh()
 
 void Workspace::resetForSong()
 {
-    closeCommandDraft();
+    closeSettingsDraft();
     regionGrowth_.reset();
     closeTakeChoice();
     songChoice_.reset();
@@ -658,7 +658,7 @@ struct Workspace::SongPlace
 
 std::shared_ptr<void> Workspace::leaveSong()
 {
-    closeCommandDraft();
+    closeSettingsDraft();
     recordJump(here()); // switching songs is a jump, for Ctrl-o
     if (selection_)
         endVisual();
@@ -774,7 +774,7 @@ void Workspace::switchTo(View& view, bool remember, bool fresh)
         return;
     }
     closeTakeChoice();
-    closeCommandDraft();
+    closeSettingsDraft();
     // Leaving the piano roll leaves the take it edits (agreed 29 November 2026).
     if (current_ == pianoRoll_.get())
         pianoRoll_->editTake(std::nullopt);
@@ -875,7 +875,7 @@ std::optional<Workspace::Heard> Workspace::noteHeardHere() const
 
 void Workspace::auditionHere(std::uint64_t versionBefore)
 {
-    if (commandDraft_)
+    if (settingsDraft_)
         return; // Space auditions the draft through the transport.
     // Heard as the cursor lands on a note by any move (decided 12 November 2026), but not as a
     // Visual selection grows, nor as the song changes: an added note or one moved to a new
@@ -900,9 +900,9 @@ void Workspace::sendValue(core::TrackId track, const core::EventData& data)
 
 void Workspace::cancelDrafts()
 {
-    if (commandDraft_)
+    if (settingsDraft_)
     {
-        closeCommandDraft();
+        closeSettingsDraft();
         layOut();
     }
     closeTakeChoice();
@@ -1411,13 +1411,13 @@ bool Workspace::takeKey(const Key& key, std::int64_t now)
         {
             refuse("Nothing done", MessageKind::Information);
         }
-        if (!question_ && !commandDraft_)
+        if (!question_ && !settingsDraft_)
         {
             endVisual(); // a selection the question was about
         }
         return true;
     }
-    if (commandDraft_ && key == Key::typed(U' ') && !commandEditor_.list())
+    if (settingsDraft_ && key == Key::typed(U' ') && !settingsEditor_.list())
         return transport("play-toggle");
 
     // The list of keys takes the keys while it shows: q, Escape or ? closes it, j and k (or the
@@ -1475,9 +1475,9 @@ bool Workspace::takeKey(const Key& key, std::int64_t now)
         const auto match = keymap_.match(Mode::CommandLine, keys);
         if (match.binding == nullptr && !match.longer)
         {
-            if (commandDraft_)
+            if (settingsDraft_)
             {
-                commandEditor_.type(key.character);
+                settingsEditor_.type(key.character);
             }
             else if (view().typing())
             {
@@ -2629,9 +2629,9 @@ std::optional<bool> Workspace::runShowCommand(std::string_view command, int coun
         show(ViewKind::Metronome);
         return true;
     }
-    if (command == "metronome-inspect")
+    if (command == "metronome-settings")
     {
-        openMetronomeInspector();
+        openMetronomeSettings();
         return true;
     }
     if (command == "view-tracks")
@@ -3180,7 +3180,7 @@ bool Workspace::operateOnSelection(std::string_view command, int count)
     // Ended once the view has taken it; while the operator asks something, at the prompt as ^
     // does or yes or no as q does about pedalling, it stays shown until the answer or Escape,
     // though what's changed is already taken (decided October 2026).
-    if (!prompt_.answer && !question_ && !commandDraft_)
+    if (!prompt_.answer && !question_ && !settingsDraft_)
     {
         endVisual();
     }

@@ -34,7 +34,7 @@ struct InspectorField
     std::vector<std::string> choices = {};
     bool narrowing = false;
     bool suggestions = false; // the list offers values the field also accepts by typing
-    // In the command inspector (decided 3 December 2026): what editing knows the field by where
+    // In the settings panel (decided 3 December 2026): what editing knows the field by where
     // its heading isn't unique, as Count-in under both Before playback and Before recording;
     // the column of settings it's in; whether it follows the field before on its row, its
     // heading a short label before it, as a click's Vel; and whether it's a button, which

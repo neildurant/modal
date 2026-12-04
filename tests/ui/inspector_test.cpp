@@ -292,7 +292,7 @@ TEST_CASE("an inspector's values are dim but while editing, and a panel has Keep
     CHECK_FALSE(editor.active());
 }
 
-TEST_CASE("the command inspector lays out grouped fields in a column for each group")
+TEST_CASE("the settings panel lays out grouped fields in a column for each group")
 {
     constexpr CellSize kCell{10, 20};
     const Inspection inspection{
@@ -336,12 +336,12 @@ TEST_CASE("the command inspector lays out grouped fields in a column for each gr
     };
 
     // The title, the groups' names, two rows of settings and the buttons' row.
-    CHECK(commandInspectorRows(inspection, 1200, kCell) == 5);
+    CHECK(settingsPanelRows(inspection, 1200, kCell) == 5);
     InspectorEditor editor;
     REQUIRE(editor.openDraft(inspection, "rec/Count-in"));
     CHECK(editor.heading() == "rec/Count-in");
     Frame wide;
-    addCommandInspectorRegion(wide, inspection, {0, 0, 1200, 5 * kCell.height}, kCell, editor);
+    addSettingsPanelRegion(wide, inspection, {0, 0, 1200, 5 * kCell.height}, kCell, editor);
     const auto* clicks = find(wide, U"Clicks");
     const auto* playback = find(wide, U"Before playback");
     const auto* recording = find(wide, U"Before recording");
@@ -376,12 +376,12 @@ TEST_CASE("the command inspector lays out grouped fields in a column for each gr
     // Too narrow for every group: the first, with the one being edited; narrower, the one being
     // edited alone.
     Frame narrow;
-    addCommandInspectorRegion(narrow, inspection, {0, 0, 600, 5 * kCell.height}, kCell, editor);
+    addSettingsPanelRegion(narrow, inspection, {0, 0, 600, 5 * kCell.height}, kCell, editor);
     CHECK(find(narrow, U"Clicks"));
     CHECK(find(narrow, U"Before recording"));
     CHECK_FALSE(find(narrow, U"Before playback"));
     Frame narrower;
-    addCommandInspectorRegion(narrower, inspection, {0, 0, 300, 5 * kCell.height}, kCell, editor);
+    addSettingsPanelRegion(narrower, inspection, {0, 0, 300, 5 * kCell.height}, kCell, editor);
     CHECK_FALSE(find(narrower, U"Clicks"));
     CHECK(find(narrower, U"Before recording"));
 }

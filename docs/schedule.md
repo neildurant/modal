@@ -361,19 +361,19 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Musical scopes and reversible selection steps, with Linux checks.
     - [x] **Done** — Manual and key reference, with both formats built.
     - [x] **Done** — Desktop trial accepted 3 December 2026. See [status.md](status.md#expand-region-3-december-2026).
-- [ ] **Doing** — Command inspector for settings that can be edited together.
-    - [x] **Done** — Initial quantise inspector, Linux checks, manual and desktop trial. See [status.md](status.md#quantise-command-inspector-3-december-2026).
+- [ ] **Doing** — Settings panel for settings that can be edited together.
+    - [x] **Done** — Initial quantise settings panel, Linux checks, manual and desktop trial. See [status.md](status.md#quantise-settings-panel-3-december-2026).
     - [x] **Done** — Remember kept quantise settings and preserve exact repeat.
     - [x] **Done** — Quantise audition with Preview, Keep and Cancel, Linux checks, manual and desktop trial.
-    - [ ] **Doing** — Try the inspector for metronome and lead-in settings (plan agreed 3 December 2026, with Preview; the page kept as `:metronome-page` until the trial decides).
+    - [ ] **Doing** — Try the settings panel for metronome and lead-in settings (plan agreed 3 December 2026, with Preview; the page kept as `:metronome-page` until the trial decides).
         - [x] **Done** — Share the page's field rules as functions on the settings (`metronome_setup.hpp`). Internal.
         - [x] **Done** — One command draft in the Workspace (`command_draft.hpp`), quantise its first kind. Internal.
         - [x] **Done** — The inspector strip laid out by groups, fields known by a key, buttons among fields.
-        - [ ] **Doing** — The Metronome inspector on `, m s` and `:metronome`. See [status.md](status.md#metronome-inspector-3-december-2026).
+        - [ ] **Doing** — The Metronome settings panel on `, m s` and `:metronome`. See [status.md](status.md#metronome-settings-panel-3-december-2026).
             - [x] **Done** — Test, Preview, Keep and Cancel; Workspace tests, offscreen renders, design, grammar and decisions.
             - [ ] **To do** — Desktop trial, and whether the page stays.
             - [ ] **To do** — The manual, key reference and README.
-    - [ ] **To do** — Extend the inspector to transforms that ask several questions in turn. Consider preview where comparison helps.
+    - [ ] **To do** — Extend the settings panel to transforms that ask several questions in turn. Consider preview where comparison helps.
     - [ ] **To do** — Use drop-down fields in single prompts that offer choices.
 - [ ] **To do** — Convenient default-note length and velocity controls, including the proposed length menu.
 - [ ] **To do** — Mute selection - arrangement view. User can mute selections of bars from playing

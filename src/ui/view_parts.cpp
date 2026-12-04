@@ -787,7 +787,7 @@ Region inspectorRegion(const Inspection& inspection, Rect bounds, int width, Cel
 namespace
 {
 
-// Where the command inspector puts each field of an inspection whose fields are in groups: a
+// Where the settings panel puts each field of an inspection whose fields are in groups: a
 // column for each group, a row for each field that starts one, and on it the fields that
 // follow, each slot as wide as its widest in the group, so Vel lines up from row to row.
 struct CommandPlace
@@ -947,7 +947,7 @@ int ungroupedColumns(int width, CellSize cell)
 
 } // namespace
 
-int commandInspectorRows(const Inspection& inspection, int width, CellSize cell)
+int settingsPanelRows(const Inspection& inspection, int width, CellSize cell)
 {
     // The title, the fields, and the buttons' row; and in groups, the groups' names.
     if (grouped(inspection))
@@ -959,8 +959,8 @@ int commandInspectorRows(const Inspection& inspection, int width, CellSize cell)
     return 2 + (static_cast<int>(inspection.fields.size()) + columns - 1) / columns;
 }
 
-void addCommandInspectorRegion(Frame& frame, const Inspection& inspection, Rect bounds,
-                               CellSize cell, const InspectorEditor& editor)
+void addSettingsPanelRegion(Frame& frame, const Inspection& inspection, Rect bounds, CellSize cell,
+                            const InspectorEditor& editor)
 {
     Region region{.bounds = bounds, .background = Role::Panel, .text = {}, .under = {}, .over = {}};
     const int margin = BarSpacing::forCell(cell).margin;

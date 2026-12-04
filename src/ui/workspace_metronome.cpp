@@ -2,9 +2,9 @@
 
 #include <modal/core/drum_map.hpp>
 #include <modal/core/pitch.hpp>
-#include <modal/ui/command_draft.hpp>
 #include <modal/ui/metronome_setup.hpp>
 #include <modal/ui/ports.hpp>
+#include <modal/ui/settings_draft.hpp>
 #include <modal/ui/workspace.hpp>
 
 #include <memory>
@@ -74,7 +74,7 @@ std::optional<Place> placeOf(std::string_view key)
 // view: the Metronome page's fields and rules, each click's Test playing the draft's click,
 // Preview putting the draft in place so Space plays the song with it, and Keep making every
 // change one undo step.
-class MetronomeDraft final : public CommandDraft
+class MetronomeDraft final : public SettingsDraft
 {
 public:
     explicit MetronomeDraft(Workspace& workspace)
@@ -250,12 +250,12 @@ bool MetronomeDraft::commit()
     return true;
 }
 
-void Workspace::openMetronomeInspector()
+void Workspace::openMetronomeSettings()
 {
-    if (commandDraft_)
+    if (settingsDraft_)
         return;
-    openCommandDraft(std::make_unique<MetronomeDraft>(*this),
-                     keyOf(MetronomeSetting::Plays, MetronomeField::Value, true));
+    openSettingsDraft(std::make_unique<MetronomeDraft>(*this),
+                      keyOf(MetronomeSetting::Plays, MetronomeField::Value, true));
 }
 
 } // namespace modal::ui

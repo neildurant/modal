@@ -202,8 +202,8 @@ Frame Workspace::frame() const
     {
         frame.push_back(hintRegion(*shown));
     }
-    if (commandDraft_)
-        addCommandInspector(frame);
+    if (settingsDraft_)
+        addSettingsPanel(frame);
     if (const auto lines = messageLines(); !lines.empty())
     {
         frame.push_back(messageRegion(lines));
@@ -245,7 +245,7 @@ Frame Workspace::frame() const
     auto messageRow = messageRowRegion();
     if (!zenLayout() || prompt_.palette || !messageRow.text.empty() || !messageRow.under.empty())
         frame.push_back(std::move(messageRow));
-    if (mode_ == Mode::CommandLine && !view().typing() && !commandDraft_)
+    if (mode_ == Mode::CommandLine && !view().typing() && !settingsDraft_)
     {
         frame.push_back(promptRegion());
     }
@@ -253,17 +253,17 @@ Frame Workspace::frame() const
     return frame;
 }
 
-int Workspace::commandInspectorRows() const
+int Workspace::settingsPanelRows() const
 {
-    return ui::commandInspectorRows(commandDraft_->inspection(), width_, cell_);
+    return ui::settingsPanelRows(settingsDraft_->inspection(), width_, cell_);
 }
 
-void Workspace::addCommandInspector(Frame& frame) const
+void Workspace::addSettingsPanel(Frame& frame) const
 {
-    const int rows = commandInspectorRows();
+    const int rows = settingsPanelRows();
     const auto message = messageRow();
     const Rect bounds{0, message.y - rows * cell_.height, width_, rows * cell_.height};
-    addCommandInspectorRegion(frame, commandDraft_->inspection(), bounds, cell_, commandEditor_);
+    addSettingsPanelRegion(frame, settingsDraft_->inspection(), bounds, cell_, settingsEditor_);
 }
 
 std::string Workspace::operatorAbout() const
@@ -451,9 +451,9 @@ Bar Workspace::messageBar(bool withMessage) const
         if (withMessage)
             row.left.push_back({message_, {role, Role::MessageLine, kPlain}});
     }
-    else if (commandDraft_)
+    else if (settingsDraft_)
     {
-        row.left.push_back({commandDraft_->hint(), text});
+        row.left.push_back({settingsDraft_->hint(), text});
     }
     else if (drumMapChoice_)
     {
@@ -570,9 +570,9 @@ Bar Workspace::statusBar() const
     state.mode = drumMapChoice_ || filePicker_ || eventInsertChoice_ || songChoice_ ||
                          trackImportChoice_ || recentChoice_ || backupChoice_ || chooser_
                      ? StatusMode::Edit
-                 : freezeChoice_                    ? StatusMode::Freeze
-                 : trackMove_                       ? StatusMode::Move
-                 : commandDraft_ || view().typing() ? StatusMode::Edit
+                 : freezeChoice_                     ? StatusMode::Freeze
+                 : trackMove_                        ? StatusMode::Move
+                 : settingsDraft_ || view().typing() ? StatusMode::Edit
                  : mode_ == Mode::Visual || (mode_ == Mode::CommandLine && selection_)
                      ? StatusMode::Visual
                      : StatusMode::Normal;

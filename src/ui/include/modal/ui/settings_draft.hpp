@@ -10,17 +10,18 @@
 namespace modal::ui
 {
 
-// A command's settings offered together as an editable draft in the bottom strip, the command
-// inspector (decided 3 December 2026): Quantise from the transform menu, and the Metronome
-// settings. The Workspace holds at most one, edits its fields through an InspectorEditor and
-// closes it on Cancel, on Keep or Apply once committed, and when the song changes under it.
-class CommandDraft
+// Settings offered together as an editable draft in the settings panel at the bottom of the
+// window (decided 3 December 2026; named so 4 December 2026, keeping "inspector" for the panel
+// at the top, which edits what's selected): Quantise's from the transform menu, and the
+// metronome's. The Workspace holds at most one, edits its fields through an InspectorEditor and
+// closes it on Cancel, on Keep once committed, and when the song changes under it.
+class SettingsDraft
 {
 public:
-    CommandDraft() = default;
-    CommandDraft(const CommandDraft&) = delete;
-    CommandDraft& operator=(const CommandDraft&) = delete;
-    virtual ~CommandDraft() = default;
+    SettingsDraft() = default;
+    SettingsDraft(const SettingsDraft&) = delete;
+    SettingsDraft& operator=(const SettingsDraft&) = delete;
+    virtual ~SettingsDraft() = default;
 
     // The fields as the draft has them, under its title.
     virtual Inspection inspection() const = 0;

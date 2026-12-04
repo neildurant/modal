@@ -17,7 +17,7 @@ namespace modal::ui
 class ViewHost;
 
 // The song's metronome and what comes before playback and recording, taken together: what the
-// Metronome page edits one field at a time and the Metronome inspector edits as a draft
+// Metronome page edits one field at a time and the Metronome settings panel edits as a draft
 // (decided 3 December 2026). Both read, set and step a field with the functions below, so
 // they accept and refuse the same values.
 struct MetronomeSetup

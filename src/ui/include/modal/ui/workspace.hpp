@@ -9,7 +9,6 @@
 #include <modal/core/transforms.hpp>
 #include <modal/ui/arrange_view.hpp>
 #include <modal/ui/bar.hpp>
-#include <modal/ui/command_draft.hpp>
 #include <modal/ui/command_line.hpp>
 #include <modal/ui/commands.hpp>
 #include <modal/ui/drum_maps.hpp>
@@ -26,6 +25,7 @@
 #include <modal/ui/ports_view.hpp>
 #include <modal/ui/registers.hpp>
 #include <modal/ui/remembered.hpp>
+#include <modal/ui/settings_draft.hpp>
 #include <modal/ui/tracks_view.hpp>
 #include <modal/ui/view.hpp>
 
@@ -1168,21 +1168,21 @@ private:
                    std::function<void(std::size_t)> use);
     CommandResult foldPianoRoll(bool toggle);
     void askSettings(const std::string& op, const OperatorTarget& target, Answers answers);
-    // The command inspector's draft, if one is open, and its fields' editing.
+    // The settings panel's draft, if one is open, and its fields' editing.
     friend class QuantizeDraft;
     friend class MetronomeDraft;
-    std::unique_ptr<CommandDraft> commandDraft_;
-    InspectorEditor commandEditor_;
-    void openCommandDraft(std::unique_ptr<CommandDraft> draft, std::string_view first);
-    std::optional<bool> runCommandDraft(std::string_view command);
-    void closeCommandDraft();
-    void openQuantizeInspector(const OperatorTarget& target, const Answers& answers);
+    std::unique_ptr<SettingsDraft> settingsDraft_;
+    InspectorEditor settingsEditor_;
+    void openSettingsDraft(std::unique_ptr<SettingsDraft> draft, std::string_view first);
+    std::optional<bool> runSettingsDraft(std::string_view command);
+    void closeSettingsDraft();
+    void openQuantizeSettings(const OperatorTarget& target, const Answers& answers);
     // The metronome's and lead-ins' settings together over the view (, m s, :metronome).
-    void openMetronomeInspector();
+    void openMetronomeSettings();
     bool quantizeHasPedals(const OperatorTarget& target, const Quantizing& how) const;
     bool applyQuantize(const OperatorTarget& target, const Quantizing& how);
-    int commandInspectorRows() const;
-    void addCommandInspector(Frame& frame) const;
+    int settingsPanelRows() const;
+    void addSettingsPanel(Frame& frame) const;
     std::string optionsCommand() const;
     // Search (/C1): what the last looks for, as read and as typed, and whether it went
     // forwards (* or /) or back (#), which n keeps to, as in Vim; and gn's run through matches

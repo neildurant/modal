@@ -510,7 +510,7 @@ constexpr std::array kSharedCommands{
                                "the count-in; Space stops"},
     CommandInfo{.name = "metronome-cycle",
                 .description = "The metronome for this song: off, while recording, or always"},
-    CommandInfo{.name = "metronome-inspect",
+    CommandInfo{.name = "metronome-settings",
                 .description = "The metronome's settings over this view: the click, and what "
                                "comes before playback and recording",
                 .aliases = "metronome"},
