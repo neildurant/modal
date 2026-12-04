@@ -64,7 +64,11 @@ public:
     }
 
     // Shows the draft; why not, where the transform refused it.
-    std::optional<std::string> show() { return use(false) ? std::nullopt : refusal(); }
+    std::optional<std::string> show()
+    {
+        accepted_ = use(false);
+        return accepted_ ? std::nullopt : refusal();
+    }
     Inspection inspection() const override;
     std::optional<std::string> set(const std::string& heading, const std::string& text) override
     {
@@ -147,6 +151,7 @@ private:
     Workspace::Answers answers_;
     std::uint64_t version_;
     std::size_t openingKeys_;
+    bool accepted_ = false; // whether the transform took the draft as it's shown
     core::Document::PreviewHold preview_;
 };
 
@@ -176,6 +181,8 @@ std::optional<std::string> TransformDraft::step(const std::string& heading, int 
     if (!setting)
         return std::nullopt;
     auto& answer = answerOf(*setting);
+    const auto before = answer;
+    const bool wasAccepted = accepted_;
     const auto values = workspace_.settingValues(op_, *setting, &target_, answers_);
     if (const auto at = std::ranges::find(values, answer); at != values.end())
     {
@@ -187,7 +194,17 @@ std::optional<std::string> TransformDraft::step(const std::string& heading, int 
         answer = std::move(*stepped);
     else
         return std::nullopt;
-    return show();
+    // A step the transform refuses, as a lift past its press, isn't taken where the draft was
+    // taken before it: stepping stops at the last value it takes, without a word, as at a
+    // setting's own limits (decided after trial, 4 December 2026).
+    auto why = show();
+    if (why && wasAccepted)
+    {
+        answerOf(*setting) = before;
+        show();
+        return std::nullopt;
+    }
+    return why;
 }
 
 bool TransformDraft::use(bool keep)

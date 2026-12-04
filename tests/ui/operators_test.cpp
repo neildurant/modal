@@ -2021,6 +2021,25 @@ TEST_CASE("The pedalling tools act on the range's time in the piano roll, where 
     CHECK(held[1] > 4 * q);
     CHECK(held[1] < held[2]);
     CHECK(held[2] == pedals[2]);
+    // Stepping the lift up stops before the press, without a word; typed past it, refused.
+    o.type(U"u2!!Pr");
+    for (int step = 0; step < 30; ++step)
+        o.press(NamedKey::Up);
+    CHECK(o.ws.message().empty());
+    const auto frame = o.ws.frame();
+    CHECK(std::ranges::any_of(frame,
+                              [](const Region& region)
+                              {
+                                  return std::ranges::any_of(
+                                      region.text, [](const auto& run)
+                                      { return run.text.find(U"55ms") != std::u32string::npos; });
+                              }));
+    o.type(U"80ms");
+    o.press(NamedKey::Tab);
+    CHECK(o.ws.message() == "Lift at 80ms must come before Press at 60ms");
+    o.press(NamedKey::Escape);
+    o.press(NamedKey::Escape);
+    CHECK(o.ws.mode() == Mode::Normal);
     o.type(U"u:repedal lift=80ms down=60ms");
     o.press(NamedKey::Enter);
     CHECK(o.ws.message() == "Lift at 80ms must come before Press at 60ms");
