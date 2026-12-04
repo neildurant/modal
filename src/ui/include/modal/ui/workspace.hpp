@@ -672,8 +672,7 @@ private:
     // or saying why it can't be.
     bool transform(std::string_view op, int amount, std::string_view motion, int count);
     // Quantises the notes' starts, and the pedals with them if asked.
-    bool quantize(const OperatorTarget& target, bool pedals, const Quantizing& how = {},
-                  core::Song* preview = nullptr);
+    bool quantize(const OperatorTarget& target, bool pedals, const Quantizing& how = {});
     using Answers = std::vector<std::pair<std::string, std::string>>;
     bool quantizeAsked(std::string_view name, const OperatorTarget& target,
                        const std::string& text);
@@ -706,8 +705,32 @@ private:
     std::string gridOf(const OperatorTarget& target) const;
     using EventsChange =
         std::function<core::Transformed(const core::EventList&, const OperatorTarget::Part&)>;
-    bool changeEvents(std::string title, const OperatorTarget& target, const EventsChange& change,
-                      const core::Song* original = nullptr, core::Song* preview = nullptr);
+    bool changeEvents(std::string title, const OperatorTarget& target, const EventsChange& change);
+    // The song the transforms read: as it is under a settings draft's preview, which shows
+    // the transform's own result, or else as shown.
+    const core::Song& songToChange() const;
+    // A transform's edit, as one undo step, or into the song an EditsInto guard holds; false
+    // where the document refused it, having said why.
+    bool editSong(std::string title, const std::function<void(core::Song&)>& apply);
+    // While held, a transform's edit goes into the given song instead of the document, so a
+    // settings draft can show what it would do (decided 4 December 2026, for live previews).
+    class EditsInto
+    {
+    public:
+        EditsInto(Workspace& workspace, core::Song& into)
+            : workspace_(workspace)
+            , previous_(std::exchange(workspace.editInto_, &into))
+        {
+        }
+        EditsInto(const EditsInto&) = delete;
+        EditsInto& operator=(const EditsInto&) = delete;
+        ~EditsInto() { workspace_.editInto_ = previous_; }
+
+    private:
+        Workspace& workspace_;
+        core::Song* previous_;
+    };
+    core::Song* editInto_ = nullptr;
     // The shortest keys bound to a command in Normal mode, as typed, or its name if none are.
     std::string keysOf(std::string_view command) const;
     // Keys as shown in the hint menu and messages: the leader as typed, < as itself.
