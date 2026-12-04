@@ -2097,25 +2097,31 @@ bool Workspace::pedalAsked(std::string_view op, const OperatorTarget& target,
         return std::chrono::milliseconds{value};
     };
     const auto said = told(text, {});
-    auto liftBy = pedalLift_;
-    auto pressBy = pedalPress_;
+    // When the pedal lifts and presses again, each from the change, earlier being negative
+    // (decided 4 December 2026, after trial, from a lift before and a press after).
+    auto liftAt = pedalLift_;
+    auto pressAt = pedalPress_;
     std::chrono::milliseconds near{200};
     std::chrono::milliseconds flicker{30};
     for (const auto& [option, value] : said.options)
     {
         const auto time = ms(value);
-        if (!time || (*time).count() < 0)
+        const bool signedTime = option == "lift" || option == "down";
+        if (!time || (!signedTime && (*time).count() < 0))
         {
-            refuse("Not a time: " + value + "; type milliseconds, as 30ms", MessageKind::Warning);
+            refuse("Not a time: " + value +
+                       (signedTime ? "; type milliseconds from the change, as -10ms or 60ms"
+                                   : "; type milliseconds, as 30ms"),
+                   MessageKind::Warning);
             return true;
         }
         if (option == "lift")
         {
-            liftBy = *time;
+            liftAt = *time;
         }
         else if (option == "down")
         {
-            pressBy = *time;
+            pressAt = *time;
         }
         else if (option == "near")
         {
@@ -2138,8 +2144,16 @@ bool Workspace::pedalAsked(std::string_view op, const OperatorTarget& target,
         const auto time = tempo.toTime(tick) + by;
         return time.count() < 0 ? core::Tick{0} : tempo.toTickExtended(time);
     };
-    const core::PedalTiming timing{[&](core::Tick tick) { return shifted(tick, -liftBy); },
-                                   [&](core::Tick tick) { return shifted(tick, pressBy); }};
+    // The pedal goes up before it goes down again, or it would be down across the change.
+    if (liftAt >= pressAt)
+    {
+        refuse("Lift at " + std::to_string(liftAt.count()) + "ms must come before Press at " +
+                   std::to_string(pressAt.count()) + "ms",
+               MessageKind::Warning);
+        return true;
+    }
+    const core::PedalTiming timing{[&](core::Tick tick) { return shifted(tick, liftAt); },
+                                   [&](core::Tick tick) { return shifted(tick, pressAt); }};
     const auto window = chordWindow_;
     const auto together = [&](core::Tick first, core::Tick tick)
     { return tempo.toTime(tick) - tempo.toTime(first) <= window; };

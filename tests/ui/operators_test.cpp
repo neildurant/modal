@@ -2009,6 +2009,22 @@ TEST_CASE("The pedalling tools act on the range's time in the piano roll, where 
     CHECK(pedals[3] == 5 * q);
     CHECK(pedals[4] == 16 * q + q / 8); // bar 5's, outside the range
     o.type(U"u");
+    // Lift at and Press at are from each change, earlier negative: a positive lift holds the
+    // pedal into the new chord, still lifted before it's pressed again; at or after the press,
+    // refused.
+    o.ws.setLineHandler([&](const std::string& line) { o.registry.runLine(line); });
+    o.type(U"2!!Pr"); // on Lift at
+    o.type(U"20ms");
+    o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+    const auto held = o.pedals();
+    REQUIRE(held.size() == 5);
+    CHECK(held[1] > 4 * q);
+    CHECK(held[1] < held[2]);
+    CHECK(held[2] == pedals[2]);
+    o.type(U"u:repedal lift=80ms down=60ms");
+    o.press(NamedKey::Enter);
+    CHECK(o.ws.message() == "Lift at 80ms must come before Press at 60ms");
+    CHECK(o.pedals().size() == 1);
     // Bar 5's pedal cleared; pressed again at the bar's end, as it was down there.
     o.type(U"4]b!!Px");
     o.press(NamedKey::Enter);

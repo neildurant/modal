@@ -149,13 +149,13 @@ Settings::Settings()
                   std::string{"follow"}),
           setting("velfloor", "The lowest velocity a change makes a note", std::int64_t{1}, 1, 127),
           setting("pedallift",
-                  "How long, in milliseconds, the pedalling tools lift the sustain pedal before "
-                  "a change",
-                  std::int64_t{10}, 0, 1000),
+                  "When the pedalling tools lift the sustain pedal, in milliseconds from a "
+                  "change: negative before it, positive held into it",
+                  std::int64_t{-10}, -1000, 1000),
           setting("pedaldown",
-                  "How long, in milliseconds, the pedalling tools press the sustain pedal again "
-                  "after a change",
-                  std::int64_t{60}, 0, 1000),
+                  "When the pedalling tools press the sustain pedal again, in milliseconds from "
+                  "a change, after the lift",
+                  std::int64_t{60}, -1000, 1000),
           setting("undolevels", "How many changes can be undone",
                   std::int64_t{core::Document::kDefaultUndoLevels}, 0, 100000),
           setting("ownports",

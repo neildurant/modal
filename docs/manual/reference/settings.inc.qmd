@@ -25,8 +25,8 @@
 | `` velclip `` | `` soft `` | How velocity changes keep within their limits: soft, easing off near them, or hard, clipping |
 | `` quantizepedal `` | `` follow `` | What q does with the pedalling of the notes it quantises: follow, moving it with them; keep, leaving it where it is; or ask |
 | `` velfloor `` | `` 1 `` | The lowest velocity a change makes a note. Range: 1 to 127 |
-| `` pedallift `` | `` 10 `` | How long, in milliseconds, the pedalling tools lift the sustain pedal before a change. Range: 0 to 1000 |
-| `` pedaldown `` | `` 60 `` | How long, in milliseconds, the pedalling tools press the sustain pedal again after a change. Range: 0 to 1000 |
+| `` pedallift `` | `` -10 `` | When the pedalling tools lift the sustain pedal, in milliseconds from a change: negative before it, positive held into it. Range: -1000 to 1000 |
+| `` pedaldown `` | `` 60 `` | When the pedalling tools press the sustain pedal again, in milliseconds from a change, after the lift. Range: -1000 to 1000 |
 | `` undolevels `` | `` 1000 `` | How many changes can be undone. Range: 0 to 100000 |
 | `` ownports `` | `` 1 `` | How many MIDI output ports of its own Modal makes, for other programs to connect to (where the system lets it: Linux, not Windows). Range: 0 to 16 |
 | `` ownportname `` | `` Modal `` | The name of Modal's own ports; several are numbered after it |

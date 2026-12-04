@@ -332,7 +332,7 @@ Remap a controller (cc1 to cc11), a note (C1 to D1) or program-change events (pr
 
 Re-pedal the range: its sustain replaced by a pedal down just after its first chord, lifted and pressed again around each chord change, and lifted as its last notes end; asking how long before and after.
 
-**Syntax:** `` :repedal [lift=10ms] [down=60ms] ``.
+**Syntax:** `` :repedal [lift=-10ms] [down=60ms] ``.
 
 **Choose before a target:** `` , c P r ``, `` , x P r ``.
 
@@ -345,7 +345,7 @@ Re-pedal the range: its sustain replaced by a pedal down just after its first ch
 
 Pedal the range afresh on each bar or beat, its sustain replaced; asking which, and how long before and after each line.
 
-**Syntax:** `` :pedal-each [bar|beat] [lift=10ms] [down=60ms] ``.
+**Syntax:** `` :pedal-each [bar|beat] [lift=-10ms] [down=60ms] ``.
 
 **Choose before a target:** `` , c P b ``, `` , x P b ``.
 
@@ -359,7 +359,7 @@ Pedal the range afresh on each bar or beat, its sustain replaced; asking which, 
 
 Re-time the range's performed sustain: each lift and press near a chord change moved to just before and after it, the rest left as played.
 
-**Syntax:** `` :retime [lift=10ms] [down=60ms] [near=200ms] ``.
+**Syntax:** `` :retime [lift=-10ms] [down=60ms] [near=200ms] ``.
 
 **Choose before a target:** `` , c P t ``, `` , x P t ``.
 

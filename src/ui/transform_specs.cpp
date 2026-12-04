@@ -34,18 +34,18 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
                                          .heading = "Only"};
         // The pedalling tools' times, in milliseconds, the lift and press from their settings.
         const TransformSetting lift{.name = "lift",
-                                    .question = "lifting it before each change by",
+                                    .question = "lifting it, in ms from each change",
                                     .answer = "{lift}",
                                     .form = "ms",
-                                    .heading = "Lift",
-                                    .least = 0,
+                                    .heading = "Lift at",
+                                    .least = -10000,
                                     .most = 10000};
         const TransformSetting press{.name = "down",
-                                     .question = "and pressing it after by",
+                                     .question = "and pressing it again at",
                                      .answer = "{press}",
                                      .form = "ms",
-                                     .heading = "Press",
-                                     .least = 0,
+                                     .heading = "Press at",
+                                     .least = -10000,
                                      .most = 10000};
         return std::vector<TransformSpec>{
             {.name = "transform-transpose",
@@ -567,7 +567,7 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
              .apply = &Workspace::remapAsked},
             {.name = "transform-pedal-repedal",
              .aliases = "repedal",
-             .usage = "[lift=10ms] [down=60ms]",
+             .usage = "[lift=-10ms] [down=60ms]",
              .description = "Re-pedal the range: its sustain replaced by a pedal down just after "
                             "its first chord, "
                             "lifted and pressed again around each chord change, and lifted as "
@@ -580,7 +580,7 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
              .apply = &Workspace::pedalAsked},
             {.name = "transform-pedal-each",
              .aliases = "pedal-each",
-             .usage = "[bar|beat] [lift=10ms] [down=60ms]",
+             .usage = "[bar|beat] [lift=-10ms] [down=60ms]",
              .description = "Pedal the range afresh on each bar or beat, its sustain replaced; "
                             "asking which, and how "
                             "long before and after each line",
@@ -599,7 +599,7 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
              .apply = &Workspace::pedalAsked},
             {.name = "transform-pedal-retime",
              .aliases = "retime",
-             .usage = "[lift=10ms] [down=60ms] [near=200ms]",
+             .usage = "[lift=-10ms] [down=60ms] [near=200ms]",
              .description = "Re-time the range's performed sustain: each lift and press near a "
                             "chord change moved to "
                             "just before and after it, the rest left as played",

@@ -713,7 +713,7 @@ private:
     std::string defaultAnswer(std::string_view answer, const OperatorTarget& target,
                               const Answers& answers) const;
     bool pedalAsked(std::string_view op, const OperatorTarget& target, const std::string& text);
-    std::chrono::milliseconds pedalLift_{10};
+    std::chrono::milliseconds pedalLift_{-10}; // from a change, earlier negative
     std::chrono::milliseconds pedalPress_{60};
     std::string gridOf(const OperatorTarget& target) const;
     using EventsChange =
