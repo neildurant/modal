@@ -382,7 +382,9 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — A transform draft made from each transform's settings, for velocity, controller, thin and pedal transforms, each remembering its rules. Accepted on trial 4 December 2026, with stepping kept within what each setting and transform takes, long headings clear of their values, and the pedal's Lift at and Press at timed from each change; manual pending.
         - [x] **Done** — Remap as a list of kinds beside their From and To; Split. Accepted on trial 4 December 2026, with stepping offered values, refused values standing, words in any case and Split starting mid-range; manual pending.
         - [x] **Done** — Design, grammar and the manual, with figures: the settings panel explained once for every transform, Quantise's figure redrawn with a lengths example, a figure of Remap's panel, and pedalling's Lift at and Press at. Written 4 December 2026, for review.
-    - [ ] **To do** — Use drop-down fields in single prompts that offer choices.
+    - [ ] **Doing** — Use drop-down fields in single prompts that offer choices (plan agreed 4 December 2026; see [decisions.md](decisions.md)).
+        - [ ] **Doing** — Questions answered from a fixed list open the list at once. Built, awaiting trial.
+        - [ ] **To do** — Questions offering suggestions show them from the start, narrowing as the answer's typed.
 - [ ] **To do** — Convenient default-note length and velocity controls, including the proposed length menu.
 - [ ] **To do** — Mute selection - arrangement view. User can mute selections of bars from playing
 - [ ] **To do** — Mute selection/note - piano roll view. User can mute selections of notes from playing

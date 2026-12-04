@@ -109,8 +109,7 @@ std::optional<bool> Workspace::runCommandLine(std::string_view command)
         const bool options =
             prompt_.answer && (prompt_.keyPrompt || prompt_.answerChoices != Choices::None ||
                                !transformSettings(prompt_.answerCommand).empty());
-        return (!prompt_.answer || options || prompt_.fixedChoices) &&
-               complete(command == "command-line-next" ? 1 : -1);
+        return (!prompt_.answer || options) && complete(command == "command-line-next" ? 1 : -1);
     }
     if (prompt_.searchPrompt && (command == "command-line-run" || command == "command-line-cancel"))
     {
@@ -158,9 +157,8 @@ std::optional<bool> Workspace::runCommandLine(std::string_view command)
     if (command == "command-line-run" && prompt_.answer)
     {
         // An answer to a question, kept out of the : prompt's history; a key in its own.
-        const bool choosing = std::exchange(prompt_.fixedChoices, false);
         const bool fromVisual = selection_.has_value();
-        mode_ = choosing && fromVisual ? Mode::Visual : Mode::Normal;
+        mode_ = Mode::Normal;
         auto text = encodeUtf8(prompt_.line.text());
         prompt_.line.clear();
         if (std::exchange(prompt_.keyPrompt, false))
@@ -180,7 +178,7 @@ std::optional<bool> Workspace::runCommandLine(std::string_view command)
         {
             answer(text);
         }
-        if (fromVisual && !choosing)
+        if (fromVisual)
             endVisual(); // a selection the question was about
         return true;
     }
@@ -218,8 +216,7 @@ std::optional<bool> Workspace::runCommandLine(std::string_view command)
     // go back a view (decided November 2026, after use); the same in every line typed into.
     if (command == "command-line-cancel")
     {
-        const bool choosing = std::exchange(prompt_.fixedChoices, false);
-        mode_ = choosing && selection_ ? Mode::Visual : Mode::Normal;
+        mode_ = Mode::Normal;
         prompt_.answer = {};
         prompt_.acceptEmpty = false;
         prompt_.answerTarget.reset();
@@ -229,8 +226,7 @@ std::optional<bool> Workspace::runCommandLine(std::string_view command)
             prompt_.line.clear();
             std::swap(prompt_.line, prompt_.keyLine);
         }
-        if (!choosing)
-            endVisual(); // a selection the question or the line was about
+        endVisual(); // a selection the question or the line was about
         return true;
     }
     return editLine(prompt_.line, command);
@@ -746,7 +742,6 @@ void Workspace::askFor(std::string label, std::function<void(const std::string&)
     prompt_.answerLabel = std::move(label);
     prompt_.answer = std::move(answer);
     prompt_.answerChoices = Choices::None;
-    prompt_.fixedChoices = false;
     prompt_.acceptEmpty = acceptEmpty;
     prompt_.answerDefault = std::move(defaultAnswer);
     prompt_.answerTarget.reset();
@@ -756,18 +751,13 @@ void Workspace::askFor(std::string label, std::function<void(const std::string&)
 }
 
 void Workspace::askChoice(std::string label, std::vector<std::string> choices,
-                          std::function<void(std::size_t)> use)
+                          std::function<void(std::size_t)> use, std::size_t highlighted)
 {
-    askFor(std::move(label),
-           [this, choices, use = std::move(use)](const std::string& answer)
-           {
-               if (const auto item = std::ranges::find(choices, answer); item != choices.end())
-                   use(static_cast<std::size_t>(item - choices.begin()));
-               else
-                   refuse("Choose an item with Tab or the arrow keys", MessageKind::Information);
-           });
-    prompt_.fixedChoices = true;
-    prompt_.completing = Completing{std::move(choices), std::nullopt, 0, {}, 0};
+    constexpr std::size_t kShortList = 6; // j, k and first letters move through one this long
+    const bool narrowing = choices.size() > kShortList;
+    ChoiceList list{std::move(choices), highlighted, narrowing};
+    list.name("choice");
+    chooser_.emplace(std::move(label), std::move(list), std::move(use));
 }
 
 void Workspace::askName(std::string label, std::string name,

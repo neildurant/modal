@@ -86,6 +86,8 @@ A find or search counts (`3fE`, `3n`). After an operator, `f` takes the range th
 
 If several drum pitches match, choose by name, MIDI number and the number of notes in the current track. The most-used pitch is offered first.
 
+**Questions answered from a list (decided 4 December 2026).** A question whose answer must be one of a fixed list opens the list under it at once, the default lit: which drum pitch, `zF`'s rows, which pedal `, x P x` clears, and any transform's single question with fixed values (Split's side given alone). Up and Down move, as `j` and `k` and a first letter do in a short list; a long one narrows as it's typed into; Enter takes the lit choice and Escape gives it up. `.` repeats the choice made.
+
 ### Marks
 
 `ma` marks the cursor's place with a letter, saved with the song; `'a` (or `` `a ``) goes there, and after an operator is the range to it (`d'a`). `''` goes back to before the last jump. `:marks` lists them, `:mark-delete a` deletes one. The leader group `, l`, labels and marks, has `, l l` a label at the cursor (asking its name, or renaming the one there, `:label`), `, l d` delete it, or in Visual mode every label selected (`:label-delete`), `, l s` start a section at it (as `, s l`), `, l m` list the marks and `, l x` delete marks, asking which letters.

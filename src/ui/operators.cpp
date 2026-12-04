@@ -320,6 +320,31 @@ void Workspace::askSettings(const std::string& op, const OperatorTarget& target,
         {
             question.replace(at, 6, givenAnswer(answers, "type"));
         }
+        // One of a fixed few, as which pedal to clear: chosen from a list open under the
+        // question, the default lit (decided 4 December 2026).
+        const auto& asked = settings[i];
+        std::vector<std::string> values{asked.values.begin(), asked.values.end()};
+        std::string written;
+        for (const auto& value : values)
+            written += (written.empty() ? "" : "|") + value;
+        if (!values.empty() && asked.form == written && !asked.lengths && !asked.controls &&
+            !asked.tracks && !asked.listed)
+        {
+            const auto lit = std::ranges::find(values, answer);
+            const auto at =
+                lit == values.end() ? 0 : static_cast<std::size_t>(lit - values.begin());
+            askChoice(
+                label + ", " + question + ": ", values,
+                [this, op, target, answers, name, values](std::size_t chosen) mutable
+                {
+                    if (selection_)
+                        endVisual(); // a selection the question was about, as answered
+                    answers.emplace_back(name, values[chosen]);
+                    askSettings(op, target, std::move(answers));
+                },
+                at);
+            return;
+        }
         label += ", " + question + " (" + (answer.empty() ? settingForm(op, i, answers) : answer) +
                  "): ";
         askFor(

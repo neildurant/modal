@@ -1203,8 +1203,11 @@ private:
     // A blank answer takes the default unless the question accepts the input as typed.
     void askFor(std::string label, std::function<void(const std::string&)> answer,
                 std::string defaultAnswer = {}, bool acceptEmpty = false);
+    // A question whose answer is one of a list, open as a drop-down under it from the start
+    // (decided 4 December 2026), the choice at highlighted lit; a long list narrows as it's
+    // typed into.
     void askChoice(std::string label, std::vector<std::string> choices,
-                   std::function<void(std::size_t)> use);
+                   std::function<void(std::size_t)> use, std::size_t highlighted = 0);
     CommandResult foldPianoRoll(bool toggle);
     void askSettings(const std::string& op, const OperatorTarget& target, Answers answers);
     // The settings panel's draft, if one is open, and its fields' editing.
@@ -1692,7 +1695,6 @@ private:
         CommandLine keyLine;
         bool searchPrompt = false;
         bool keyPrompt = false;
-        bool fixedChoices = false;
         bool acceptEmpty = false;
         std::string answerLabel;
         std::function<void(const std::string&)> answer;

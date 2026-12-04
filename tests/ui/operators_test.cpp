@@ -2047,9 +2047,31 @@ TEST_CASE("The pedalling tools act on the range's time in the piano roll, where 
     o.press(NamedKey::Enter);
     CHECK(o.ws.message() == "Lift at 80ms must come before Press at 60ms");
     CHECK(o.pedals().size() == 1);
-    // Bar 5's pedal cleared; pressed again at the bar's end, as it was down there.
+    // Bar 5's pedal cleared; pressed again at the bar's end, as it was down there. Which pedal
+    // is chosen from a list open under the question, sustain lit; Escape gives it up, and j
+    // and k move, all leaving the sustain alone and soft clearing nothing here.
     o.type(U"4]b!!Px");
+    const auto shows = [&](std::u32string_view text)
+    {
+        for (const auto& region : o.ws.frame())
+            for (const auto& run : region.text)
+                if (run.text.find(text) != std::u32string::npos)
+                    return true;
+        return false;
+    };
+    CHECK(shows(U"which pedal"));
+    CHECK(shows(U"sostenuto"));
+    o.press(NamedKey::Escape);
+    CHECK_FALSE(shows(U"sostenuto"));
+    CHECK(o.pedals() == std::vector<core::Tick>{16 * q + q / 8});
+    o.type(U"!!Pxjj");
+    o.press(NamedKey::Enter); // soft
+    CHECK(o.pedals() == std::vector<core::Tick>{16 * q + q / 8});
+    o.type(U"!!Px");
     o.press(NamedKey::Enter);
+    CHECK(o.pedals() == std::vector<core::Tick>{20 * q});
+    // . clears the same pedal again, choosing as it was chosen.
+    o.type(U"u.");
     CHECK(o.pedals() == std::vector<core::Tick>{20 * q});
 }
 

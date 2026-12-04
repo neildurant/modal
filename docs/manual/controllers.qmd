@@ -531,7 +531,8 @@ panel with the new pedalling drawn as you change them:
   more of the performer's chosen pattern.
 - **Each bar or beat** supplies a regular pedalling pattern.
 - **Clean** removes repeated or flickering changes.
-- **Clear** removes the chosen pedal data; **offset** moves its timing.
+- **Clear** removes the chosen pedal data, choosing sustain, sostenuto, soft
+  or all from a list; **offset** moves its timing.
 - **Bake** turns sustain's effect into longer notes, useful for a destination
   that should receive note lengths rather than pedal messages.
 

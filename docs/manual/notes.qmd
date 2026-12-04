@@ -47,8 +47,9 @@ you have yet to use, so you can add them without unfolding.
 
 `za` toggles folding on the current track. The first fold shows pitches
 occupied anywhere in that track. `zF` opens a choice of occupied pitches,
-named drum rows or both, for the whole track or the current section. Use
-Tab or the arrow keys to choose and Enter to apply. Modal remembers the
+named drum rows or both, for the whole track or the current section, as a
+list under the question. Move with `j` and `k` or the arrow keys, or type a
+choice's first letter, and press Enter to apply. Modal remembers the
 choice for this track while the song is open.
 
 With folding on, `j` and `k` move across the rows you can see. A direct

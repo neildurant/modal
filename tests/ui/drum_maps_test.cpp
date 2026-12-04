@@ -212,11 +212,11 @@ TEST_CASE("a drum search asks which pitch to use when a name is ambiguous", "[dr
     }
     m.project(map);
     m.type(U"/SNARE\n");
-    REQUIRE(m.ws.mode() == Mode::CommandLine);
+    // A list open under the question, the most used first.
     m.has(U"Snare Centre [38] · 1 note");
     m.has(U"Snare Edge [40] · 0 notes");
     m.has(U"Snare Rim [42] · 2 notes");
-    m.type(U"\t\n");
+    m.type(U"\n");
     CHECK(m.ws.mode() == Mode::Normal);
     CHECK(m.ws.pianoRoll().cursor().pitch == 42);
     CHECK(m.ws.pianoRoll().cursor().tick == 2 * core::kPpqn.quarter());
@@ -276,7 +276,7 @@ TEST_CASE("folding separates occupied and named rows and reveals directly reache
     m.type(U"k");
     CHECK(m.ws.pianoRoll().cursor().pitch == 42);
 
-    m.type(U"zF\t\t\t\n"); // Named · Whole track
+    m.type(U"zFjj\n"); // Named · Whole track
     m.has(U"Bell");
     m.type(U"j");
     CHECK(m.ws.pianoRoll().cursor().pitch == 36);
@@ -286,7 +286,7 @@ TEST_CASE("folding separates occupied and named rows and reveals directly reache
     CHECK(m.ws.pianoRoll().cursor().pitch == 42);
     CHECK(m.visible().find(U"D#2") == std::u32string::npos);
 
-    m.type(U"zF\t\t\t\t\t\n"); // Both · Whole track
+    m.type(U"zFjjjj\n"); // Both · Whole track
     m.has(U"Bell");
     m.type(U"j");
     CHECK(m.ws.pianoRoll().cursor().pitch == 38);
@@ -306,7 +306,7 @@ TEST_CASE("folded pitch row edits leave hidden pitches between the endpoints alo
     auto map = kit();
     map.notes[38].clear();
     m.project(map);
-    m.type(U"zF\t\t\t\ngp36\nVk");
+    m.type(U"zFjj\ngp36\nVk");
     REQUIRE(m.ws.mode() == Mode::Visual);
     CHECK(m.ws.pianoRoll().cursor().pitch == 42);
     m.type(U"d");
@@ -332,7 +332,7 @@ TEST_CASE("section folding shows occupied pitches in the current section", "[fol
                       });
     m.document.replace(std::move(song), std::nullopt);
     m.project(std::nullopt);
-    m.type(U"gp36\nzF\t\t\n"); // Occupied · Current section
+    m.type(U"gp36\nzFj\n"); // Occupied · Current section
     m.has(U"sec");
     CHECK(m.visible().find(U"C4") == std::u32string::npos);
     m.type(U"]s");
@@ -362,7 +362,7 @@ TEST_CASE("cutting at the edges of a folded row selection leaves a hidden note i
     auto map = kit();
     map.notes[38].clear();
     m.project(map);
-    m.type(U"2ggzF\t\t\t\ngp36\nVibk|d");
+    m.type(U"2ggzFjj\ngp36\nVibk|d");
     const auto events = m.document.song().events(m.id()).all();
     REQUIRE(events.size() == 4);
     CHECK(events.back().tick == bar - beat);
@@ -406,7 +406,7 @@ TEST_CASE("a marked unnamed pitch stays in a named fold scoped to the section",
 {
     Maps m;
     m.project(kit());
-    m.type(U"zF\t\t\t\t\ngp51\nzPj");
+    m.type(U"zFjjj\ngp51\nzPj");
     CHECK(m.ws.pianoRoll().cursor().pitch == 42);
     m.has(U"D#3");
     m.type(U"kzPj");
