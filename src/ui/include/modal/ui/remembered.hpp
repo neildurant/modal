@@ -61,8 +61,11 @@ public:
     bool forgetSong(std::string_view path);
     std::span<const RecentSong> songs() const { return songs_; }
 
-    const std::string& quantizeArguments() const { return quantizeArguments_; }
-    void setQuantizeArguments(std::string arguments);
+    // The settings last kept in a transform's settings panel, as its arguments (decided
+    // 4 December 2026, from Quantise's alone); empty if none.
+    std::string transformArguments(std::string_view command) const;
+    void setTransformArguments(std::string command, std::string arguments);
+    const std::string& quantizeArguments() const;
 
     // The macros, a to z, as their keys; setting one to no keys forgets it.
     void setMacro(char32_t name, std::vector<Key> keys);
@@ -90,7 +93,7 @@ private:
     std::vector<std::string> lanes_;
     std::map<char32_t, std::vector<Key>> macros_;
     std::vector<RecentSong> songs_;
-    std::string quantizeArguments_;
+    std::map<std::string, std::string, std::less<>> transformArguments_;
 };
 
 } // namespace modal::ui

@@ -71,6 +71,11 @@ struct TransformSetting
     bool lengths = false;
     bool tracks = false;   // the tracks' names, offered too
     bool controls = false; // continuous streams present in the range
+    // Its field's heading in the settings panel; and whether it says what the transform acts
+    // on (a controller, a track), which is taken from where it's used rather than remembered
+    // (decided 4 December 2026).
+    std::string_view heading = {};
+    bool target = false;
 };
 
 std::span<const TransformSetting> transformSettings(std::string_view command);
@@ -1142,18 +1147,20 @@ private:
     // The change . repeats: the keys typed since Normal mode was last idle, the last change's,
     // the song's version before them, whether undo, redo or . ran among them, and whether . or
     // a macro is replaying keys, which aren't recorded again.
-    struct QuantizeRepeat
+    // A settings panel's kept settings, as the transform's arguments, which . applies again
+    // in place of opening the panel.
+    struct SettingsRepeat
     {
-        Quantizing how;
-        bool pedals;
+        std::string command;
+        std::string arguments;
     };
     struct RepeatState
     {
         std::vector<Key> changeKeys;
         std::vector<Key> lastChange;
-        std::optional<QuantizeRepeat> changeQuantize;
-        std::optional<QuantizeRepeat> lastQuantize;
-        std::optional<QuantizeRepeat> playbackQuantize;
+        std::optional<SettingsRepeat> changeSettings;
+        std::optional<SettingsRepeat> lastSettings;
+        std::optional<SettingsRepeat> playbackSettings;
         std::uint64_t versionBefore = 0;
         bool notAChange = false;
         bool replaying = false;
@@ -1193,12 +1200,31 @@ private:
     // The settings panel's draft, if one is open, and its fields' editing.
     friend class QuantizeDraft;
     friend class MetronomeDraft;
+    friend class TransformDraft;
     std::unique_ptr<SettingsDraft> settingsDraft_;
     InspectorEditor settingsEditor_;
     void openSettingsDraft(std::unique_ptr<SettingsDraft> draft, std::string_view first);
     std::optional<bool> runSettingsDraft(std::string_view command);
     void closeSettingsDraft();
     void openQuantizeSettings(const OperatorTarget& target, const Answers& answers);
+    // The settings of a transform asking in turn, as a draft in the settings panel, with those
+    // given already set (see workspace_transform_settings.cpp).
+    void openTransformSettings(const std::string& op, const OperatorTarget& target,
+                               const Answers& answers);
+    // A transform's answers as the text its function reads, positional first, in the settings'
+    // order, then any others given.
+    static std::string settingsText(std::string_view op, const Answers& answers);
+    // The settings last kept for a transform, without what it acts on.
+    Answers rememberedAnswers(std::string_view op) const;
+    void rememberAnswers(std::string_view op, const Answers& answers);
+    // A setting's default: as remembered, or else as worked out where it's asked.
+    std::string settingDefault(std::string_view op, std::size_t setting,
+                               const OperatorTarget& target, const Answers& answers) const;
+    // What a setting offers to choose from: its values, lengths, the range's controllers or
+    // the tracks.
+    std::vector<std::string> settingValues(std::string_view op, std::size_t setting,
+                                           const OperatorTarget* target,
+                                           const Answers& answers) const;
     // The metronome's and lead-ins' settings together over the view (, m s, :metronome).
     void openMetronomeSettings();
     bool quantizeHasPedals(const OperatorTarget& target, const Quantizing& how) const;

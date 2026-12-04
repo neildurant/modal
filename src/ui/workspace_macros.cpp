@@ -80,10 +80,10 @@ void Workspace::endChange()
         if (document_.version() != repeat_.versionBefore && !repeat_.notAChange)
         {
             repeat_.lastChange = std::move(repeat_.changeKeys);
-            repeat_.lastQuantize = repeat_.changeQuantize;
+            repeat_.lastSettings = repeat_.changeSettings;
         }
         repeat_.changeKeys.clear();
-        repeat_.changeQuantize.reset();
+        repeat_.changeSettings.reset();
         repeat_.notAChange = false;
     }
 }
@@ -132,8 +132,8 @@ bool Workspace::playMacro(char32_t name, int count)
     // Changes in it are changes for . in it, as typed; after it, . repeats the @ itself.
     auto changeKeys = std::exchange(repeat_.changeKeys, {});
     const auto lastChange = repeat_.lastChange;
-    const auto lastQuantize = repeat_.lastQuantize;
-    const auto changeQuantize = std::exchange(repeat_.changeQuantize, std::nullopt);
+    const auto lastSettings = repeat_.lastSettings;
+    const auto changeSettings = std::exchange(repeat_.changeSettings, std::nullopt);
     const auto versionBefore = repeat_.versionBefore;
     const bool notAChange = std::exchange(repeat_.notAChange, false);
     const bool replaying = std::exchange(repeat_.replaying, false);
@@ -166,8 +166,8 @@ bool Workspace::playMacro(char32_t name, int count)
     }
     repeat_.changeKeys = std::move(changeKeys);
     repeat_.lastChange = lastChange;
-    repeat_.lastQuantize = lastQuantize;
-    repeat_.changeQuantize = changeQuantize;
+    repeat_.lastSettings = lastSettings;
+    repeat_.changeSettings = changeSettings;
     repeat_.versionBefore = versionBefore;
     repeat_.notAChange = notAChange;
     repeat_.replaying = replaying;
@@ -218,7 +218,7 @@ bool Workspace::repeatChange(int count)
         }
     }
     repeat_.replaying = true;
-    repeat_.playbackQuantize = repeat_.lastQuantize;
+    repeat_.playbackSettings = repeat_.lastSettings;
     document_.beginGroup({}, view().place());
     for (const auto& key : keys)
     {
@@ -226,7 +226,7 @@ bool Workspace::repeatChange(int count)
     }
     settleNaming();
     document_.endGroup();
-    repeat_.playbackQuantize.reset();
+    repeat_.playbackSettings.reset();
     repeat_.replaying = false;
     refresh();
     return true;

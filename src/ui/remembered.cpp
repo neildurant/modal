@@ -139,9 +139,25 @@ bool Remembered::forgetSong(std::string_view path)
     return std::erase_if(songs_, [&](const RecentSong& song) { return song.path == path; }) > 0;
 }
 
-void Remembered::setQuantizeArguments(std::string arguments)
+std::string Remembered::transformArguments(std::string_view command) const
 {
-    quantizeArguments_ = std::move(arguments);
+    const auto found = transformArguments_.find(command);
+    return found == transformArguments_.end() ? std::string{} : found->second;
+}
+
+void Remembered::setTransformArguments(std::string command, std::string arguments)
+{
+    if (arguments.empty())
+        transformArguments_.erase(command);
+    else
+        transformArguments_[std::move(command)] = std::move(arguments);
+}
+
+const std::string& Remembered::quantizeArguments() const
+{
+    static const std::string none;
+    const auto found = transformArguments_.find(std::string_view{"transform-quantize"});
+    return found == transformArguments_.end() ? none : found->second;
 }
 
 std::string Remembered::text() const
@@ -162,8 +178,10 @@ std::string Remembered::text() const
     {
         text += "lane " + lane + "\n";
     }
-    if (!quantizeArguments_.empty())
-        text += "quantize " + quantizeArguments_ + "\n";
+    // "transform transform-thin all per=8 step=2"; Quantise's was "quantize ARGUMENTS" until
+    // 4 December 2026, still read.
+    for (const auto& [command, arguments] : transformArguments_)
+        text += "transform " + command + " " + arguments + "\n";
     // In key notation, which has no spaces: "macro a 3>>j".
     for (const auto& [name, keys] : macros_)
     {
@@ -222,7 +240,16 @@ Remembered Remembered::read(std::string_view text)
         }
         if (line.starts_with("quantize "))
         {
-            remembered.setQuantizeArguments(std::string{line.substr(9)});
+            remembered.setTransformArguments("transform-quantize", std::string{line.substr(9)});
+            continue;
+        }
+        if (line.starts_with("transform "))
+        {
+            const auto rest = line.substr(10);
+            const auto space = rest.find(' ');
+            if (space != std::string_view::npos && space > 0)
+                remembered.setTransformArguments(std::string{rest.substr(0, space)},
+                                                 std::string{rest.substr(space + 1)});
             continue;
         }
         const auto parts = words(line);

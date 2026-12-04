@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -1388,50 +1389,146 @@ TEST_CASE("Relative velocity changes ease off near 127, or clip with velclip har
     CHECK(o.velocities() == std::vector<int>{120, 127, 50, 100, 70});
 }
 
-TEST_CASE("Compressing velocities asks for its settings in turn, and the chord tools take a "
+TEST_CASE("Compressing velocities shows its settings together, and the chord tools take a "
           "chord's notes")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
     Operating o{ppqn};
-    const auto enter = [&](int times)
-    {
-        for (int i = 0; i < times; ++i)
-        {
-            o.press(NamedKey::Enter);
-        }
-    };
+    const auto keep = [&] { o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0); };
     o.ws.setLineHandler([&](const std::string& line) { o.registry.runLine(line); });
     // Bar 1's chord: G1 at 80, E1 at 96; the A2 in bar 2 at 50 is outside a bar's window.
+    // 50%, over a bar, towards the local average, all of them: shown at once, kept as one step.
+    const auto version = o.document.version();
     o.type(U"gr2!!c");
-    enter(4); // 50%, over a bar, towards the local average, all of them
-    CHECK(o.velocities() == std::vector<int>{84, 92, 50, 100, 70});
-    // Those the : line gives aren't asked for.
-    o.type(U"u:vel-compress 100% threshold=>90");
-    enter(1);
     CHECK(o.ws.mode() == Mode::CommandLine);
-    enter(2); // the window and the centre
+    CHECK(o.velocities() == std::vector<int>{84, 92, 50, 100, 70});
+    CHECK(o.document.version() == version);
+    keep();
+    CHECK(o.ws.mode() == Mode::Normal);
+    CHECK(o.velocities() == std::vector<int>{84, 92, 50, 100, 70});
+    // Those the : line gives are set in the panel.
+    o.type(U"u:vel-compress 100% threshold=>90");
+    o.press(NamedKey::Enter);
+    CHECK(o.ws.mode() == Mode::CommandLine);
+    keep();
     CHECK(o.velocities() == std::vector<int>{80, 88, 50, 100, 70});
     o.type(U"u:vel-compress 50% speed=2");
-    enter(4);
+    o.press(NamedKey::Enter);
+    for (int i = 0; i < 3 && o.ws.mode() == Mode::CommandLine; ++i)
+        o.press(NamedKey::Enter);
     CHECK(o.ws.message() == "Compress takes window=, centre= and threshold=, not speed=");
+    // Opened on what was kept last: the amount, window, centre and threshold set again.
     o.type(U"2!!c");
-    enter(1);
+    o.type(U"50%");
+    o.press(NamedKey::Tab);
     o.type(U"2bars"); // the A2 now in the chord's window
-    enter(3);
+    o.press(NamedKey::Tab);
+    o.press(NamedKey::Tab);
+    o.type(U"all");
+    keep();
     CHECK(o.velocities()[2] > 50);
     o.type(U"u");
     // The top note up and the others down; then a slope from the bottom.
     o.type(U"!!a");
-    enter(1);
+    o.press(NamedKey::Enter);
     CHECK(o.velocities() == std::vector<int>{90, 86, 50, 100, 70});
     o.type(U"u,xbib");
-    enter(1);
+    o.press(NamedKey::Enter);
     CHECK(o.velocities() == std::vector<int>{95, 70, 50, 100, 70});
+}
+
+TEST_CASE("A transform's settings panel shows each change at once and remembers its rules")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    Operating o{ppqn};
+    int persisted = 0;
+    o.ws.setRemembered({}, [&](const Remembered&) { ++persisted; });
+    const auto keep = [&] { o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0); };
+    const auto shown = [&](std::u32string_view text)
+    {
+        const auto frame = o.ws.frame();
+        return std::ranges::any_of(frame,
+                                   [text](const Region& region)
+                                   {
+                                       return std::ranges::any_of(
+                                           region.text, [text](const auto& run)
+                                           { return run.text.find(text) != std::u32string::npos; });
+                                   });
+    };
+    const auto original = o.velocities();
+    const auto version = o.document.version();
+    // Bar 1's chord: G1 at 80, E1 at 96, compressed towards their average.
+    o.type(U"gr2!!c");
+    CHECK(shown(U"Compress the velocities · "));
+    for (const auto heading : {U"Amount", U"Window", U"Centre", U"Only"})
+        CHECK(shown(heading));
+    CHECK(shown(U"[ Keep ]"));
+    CHECK(o.velocities() == std::vector<int>{84, 92, 50, 100, 70});
+    // Up steps the amount by 5%, each step shown: at 100% the chord's notes meet.
+    for (int step = 0; step < 10; ++step)
+        o.press(NamedKey::Up);
+    CHECK(shown(U"100%"));
+    CHECK(o.velocities()[0] == o.velocities()[1]);
+    CHECK(o.document.version() == version);
+    // What the transform refuses is said, and the song shown as it is.
+    o.type(U"lots");
+    o.press(NamedKey::Tab);
+    CHECK(o.ws.messageKind() == MessageKind::Warning);
+    CHECK(o.velocities() == original);
+    o.press(NamedKey::Escape); // the typing put back
+    o.press(NamedKey::Escape);
+    CHECK_FALSE(o.document.hasPreview());
+    CHECK(o.velocities() == original);
+    CHECK(o.document.version() == version);
+    CHECK(persisted == 0);
+
+    // Kept as one undo step, its rules remembered.
+    o.type(U"2!!c");
+    for (int step = 0; step < 10; ++step)
+        o.press(NamedKey::Up);
+    keep();
+    CHECK(o.ws.mode() == Mode::Normal);
+    const auto kept = o.velocities();
+    CHECK(kept[0] == kept[1]);
+    CHECK(persisted == 1);
+    CHECK(o.ws.remembered().transformArguments("transform-velocity-compress") ==
+          "100% window=1bar centre=local threshold=all");
+    o.type(U"u");
+    CHECK(o.velocities() == original);
+    // . applies what was kept again, without the panel.
+    o.type(U".");
+    CHECK(o.ws.mode() == Mode::Normal);
+    CHECK(o.velocities() == kept);
+    o.type(U"u");
+    // Opened again on what was kept.
+    o.type(U"2!!c");
+    CHECK(shown(U"100%"));
+    CHECK(o.velocities() == kept);
+    o.press(NamedKey::Escape);
+    CHECK(o.velocities() == original);
+}
+
+TEST_CASE("Every setting of a transform asking in turn has a heading of its own for the panel")
+{
+    for (const auto& spec : Workspace::transformSpecs())
+    {
+        if (spec.asks != Workspace::TransformSpec::Asks::InTurn)
+            continue;
+        std::set<std::string_view> headings;
+        for (const auto& setting : spec.settings)
+        {
+            INFO(spec.name << ": " << setting.question);
+            CHECK_FALSE(setting.heading.empty());
+            CHECK(headings.insert(setting.heading).second);
+        }
+    }
 }
 
 TEST_CASE("Each setting a transform asks for shows how it's written, and Tab its choices")
 {
+    // One setting left to ask is asked at the prompt, as before the settings panel.
     Operating o;
+    o.ws.setLineHandler([&](const std::string& line) { o.registry.runLine(line); });
     const auto hint = [&]
     {
         std::u32string dimmed;
@@ -1446,29 +1543,38 @@ TEST_CASE("Each setting a transform asks for shows how it's written, and Tab its
         return dimmed;
     };
     const auto line = [&] { return o.ws.commandLine().text(); };
-    o.type(U"gr!!c");
+    const auto ask = [&](std::u32string_view command)
+    {
+        o.type(U":");
+        o.type(command);
+        o.press(NamedKey::Enter);
+    };
+    o.type(U"gr");
+    ask(U"vel-compress window=1bar centre=local threshold=all");
     CHECK(hint().empty()); // how much: its default says how it's written
     o.press(NamedKey::Enter);
+    CHECK(o.ws.mode() == Mode::Normal);
+    o.type(U"u");
+    ask(U"vel-compress 50% centre=local threshold=all");
     CHECK(hint() == U"1bar|2bars|1/2");
     o.type(U"2");
     o.press(NamedKey::Tab);
     CHECK(line() == U"2bars ");
     o.press(NamedKey::Enter);
+    CHECK(o.ws.mode() == Mode::Normal);
+    o.type(U"u");
+    ask(U"vel-compress 50% window=1bar threshold=all");
     CHECK(hint() == U"local|average|N");
     o.type(U"a");
     o.press(NamedKey::Tab);
     CHECK(line() == U"average ");
     o.press(NamedKey::Enter);
+    CHECK(o.ws.mode() == Mode::Normal);
+    o.type(U"u");
+    ask(U"vel-compress 50% window=1bar centre=local");
     CHECK(hint() == U"all|>N|<N");
     o.press(NamedKey::Enter);
     CHECK(o.ws.mode() == Mode::Normal);
-    // Others given as NAME=VALUE with an answer aren't asked for, a comma between them taken.
-    o.type(U"u!!c50%, window=1bar");
-    o.press(NamedKey::Enter);
-    o.press(NamedKey::Enter);
-    o.press(NamedKey::Enter);
-    CHECK(o.ws.mode() == Mode::Normal);
-    CHECK(o.velocities() == std::vector<int>{84, 92, 50, 100, 70});
 }
 
 TEST_CASE("Transforms in a key ask for it, the last offered again, with Up for those before")
@@ -1867,10 +1973,10 @@ TEST_CASE("Filter deletes the search's matches, split moves notes to a track, ne
     o.press(NamedKey::Enter);
     CHECK(o.notes().front().second == 33);
     // The pedals aren't thinned.
-    o.type(U"!!dcc64");
-    o.press(NamedKey::Enter);
-    o.press(NamedKey::Enter);
-    o.press(NamedKey::Enter);
+    o.type(U"!!d");
+    o.ws.handle(Key::of(NamedKey::Tab, kShift), 0); // back to Data, before the first question
+    o.type(U"cc64");
+    o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
     CHECK(o.ws.message().starts_with("cc64 is a switch"));
 }
 
@@ -1882,8 +1988,7 @@ TEST_CASE("The pedalling tools act on the range's time in the piano roll, where 
     // Bars 1 and 2: down just after the chord, lifted and pressed again around the A2, lifted
     // as it ends.
     o.type(U"gr2!!Pr");
-    o.press(NamedKey::Enter);
-    o.press(NamedKey::Enter);
+    o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
     const auto pedals = o.pedals();
     REQUIRE(pedals.size() == 5);
     CHECK(pedals[0] > 0);
@@ -1907,8 +2012,29 @@ TEST_CASE("Every transform takes the defaults it offers")
         o.type(U"gr:");
         o.type(decodeUtf8(spec.name));
         o.press(NamedKey::Enter);
-        if (spec.name == "transform-quantize")
+        // A settings panel keeps its defaults, unless one has none to offer, which it says.
+        const auto frame = o.ws.frame();
+        const bool panel = std::ranges::any_of(
+            frame,
+            [](const Region& region)
+            {
+                return std::ranges::any_of(
+                    region.text, [](const auto& run)
+                    { return run.text.find(U"[ Keep ]") != std::u32string::npos; });
+            });
+        if (panel)
+        {
             o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+            if (o.ws.mode() == Mode::CommandLine)
+            {
+                INFO(spec.name << ": " << o.ws.message());
+                CHECK(o.ws.message().ends_with("needs a value"));
+                o.press(NamedKey::Escape);
+                o.press(NamedKey::Escape);
+                CHECK(o.ws.mode() == Mode::Normal);
+                continue;
+            }
+        }
         for (int i = 0; i < 8 && o.ws.mode() == Mode::CommandLine; ++i)
         {
             o.press(NamedKey::Enter);

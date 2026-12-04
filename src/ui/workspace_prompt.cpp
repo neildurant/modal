@@ -440,77 +440,11 @@ std::vector<std::string> Workspace::choices(Choices kind, std::string_view word)
                 }
             }
         };
-        const auto addControls = [&]
-        {
-            const auto& target = prompt_.answerTarget;
-            if (!target)
-            {
-                return;
-            }
-            std::vector<std::string> streams;
-            for (const auto& part : target->parts)
-            {
-                const auto eventRead = core::targetEvents(document_.song(), part.target);
-                const auto& events = *eventRead;
-                for (const auto index : part.events)
-                {
-                    const auto& data = events[index].data;
-                    if (const auto* cc = std::get_if<core::ControlChange>(&data);
-                        cc && core::isThinnable(cc->controller))
-                    {
-                        streams.push_back("cc" + std::to_string(cc->controller));
-                    }
-                    else if (std::holds_alternative<core::PitchBend>(data))
-                    {
-                        streams.emplace_back("bend");
-                    }
-                    else if (std::holds_alternative<core::ChannelPressure>(data) ||
-                             std::holds_alternative<core::PolyPressure>(data))
-                    {
-                        streams.emplace_back("aftertouch");
-                    }
-                }
-            }
-            std::ranges::sort(streams);
-            streams.erase(std::unique(streams.begin(), streams.end()), streams.end());
-            for (const auto& stream : streams)
-            {
-                found.push_back(stream);
-            }
-        };
         if (prompt_.answer)
         {
-            if (prompt_.answerSetting < options.size())
-            {
-                const auto& setting = options[prompt_.answerSetting];
-                for (const auto value : setting.values)
-                {
-                    found.emplace_back(value);
-                }
-                if (setting.lengths)
-                {
-                    addLengths({});
-                }
-                if (setting.controls)
-                {
-                    addControls();
-                }
-                if (setting.tracks)
-                {
-                    for (const auto& track : document_.song().tracks())
-                    {
-                        found.push_back(track->name);
-                    }
-                }
-                if (prompt_.answerCommand == "transform-remap" && prompt_.answerSetting > 0 &&
-                    prompt_.answerTarget)
-                {
-                    // Remapping from and to: what of the chosen type the range holds.
-                    found = remapChoices(givenAnswer(prompt_.answerGiven, "type"),
-                                         *prompt_.answerTarget);
-                }
-            }
-            return found;
+            const auto* target = prompt_.answerTarget ? &*prompt_.answerTarget : nullptr;
+            return settingValues(prompt_.answerCommand, prompt_.answerSetting, target,
+                                 prompt_.answerGiven);
         }
         const auto equals = word.find('=');
         for (const auto& option : options)
@@ -1480,6 +1414,69 @@ std::string Workspace::argumentHint() const
         hint += (hint.empty() ? "" : " ") + std::string{words[i]};
     }
     return hint;
+}
+
+std::vector<std::string> Workspace::settingValues(std::string_view op, std::size_t setting,
+                                                  const OperatorTarget* target,
+                                                  const Answers& answers) const
+{
+    // A setting being asked for, or in the settings panel: its values, the lengths, the
+    // range's continuous streams or the tracks; remapping from and to, what of the chosen type
+    // the range holds.
+    const auto options = transformSettings(op);
+    std::vector<std::string> found;
+    if (setting >= options.size())
+        return found;
+    const auto& wanted = options[setting];
+    for (const auto value : wanted.values)
+        found.emplace_back(value);
+    if (wanted.lengths)
+    {
+        for (auto& length : choices(Choices::Length, {}))
+        {
+            if (length != "grid")
+                found.push_back(std::move(length));
+        }
+    }
+    if (wanted.controls && target != nullptr)
+    {
+        std::vector<std::string> streams;
+        for (const auto& part : target->parts)
+        {
+            const auto eventRead = core::targetEvents(songToChange(), part.target);
+            const auto& events = *eventRead;
+            for (const auto index : part.events)
+            {
+                const auto& data = events[index].data;
+                if (const auto* cc = std::get_if<core::ControlChange>(&data);
+                    cc && core::isThinnable(cc->controller))
+                {
+                    streams.push_back("cc" + std::to_string(cc->controller));
+                }
+                else if (std::holds_alternative<core::PitchBend>(data))
+                {
+                    streams.emplace_back("bend");
+                }
+                else if (std::holds_alternative<core::ChannelPressure>(data) ||
+                         std::holds_alternative<core::PolyPressure>(data))
+                {
+                    streams.emplace_back("aftertouch");
+                }
+            }
+        }
+        std::ranges::sort(streams);
+        streams.erase(std::unique(streams.begin(), streams.end()), streams.end());
+        for (auto& stream : streams)
+            found.push_back(std::move(stream));
+    }
+    if (wanted.tracks)
+    {
+        for (const auto& track : songToChange().tracks())
+            found.push_back(track->name);
+    }
+    if (op == "transform-remap" && setting > 0 && target != nullptr)
+        found = remapChoices(givenAnswer(answers, "type"), *target);
+    return found;
 }
 
 } // namespace modal::ui

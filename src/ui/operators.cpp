@@ -249,16 +249,39 @@ void Workspace::askSettings(const std::string& op, const OperatorTarget& target,
     // The first setting not yet given asked for, its default at Enter; an answer may give
     // others as NAME=VALUE, which aren't then asked for. Once all are given, done.
     const auto settings = transformSettings(op);
-    if (op == "transform-quantize" &&
-        std::ranges::count_if(settings,
-                              [&](const auto& setting)
-                              {
-                                  return std::ranges::find(answers, setting.name,
-                                                           &Answers::value_type::first) ==
-                                         answers.end();
-                              }) > 1)
+    // With more than one still to answer, the settings panel shows them together (decided
+    // 3 December 2026 for Quantise, 4 December 2026 for the rest), unless . is repeating what
+    // one kept, which applies it again. Remap and Split ask in turn until their panels come.
+    // What it acts on, where it's known from where it's used (a lane's controller), isn't
+    // counted, so the lane's quick keys keep their one question.
+    std::ptrdiff_t missing = 0;
+    for (const auto& setting : settings)
     {
-        openQuantizeSettings(target, answers);
+        if (std::ranges::find(answers, setting.name, &Answers::value_type::first) != answers.end())
+            continue;
+        if (setting.target && !defaultAnswer(setting.answer, target, answers).empty())
+            continue;
+        ++missing;
+    }
+    const bool known =
+        std::ranges::all_of(answers,
+                            [&](const auto& answer)
+                            {
+                                return std::ranges::find(settings, std::string_view{answer.first},
+                                                         &TransformSetting::name) != settings.end();
+                            });
+    if (missing > 1 && known && op != "transform-remap" && op != "transform-split")
+    {
+        if (repeat_.playbackSettings && repeat_.playbackSettings->command == op)
+        {
+            const auto repeated = *std::exchange(repeat_.playbackSettings, std::nullopt);
+            (this->*findTransform(op)->apply)(op, target, repeated.arguments);
+            return;
+        }
+        if (op == "transform-quantize")
+            openQuantizeSettings(target, answers);
+        else
+            openTransformSettings(op, target, answers);
         return;
     }
     for (std::size_t i = 0; i < settings.size(); ++i)
@@ -270,7 +293,7 @@ void Workspace::askSettings(const std::string& op, const OperatorTarget& target,
         }
         auto label = std::string{findTransform(op)->label};
         label.replace(label.find("{}"), 2, target.what);
-        const auto answer = defaultAnswer(settings[i].answer, target, answers);
+        const auto answer = settingDefault(op, i, target, answers);
         std::string question{settings[i].question};
         if (const auto at = question.find("{centre}"); at != std::string::npos)
         {
@@ -322,13 +345,21 @@ void Workspace::askSettings(const std::string& op, const OperatorTarget& target,
         prompt_.answerGiven = answers;
         return;
     }
+    (this->*findTransform(op)->apply)(op, target, settingsText(op, answers));
+}
+
+std::string Workspace::settingsText(std::string_view op, const Answers& answers)
+{
     // In the settings' order, so the last (a track's name, which may have spaces) comes last;
     // then any others given.
+    const auto settings = transformSettings(op);
     std::string text;
     for (const auto& setting : settings)
     {
         const auto given =
             std::ranges::find(answers, std::string{setting.name}, &Answers::value_type::first);
+        if (given == answers.end())
+            continue;
         text += (setting.name.empty() ? given->second
                                       : std::string{setting.name} + "=" + given->second) +
                 " ";
@@ -341,7 +372,54 @@ void Workspace::askSettings(const std::string& op, const OperatorTarget& target,
             text += name + "=" + value + " ";
         }
     }
-    (this->*findTransform(op)->apply)(op, target, text);
+    if (!text.empty())
+        text.pop_back();
+    return text;
+}
+
+Workspace::Answers Workspace::rememberedAnswers(std::string_view op) const
+{
+    const auto said = told(remembered_.transformArguments(op), {});
+    Answers answers;
+    if (!said.amount.empty())
+        answers.emplace_back(std::string{}, said.amount);
+    for (const auto& [name, value] : said.options)
+        answers.emplace_back(name, value);
+    return answers;
+}
+
+void Workspace::rememberAnswers(std::string_view op, const Answers& answers)
+{
+    // The rules, without what the transform acted on.
+    Answers rules;
+    for (const auto& setting : transformSettings(op))
+    {
+        const auto given =
+            std::ranges::find(answers, std::string{setting.name}, &Answers::value_type::first);
+        if (!setting.target && given != answers.end() && !given->second.empty())
+            rules.push_back(*given);
+    }
+    auto text = settingsText(op, rules);
+    if (text != remembered_.transformArguments(op))
+    {
+        remembered_.setTransformArguments(std::string{op}, std::move(text));
+        rememberedChanged();
+    }
+}
+
+std::string Workspace::settingDefault(std::string_view op, std::size_t setting,
+                                      const OperatorTarget& target, const Answers& answers) const
+{
+    const auto& wanted = transformSettings(op)[setting];
+    if (!wanted.target)
+    {
+        const auto remembered = rememberedAnswers(op);
+        const auto found =
+            std::ranges::find(remembered, std::string{wanted.name}, &Answers::value_type::first);
+        if (found != remembered.end())
+            return found->second;
+    }
+    return defaultAnswer(wanted.answer, target, answers);
 }
 
 std::string Workspace::defaultAnswer(std::string_view answer, const OperatorTarget& target,
@@ -2500,25 +2578,23 @@ bool QuantizeDraft::use(bool keep)
     auto arguments = quantizeArguments(kept);
     if (arguments != ws.remembered_.quantizeArguments())
     {
-        ws.remembered_.setQuantizeArguments(std::move(arguments));
+        ws.remembered_.setTransformArguments("transform-quantize", arguments);
         ws.rememberedChanged();
     }
     if (!ws.repeat_.replaying && openingKeys_ > 0)
     {
         // Replay takes the target again and applies the accepted values directly.
+        auto repeated = how_;
+        repeated.pedals = pedals;
         ws.repeat_.changeKeys.resize(openingKeys_);
-        ws.repeat_.changeQuantize = Workspace::QuantizeRepeat{how_, pedals};
+        ws.repeat_.changeSettings =
+            Workspace::SettingsRepeat{"transform-quantize", quantizeArguments(repeated)};
     }
     return true;
 }
 
 void Workspace::openQuantizeSettings(const OperatorTarget& target, const Answers& answers)
 {
-    if (const auto repeated = std::exchange(repeat_.playbackQuantize, std::nullopt))
-    {
-        quantize(target, repeated->pedals, repeated->how);
-        return;
-    }
     if (document_.hasPreview())
     {
         refuse("Quantise cannot open while another preview is shown");

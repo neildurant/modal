@@ -98,3 +98,19 @@ TEST_CASE("macros are remembered in key notation")
     remembered.setMacro(U'a', {});
     CHECK(remembered.macro(U'a') == nullptr);
 }
+
+TEST_CASE("each transform's kept settings are remembered, Quantise's older line read too")
+{
+    Remembered remembered;
+    remembered.setTransformArguments("transform-thin", "per=8 step=2");
+    remembered.setTransformArguments("transform-quantize", "1/16 strength=50");
+    const auto read = Remembered::read(remembered.text());
+    CHECK(read == remembered);
+    CHECK(read.transformArguments("transform-thin") == "per=8 step=2");
+    CHECK(read.quantizeArguments() == "1/16 strength=50");
+    CHECK(read.transformArguments("transform-split").empty());
+    const auto older = Remembered::read("quantize grid strength=75 swing=50 move=starts\n");
+    CHECK(older.quantizeArguments() == "grid strength=75 swing=50 move=starts");
+    remembered.setTransformArguments("transform-thin", "");
+    CHECK(remembered.transformArguments("transform-thin").empty());
+}

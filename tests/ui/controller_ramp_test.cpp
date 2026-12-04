@@ -711,12 +711,17 @@ TEST_CASE("shaping from the arrangement asks which stream, with Tab offering tho
     Ramps r{GENERATE(core::kPpqn, core::Ppqn{96})};
     const auto before = r.document.song();
     r.type(U"ga");
+    // No lane: which and by how much in the settings panel, nothing to keep until both are.
     r.line(U"ctl-scale");
-    r.type(U"\n"); // No lane default: an empty answer cancels, as in other prompts.
+    CHECK(r.ws.mode() == Mode::CommandLine);
+    r.keep();
+    CHECK(r.ws.message() == "Controller needs a value");
+    r.type(U"\x1b\x1b");
     CHECK(r.ws.mode() == Mode::Normal);
     CHECK(r.document.song() == before);
     r.line(U"ctl-scale");
-    r.type(U"\t\n50%\n"); // Only cc1 is present, so Tab completes it.
+    r.type(U"cc1\t50%"); // Only cc1 is present, as the field offers.
+    r.keep();
     CHECK(r.values() == std::vector<int>{5, 20, 40});
     r.type(U"u");
     CHECK(r.document.song() == before);
@@ -877,13 +882,21 @@ TEST_CASE("controller cleanup keys smooth the lane's values and undo as one edit
                          {4 * u, core::ControlChange{1, 10}}});
     const auto before = r.document.song();
     const auto cursor = r.view().cursor();
-    r.type(U",cmib\n\n\n"); // lane, 50%, 1/16
+    // The lane's controller; 50% over 1/16 in the settings panel, shown at once.
+    r.type(U",cmib");
     CHECK(r.values() == std::vector<int>{10, 70, 40, 70, 10});
+    CHECK(r.ws.mode() == Mode::CommandLine);
+    r.keep();
+    CHECK(r.values() == std::vector<int>{10, 70, 40, 70, 10});
+    // Its rules remembered, not the lane's controller it acted on.
+    CHECK(r.ws.remembered().transformArguments("transform-controller-smooth") ==
+          "strength=50% window=1/16");
     CHECK(r.view().cursor() == cursor);
     CHECK(r.ws.messageKind() != MessageKind::Warning);
     r.type(U"u");
     CHECK(r.document.song() == before);
-    r.type(U"vib,xKm\n100%\n\n");
+    r.type(U"vib,xKm100%");
+    r.keep();
     CHECK(r.values() == std::vector<int>{10, 40, 70, 40, 10});
     r.type(U"u");
     CHECK(r.document.song() == before);
@@ -928,7 +941,7 @@ TEST_CASE(
     r.type(U"ga");
     const auto before = r.document.song();
     r.line(U"ctl-smooth");
-    r.type(U"\n\n\n");
+    r.keep();
     CHECK(cleanupValues(r, 1) == std::vector<int>{10, 70, 25, 10});
     CHECK(cleanupValues(r, 7) == std::vector<int>{20, 87, 37, 20});
     r.type(U"u");
