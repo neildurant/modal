@@ -106,7 +106,6 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
     , pianoRoll_(std::make_unique<PianoRollView>(document, static_cast<ViewHost&>(*this)))
     , tracks_(std::make_unique<TracksView>(document, static_cast<ViewHost&>(*this)))
     , ports_(std::make_unique<PortsView>(document, static_cast<ViewHost&>(*this)))
-    , metronome_(std::make_unique<MetronomeView>(document, static_cast<ViewHost&>(*this)))
     , current_(eventList_.get())
     , keymap_(std::move(keymap))
     , keys_(timeout)
@@ -601,7 +600,6 @@ void Workspace::refresh()
     pianoRoll_->refresh();
     tracks_->refresh();
     ports_->refresh();
-    metronome_->refresh();
 }
 
 void Workspace::resetForSong()
@@ -615,7 +613,6 @@ void Workspace::resetForSong()
     eventInsertChoice_.reset();
     ++drumMapDialog_;
     ports_->showSong();
-    metronome_->showSong();
     lastSelection_.reset(); // gv's, which belongs to the song left
     trackImportChoice_.reset();
     history_.clear();
@@ -714,7 +711,6 @@ ViewKind Workspace::shown() const
     return current_ == arrange_.get()     ? ViewKind::Arrangement
            : current_ == tracks_.get()    ? ViewKind::Tracks
            : current_ == ports_.get()     ? ViewKind::Ports
-           : current_ == metronome_.get() ? ViewKind::Metronome
            : current_ == pianoRoll_.get() ? ViewKind::PianoRoll
                                           : ViewKind::EventList;
 }
@@ -739,9 +735,6 @@ void Workspace::show(ViewKind kind)
         lookForPorts(); // as they may have come or gone since
         switchTo(*ports_, true);
         break;
-    case ViewKind::Metronome:
-        switchTo(*metronome_, true);
-        break;
     }
 }
 
@@ -749,7 +742,6 @@ void Workspace::open(ViewKind kind)
 {
     switchTo(kind == ViewKind::Tracks        ? static_cast<View&>(*tracks_)
              : kind == ViewKind::Ports       ? static_cast<View&>(*ports_)
-             : kind == ViewKind::Metronome   ? static_cast<View&>(*metronome_)
              : kind == ViewKind::Arrangement ? static_cast<View&>(*arrange_)
              : kind == ViewKind::PianoRoll   ? static_cast<View&>(*pianoRoll_)
                                              : static_cast<View&>(*eventList_),
@@ -1559,8 +1551,6 @@ Where Workspace::where() const
         return Where::TrackList;
     case ViewKind::Ports:
         return Where::PortList;
-    case ViewKind::Metronome:
-        return Where::MetronomePage;
     case ViewKind::EventList:
         break;
     }
@@ -2000,7 +1990,6 @@ bool Workspace::sayWhereFor(std::string_view command)
         {Where::EventList, "the event list"},
         {Where::TrackList, "the tracks view"},
         {Where::PortList, "the ports view"},
-        {Where::MetronomePage, "the metronome page"},
         {Where::Lane, "the controller lane"},
     }};
     for (const auto& [place, name] : kPlaces)
@@ -2622,11 +2611,6 @@ std::optional<bool> Workspace::runShowCommand(std::string_view command, int coun
     if (command == "view-ports")
     {
         show(ViewKind::Ports);
-        return true;
-    }
-    if (command == "view-metronome")
-    {
-        show(ViewKind::Metronome);
         return true;
     }
     if (command == "metronome-settings")

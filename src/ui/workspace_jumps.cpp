@@ -30,8 +30,6 @@ std::string viewName(ViewKind kind)
         return "Tracks";
     case ViewKind::Ports:
         return "Ports";
-    case ViewKind::Metronome:
-        return "Metronome";
     }
     return {};
 }

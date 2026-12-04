@@ -5,6 +5,7 @@
 
 #include <modal/core/document.hpp>
 #include <modal/core/player.hpp>
+#include <modal/ui/ports.hpp>
 #include <modal/ui/window_commands.hpp>
 #include <modal/ui/workspace.hpp>
 
@@ -89,7 +90,9 @@ bool contains(const std::u32string& text, std::u32string_view part)
 // The Tab stops from the first field: the metronome's ten, then each lead-in group's six.
 constexpr int kToDownbeat = 3;
 constexpr int kToPlaybackBefore = 10;
+constexpr int kToPlaybackLoopLeadIn = 15;
 constexpr int kToRecordingCountIn = 17;
+constexpr int kToRecordingLoopLeadIn = 21;
 
 } // namespace
 
@@ -265,4 +268,81 @@ TEST_CASE("in a narrow window the metronome settings panel shows the lead-in gro
     text = c.text();
     CHECK(contains(text, U"Metronome|"));
     CHECK_FALSE(contains(text, U"Before recording|"));
+}
+
+TEST_CASE("the metronome settings panel's lead-in groups are set apart, and heard as set")
+{
+    Inspecting c;
+    const auto recording = c.document.song().countIn;
+    c.type(U",ms");
+    c.tab(kToPlaybackBefore);
+    c.type(U"c");
+    c.press(NamedKey::Enter); // Before playback: a count-in
+    c.tab(kToPlaybackLoopLeadIn - kToPlaybackBefore);
+    c.type(U"e");
+    c.press(NamedKey::Enter); // every pass
+    CHECK(contains(c.text(), U"Every pass"));
+
+    // Space plays with the draft's count-in before playback.
+    c.type(U" ");
+    CHECK(c.player.leadInPhase() == core::Player::LeadInPhase::CountIn);
+    c.type(U" ");
+    CHECK_FALSE(c.player.playing());
+
+    c.press(NamedKey::Enter, kCtrl);
+    const auto& song = c.document.song();
+    CHECK(song.playbackLeadIn.mode == core::CountInSettings::Mode::CountIn);
+    CHECK(song.repeatPlaybackLeadIn);
+    CHECK(song.countIn == recording);
+    CHECK_FALSE(song.repeatRecordingLeadIn);
+
+    // Before recording's own.
+    c.type(U",ms");
+    c.tab(kToRecordingLoopLeadIn);
+    c.type(U"e");
+    c.press(NamedKey::Enter);
+    c.press(NamedKey::Enter, kCtrl);
+    CHECK(c.document.song().repeatRecordingLeadIn);
+    CHECK(c.document.song().repeatPlaybackLeadIn);
+}
+
+TEST_CASE("the click's port is chosen from the enabled outputs, and warned of with nowhere to go")
+{
+    Inspecting c;
+    PortTable table;
+    table.detected(PortDirection::Output, std::vector<std::string>{"Synth", "Drums"});
+    table.setEnabled(PortDirection::Output, "Synth", true);
+    table.setEnabled(PortDirection::Output, "Drums", true);
+    table.setAlias(PortDirection::Output, "Drums", "Kit");
+    c.ws.setPortControl({.table = [&] { return &table; }, .change = {}, .look = {}});
+    c.type(U",ms");
+    const auto portStyle = [&]() -> std::optional<Role>
+    {
+        for (const auto& region : c.ws.frame())
+            for (const auto& run : region.text)
+                if (run.text.starts_with(U"Default") || run.text.starts_with(U"Kit"))
+                    return run.style.foreground;
+        return std::nullopt;
+    };
+    // No default output: the click has nowhere to go.
+    CHECK(portStyle() == Role::Warning);
+
+    // A list narrowed by what's typed, as a track's port is.
+    c.tab();
+    c.type(U"ki");
+    c.press(NamedKey::Enter);
+    c.tab(); // off the port, to see it as it's shown
+    CHECK(portStyle() == Role::Text);
+    c.press(NamedKey::Enter, kCtrl);
+    CHECK(c.document.song().metronome.port == "Kit");
+
+    // A port that isn't offered is refused, the list left open.
+    c.type(U",ms");
+    c.tab();
+    c.type(U"nowhere");
+    c.press(NamedKey::Enter);
+    CHECK(c.ws.message() == "No port matches that");
+    c.press(NamedKey::Escape);
+    c.press(NamedKey::Escape);
+    CHECK(c.document.song().metronome.port == "Kit");
 }

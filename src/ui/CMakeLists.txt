@@ -14,7 +14,6 @@ add_library(modal_ui STATIC
     ports.cpp
     ports_view.cpp
     metronome_setup.cpp
-    metronome_view.cpp
     remembered.cpp
     backups.cpp
     base16.cpp

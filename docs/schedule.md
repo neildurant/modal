@@ -365,14 +365,17 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Initial quantise settings panel, Linux checks, manual and desktop trial. See [status.md](status.md#quantise-settings-panel-3-december-2026).
     - [x] **Done** — Remember kept quantise settings and preserve exact repeat.
     - [x] **Done** — Quantise audition with Preview, Keep and Cancel, Linux checks, manual and desktop trial.
-    - [ ] **Doing** — Try the settings panel for metronome and lead-in settings (plan agreed 3 December 2026, with Preview; the page kept as `:metronome-page` until the trial decides).
+    - [ ] **Doing** — Try the settings panel for metronome and lead-in settings (plan agreed 3 December 2026; accepted on trial 4 December 2026, the page retired).
         - [x] **Done** — Share the page's field rules as functions on the settings (`metronome_setup.hpp`). Internal.
-        - [x] **Done** — One command draft in the Workspace (`command_draft.hpp`), quantise its first kind. Internal.
+        - [x] **Done** — One settings draft in the Workspace (`settings_draft.hpp`), quantise its first kind. Internal.
         - [x] **Done** — The inspector strip laid out by groups, fields known by a key, buttons among fields.
         - [ ] **Doing** — The Metronome settings panel on `, m s` and `:metronome`. See [status.md](status.md#metronome-settings-panel-3-december-2026).
             - [x] **Done** — Test, Preview, Keep and Cancel; Workspace tests, offscreen renders, design, grammar and decisions.
-            - [ ] **To do** — Desktop trial, and whether the page stays.
-            - [ ] **To do** — The manual, key reference and README.
+            - [x] **Done** — Desktop trial accepted 4 December 2026, with three changes asked for.
+            - [x] **Done** — Named the settings panel, keeping "inspector" for the top panel; `:metronome` reads Metronome settings in the palette.
+            - [x] **Done** — The draft in place while open, in place of a Preview button.
+            - [x] **Done** — The Metronome page and `:metronome-page` retired, its tests moved to the panel's; README updated.
+            - [ ] **To do** — The manual and key reference, with the figure redrawn; a short trial of the changes.
     - [ ] **To do** — Extend the settings panel to transforms that ask several questions in turn. Consider preview where comparison helps.
     - [ ] **To do** — Use drop-down fields in single prompts that offer choices.
 - [ ] **To do** — Convenient default-note length and velocity controls, including the proposed length menu.

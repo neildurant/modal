@@ -65,8 +65,7 @@ enum class Where : std::uint8_t
     EventList,
     TrackList, // the settings table
     PortList,  // the Ports view
-    MetronomePage,
-    Lane, // the piano roll's controller lane, gl from its notes
+    Lane,      // the piano roll's controller lane, gl from its notes
 };
 inline constexpr std::size_t kPlacesCount = static_cast<std::size_t>(Where::Lane) + 1;
 

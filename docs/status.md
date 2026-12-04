@@ -31,7 +31,7 @@ Plan agreed 3 December 2026, with Preview playing the draft with the song, and t
 
 Tests: `metronome_settings_test.cpp` (opening over the view with every field and the buttons; edits across the groups heard on the draft's channel and kept as one undo step, at two PPQNs; a refused value; Cancel; keeping nothing; the draft in place from opening, following each change, Space playing it, Escape ending it, and Keep keeping the draft as set; the narrow fallbacks), `inspector_test.cpp` (the grouped layout, keys and the narrow fallbacks). The page's tests, the manual's and the window samples open the page with `:metronome-page`, so its images are unchanged. The `[.sample]` "a sample of the metronome settings panel" draws it wide in darker while editing a velocity, with the Port list in light, and at 900 pixels on Before recording.
 
-**Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,502 passing tests and two skipped MIDI tests (1,504 in all). WSL is paused, so CI checks Linux once pushed. Pending: the manual (`tracks-recording.qmd`'s Metronome page section, the key reference's `, m s` row) and the README's `, m s` row, after the trial.
+**Validation.** Whole-tree formatting passed. `windows-msvc-debug` built, and CTest ran 1,502 passing tests and two skipped MIDI tests (1,504 in all). WSL is paused, so CI checks Linux once pushed. Pending: the manual (`tracks-recording.qmd`'s Metronome page section and figure, the key reference's `, m s` row).
 
 **Trial steps.** Any song with a track, or `modal --demo`, with your MIDI output.
 1. In the arrangement, `, m s`: the strip opens over the view with Metronome, Before playback and Before recording side by side, the cursor on Plays; the message row says `Tab moves · Space plays the song with it · …`.
@@ -42,6 +42,13 @@ Tests: `metronome_settings_test.cpp` (opening over the view with every field and
 6. `, m s`, change something, Escape: nothing changed, nothing to undo.
 7. Narrow the window: the Metronome column with the lead-in group being edited, and narrower, the edited group alone.
 8. `:metronome-page` still shows the page, as before.
+
+**Accepted on trial 4 December 2026,** the panel feeling more correct than the page, with three changes asked for, made in three commits:
+1. The bottom strip named the **settings panel** in code and docs, keeping "inspector" for the panel at the top; `:metronome` is `metronome-settings`, Metronome settings in the palette. `CommandDraft` is `SettingsDraft` (`settings_draft.hpp`).
+2. No Preview button: the draft is held as a preview from opening, so Space plays the song with it; the panel has Keep and Cancel. Drafts no longer offer Apply, which none used.
+3. The Metronome page retired: `MetronomeView`, `ViewKind::Metronome`, `Where::MetronomePage` and `view-metronome` removed. Its port-list and lead-in-group tests moved to `metronome_settings_test.cpp`; the window samples and the manual's `metronome` image now draw the panel over the tracks. README's `, m s` row updated. `windows-msvc-debug` built, and CTest ran 1,493 passing tests and two skipped MIDI tests (1,495 in all, fewer as the page's tests went); formatting passed.
+
+**Follow-up trial steps.** `, m s`: only [ Keep ] and [ Cancel ]; Space at once plays with the draft. The palette (Ctrl-p) lists Metronome settings. `:metronome-page` is no longer a command.
 
 ### Quantise settings panel, 3 December 2026
 

@@ -1082,6 +1082,8 @@ The proposal began as a hint menu with a key per setting. Most Modal commands ha
 
 **The metronome's draft always in place (decided 4 December 2026, after trial).** The Preview button was unclear: changing a value already played the click, and once shown the preview followed every change. Putting the draft in place from the moment the panel opens makes Space play the song with it without a button, and leaves Keep and Cancel. Quantise keeps its Preview, as calculating a quantise over many notes is worth asking for.
 
+**The Metronome page retired (decided 4 December 2026, after trial).** A settings panel brought up over the music felt more correct than a view of its own for settings visited now and then, so the page and `:metronome-page` were removed rather than kept beside it. Its rules for each field live on in `metronome_setup.hpp`, and its tests for the port list and the lead-in groups moved to the panel's.
+
 **Named the settings panel (decided 4 December 2026, after the Metronome trial).** "Inspector" stays for the panel at the top, which shows and edits what's selected. The strip at the bottom holds settings for a command or the song as a draft, so it's the settings panel; its commands read so in the palette (`metronome-settings`, Metronome settings). The entries above, written before, call it the command inspector.
 
 ## Expand-region (3 December 2026)

@@ -413,23 +413,6 @@ TEST_CASE("a sample of the event list, the arrangement and the piano roll", "[.s
     CHECK(window->saveFrame(base + "-ports.bmp"));
     window->draw(view.frame(), *builtInTheme("light"));
     CHECK(window->saveFrame(base + "-ports-light.bmp"));
-    // The metronome page, the cursor on the downbeat's note.
-    view.run("view-metronome", 0);
-    for (const char32_t key : std::u32string_view{U"3j"})
-    {
-        view.handle(Key::typed(key), 0);
-    }
-    window->draw(view.frame(), *builtInTheme("dark"));
-    CHECK(window->saveFrame(base + "-metronome.bmp"));
-    window->draw(view.frame(), *builtInTheme("light"));
-    CHECK(window->saveFrame(base + "-metronome-light.bmp"));
-    // Its port's drop-down list open.
-    view.handle(Key::typed(U'k'), 0);
-    view.handle(Key::typed(U'k'), 0);
-    view.handle(Key::of(NamedKey::Enter), 0);
-    window->draw(view.frame(), *builtInTheme("dark"));
-    CHECK(window->saveFrame(base + "-metronome-list.bmp"));
-    view.handle(Key::of(NamedKey::Escape), 0);
     // Tracks on those ports: Default and All dim, a port by alias, one gone and one disabled.
     view.run("view-tracks", 0);
     const auto beforePorts = document.song();
@@ -869,10 +852,10 @@ TEST_CASE("a sample of the Metronome page and the Ports and Tracks views", "[.sa
             window->draw(view.frame(), *builtInTheme("dark"));
             CHECK(window->saveFrame(base + "-" + page + "-" + name + ".bmp"));
         };
-        type(U":metronome-page");
-        view.handle(Key::of(NamedKey::Enter), 0);
+        type(U",ms");
         save("metronome");
-        type(U"jjjl");
+        for (int i = 0; i < 5; ++i)
+            view.handle(Key::of(NamedKey::Tab), 0); // the downbeat's Test
         save("metronome-test");
         view.handle(Key::of(NamedKey::Escape), 0);
         type(U",vm");

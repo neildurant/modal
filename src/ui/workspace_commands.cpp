@@ -514,10 +514,6 @@ constexpr std::array kSharedCommands{
                 .description = "The metronome's settings over this view: the click, and what "
                                "comes before playback and recording",
                 .aliases = "metronome"},
-    CommandInfo{.name = "view-metronome",
-                .description = "The metronome page: the song's click and what comes before "
-                               "playback and recording",
-                .aliases = "metronome-page"},
     CommandInfo{.name = "countin-cycle",
                 .description = "What comes before recording, for this song: nothing, a count-in, "
                                "or a pre-roll"},
@@ -969,7 +965,7 @@ std::span<const CommandInfo> Workspace::commands()
             {"zoom-in", onlyIn({Tracks, Strip, PianoRoll})},
             {"zoom-out", onlyIn({Tracks, Strip, PianoRoll})},
             {"zoom-reset", onlyIn({Tracks, Strip, PianoRoll})},
-            {"field-edit", onlyIn({EventList, TrackList, PortList, MetronomePage})},
+            {"field-edit", onlyIn({EventList, TrackList, PortList})},
             {"bar-open", onlyIn({Tracks})},
             {"section-play", onlyIn({Strip})},
             {"field-increase", onlyIn({EventList, TrackList})},
@@ -1088,14 +1084,6 @@ std::span<const CommandInfo> Workspace::commands()
             {"event-delete", "Forget a port that isn't there now"},
             {"go-first", "Go to the first port"},
         }};
-        const std::array<std::pair<std::string_view, std::string_view>, 6> metronomeDescriptions{{
-            {"cursor-down", "Move down a setting"},
-            {"cursor-up", "Move up a setting"},
-            {"cursor-left", "Move to a click's note"},
-            {"cursor-right", "Move to a click's velocity"},
-            {"field-edit", "Edit the setting, Up and Down stepping it"},
-            {"inspector-edit", "Edit the setting, Up and Down stepping it"},
-        }};
         for (auto& info : result)
         {
             for (const auto& [name, description] : trackDescriptions)
@@ -1114,9 +1102,6 @@ std::span<const CommandInfo> Workspace::commands()
             for (const auto& [name, description] : portDescriptions)
                 if (info.name == name)
                     info.here[static_cast<std::size_t>(PortList)] = description;
-            for (const auto& [name, description] : metronomeDescriptions)
-                if (info.name == name)
-                    info.here[static_cast<std::size_t>(MetronomePage)] = description;
         }
         // The controller lane (decided 14 November 2026): the piano roll's moves in time,
         // selections and transforms work there too, but not what takes notes or pitches, nor

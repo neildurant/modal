@@ -75,7 +75,6 @@ enum class ViewKind : std::uint8_t
     EventList,
     Tracks,
     Ports,
-    Metronome,
 };
 
 struct TakeChoice
