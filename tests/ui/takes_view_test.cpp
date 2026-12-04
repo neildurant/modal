@@ -1788,7 +1788,7 @@ TEST_CASE("]t and [t step through the takes over the cursor's bar or the selecte
     p.press(Key::of(NamedKey::Enter));
     REQUIRE(p.ws.pianoRoll().editTarget()->take);
     p.type(U"]t");
-    CHECK(p.ws.message() == "Go back to the arrangement to choose");
+    CHECK(p.ws.message() == "Takes are chosen in the comp, not in a take");
 }
 
 TEST_CASE("the piano roll draws a note a join retriggers as played, the rest of it dashed")

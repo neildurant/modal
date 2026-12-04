@@ -3373,7 +3373,7 @@ TEST_CASE("Enter on a take's lane edits that take in the piano roll, heard or no
     CHECK(part()->take(1)->events.size() == 2);
     // The chooser is the arrangement's while a take is edited; , k c chooses the take.
     p.type(U",kk");
-    CHECK(p.ws.message() == "Go back to the arrangement to choose");
+    CHECK(p.ws.message() == "Takes are chosen in the comp, not in a take");
     CHECK(p.ws.takeChooser() == nullptr);
     p.type(U"gg,kc");
     CHECK(core::activeSource(*part(), 0) == 1U);

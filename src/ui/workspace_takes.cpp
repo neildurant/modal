@@ -191,7 +191,7 @@ CommandResult Workspace::chooseTakeRange()
 {
     // Editing a take hides the comp the chooser chooses for.
     if (editingTake())
-        return {false, "Go back to the arrangement to choose", false, true};
+        return {false, "Takes are chosen in the comp, not in a take", false, true};
     auto target = takeTargetWithLanes(false, "Choose a take");
     if (auto* refused = std::get_if<CommandResult>(&target))
         return *refused;
@@ -661,7 +661,7 @@ CommandResult Workspace::stepTake(int count, bool forward)
 {
     // Editing a take hides the comp they choose for.
     if (editingTake())
-        return {false, "Go back to the arrangement to choose", false, true};
+        return {false, "Takes are chosen in the comp, not in a take", false, true};
     auto target = takeTarget(false, "Step through takes");
     if (auto* refused = std::get_if<CommandResult>(&target))
         return *refused;
