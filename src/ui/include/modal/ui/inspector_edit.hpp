@@ -58,7 +58,6 @@ public:
 
     // The panel's buttons, which Tab reaches after its fields.
     static constexpr std::string_view kKeep = "Keep";
-    static constexpr std::string_view kApply = "Apply";
     static constexpr std::string_view kCancel = "Cancel";
     static constexpr std::string_view kPreview = "Preview";
 
@@ -81,7 +80,7 @@ public:
     bool active() const { return heading_.has_value(); }
     // Whether it's editing in a panel, and on one of its buttons.
     bool panel() const { return active() && (document_ != nullptr || draft_); }
-    std::string_view confirmButton() const { return draft_ && !preview_ ? kApply : kKeep; }
+    std::string_view confirmButton() const { return kKeep; }
     bool previewButton() const { return panel() && preview_; }
     bool onButton() const
     {

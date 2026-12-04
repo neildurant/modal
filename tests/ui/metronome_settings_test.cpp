@@ -119,14 +119,14 @@ TEST_CASE(
                              U"Count-in|",
                              U"Pre-roll|",
                              U"Loop lead-in|",
-                             U"[ Preview ]",
                              U"[ Keep ]",
                              U"[ Cancel ]",
-                             U"Preview to hear it with the song"})
+                             U"Space plays the song with it"})
     {
         CAPTURE(encodeUtf8(part));
         CHECK(contains(text, part));
     }
+    CHECK_FALSE(contains(text, U"[ Preview ]")); // the draft is in place already
     c.press(NamedKey::Escape);
     CHECK(c.ws.mode() == Mode::Normal);
     CHECK_FALSE(contains(c.text(), U"Metronome settings|"));
@@ -164,8 +164,8 @@ TEST_CASE("the metronome settings panel's changes are a draft, kept together as 
     c.type(U"b"); // its unit, chosen from its list by letter
     c.press(NamedKey::Enter);
 
-    // Nothing in the song yet.
-    CHECK(c.document.song() == before);
+    // Nothing in the song yet: the draft is only shown.
+    CHECK(c.document.underlying() == before);
 
     c.press(NamedKey::Enter, kCtrl);
     CHECK(c.ws.mode() == Mode::Normal);
@@ -207,26 +207,18 @@ TEST_CASE("cancelling the metronome settings panel leaves the song as it was")
     CHECK_FALSE(c.document.canUndo());
 }
 
-TEST_CASE("the metronome settings panel's Preview puts the draft in place to hear with the song")
+TEST_CASE("the metronome settings panel's draft is in place while it's open, to hear with the song")
 {
     Inspecting c;
     c.type(U",ms");
+    // In place from the start: clicking while recording only would be silent with the song, so
+    // while it's open the song clicks through playback.
+    REQUIRE(c.document.hasPreview());
+    CHECK(c.document.song().metronome.when == core::MetronomeSettings::When::Always);
     c.tab(2);
     c.enter(U"5");
-    for (int i = 0; i < 5; ++i)
-        c.press(NamedKey::Tab, kShift); // back round past Cancel and Keep to Preview
-    c.press(NamedKey::Enter);
-    REQUIRE(c.document.hasPreview());
     CHECK(c.document.song().metronome.channel == 5);
-    // Clicking while recording only would be silent with the song: the preview clicks.
-    CHECK(c.document.song().metronome.when == core::MetronomeSettings::When::Always);
     CHECK(c.document.underlying().metronome.channel == 10);
-    CHECK(contains(c.text(), U"Preview shown"));
-
-    // The preview follows the draft once shown.
-    c.tab(5); // Keep, Cancel, then round to the channel
-    c.enter(U"7");
-    CHECK(c.document.song().metronome.channel == 7);
 
     // Space plays the song with it.
     c.type(U" ");
@@ -236,6 +228,15 @@ TEST_CASE("the metronome settings panel's Preview puts the draft in place to hea
     c.press(NamedKey::Escape);
     CHECK_FALSE(c.document.hasPreview());
     CHECK(c.document.song().metronome.channel == 10);
+    CHECK(c.document.song().metronome.when == core::MetronomeSettings::When::Recording);
+
+    // Kept, the draft as set, not as it played while open.
+    c.type(U",ms");
+    c.tab(2);
+    c.enter(U"7");
+    c.press(NamedKey::Enter, kCtrl);
+    CHECK_FALSE(c.document.hasPreview());
+    CHECK(c.document.song().metronome.channel == 7);
     CHECK(c.document.song().metronome.when == core::MetronomeSettings::When::Recording);
 }
 

@@ -371,7 +371,7 @@ Three keys make takes by hand, in the arrangement or piano roll, each one undo s
 
 ## The Metronome settings panel
 
-`, m s` or `:metronome` opens the metronome's settings over the view, as a draft, in three columns: **Metronome**, **Before playback** and **Before recording**. Tab and Shift-Tab go through the fields, then **[ Preview ]**, **[ Keep ]** and **[ Cancel ]**. Typing replaces a value and Enter sets it; Up and Down step it; a field marked `▾` opens its list with Enter or Alt-Down, a letter going to a choice starting with it (the port's list narrows to what's typed). Enter on **Test** plays that click, as changing its note or velocity does, from the draft. Enter on Preview puts the draft in place, and Space plays the song with it. Ctrl-Enter, or Enter on Keep, keeps every change as one undo step; Escape puts back what's typed, closes a list, or cancels the draft.
+`, m s` or `:metronome` opens the metronome's settings over the view, as a draft, in three columns: **Metronome**, **Before playback** and **Before recording**. Tab and Shift-Tab go through the fields, then **[ Keep ]** and **[ Cancel ]**. Typing replaces a value and Enter sets it; Up and Down step it; a field marked `▾` opens its list with Enter or Alt-Down, a letter going to a choice starting with it (the port's list narrows to what's typed). Enter on **Test** plays that click, as changing its note or velocity does, from the draft. The draft is in place while the panel is open: Space plays the song with it, clicking even where the click plays only while recording. Ctrl-Enter, or Enter on Keep, keeps every change as one undo step; Escape puts back what's typed, closes a list, or cancels the draft.
 
 ## The Metronome page
 

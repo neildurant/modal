@@ -71,9 +71,9 @@ std::optional<Place> placeOf(std::string_view key)
 } // namespace
 
 // The metronome and lead-in settings as a draft (decided 3 December 2026), over the current
-// view: the Metronome page's fields and rules, each click's Test playing the draft's click,
-// Preview putting the draft in place so Space plays the song with it, and Keep making every
-// change one undo step.
+// view: the page's fields and rules, each click's Test playing the draft's click, and Keep
+// making every change one undo step. The draft is in place while it's open (decided
+// 4 December 2026, after trial, in place of a Preview button), so Space plays the song with it.
 class MetronomeDraft final : public SettingsDraft
 {
 public:
@@ -81,6 +81,8 @@ public:
         : workspace_(workspace)
         , setup_(MetronomeSetup::of(workspace.document_.underlying()))
         , version_(workspace.document_.version())
+        , preview_(
+              workspace.document_.holdPreview(core::Document::PreviewKind::Audition, previewed()))
     {
     }
 
@@ -108,14 +110,10 @@ public:
         if (const auto place = placeOf(key); place && isClick(place->setting))
             audition(place->setting == MetronomeSetting::Downbeat);
     }
-    bool previews() const override { return true; }
-    void preview() override;
     bool commit() override;
     std::string hint() const override
     {
-        return preview_ ? "Preview shown · Space plays · Ctrl-Enter keeps · Esc cancels"
-                        : "Tab moves · Preview to hear it with the song · Ctrl-Enter keeps · "
-                          "Esc cancels";
+        return "Tab moves · Space plays the song with it · Ctrl-Enter keeps · Esc cancels";
     }
     std::optional<std::string> stale() const override
     {
@@ -131,8 +129,7 @@ private:
     {
         if (change.refusal)
             return change.refusal;
-        if (preview_)
-            preview_.change(previewed());
+        preview_.change(previewed());
         if (isClick(place.setting) && place.field != MetronomeField::Test)
             audition(place.setting == MetronomeSetting::Downbeat);
         return std::nullopt;
@@ -144,7 +141,7 @@ private:
         workspace_.auditionClick(song, downbeat);
     }
     // The song with the draft in place, clicking through plain playback where the draft clicks
-    // only while recording, so the click is heard against the music.
+    // only while recording, so the click is heard against the music while it's set.
     core::Document::Preview previewed() const
     {
         return [setup = setup_](const core::Song& song)
@@ -218,21 +215,6 @@ Inspection MetronomeDraft::inspection() const
     return result;
 }
 
-void MetronomeDraft::preview()
-{
-    auto& document = workspace_.document_;
-    if (document.hasPreview() && !preview_)
-    {
-        workspace_.refuse("The metronome can't be previewed while another preview is shown");
-        return;
-    }
-    if (preview_)
-        preview_.change(previewed());
-    else
-        preview_ = document.holdPreview(core::Document::PreviewKind::Audition, previewed());
-    workspace_.refresh();
-}
-
 bool MetronomeDraft::commit()
 {
     preview_.reset();
@@ -254,6 +236,11 @@ void Workspace::openMetronomeSettings()
 {
     if (settingsDraft_)
         return;
+    if (document_.hasPreview())
+    {
+        refuse("The metronome's settings can't open while another preview is shown");
+        return;
+    }
     openSettingsDraft(std::make_unique<MetronomeDraft>(*this),
                       keyOf(MetronomeSetting::Plays, MetronomeField::Value, true));
 }
