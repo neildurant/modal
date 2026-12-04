@@ -292,6 +292,33 @@ TEST_CASE("an inspector's values are dim but while editing, and a panel has Keep
     CHECK_FALSE(editor.active());
 }
 
+TEST_CASE("the settings panel puts a long heading clear of its value")
+{
+    constexpr CellSize kCell{10, 20};
+    const Inspection inspection{"Thin",
+                                {{.heading = "Controller", .value = "cc1", .editable = true},
+                                 {.heading = "Least change", .value = "2", .editable = true}}};
+    InspectorEditor editor;
+    REQUIRE(editor.openDraft(inspection, "Controller"));
+    Frame frame;
+    addSettingsPanelRegion(frame, inspection, {0, 0, 1200, 4 * kCell.height}, kCell, editor);
+    // Each heading ends at least a cell before the next run on its row starts.
+    const auto& runs = frame.front().text;
+    for (const auto heading : {U"Controller", U"Least change"})
+    {
+        const auto label = std::ranges::find(runs, std::u32string{heading}, &TextRun::text);
+        REQUIRE(label != runs.end());
+        const int end = label->x + static_cast<int>(label->text.size()) * kCell.width;
+        for (const auto& run : runs)
+        {
+            if (run.y == label->y && run.x > label->x)
+            {
+                CHECK(run.x >= end + kCell.width);
+            }
+        }
+    }
+}
+
 TEST_CASE("the settings panel lays out grouped fields in a column for each group")
 {
     constexpr CellSize kCell{10, 20};

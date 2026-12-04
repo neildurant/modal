@@ -936,9 +936,25 @@ bool grouped(const Inspection& inspection)
                                [](const InspectorField& field) { return !field.group.empty(); });
 }
 
-int ungroupedColumns(int width, CellSize cell)
+// Fields without groups: a label column as wide as the longest heading and two cells more,
+// ten at the least, so a heading never meets its value (found on trial, 4 December 2026, with
+// Controller), and a column of fields as wide as that and its value; two columns where they fit.
+struct UngroupedWidths
 {
-    return width / std::max(cell.width, 1) >= 56 ? 2 : 1;
+    int label;
+    int group;
+};
+UngroupedWidths ungroupedWidths(const Inspection& inspection)
+{
+    int label = 10;
+    for (const auto& field : inspection.fields)
+        label = std::max(label, static_cast<int>(decodeUtf8(field.heading).size()) + 2);
+    return {.label = label, .group = label + 17};
+}
+
+int ungroupedColumns(const Inspection& inspection, int width, CellSize cell)
+{
+    return width / std::max(cell.width, 1) >= 2 * ungroupedWidths(inspection).group + 2 ? 2 : 1;
 }
 
 } // namespace
@@ -951,7 +967,7 @@ int settingsPanelRows(const Inspection& inspection, int width, CellSize cell)
         const int room = std::max((width - 2 * BarSpacing::forCell(cell).margin) / cell.width, 1);
         return 3 + layOutGroups(inspection, room, {}).rows;
     }
-    const int columns = ungroupedColumns(width, cell);
+    const int columns = ungroupedColumns(inspection, width, cell);
     return 2 + (static_cast<int>(inspection.fields.size()) + columns - 1) / columns;
 }
 
@@ -1006,21 +1022,20 @@ void addSettingsPanelRegion(Frame& frame, const Inspection& inspection, Rect bou
     }
     else
     {
-        constexpr int kLabelWidth = 10;
-        constexpr int kGroupWidth = 27;
-        const int columns = ungroupedColumns(bounds.width, cell);
+        const auto [labelWidth, groupWidth] = ungroupedWidths(inspection);
+        const int columns = ungroupedColumns(inspection, bounds.width, cell);
         for (std::size_t i = 0; i < inspection.fields.size(); ++i)
         {
             const auto& field = inspection.fields[i];
             const int index = static_cast<int>(i);
-            const int start = (index % columns) * kGroupWidth;
+            const int start = (index % columns) * groupWidth;
             const int x = margin + start * cell.width;
             const int y = top + (1 + index / columns) * cell.height;
             region.text.push_back(
                 {x, y, decodeUtf8(field.heading), {Role::Dim, Role::Panel, kPlain}});
-            inspectorValue(region, field, decodeUtf8(field.value), x + kLabelWidth * cell.width, y,
-                           std::min(kGroupWidth - kLabelWidth - 3, room - start - kLabelWidth),
-                           cell, &editor, false, &listAt);
+            inspectorValue(region, field, decodeUtf8(field.value), x + labelWidth * cell.width, y,
+                           std::min(groupWidth - labelWidth - 3, room - start - labelWidth), cell,
+                           &editor, false, &listAt);
         }
     }
     addPanelButtons(region, &editor, cell);
