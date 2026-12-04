@@ -30,10 +30,6 @@ public:
     virtual std::optional<std::string> step(const std::string& heading, int steps) = 0;
     // Enter on a field that's a button, by its key.
     virtual void press(const std::string& /*key*/) {}
-    // Whether the draft has a Preview button, and showing what it would do without changing the
-    // song.
-    virtual bool previews() const { return false; }
-    virtual void preview() {}
     // Puts the draft into the song, as one undo step; false if that hasn't happened yet, as
     // when a question is asked first, or was refused.
     virtual bool commit() = 0;

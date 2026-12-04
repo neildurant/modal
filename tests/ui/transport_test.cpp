@@ -3111,9 +3111,7 @@ TEST_CASE("Space plays the Quantise audition while its inspector stays open")
     Playing p{std::move(song)};
     p.document.setListener([&](const auto& playing) { p.player.update(playing); });
     p.type(U"gr!ibq1/4");
-    for (int tab = 0; tab < 4; ++tab)
-        p.press(Key::of(NamedKey::Tab));
-    p.press(Key::of(NamedKey::Enter)); // Preview
+    p.press(Key::of(NamedKey::Tab)); // the grid set, shown at once
     REQUIRE(p.document.hasPreview());
     CHECK(p.document.underlying().events(track)[0].tick == ppqn.quarter() / 4);
     CHECK(p.document.playbackSong().events(track)[0].tick == 0);

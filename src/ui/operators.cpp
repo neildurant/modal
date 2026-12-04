@@ -2263,6 +2263,7 @@ constexpr std::array kQuantizeFields{
     std::pair{std::string_view{"Strength"}, std::string_view{"strength"}},
     std::pair{std::string_view{"Swing"}, std::string_view{"swing"}},
     std::pair{std::string_view{"Move"}, std::string_view{"move"}},
+    std::pair{std::string_view{"Pedals"}, std::string_view{"pedals"}},
 };
 using QuantizeMove = core::QuantizeHow::Move;
 constexpr std::array kQuantizeMoves{
@@ -2308,7 +2309,14 @@ std::optional<std::string> setQuantizeSetting(Quantizing& how, std::string_view 
         how.move = found->second;
         return {};
     }
-    return "Quantise takes strength=, swing= and move=, not " + std::string{name} + "=";
+    if (name == "pedals")
+    {
+        if (value != "follow" && value != "stay")
+            return "Not what the pedalling does: " + std::string{value} + "; type follow or stay";
+        how.pedals = value == "follow";
+        return {};
+    }
+    return "Quantise takes strength=, swing=, move= and pedals=, not " + std::string{name} + "=";
 }
 
 std::optional<Quantizing> readQuantizeArguments(std::string_view arguments)
@@ -2329,13 +2337,16 @@ std::string quantizeArguments(const Quantizing& how)
         std::ranges::find(kQuantizeMoves, how.move, &decltype(kQuantizeMoves)::value_type::second);
     return (how.grid ? core::toString(*how.grid) : "grid") +
            " strength=" + std::to_string(how.strength) + " swing=" + std::to_string(how.swing) +
-           " move=" + std::string{move->first};
+           " move=" + std::string{move->first} +
+           (how.pedals ? std::string{" pedals="} + (*how.pedals ? "follow" : "stay") : "");
 }
 
 } // namespace
 
-// Quantise's settings as a draft (decided 3 December 2026), heard through Preview from the
-// notes as they were when it opened, and kept as one undo step, remembered for next time.
+// Quantise's settings as a draft (decided 3 December 2026), in place from opening and following
+// each change (decided 4 December 2026, replacing a Preview button), calculated from the notes
+// as they were when it opened, and kept as one undo step, remembered for next time. Where the
+// notes have pedalling, whether it moves with them is a field, not a question.
 class QuantizeDraft final : public SettingsDraft
 {
 public:
@@ -2349,21 +2360,22 @@ public:
     {
     }
 
+    // Shows the draft; why not, where Quantise refused it.
+    std::optional<std::string> show() { return use(false) ? std::nullopt : refusal(); }
     Inspection inspection() const override;
     std::optional<std::string> set(const std::string& heading, const std::string& text) override
     {
         const auto field = std::ranges::find(kQuantizeFields, heading,
                                              &decltype(kQuantizeFields)::value_type::first);
-        return setQuantizeSetting(how_, field->second, text);
+        if (auto why = setQuantizeSetting(how_, field->second, text))
+            return why;
+        return show();
     }
     std::optional<std::string> step(const std::string& heading, int steps) override;
-    bool previews() const override { return true; }
-    void preview() override { use(false); }
     bool commit() override { return use(true); }
     std::string hint() const override
     {
-        return preview_ ? "Preview shown · Space plays · Ctrl-Enter keeps · Esc cancels"
-                        : "Tab moves · Preview auditions · Ctrl-Enter keeps · Esc cancels";
+        return "Tab moves · Space plays the song with it · Ctrl-Enter keeps · Esc cancels";
     }
     std::optional<std::string> stale() const override
     {
@@ -2373,15 +2385,20 @@ public:
     }
 
 private:
-    // Previews the draft, or keeps it; true once kept.
+    // Shows the draft, or keeps it; whether it could.
     bool use(bool keep);
+    std::optional<std::string> refusal() const
+    {
+        return workspace_.message_.empty() ? std::nullopt
+                                           : std::optional<std::string>{workspace_.message_};
+    }
+    bool pedalled() const { return workspace_.quantizeHasPedals(target_, how_); }
 
     Workspace& workspace_;
     OperatorTarget target_;
     Quantizing how_;
     std::uint64_t version_;
     std::size_t openingKeys_;
-    std::optional<bool> pedals_;
     core::Document::PreviewHold preview_;
 };
 
@@ -2400,27 +2417,33 @@ Inspection QuantizeDraft::inspection() const
     std::vector<std::string> moves;
     for (const auto& [name, value] : kQuantizeMoves)
         moves.emplace_back(name);
-    return {.kind = "Quantise · " + target_.what,
-            .fields = {
-                {.heading = std::string{kQuantizeFields[0].first},
-                 .value = std::move(grid),
-                 .editable = true,
-                 .freeText = true,
-                 .choices = std::move(lengths),
-                 .suggestions = true},
-                {.heading = std::string{kQuantizeFields[1].first},
-                 .value = std::to_string(how_.strength) + "%",
-                 .editable = true,
-                 .freeText = true},
-                {.heading = std::string{kQuantizeFields[2].first},
-                 .value = std::to_string(how_.swing) + "%",
-                 .editable = true,
-                 .freeText = true},
-                {.heading = std::string{kQuantizeFields[3].first},
-                 .value = std::string{move->first},
-                 .editable = true,
-                 .choices = std::move(moves)},
-            }};
+    Inspection result{.kind = "Quantise · " + target_.what,
+                      .fields = {
+                          {.heading = std::string{kQuantizeFields[0].first},
+                           .value = std::move(grid),
+                           .editable = true,
+                           .freeText = true,
+                           .choices = std::move(lengths),
+                           .suggestions = true},
+                          {.heading = std::string{kQuantizeFields[1].first},
+                           .value = std::to_string(how_.strength) + "%",
+                           .editable = true,
+                           .freeText = true},
+                          {.heading = std::string{kQuantizeFields[2].first},
+                           .value = std::to_string(how_.swing) + "%",
+                           .editable = true,
+                           .freeText = true},
+                          {.heading = std::string{kQuantizeFields[3].first},
+                           .value = std::string{move->first},
+                           .editable = true,
+                           .choices = std::move(moves)},
+                      }};
+    if (pedalled())
+        result.fields.push_back({.heading = std::string{kQuantizeFields[4].first},
+                                 .value = how_.pedals.value_or(false) ? "follow" : "stay",
+                                 .editable = true,
+                                 .choices = {"follow", "stay"}});
+    return result;
 }
 
 std::optional<std::string> QuantizeDraft::step(const std::string& heading, int steps)
@@ -2436,41 +2459,18 @@ std::optional<std::string> QuantizeDraft::step(const std::string& heading, int s
     else if (heading == kQuantizeFields[2].first)
         how_.swing = std::clamp(how_.swing + steps, core::PlaybackQuantize::kMinSwing,
                                 core::PlaybackQuantize::kMaxSwing);
-    return {};
+    else
+        return {};
+    return show();
 }
 
 bool QuantizeDraft::use(bool keep)
 {
     auto& ws = workspace_;
     auto& document = ws.document_;
-    if (document.hasPreview() && !preview_)
-    {
-        ws.refuse("Quantise cannot run while another preview is shown");
-        return false;
-    }
-    if (ws.quantizeHasPedals(target_, how_) && !pedals_)
-    {
-        // The question outlives nothing: closing the draft drops the question with it.
-        const auto answer = [&ws, keep](bool follow)
-        {
-            auto* draft = dynamic_cast<QuantizeDraft*>(ws.settingsDraft_.get());
-            if (draft == nullptr || draft->stale())
-            {
-                ws.runSettingsDraft("command-line-cancel");
-                return;
-            }
-            draft->pedals_ = follow;
-            if (keep)
-                ws.runSettingsDraft("command-line-keep");
-            else
-                draft->use(false);
-        };
-        ws.ask(
-            "Move the pedalling with its notes?", [answer] { answer(true); },
-            [answer] { answer(false); }, [] {});
-        return false;
-    }
-    const bool pedals = pedals_.value_or(false) && ws.quantizeHasPedals(target_, how_);
+    ws.message_.clear();
+    ws.refused_ = false;
+    const bool pedals = how_.pedals.value_or(false) && pedalled();
     if (!keep)
     {
         auto result = document.underlying();
@@ -2478,24 +2478,26 @@ bool QuantizeDraft::use(bool keep)
             const Workspace::EditsInto into{ws, result};
             ws.quantize(target_, pedals, how_);
         }
-        if (!ws.refused_)
-        {
-            auto shown = [document = &document, version = version_,
-                          result = std::move(result)](const core::Song& song)
-            { return document->version() == version ? result : song; };
-            if (preview_)
-                preview_.change(std::move(shown));
-            else
-                preview_ =
-                    document.holdPreview(core::Document::PreviewKind::Audition, std::move(shown));
-            ws.refresh();
-        }
-        return false;
+        if (ws.refused_)
+            result = document.underlying();
+        auto shown = [document = &document, version = version_,
+                      result = std::move(result)](const core::Song& song)
+        { return document->version() == version ? result : song; };
+        if (preview_)
+            preview_.change(std::move(shown));
+        else
+            preview_ =
+                document.holdPreview(core::Document::PreviewKind::Audition, std::move(shown));
+        ws.refresh();
+        return !ws.refused_;
     }
     ws.quantize(target_, pedals, how_);
     if (ws.refused_)
         return false;
-    auto arguments = quantizeArguments(how_);
+    auto kept = how_;
+    if (!pedalled())
+        kept.pedals.reset();
+    auto arguments = quantizeArguments(kept);
     if (arguments != ws.remembered_.quantizeArguments())
     {
         ws.remembered_.setQuantizeArguments(std::move(arguments));
@@ -2544,19 +2546,25 @@ void Workspace::openQuantizeSettings(const OperatorTarget& target, const Answers
                               &decltype(kQuantizeFields)::value_type::second) ==
             kQuantizeFields.end())
         {
-            refuse("Quantise takes strength=, swing= and move=, not " + name + "=",
+            refuse("Quantise takes strength=, swing=, move= and pedals=, not " + name + "=",
                    MessageKind::Warning);
             return;
         }
     }
-    openSettingsDraft(
-        std::make_unique<QuantizeDraft>(*this, target, how, repeat_.changeKeys.size()), first);
+    // The pedalling follows its notes, or stays, as quantizepedal says, until a draft is kept.
+    if (!how.pedals)
+        how.pedals = quantizePedal_ != QuantizePedal::Keep;
+    auto draft = std::make_unique<QuantizeDraft>(*this, target, how, repeat_.changeKeys.size());
+    const auto why = draft->show();
+    openSettingsDraft(std::move(draft), first);
+    if (why)
+        refuse(*why, MessageKind::Warning);
 }
 
 void Workspace::openSettingsDraft(std::unique_ptr<SettingsDraft> draft, std::string_view first)
 {
     settingsDraft_ = std::move(draft);
-    settingsEditor_.openDraft(settingsDraft_->inspection(), first, settingsDraft_->previews());
+    settingsEditor_.openDraft(settingsDraft_->inspection(), first);
     startTyping();
     layOut();
 }
@@ -2585,7 +2593,6 @@ std::optional<bool> Workspace::runSettingsDraft(std::string_view command)
             layOut();
             refresh();
         },
-        .preview = [this] { settingsDraft_->preview(); },
         .commit = [this] { return settingsDraft_->commit(); },
         .press = [this](const std::string& key) { settingsDraft_->press(key); },
     };
@@ -2636,11 +2643,14 @@ bool Workspace::quantizeHasPedals(const OperatorTarget& target, const Quantizing
 
 bool Workspace::applyQuantize(const OperatorTarget& target, const Quantizing& how)
 {
-    // With pedals there and starts moving, asking whether they go with their notes, as q does.
+    // With pedals there and starts moving, asking whether they go with their notes, as q does,
+    // unless pedals= said.
     if (!quantizeHasPedals(target, how))
     {
         return quantize(target, false, how);
     }
+    if (how.pedals)
+        return quantize(target, *how.pedals, how);
     ask(
         "Move the pedalling with its notes?", [this, target, how] { quantize(target, true, how); },
         [this, target, how] { quantize(target, false, how); });

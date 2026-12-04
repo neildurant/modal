@@ -76,13 +76,16 @@ struct TransformSetting
 std::span<const TransformSetting> transformSettings(std::string_view command);
 
 // How the transform menu's quantise was answered: a grid (or each track's own), how far, the
-// swing and what's moved.
+// swing, what's moved and the pedalling.
 struct Quantizing
 {
     std::optional<core::NoteFraction> grid = std::nullopt;
     int swing = 50;
     core::QuantizeHow::Move move = core::QuantizeHow::Move::Starts;
     int strength = 100;
+    // Whether the pedalling moves with its notes, where they have any: follow or stay, or
+    // asked.
+    std::optional<bool> pedals = std::nullopt;
 };
 
 // The window's contents: the views of the song, one shown at a time, with what they share

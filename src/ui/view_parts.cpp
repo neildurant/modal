@@ -638,14 +638,10 @@ void addPanelButtons(Region& region, const InspectorEditor* editor, CellSize cel
     const auto confirm = editor->confirmButton();
     const int columns =
         kPanelButtonColumns + static_cast<int>(confirm.size() - InspectorEditor::kKeep.size());
-    const auto preview = editor->previewButton() ? InspectorEditor::kPreview : std::string_view{};
-    const int extra = preview.empty() ? 0 : static_cast<int>(preview.size()) + 6;
-    int x = std::max(margin, region.bounds.width - margin - (columns + extra) * cell.width);
+    int x = std::max(margin, region.bounds.width - margin - columns * cell.width);
     const int y = panelButtonsY(region.bounds, cell);
-    for (const auto button : {preview, confirm, InspectorEditor::kCancel})
+    for (const auto button : {confirm, InspectorEditor::kCancel})
     {
-        if (button.empty())
-            continue;
         const bool on = editing && editor->heading() == button;
         auto text = U"[ " + decodeUtf8(button) + U" ]";
         const Style style = on        ? Style{Role::CursorText, Role::Cursor, kBold}

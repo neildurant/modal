@@ -50,7 +50,6 @@ public:
             set;
         std::function<std::optional<std::string>(const std::string& heading, int steps)> step;
         std::function<void(bool kept)> finished = {};
-        std::function<void()> preview = {};
         std::function<bool()> commit = {};
         // Enter on a field that's a button, by its key.
         std::function<void(const std::string& key)> press = {};
@@ -59,7 +58,6 @@ public:
     // The panel's buttons, which Tab reaches after its fields.
     static constexpr std::string_view kKeep = "Keep";
     static constexpr std::string_view kCancel = "Cancel";
-    static constexpr std::string_view kPreview = "Preview";
 
     // Starts editing a table's cell, on the field it was last on if there is one, or else the
     // first that can be; false if none can.
@@ -69,23 +67,20 @@ public:
     bool openPanel(const Inspection& inspection, core::Document& document,
                    const core::EditPlace& place, std::string_view heading = {}, bool begun = false);
     // An inspector whose fields belong to a draft instead of a document edit group.
-    bool openDraft(const Inspection& inspection, std::string_view heading, bool preview = false);
+    bool openDraft(const Inspection& inspection, std::string_view heading);
     void close()
     {
         heading_.reset();
         list_.reset();
         draft_ = false;
-        preview_ = false;
     }
     bool active() const { return heading_.has_value(); }
     // Whether it's editing in a panel, and on one of its buttons.
     bool panel() const { return active() && (document_ != nullptr || draft_); }
     std::string_view confirmButton() const { return kKeep; }
-    bool previewButton() const { return panel() && preview_; }
     bool onButton() const
     {
-        return panel() && (*heading_ == confirmButton() || *heading_ == kCancel ||
-                           (preview_ && *heading_ == kPreview));
+        return panel() && (*heading_ == confirmButton() || *heading_ == kCancel);
     }
     // Takes a panel's changes back and closes it, without a word, as closing the window does.
     void abandon();
@@ -133,7 +128,6 @@ private:
     std::optional<std::size_t> current_; // the choice the field is on
     core::Document* document_ = nullptr; // while editing the song in a panel
     bool draft_ = false;
-    bool preview_ = false;
 };
 
 // What the status line says while a panel is being edited.

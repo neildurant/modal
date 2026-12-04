@@ -85,11 +85,9 @@ bool InspectorEditor::openPanel(const Inspection& inspection, core::Document& do
     return true;
 }
 
-bool InspectorEditor::openDraft(const Inspection& inspection, std::string_view heading,
-                                bool preview)
+bool InspectorEditor::openDraft(const Inspection& inspection, std::string_view heading)
 {
     draft_ = true;
-    preview_ = preview;
     if (open(inspection, heading))
         return true;
     close();
@@ -177,8 +175,6 @@ void InspectorEditor::move(const Inspection& inspection, int by)
     }
     if (panel())
     {
-        if (previewButton())
-            stops.emplace_back(kPreview);
         stops.emplace_back(confirmButton());
         stops.emplace_back(kCancel);
     }
@@ -316,12 +312,6 @@ std::optional<bool> InspectorEditor::runPanel(std::string_view command, ViewHost
     }
     if (command == "command-line-run")
     {
-        if (previewButton() && *heading_ == kPreview)
-        {
-            if (hooks.preview)
-                hooks.preview();
-            return true;
-        }
         if (onButton())
         {
             return finish(*heading_ == confirmButton(), host, hooks);
