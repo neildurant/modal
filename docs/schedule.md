@@ -375,7 +375,7 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — Named the settings panel, keeping "inspector" for the top panel; `:metronome` reads Metronome settings in the palette.
             - [x] **Done** — The draft in place while open, in place of a Preview button.
             - [x] **Done** — The Metronome page and `:metronome-page` retired, its tests moved to the panel's; README updated.
-            - [ ] **To do** — The manual and key reference, with the figure redrawn; a short trial of the changes.
+            - [ ] **Doing** — The manual and key reference, with the figure redrawn, built and awaiting review; a short trial of the changes.
     - [ ] **To do** — Extend the settings panel to transforms that ask several questions in turn. Consider preview where comparison helps.
     - [ ] **To do** — Use drop-down fields in single prompts that offer choices.
 - [ ] **To do** — Convenient default-note length and velocity controls, including the proposed length menu.

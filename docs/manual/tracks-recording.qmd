@@ -317,13 +317,23 @@ or follow the default output. A missing click route is shown as No click.
 A General MIDI percussion receiver on channel 10 is one possible destination;
 a different instrument may need different click pitches or a different channel.
 
-The **Metronome page**, `, m s` or `:metronome`, groups its destination,
-downbeat and beat sounds, velocities, note length and lead-in settings.
-Its Test buttons audition the click through the selected route. Fields are
-edited in place like track settings. Use `gg` to go to the first setting and
-`G` to go to the last, **Loop lead-in**.
+The **Metronome settings**, `, m s` or `:metronome`, open in a settings
+panel along the bottom of the window, over whatever you were working on, so
+the music stays in view. Three columns group them: **Metronome**, for the
+click's destination, downbeat and beat sounds, velocities and note length,
+then **Before playback** and **Before recording**. Tab and Shift-Tab move
+through the fields. Type a value, or step it with Up and Down; a field
+marked ▾ opens its list with Enter. Each click's **Test** button plays it
+through the chosen route, and changing its note or velocity plays it too.
 
-![The Metronome page shows independent playback and recording lead-ins side by side.](images/metronome.png){#fig-metronome fig-alt="Modal's Metronome page with the click settings above two aligned groups, Before playback on the left and Before recording on the right."}
+What you set is a draft. While the panel is open, Space plays the song with
+the draft's click and lead-ins, so you can hear the downbeat and the beat
+against the music before deciding; the click sounds even if it is set to
+play only while recording. Ctrl-Enter, or **Keep**, keeps every change as one
+step, which a single `u` undoes. Escape, or **Cancel**, leaves the song as it
+was.
+
+![The Metronome settings over the tracks, with independent playback and recording lead-ins side by side.](images/metronome.png){#fig-metronome fig-alt="Modal's Tracks view with the Metronome settings panel along the bottom: the click settings in the first column, then Before playback and Before recording side by side."}
 
 `, m m` cycles the click between off, during recording and always. A click
 uses the conductor's meter; in 6/8 that currently means six eighth-note beats,
@@ -332,7 +342,6 @@ not two dotted-quarter beats. It is not muted or soloed with the tracks.
 A **count-in** gives a metronome-only lead-in. A **pre-roll** plays existing
 music before the entry point to supply musical context. Each group has a
 **Before** choice and its own count-in and pre-roll lengths in bars or beats.
-Use Left (`h`) and Right (`l`) to cross between the groups on the same row.
 
 **Before playback** starts at **None**. For practice, choose a one-bar
 pre-roll and start at the chorus. You hear the last bar of the verse before
@@ -402,7 +411,7 @@ brings the range back.
 
 With a range armed, `R` records the range instead of starting at the
 play-from marker. Playback begins with the recording lead-in from the
-Metronome page, a count-in or a pre-roll ending at punch-in, so you can come
+Metronome settings, a count-in or a pre-roll ending at punch-in, so you can come
 in on time. Recording runs from punch-in to punch-out. At punch-out, recording
 stops but playback carries on: the recorded track plays its new take
 straight away, and you hear how it joins the music that follows. The take
@@ -464,11 +473,11 @@ recording:
 
 Arm a loop as for playback (@sec-loop-playback), for example a section with
 `, L L`, and press `R`. Playback starts with the recording lead-in from the
-Metronome page, and the first pass begins at the loop's start. The transport
+Metronome settings, and the first pass begins at the loop's start. The transport
 shows which pass is being recorded: `● REC 1`, `● REC 2` and so on.
 
-What happens between passes is the recording group's **Loop lead-in** on the
-Metronome page. With **First pass**, the usual choice, the lead-in comes once
+What happens between passes is the recording group's **Loop lead-in** in the
+Metronome settings. With **First pass**, the usual choice, the lead-in comes once
 and the loop then goes round seamlessly, so you can keep playing from one pass
 into the next. With **Every pass**, the lead-in comes again before each pass.
 Choose it when you want a moment to reset between attempts:
