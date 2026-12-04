@@ -2174,6 +2174,53 @@ bool Workspace::pedalAsked(std::string_view op, const OperatorTarget& target,
         }
         return std::pair{from, std::max(from, to)};
     };
+    // The notes the chord changes come from: those taken, or, where none are, as from a
+    // controller lane, whose selection holds only its events, every note sounding in the
+    // stretch's time, the chord already sounding as it starts among them (decided 4 December
+    // 2026, after re-pedalling from the sustain lane cleared the pedal); and where the last
+    // ends.
+    const auto chordNotes = [&](const core::EventList& events, const OperatorTarget::Part& part,
+                                core::Tick from, core::Tick to)
+    {
+        std::vector<std::size_t> notes;
+        for (const auto i : part.events)
+            if (events[i].isNote())
+                notes.push_back(i);
+        if (notes.empty())
+        {
+            for (std::size_t i = 0; i < events.size(); ++i)
+            {
+                const auto* note = std::get_if<core::Note>(&events[i].data);
+                if (note != nullptr && events[i].tick < to &&
+                    events[i].tick + note->duration > from)
+                    notes.push_back(i);
+            }
+        }
+        return notes;
+    };
+    // Re-pedalling's and re-timing's stretch: as taken, but where no notes are, as for
+    // selected pedal regions, on to the lift of a pedal down as it ends, each region being
+    // down until it lifts (decided 4 December 2026).
+    const auto chordStretch = [&](const core::EventList& events, const OperatorTarget::Part& part)
+    {
+        auto [from, to] = stretchOf(events, part);
+        const bool notesTaken =
+            std::ranges::any_of(part.events, [&](std::size_t i) { return events[i].isNote(); });
+        if (!notesTaken && core::pedalDown(events, core::kSustain, to))
+        {
+            for (const auto& event : events.all())
+            {
+                const auto* cc = std::get_if<core::ControlChange>(&event.data);
+                if (event.tick >= to && cc != nullptr && cc->controller == core::kSustain &&
+                    cc->value < 64)
+                {
+                    to = std::min(event.tick + 1, song.end());
+                    break;
+                }
+            }
+        }
+        return std::pair{from, to};
+    };
     // What it does, for the undo step, and to each track's events.
     std::string title;
     std::function<core::Transformed(const core::EventList&, const OperatorTarget::Part&)> change;
@@ -2190,7 +2237,7 @@ bool Workspace::pedalAsked(std::string_view op, const OperatorTarget& target,
                      : "Re-pedal " + target.what + " at its chord changes";
         change = [&, each, beats](const core::EventList& events, const OperatorTarget::Part& part)
         {
-            const auto [from, to] = stretchOf(events, part);
+            const auto [from, to] = each ? stretchOf(events, part) : chordStretch(events, part);
             std::vector<core::Tick> changes;
             core::Tick end = to;
             if (each)
@@ -2212,16 +2259,11 @@ bool Workspace::pedalAsked(std::string_view op, const OperatorTarget& target,
             }
             else
             {
-                std::vector<std::size_t> notes;
+                const auto notes = chordNotes(events, part, from, to);
                 end = from;
-                for (const auto i : part.events)
-                {
-                    if (const auto* note = std::get_if<core::Note>(&events[i].data))
-                    {
-                        notes.push_back(i);
-                        end = std::max(end, events[i].tick + note->duration);
-                    }
-                }
+                for (const auto i : notes)
+                    end = std::max(end,
+                                   events[i].tick + std::get<core::Note>(events[i].data).duration);
                 for (const auto& chord : core::chordsOf(events, notes, together))
                 {
                     changes.push_back(core::chordStart(events, chord));
@@ -2235,15 +2277,8 @@ bool Workspace::pedalAsked(std::string_view op, const OperatorTarget& target,
         title = "Re-time the pedalling of " + target.what;
         change = [&](const core::EventList& events, const OperatorTarget::Part& part)
         {
-            const auto [from, to] = stretchOf(events, part);
-            std::vector<std::size_t> notes;
-            for (const auto i : part.events)
-            {
-                if (events[i].isNote())
-                {
-                    notes.push_back(i);
-                }
-            }
+            const auto [from, to] = chordStretch(events, part);
+            const auto notes = chordNotes(events, part, from, to);
             std::vector<core::Tick> changes;
             for (const auto& chord : core::chordsOf(events, notes, together))
             {
@@ -2323,6 +2358,24 @@ bool Workspace::pedalAsked(std::string_view op, const OperatorTarget& target,
             const auto [from, to] = stretchOf(events, part);
             return core::bakePedal(events, from, to);
         };
+    }
+    // Chords to pedal for, or saying there are none, rather than clearing the pedal.
+    if (op == "transform-pedal-repedal" || op == "transform-pedal-retime")
+    {
+        const bool any = std::ranges::any_of(target.parts,
+                                             [&](const OperatorTarget::Part& part)
+                                             {
+                                                 const auto eventRead =
+                                                     core::targetEvents(song, part.target);
+                                                 const auto& events = *eventRead;
+                                                 const auto [from, to] = chordStretch(events, part);
+                                                 return !chordNotes(events, part, from, to).empty();
+                                             });
+        if (!any)
+        {
+            refuse("No chords in " + target.what + " to pedal", MessageKind::Warning);
+            return true;
+        }
     }
     return changeEvents(title, target, change);
 }

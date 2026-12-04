@@ -2351,3 +2351,52 @@ TEST_CASE(":thin preserves resets in a dense controller gesture and undoes as on
     CHECK_FALSE(o.document.modified());
     CHECK(o.ws.message().starts_with("Undid: Thin the cc1"));
 }
+
+TEST_CASE("Re-pedalling pedal regions selected in the sustain lane takes the chords under them")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    Operating o{ppqn};
+    const auto q = o.q;
+    o.ws.setLineHandler([&](const std::string& line) { o.registry.runLine(line); });
+    // Bars 1 and 2 pedalled from the notes, then the regions selected in the lane, Tab going
+    // from one to the next, and re-pedalled: the chords come from the notes in their time,
+    // not from the selection, which holds only the pedal.
+    o.type(U"gr2!!Pr");
+    o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+    o.type(U":lane cc64");
+    o.press(NamedKey::Enter);
+    o.type(U"gl0v");
+    for (int region = 0; region < 3; ++region)
+        o.press(NamedKey::Tab);
+    o.type(U",xPr");
+    o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+    const auto pedals = o.pedals();
+    REQUIRE(pedals.size() == 5);
+    CHECK(pedals[0] > 0);               // down after bar 1's chord
+    CHECK(pedals[1] < 4 * q);           // lifted before the A2
+    CHECK(pedals[2] > 4 * q);           // down after it
+    CHECK(pedals[3] < 16 * q + q / 16); // lifted before bar 5's C2
+    CHECK(pedals[3] > 15 * q);
+    // Pedal regions with no notes in their time have no chords to pedal for, which it says
+    // rather than clearing them.
+    o.type(U"u");
+    const auto bass = o.document.song().tracks()[0]->id();
+    o.document.edit("Pedal", {},
+                    [&](core::Song& song)
+                    {
+                        song.updateEvents(bass,
+                                          [&](core::EventList& events)
+                                          {
+                                              events.insert({18 * q, core::ControlChange{64, 0}});
+                                              events.insert({20 * q, core::ControlChange{64, 127}});
+                                              events.insert({22 * q, core::ControlChange{64, 0}});
+                                          });
+                    });
+    const auto before = o.pedals();
+    o.type(U"]b"); // on to bar 6, the pedal pressed there
+    REQUIRE(o.ws.pianoRoll().time() == 20 * q);
+    o.type(U"v8l,xPr"); // the press selected
+    INFO(o.ws.message());
+    CHECK(o.ws.message().starts_with("No chords in "));
+    CHECK(o.pedals() == before);
+}

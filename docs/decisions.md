@@ -1094,6 +1094,8 @@ The proposal began as a hint menu with a key per setting. Most Modal commands ha
 
 **Stepping within limits (decided 4 December 2026, after trial).** Up and Down in a settings panel stepped past what a setting takes, the field keeping its last good value while the message showed the refused one. Stepping now stops at each setting's limits without a word; a typed value outside them is still refused, as typing it is a deliberate answer.
 
+**Re-pedalling from the sustain lane (decided 4 December 2026, after trial).** Re-pedal and re-time took their chord changes only from the notes a range took, and a selection in the sustain lane holds only its pedal events, so selecting pedal regions there and re-pedalling cleared most of the pedal. Working on the pedal from its own lane is natural, so a selection with no notes now takes every note on the track sounding in its time, the chord already sounding where it starts included, and one ending on a held pedal goes on to its lift, so the regions selected are the chords re-pedalled. Where there are no notes at all they say so and change nothing, rather than clearing the pedal.
+
 ## Expand-region (3 December 2026)
 
 Use `]v` and `[v` as the pair for growing and shrinking Visual selections. The steps follow musical boundaries so zoom and window size do not determine what an operator takes. `, S v` serves selection of what's on screen. Counts on objects and manual endpoint movements cover intermediate sizes. A growing selection keeps its members and skips a scope that is too small or identical. Shrink restores the preceding step, including a hand-made starting selection.

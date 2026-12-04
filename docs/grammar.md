@@ -298,7 +298,7 @@ Velocities stop at 1 and 127. Steps one after another on a note undo together, a
 - **Programs:** `:remap program 5 to=program 12` (or `:remap type=program 5 to=12`) remaps matching selected program-change events, using 0–127. Bank messages and track setup stay as they are.
 - **Remap's questions:** `, x m` asks the type (`program`, `controller` or `note`; `controller` in a controller's lane, `note` elsewhere), then from (the lane's controller, or the first of the type in the target) and to, in that type's form, Tab offering those in the target. A full form at the type question (`cc1`, `program 5`, `C1`) gives the type and goes on to to.
 
-- **Pedalling,** `, x P`: `r` re-pedal at chord changes, `t` re-time the pedalling, `b` pedal each bar or beat, `c` clean up, `x` clear a pedal, `o` offset, `k` bake the sustain into notes.
+- **Pedalling,** `, x P`: `r` re-pedal at chord changes, `t` re-time the pedalling, `b` pedal each bar or beat, `c` clean up, `x` clear a pedal, `o` offset, `k` bake the sustain into notes. Re-pedal and re-time work from the sustain lane too: selecting pedal regions there re-pedals the chords under them.
 
 `2!!` transforms this bar and the next.
 
