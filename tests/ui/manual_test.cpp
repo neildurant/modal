@@ -366,6 +366,27 @@ TEST_CASE("render the manual's worked examples offscreen", "[.manual-images]")
     m.type(U",ms");
     save("metronome");
     m.press(NamedKey::Escape);
+    // Quantise's settings panel under bar 1 of the melody, its eighth notes made quarters by a
+    // quarter grid and Move set to lengths, shown at once; then Remap's, its types listed
+    // beside From and To, C4 becoming D4. Each cancelled after, so the song is as it was.
+    m.piano();
+    m.type(U"vib,xq1/4");
+    m.press(NamedKey::Tab);
+    m.press(NamedKey::Tab);
+    m.press(NamedKey::Tab);
+    for (int step = 0; step < 3; ++step)
+        m.press(NamedKey::Down);
+    save("quantise-inspector");
+    m.press(NamedKey::Escape);
+    m.press(NamedKey::Escape);
+    m.type(U",xmib");
+    m.press(NamedKey::Tab);
+    m.press(NamedKey::Tab);
+    m.type(U"D4");
+    m.press(NamedKey::Enter);
+    save("remap-panel");
+    m.press(NamedKey::Escape);
+    m.press(NamedKey::Escape);
     // The second section armed as a punch range, then cleared so the guides don't show it.
     m.type(U"gagg]s,PP");
     save("punch-range");

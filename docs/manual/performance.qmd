@@ -32,9 +32,32 @@ Transforms use the editing language's targets. There are three useful routes:
 - A named `:` command takes the Visual selection, or otherwise the current
   bar. It can specify exact arguments and be found through the palette.
 
-Some transforms ask for parameters in turn. Enter takes the displayed
-default and Tab offers choices where available. Parameters supplied on the
-command line can fill in answers in advance.
+A transform with a single question asks it on the message row: Enter takes
+the displayed default and Tab offers choices where available. A transform
+with several settings shows them together in a **settings panel** below the
+music, with the change already drawn and heard as a **draft**. Changing a
+setting redraws the draft at once, so you can try values by watching and
+listening rather than guessing and undoing. Settings supplied on the command
+line are taken as given, and a command that supplies them all asks nothing.
+
+The panel works the same way for every transform. Tab and Shift-Tab move
+through the fields and the Keep and Cancel buttons. Up and Down step the
+current value: through the values it offers, or a number by a convenient
+amount (five for a percentage or milliseconds), stopping at the last value
+the transform accepts rather than going on into an error. Type to replace
+a value and Enter to set it; a value the transform refuses stays in the
+field with the reason on the message row, so you can change another setting
+to suit it. Space plays the song with the draft, so you hear it in context,
+except once you have started typing in a field, where it types a space.
+Keep, or Ctrl-Enter from any field, makes the change as one undo step.
+Escape puts back unfinished typing first; Escape again, or Cancel, discards
+the draft and leaves the song as it was.
+
+Keep also remembers the transform's **rules** for next time, across songs
+and sessions: a compression amount, a swing, a pedal timing. It does not
+remember what the transform acted on, such as a controller or a destination
+track, because that belongs to the passage rather than to the rule. Dot
+repeats the kept settings on a new target without opening the panel.
 
 The reference in @sec-transform-reference lists command syntax and parameter
 defaults. The following sections explain the musical distinctions behind them.
@@ -46,33 +69,24 @@ quantises starts to the track's editing grid. The extended quantise transform
 also offers a grid, strength, swing and the choice of starts, ends, both or
 lengths.
 
-When there are several answers to review, quantise opens a settings panel
-below the music: a draft of its settings, apart from the inspector above,
-which edits what is selected. The heading names the target, and all four values are visible at
-once. For instance, to add swing to a selected bass phrase, press `, x q`,
-Tab to Swing and type `60`. The grid, strength and what moves keep their
-shown values.
+Quantise's settings panel shows the grid, strength, swing and what moves
+together, apart from the inspector above, which edits what is selected. The
+heading names the target. For instance, the opening bar of the tutorial's
+melody has two eighth notes followed by a quarter. To make them even
+quarters, select the bar with `v i b`, press `, x q`, type `1/4` at Grid,
+Tab to Move and press Down until it reads `lengths`. The eighth notes
+lengthen in the piano roll as you go, before anything is kept.
 
-![The Quantise settings panel beneath the piano roll, with Swing being edited.](images/quantise-inspector.png){#fig-quantise-inspector fig-alt="The Bass piano roll shows selected notes. The settings panel below lists Grid, Strength, Swing and Move and offers Preview, Keep and Cancel."}
+![The Quantise settings panel beneath the piano roll. Grid is 1/4 and Move is lengths, and the bar's eighth notes are already drawn as quarters.](images/quantise-inspector.png){#fig-quantise-inspector fig-alt="The Melody piano roll with bar 1 selected. The settings panel below lists Grid 1/4, Strength 100%, Swing 50% and Move lengths, with Keep and Cancel. C4 and E4 in bar 1 are drawn a quarter long."}
 
-Tab and Shift-Tab move through the fields and the Preview, Keep and Cancel
-buttons. Up and Down step the current value. Enter sets a typed value, opens
-a choice list or presses a button. Alt-Down opens the suggestions on Grid,
-where you can also type a length such as `1/8t`. The Move list offers starts,
-ends, both and lengths. Enter takes the highlighted choice.
-
-Press Preview to see the new timing while the panel stays open. Space
-plays or stops at the usual transport position so you can hear it too.
-Previewing again starts from the original notes, so trying two strengths
-lets you compare them directly. Keep, or Ctrl-Enter from any field,
-commits the current settings as one undo step. Escape closes a list or
-puts back unaccepted typing first. Escape again, or Cancel, restores the
-original notes and discards the draft.
+Flicking through grid values with Up and Down is the quickest way to find
+the one you want: the notes move with each step. Alt-Down opens the
+suggestions on Grid, where you can also type a length such as `1/8t`. The
+Move list offers starts, ends, both and lengths.
 
 The next time you open the panel, even in another song or after a restart,
 it starts with the last settings you kept. Choose `grid` if you want the
-quantise grid to follow each track. A value supplied on the command line
-takes precedence. Dot repeats the values used for the previous edit.
+quantise grid to follow each track.
 
 Strength controls how far a note moves towards its target. At 100% it reaches
 the target; a smaller percentage retains some of the played deviation.
@@ -86,9 +100,10 @@ These decisions can produce different articulation even when the same grid
 is used. A passage of detached notes should not acquire an unintended legato
 merely because its starts were corrected.
 
-Pedalling can follow the moved notes, retain its original timing or ask each
-time, according to `quantizepedal`. The default is `follow`. The quantise
-settings panel asks about pedalling the first time you preview or keep a draft that moves note starts with pedals in the target. Notes that cannot
+Pedalling can follow the moved notes or retain its original timing. Where
+the target has pedalling, the panel has a Pedals field, `follow` or `stay`,
+starting as you last kept it, or else as `quantizepedal` says (initially
+`follow`). Notes that cannot
 move safely because of a collision can remain in place and be reported;
 read the result rather than assuming every requested target was reached.
 
@@ -178,15 +193,21 @@ it does not infer musical emphasis or replace a played performance's intention.
 ## Separating and redirecting material
 
 A **split** sends notes above or below a chosen pitch to another track. This
-can separate a keyboard part into registers with different sounds. The
-transform asks for the split note, side and destination; a new destination
-name creates a track.
+can separate a keyboard part into registers with different sounds. Its
+panel has the split note (At), the Side that moves and the destination
+(To track). At starts in the middle of the selected notes' pitches, so the
+draft shows a split without taking every note away; with a single pitch it
+starts just beside it, leaving the note where it is until you choose. Up and
+Down step At by a semitone, and the notes leave the track as it passes them.
+To track offers the other tracks; type a new name, which may contain
+spaces, and Keep creates the track.
 
 **Remap** changes a note pitch or controller number, for example redirecting
 modulation data from `cc1` to expression on `cc11`. Controller numbers are
 addresses; their effect depends on the receiver. Changing the address is
-not the same as scaling its values. It asks the type first, then what to
-change from and to (@sec-program-remapping).
+not the same as scaling its values. Its panel lists the types it can change
+down the left, with what to change from and to beside them
+(@sec-program-remapping).
 
 **Filter** deletes events matching a search query. Its name means filtering
 material out, not merely hiding it from view. The current search can supply

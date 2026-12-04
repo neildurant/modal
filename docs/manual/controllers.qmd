@@ -296,19 +296,29 @@ to change wherever it occurs. `:remap program 5 to=program 12` changes
 matching program-change events in the selection, or the cursor's bar.
 Modal uses 0–127, as in its other program fields.
 
-The keyboard route is the existing `, x m`, followed by a target. It asks
-three questions in turn. First the **type**: program, controller or note,
-as remapping never turns one kind of event into another. Then **from** and
-**to**, each written as that type writes it: a number from 0 to 127 for a
-program, a number or `cc1` for a controller, a pitch such as `C1` for a
-note. Tab offers those of the type already in the target, and Enter takes
-the default shown: the controller of the lane you are in, or the first of
-the type in the target. To change program 5 to program 12 in a bar, type
-`, x m ib`, then `program`, Enter, `5`, Enter, `12`, Enter. For a whole
-track's changes, use the track target `it`.
+The keyboard route is the existing `, x m`, followed by a target. Its
+settings panel shows the **types** in a list down the left: controller,
+note and program, the commonest first. Remapping never turns one kind of
+event into another, so the type decides what the fields beside the list
+take: **From** and **To**, each written as that type writes it, a number or
+`cc1` for a controller, a pitch such as `C1` for a note, a number from 0 to
+127 for a program. Up and Down on the list choose a type at once, and the
+fields change with it. Each type keeps its own From and To while the panel
+is open, so looking at another type and coming back loses nothing.
 
-Typing what to change in full at the first question, as `program 5`, `cc1`
-or `C1`, also says its type, and the next question is then **to**.
+![Remap's settings panel: the types listed on the left with note chosen, From C4 and To D4 beside them, and bar 1's C4 already drawn as a D4.](images/remap-panel.png){#fig-remap-panel fig-alt="The Melody piano roll with bar 1 selected. The settings panel lists controller, note and program down its left, note marked. From reads C4 and To D4. The C4 at the start of bar 1 is drawn at D4."}
+
+From starts at the controller of the lane you are in, or the first of the
+type in the target, and offers those already there. To is empty until you
+choose: Up and Down there count on from From, `cc1` to `cc2` or `C4` to
+`C#4`, the draft following. In a controller's lane the lane decides the
+type and From, so editing starts at To. Elsewhere the panel starts at the
+type you last kept, where the target holds it, or else at whichever type it
+does hold: a bar of program changes alone starts at program. To change
+program 5 to program 12 in a bar, type `, x m ib`, choose program in the
+list, Tab to To, type `12` and press Ctrl-Enter. For a whole track's
+changes, use the track target `it`. Names such as `CC1` and `Program` are
+read in any case.
 
 A bar with program changes but no notes can be remapped from the piano
 roll's notes too. Other transforms there still say there are no notes,
@@ -512,7 +522,8 @@ why without rewriting the note to imitate sustain.
 ## Pedalling tools express musical intentions
 
 The pedalling group is available under `, c P` and `, x P`. Its tools act
-on a target like other transforms:
+on a target like other transforms, showing their settings in the settings
+panel with the new pedalling drawn as you change them:
 
 - **Re-pedal** writes sustain changes around chord changes, replacing the
   target's existing sustain. It suits constructing pedalling from the notes.
@@ -524,10 +535,20 @@ on a target like other transforms:
 - **Bake** turns sustain's effect into longer notes, useful for a destination
   that should receive note lengths rather than pedal messages.
 
-The lift before a change and the new press after it are measured in
-milliseconds. `pedallift` and `pedaldown` provide defaults, initially 10 ms
-and 60 ms. They describe a real-time separation around the harmonic change,
-not another subdivision of the editing grid.
+Re-pedal and re-time find the chord changes in the notes. You can select
+in the notes or in the sustain lane: selecting pedal regions in the lane
+re-pedals the chords under them, the chord already sounding where the
+selection starts included. Where there are no notes at all, they say so
+and leave the pedal alone.
+
+Their **Lift at** and **Press at** are times in milliseconds from each
+chord change, earlier ones negative. The defaults, from `pedallift` and
+`pedaldown`, are −10 ms and 60 ms: the pedal lifts just before the new
+chord, clearing the old harmony, and goes down again just after it, so the
+new chord is caught without the old one. A positive Lift at holds the pedal
+briefly into the new chord for a smoother join. The lift must come before
+the press. These are real-time separations around the harmonic change, not
+another subdivision of the editing grid.
 
 These tools are alternatives with different musical assumptions. Re-pedalling
 from scratch and correcting an expressive pedal performance are not the
