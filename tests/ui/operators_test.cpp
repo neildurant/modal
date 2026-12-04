@@ -1470,6 +1470,18 @@ TEST_CASE("A transform's settings panel shows each change at once and remembers 
     CHECK(shown(U"100%"));
     CHECK(o.velocities()[0] == o.velocities()[1]);
     CHECK(o.document.version() == version);
+    // Stepping stays within what the setting takes, with nothing to refuse.
+    for (int step = 0; step < 3; ++step)
+        o.press(NamedKey::Up);
+    CHECK(shown(U"100%"));
+    CHECK(o.ws.messageKind() != MessageKind::Warning);
+    for (int step = 0; step < 25; ++step)
+        o.press(NamedKey::Down);
+    CHECK(shown(U"0%"));
+    CHECK(o.ws.messageKind() != MessageKind::Warning);
+    CHECK(o.velocities() == original);
+    for (int step = 0; step < 20; ++step)
+        o.press(NamedKey::Up);
     // What the transform refuses is said, and the song shown as it is.
     o.type(U"lots");
     o.press(NamedKey::Tab);

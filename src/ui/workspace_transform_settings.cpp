@@ -22,9 +22,11 @@ namespace
 {
 
 // A number as a setting writes it, with what follows (50%, 20ms, 16, +10), stepped by an amount
-// that suits its unit: five for a percentage or milliseconds, else one. Nothing for what isn't
-// such a number, as a range (30-110) or a length.
-std::optional<std::string> steppedNumber(std::string_view text, int steps)
+// that suits its unit: five for a percentage or milliseconds, else one, and kept within what the
+// setting takes, so stepping never makes a value it refuses (found on trial, 4 December 2026).
+// Nothing for what isn't such a number, as a range (30-110) or a length.
+std::optional<std::string> steppedNumber(std::string_view text, int steps,
+                                         const TransformSetting& setting)
 {
     const bool plus = text.starts_with('+');
     const auto digits = plus ? text.substr(1) : text;
@@ -35,7 +37,9 @@ std::optional<std::string> steppedNumber(std::string_view text, int steps)
     const std::string_view unit{end, static_cast<std::size_t>(digits.data() + digits.size() - end)};
     if (!unit.empty() && unit != "%" && unit != "ms")
         return std::nullopt;
-    value += steps * (unit.empty() ? 1 : 5);
+    const auto stepped = static_cast<std::int64_t>(value) +
+                         static_cast<std::int64_t>(steps) * (unit.empty() ? 1 : 5);
+    value = static_cast<int>(std::clamp<std::int64_t>(stepped, setting.least, setting.most));
     return (plus && value >= 0 ? "+" : "") + std::to_string(value) + std::string{unit};
 }
 
@@ -179,7 +183,7 @@ std::optional<std::string> TransformDraft::step(const std::string& heading, int 
             std::clamp<std::ptrdiff_t>((at - values.begin()) + steps, 0, std::ssize(values) - 1);
         answer = values[static_cast<std::size_t>(index)];
     }
-    else if (auto stepped = steppedNumber(answer, steps))
+    else if (auto stepped = steppedNumber(answer, steps, transformSettings(op_)[*setting]))
         answer = std::move(*stepped);
     else
         return std::nullopt;

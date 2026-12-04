@@ -35,6 +35,7 @@
 #include <deque>
 #include <filesystem>
 #include <functional>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -76,6 +77,10 @@ struct TransformSetting
     // (decided 4 December 2026).
     std::string_view heading = {};
     bool target = false;
+    // The numbers it takes, which stepping in the panel stays within; typed ones outside are
+    // refused by the transform, saying so.
+    int least = std::numeric_limits<int>::min();
+    int most = std::numeric_limits<int>::max();
 };
 
 std::span<const TransformSetting> transformSettings(std::string_view command);

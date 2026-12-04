@@ -886,6 +886,13 @@ TEST_CASE("controller cleanup keys smooth the lane's values and undo as one edit
     r.type(U",cmib");
     CHECK(r.values() == std::vector<int>{10, 70, 40, 70, 10});
     CHECK(r.ws.mode() == Mode::CommandLine);
+    // Stepping the strength is seen at once: to 100% and back.
+    for (int step = 0; step < 10; ++step)
+        r.ws.handle(Key::of(NamedKey::Up), 0);
+    CHECK(r.values() == std::vector<int>{10, 40, 70, 40, 10});
+    for (int step = 0; step < 10; ++step)
+        r.ws.handle(Key::of(NamedKey::Down), 0);
+    CHECK(r.values() == std::vector<int>{10, 70, 40, 70, 10});
     r.keep();
     CHECK(r.values() == std::vector<int>{10, 70, 40, 70, 10});
     // Its rules remembered, not the lane's controller it acted on.
