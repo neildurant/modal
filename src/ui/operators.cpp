@@ -251,7 +251,7 @@ void Workspace::askSettings(const std::string& op, const OperatorTarget& target,
     const auto settings = transformSettings(op);
     // With more than one still to answer, the settings panel shows them together (decided
     // 3 December 2026 for Quantise, 4 December 2026 for the rest), unless . is repeating what
-    // one kept, which applies it again. Remap and Split ask in turn until their panels come.
+    // one kept, which applies it again.
     // What it acts on, where it's known from where it's used (a lane's controller), isn't
     // counted, so the lane's quick keys keep their one question.
     std::ptrdiff_t missing = 0;
@@ -270,7 +270,7 @@ void Workspace::askSettings(const std::string& op, const OperatorTarget& target,
                                 return std::ranges::find(settings, std::string_view{answer.first},
                                                          &TransformSetting::name) != settings.end();
                             });
-    if (missing > 1 && known && op != "transform-remap" && op != "transform-split")
+    if (missing > 1 && known)
     {
         if (repeat_.playbackSettings && repeat_.playbackSettings->command == op)
         {
@@ -390,13 +390,16 @@ Workspace::Answers Workspace::rememberedAnswers(std::string_view op) const
 
 void Workspace::rememberAnswers(std::string_view op, const Answers& answers)
 {
-    // The rules, without what the transform acted on.
+    // The rules, without what the transform acted on or what was known from where it was used.
     Answers rules;
-    for (const auto& setting : transformSettings(op))
+    const auto settings = transformSettings(op);
+    for (std::size_t i = 0; i < settings.size(); ++i)
     {
+        const auto& setting = settings[i];
         const auto given =
             std::ranges::find(answers, std::string{setting.name}, &Answers::value_type::first);
-        if (!setting.target && given != answers.end() && !given->second.empty())
+        if (!setting.target && !setting.perPart && !knownHere(op, i) && given != answers.end() &&
+            !given->second.empty())
             rules.push_back(*given);
     }
     auto text = settingsText(op, rules);
@@ -407,16 +410,25 @@ void Workspace::rememberAnswers(std::string_view op, const Answers& answers)
     }
 }
 
+bool Workspace::knownHere(std::string_view op, std::size_t setting) const
+{
+    return op == "transform-remap" && transformSettings(op)[setting].name == "type" &&
+           shown() == ViewKind::PianoRoll && pianoRoll_->inLane() && !pianoRoll_->velocityLane() &&
+           pianoRoll_->lane().kind == core::Lane::Kind::Controller;
+}
+
 std::string Workspace::settingDefault(std::string_view op, std::size_t setting,
                                       const OperatorTarget& target, const Answers& answers) const
 {
     const auto& wanted = transformSettings(op)[setting];
-    if (!wanted.target)
+    if (!wanted.target && !wanted.perPart && !knownHere(op, setting))
     {
         const auto remembered = rememberedAnswers(op);
         const auto found =
             std::ranges::find(remembered, std::string{wanted.name}, &Answers::value_type::first);
-        if (found != remembered.end())
+        // Remap's type as remembered only where the range holds that type.
+        if (found != remembered.end() &&
+            (wanted.answer != "{remap-type}" || !remapChoices(found->second, target).empty()))
             return found->second;
     }
     return defaultAnswer(wanted.answer, target, answers);
@@ -476,11 +488,17 @@ std::string Workspace::defaultAnswer(std::string_view answer, const OperatorTarg
     }
     if (answer == "{remap-type}")
     {
-        // A controller's in its lane, a note's elsewhere (decided 19 November 2026).
+        // A controller's in its lane, a note's elsewhere (decided 19 November 2026), or where
+        // the range holds none, the first type it does hold (decided 4 December 2026).
         const bool controllerLane = shown() == ViewKind::PianoRoll && pianoRoll_->inLane() &&
                                     !pianoRoll_->velocityLane() &&
                                     pianoRoll_->lane().kind == core::Lane::Kind::Controller;
-        return controllerLane ? "controller" : "note";
+        if (controllerLane)
+            return "controller";
+        for (const auto* type : {"note", "controller", "program"})
+            if (!remapChoices(type, target).empty())
+                return type;
+        return "note";
     }
     if (answer == "{remap-from}")
     {

@@ -324,7 +324,7 @@ Remap a controller (cc1 to cc11), a note (C1 to D1) or program-change events (pr
 
 | Parameter | Enter takes | Form or choices |
 | --- | --- | --- |
-| `` type `` | controller in a controller lane, otherwise note | `` program / controller / note `` |
+| `` type `` | controller in a controller lane, otherwise the type last kept, or note, where the range holds it, or else the first type it holds | `` controller / note / program `` |
 | first argument | the lane's controller, or the first of the type in the range | `` cc1 / C1 / 5 `` |
 | `` to `` | no fixed default | `` cc11 / D1 / 12 `` |
 

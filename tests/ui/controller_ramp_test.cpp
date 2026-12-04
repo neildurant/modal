@@ -1087,7 +1087,7 @@ TEST_CASE("program remapping takes matching events in the range and keeps banks 
     CHECK(r.ws.messageKind() != MessageKind::Warning);
     r.type(U"u");
     CHECK(r.document.song() == before);
-    r.type(U",xmibprogram 5\nprogram 0\n");
+    r.line(U"remap program 5 to=program 0");
     CHECK(programs() == std::vector<int>{0, 6, 0, 5});
     r.type(U"u");
     CHECK(r.document.song() == before);
@@ -1100,7 +1100,7 @@ TEST_CASE("program remapping takes matching events in the range and keeps banks 
     }
 }
 
-TEST_CASE("remap asks the type, then from and to in that type's form, offering the range's")
+TEST_CASE("remap's panel lists the types beside from and to, each type keeping its own")
 {
     Ramps r{GENERATE(core::kPpqn, core::Ppqn{96})};
     const auto q = r.q();
@@ -1112,16 +1112,14 @@ TEST_CASE("remap asks the type, then from and to in that type's form, offering t
                          {2 * q, core::ProgramChange{12}}});
     const auto before = r.document.song();
     const auto version = r.document.version();
-    // The prompt's row, with its question and the hint for what is asked.
-    const auto asking = [&](std::u32string_view text)
+    // The settings panel shows this, as text somewhere in the window.
+    const auto shows = [&](std::u32string_view text)
     {
-        std::u32string row;
-        const auto frame = r.ws.frame();
-        for (const auto& run : frame[frame.size() - 2].text)
-        {
-            row += run.text;
-        }
-        return row.find(text) != std::u32string::npos;
+        for (const auto& region : r.ws.frame())
+            for (const auto& run : region.text)
+                if (run.text.find(text) != std::u32string::npos)
+                    return true;
+        return false;
     };
     const auto pitches = [&]
     {
@@ -1148,23 +1146,20 @@ TEST_CASE("remap asks the type, then from and to in that type's form, offering t
         return result;
     };
 
-    // In a controller's lane: a controller, the lane's own, Tab offering those in the range.
+    const auto keep = [&] { r.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0); };
+
+    // In a controller's lane: the panel, the type and From known from the lane, so it starts
+    // at To; Escape with nothing typed cancels.
     r.type(U",xmib");
-    CHECK(asking(U"type (controller)"));
-    r.type(U"\n");
-    CHECK(asking(U"from controller (cc1)"));
-    r.type(U"cc\t");
-    REQUIRE(r.ws.completions());
-    CHECK(r.ws.completions()->matches == std::vector<std::string>{"cc1", "cc7"});
+    CHECK(shows(U"▸controller "));
+    CHECK(shows(U"cc1"));
     r.type(U"\x1b");
     CHECK(r.document.song() == before);
     CHECK(r.document.version() == version);
 
-    // Enter twice and a number: cc1 becomes cc11, undone as one step and repeated with dot.
-    r.type(U",xmib\n\n");
-    CHECK(asking(U"to controller"));
-    CHECK(asking(U"0 to 127, or cc11"));
-    r.type(U"11\n");
+    // A number at To: cc1 becomes cc11, undone as one step and repeated with dot.
+    r.type(U",xmib11");
+    keep();
     CHECK(r.ws.messageKind() != MessageKind::Warning);
     CHECK(cleanupValues(r, 11) == std::vector<int>{10});
     CHECK(cleanupValues(r, 1).empty());
@@ -1175,35 +1170,61 @@ TEST_CASE("remap asks the type, then from and to in that type's form, offering t
     r.type(U"u");
     CHECK(r.document.song() == before);
 
-    // In the notes: a note, the range's first.
+    // In the notes: a note, the range's first, the panel starting on the list of types. Down
+    // there chooses programs at once, From the range's first; Up goes back to notes, as they
+    // were left.
     r.type(U"\x1b");
     r.type(U",xmib");
-    CHECK(asking(U"type (note)"));
-    r.type(U"\n");
-    CHECK(asking(U"from note (C4)"));
-    r.type(U"\nD4\n");
+    CHECK(shows(U"▸note "));
+    r.ws.handle(Key::of(NamedKey::Tab), 0);
+    r.ws.handle(Key::of(NamedKey::Tab), 0);
+    r.type(U"D4");
+    r.ws.handle(Key::of(NamedKey::Tab, kShift), 0);
+    r.ws.handle(Key::of(NamedKey::Tab, kShift), 0);
+    r.ws.handle(Key::of(NamedKey::Down), 0);
+    CHECK(shows(U"▸program "));
+    CHECK(pitches() == std::vector<int>{60, 64});
+    r.ws.handle(Key::of(NamedKey::Down), 0); // the last type: stays
+    CHECK(shows(U"▸program "));
+    r.ws.handle(Key::of(NamedKey::Up), 0);
+    CHECK(shows(U"▸note "));
+    CHECK(pitches() == std::vector<int>{62, 64}); // shown at once
+    keep();
     CHECK(pitches() == std::vector<int>{62, 64});
     r.type(U"u");
     CHECK(r.document.song() == before);
 
     // Programs, by number, from the arrangement.
     r.type(U"ga");
-    r.type(U",xmibprogram\n");
-    CHECK(asking(U"from program (5)"));
-    r.type(U"\n");
-    CHECK(asking(U"to program (0 to 127)"));
-    r.type(U"9\n");
+    r.type(U",xmib");
+    r.ws.handle(Key::of(NamedKey::Down), 0);
+    r.ws.handle(Key::of(NamedKey::Tab), 0);
+    r.ws.handle(Key::of(NamedKey::Tab), 0);
+    r.type(U"9");
+    keep();
     CHECK(programs() == std::vector<int>{9, 12});
     r.type(U"u");
     CHECK(r.document.song() == before);
 
-    // Refusals change nothing: a value outside the type, a type there isn't, a mismatch.
-    r.type(U",xmibprogram\n\n200\n");
+    // Refusals change nothing: a value outside the type, a mismatch.
+    r.type(U",xmib");
+    r.ws.handle(Key::of(NamedKey::Down), 0);
+    r.ws.handle(Key::of(NamedKey::Tab), 0);
+    r.ws.handle(Key::of(NamedKey::Tab), 0);
+    r.type(U"200");
+    keep();
     CHECK(r.ws.message() == "Not a program: 200; type 0 to 127");
-    r.type(U",xmibbogus\n");
-    CHECK(r.ws.message().starts_with("Not a type to remap: bogus"));
-    r.type(U",xmibnote\n\ncc7\n");
+    r.type(U"\x1b\x1b");
+    r.type(U",xmib"); // at program, as kept last, the range holding programs
+    r.ws.handle(Key::of(NamedKey::Up), 0);
+    r.ws.handle(Key::of(NamedKey::Tab), 0);
+    r.type(U"cc7");
+    r.ws.handle(Key::of(NamedKey::Tab), 0);
+    r.type(U"C5");
+    keep();
+    INFO(r.ws.message());
     CHECK(r.ws.message().starts_with("Not a note: cc7"));
+    r.type(U"\x1b\x1b");
     CHECK(r.document.song() == before);
     CHECK(r.document.version() == version);
 
@@ -1225,7 +1246,12 @@ TEST_CASE("remap in the notes takes a range's other events where it holds no not
     setCleanupEvents(r, {{0, core::ProgramChange{5}}, {2 * q, core::ProgramChange{12}}});
     r.ws.handle(Key::of(NamedKey::Escape), 0); // back to the notes
     const auto before = r.document.song();
-    r.type(U",xmibprogram\n\n9\n");
+    // The panel starts at programs, the only type the range holds.
+    r.type(U",xmib");
+    r.ws.handle(Key::of(NamedKey::Tab), 0);
+    r.ws.handle(Key::of(NamedKey::Tab), 0);
+    r.type(U"9");
+    r.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
     CHECK(r.ws.messageKind() != MessageKind::Warning);
     std::vector<int> programs;
     for (const auto& event : r.document.song().events(r.id()).all())
@@ -1239,7 +1265,11 @@ TEST_CASE("remap in the notes takes a range's other events where it holds no not
     r.type(U"u");
     CHECK(r.document.song() == before);
     // So does ! with a range, which takes it before the transform is chosen.
-    r.type(U"!ibmprogram\n\n9\n");
+    r.type(U"!ibm");
+    r.ws.handle(Key::of(NamedKey::Tab), 0);
+    r.ws.handle(Key::of(NamedKey::Tab), 0);
+    r.type(U"9");
+    r.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
     CHECK(r.document.song().events(r.id()).all().front().data ==
           core::EventData{core::ProgramChange{9}});
     r.type(U"u");

@@ -35,7 +35,8 @@ class ViewHost;
 // anywhere; Escape puts back what's typed, closes an open list, or with nothing to put back
 // cancels, taking every change since the panel opened back. A choice field's list stays
 // closed, Up and Down stepping through the choices, until Enter or Alt-Down opens it; Enter
-// there chooses and closes it.
+// there chooses and closes it. A field whose choices the panel shows as a list has none to
+// open: Up and Down choose there, stopping at its ends.
 class InspectorEditor
 {
 public:
@@ -118,6 +119,7 @@ private:
     std::string last_;       // the key of the field it was last on
     std::string name_;       // the heading of the one it's on, for its list's messages
     bool pressable_ = false; // on a field that's a button
+    bool column_ = false;    // on one whose choices are a list in the panel, chosen at once
     CommandLine line_;
     bool fresh_ = true; // typing, Backspace and Delete replace the value; other keys keep it
     std::optional<ChoiceList> list_;

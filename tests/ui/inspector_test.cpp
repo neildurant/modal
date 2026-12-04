@@ -319,6 +319,49 @@ TEST_CASE("the settings panel puts a long heading clear of its value")
     }
 }
 
+TEST_CASE("the settings panel lists a field's choices down its left, the others beside them")
+{
+    constexpr CellSize kCell{10, 20};
+    const Inspection inspection{"Remap",
+                                {{.heading = "Type",
+                                  .value = "note",
+                                  .editable = true,
+                                  .choices = {"controller", "note", "program"},
+                                  .column = true},
+                                 {.heading = "From", .value = "C4", .editable = true},
+                                 {.heading = "To", .value = "D4", .editable = true}}};
+    InspectorEditor editor;
+    REQUIRE(editor.openDraft(inspection, "Type"));
+    // The title, the list's heading and its three choices, and the buttons.
+    CHECK(settingsPanelRows(inspection, 1200, kCell) == 6);
+    Frame frame;
+    addSettingsPanelRegion(frame, inspection, {0, 0, 1200, 7 * kCell.height}, kCell, editor);
+    const auto& runs = frame.front().text;
+    const auto at = [&](std::u32string_view text)
+    {
+        const auto found = std::ranges::find(runs, std::u32string{text}, &TextRun::text);
+        REQUIRE(found != runs.end());
+        return *found;
+    };
+    // Each choice on a row of its own under the heading, the chosen one marked and lit as the
+    // cursor while it's being chosen.
+    const auto heading = at(U"Type");
+    const auto controller = at(U" controller ");
+    const auto note = at(U"▸note ");
+    const auto program = at(U" program ");
+    CHECK(controller.y == heading.y + kCell.height);
+    CHECK(note.y == heading.y + 2 * kCell.height);
+    CHECK(program.y == heading.y + 3 * kCell.height);
+    CHECK(note.style.background == Role::Cursor);
+    CHECK(controller.style.background == Role::Panel);
+    // From and To beside the list, clear of its widest choice.
+    const auto from = at(U"From");
+    const auto to = at(U"To");
+    CHECK(from.y == heading.y);
+    CHECK(to.x >= from.x);
+    CHECK(from.x >= controller.x + static_cast<int>(controller.text.size()) * kCell.width);
+}
+
 TEST_CASE("the settings panel lays out grouped fields in a column for each group")
 {
     constexpr CellSize kCell{10, 20};

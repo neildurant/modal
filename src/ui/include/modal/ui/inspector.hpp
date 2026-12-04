@@ -43,6 +43,9 @@ struct InspectorField
     std::string group = {};
     bool sameRow = false;
     bool button = false;
+    // Its choices shown as a list down the panel's left, the one chosen lit, the fields
+    // beside it following; Up and Down choose at once (decided 4 December 2026, for Remap).
+    bool column = false;
 
     friend bool operator==(const InspectorField&, const InspectorField&) = default;
 };

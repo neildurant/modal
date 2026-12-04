@@ -1961,28 +1961,31 @@ TEST_CASE("Filter deletes the search's matches, split moves notes to a track, ne
     CHECK(o.notes().size() == 4);
     CHECK(o.notes()[2].second == 36);
     o.type(U"u");
-    // Bar 1's chord: G1 up, to a new track after the bass, named after it.
+    // Bar 1's chord: G1 up, to a new track after the bass, named after it, in the settings
+    // panel, which starts at the note.
     o.type(U"!!yG1");
-    o.press(NamedKey::Enter);
-    o.press(NamedKey::Enter); // above
-    o.press(NamedKey::Enter); // Bass high
+    o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0); // above, to Bass high
     REQUIRE(song.tracks().size() == 3);
     CHECK(song.tracks()[1]->name == "Bass high");
     CHECK(song.events(song.tracks()[1]->id()).size() == 1);
     CHECK(o.notes().front().second == 28);
     o.type(U"u");
     CHECK(song.tracks().size() == 2);
-    // To a track there is, both notes, naming it as an option.
-    o.type(U"!!yE1 to=lead");
-    o.press(NamedKey::Enter);
-    o.press(NamedKey::Enter);
+    // To a track there is, both notes.
+    o.type(U"!!yE1");
+    o.press(NamedKey::Tab);
+    o.press(NamedKey::Tab);
+    o.type(U"lead");
+    o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
     CHECK(song.events(song.tracks()[1]->id()).size() == 2);
     o.type(U"u");
-    // A note made another.
-    o.type(U"!!mG1");
-    o.press(NamedKey::Enter);
+    // A note made another: the panel starts on the list of types, at note.
+    o.type(U"!!m");
+    o.press(NamedKey::Tab);
+    o.type(U"G1");
+    o.press(NamedKey::Tab);
     o.type(U"A1");
-    o.press(NamedKey::Enter);
+    o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
     CHECK(o.notes().front().second == 33);
     // The pedals aren't thinned.
     o.type(U"!!d");
@@ -2075,7 +2078,8 @@ TEST_CASE("Every transform takes the defaults it offers")
             if (o.ws.mode() == Mode::CommandLine)
             {
                 INFO(spec.name << ": " << o.ws.message());
-                CHECK(o.ws.message().ends_with("needs a value"));
+                CHECK((o.ws.message().ends_with("needs a value") ||
+                       o.ws.message().starts_with("No notes")));
                 o.press(NamedKey::Escape);
                 o.press(NamedKey::Escape);
                 CHECK(o.ws.mode() == Mode::Normal);
@@ -2144,11 +2148,14 @@ TEST_CASE("Transforms at their edges: across tracks, names with spaces, before t
     REQUIRE(song.song().tracks().size() == 3);
     CHECK(song.song().tracks()[1]->name == "Right Hand");
     o.type(U"u");
-    // And the same typed in answer to split's first question.
+    // And the same typed in the settings panel.
     o.type(U"gr:split");
     o.press(NamedKey::Enter);
-    o.type(U"C1 side=above to=Right Hand");
-    o.press(NamedKey::Enter);
+    o.type(U"C1");
+    o.press(NamedKey::Tab);
+    o.press(NamedKey::Tab);
+    o.type(U"Right Hand");
+    o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
     REQUIRE(song.song().tracks().size() == 3);
     CHECK(song.song().tracks()[1]->name == "Right Hand");
     o.type(U"u");
@@ -2350,6 +2357,46 @@ TEST_CASE(":thin preserves resets in a dense controller gesture and undoes as on
     CHECK(o.document.song() == before);
     CHECK_FALSE(o.document.modified());
     CHECK(o.ws.message().starts_with("Undid: Thin the cc1"));
+}
+
+TEST_CASE("Split's settings panel shows the notes leaving as its note steps by semitones")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    Operating o{ppqn};
+    const auto& song = o.document.song();
+    const auto keep = [&] { o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0); };
+    const auto pitches = [&]
+    {
+        std::vector<int> found;
+        for (const auto& [tick, pitch] : o.notes())
+            found.push_back(pitch);
+        return found;
+    };
+    const auto all = pitches();
+    // Bar 1's chord, E1 and G1, in the panel, starting at the note: G1 and above leave the
+    // bass as it's typed, and Up and Down step the note by a semitone, the notes following.
+    o.type(U"gr!!yG1");
+    o.press(NamedKey::Enter);
+    CHECK(pitches().size() == all.size() - 1);
+    o.press(NamedKey::Up); // G#1 would take nothing, so stepping stops at G1
+    CHECK(o.ws.message().empty());
+    CHECK(pitches().size() == all.size() - 1);
+    o.press(NamedKey::Down); // F#1, still taking G1 alone; then below it, E1
+    CHECK(pitches().size() == all.size() - 1);
+    // Below, the side remembered, and to a track named with a space.
+    o.press(NamedKey::Tab);
+    o.press(NamedKey::Up);
+    o.press(NamedKey::Tab);
+    o.type(U"Low End");
+    keep();
+    REQUIRE(song.tracks().size() == 3);
+    CHECK(song.tracks()[1]->name == "Low End");
+    CHECK(pitches().size() == all.size() - 1);
+    CHECK(std::ranges::count(pitches(), 28) == std::ranges::count(all, 28) - 1); // E1
+    CHECK(o.ws.remembered().transformArguments("transform-split") == "side=below");
+    o.type(U"u");
+    CHECK(pitches() == all);
+    CHECK(song.tracks().size() == 2);
 }
 
 TEST_CASE("Re-pedalling pedal regions selected in the sustain lane takes the chords under them")

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <modal/core/pitch.hpp>
 #include <modal/ui/settings_draft.hpp>
 #include <modal/ui/workspace.hpp>
 
@@ -8,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -43,6 +45,15 @@ std::optional<std::string> steppedNumber(std::string_view text, int steps,
     return (plus && value >= 0 ? "+" : "") + std::to_string(value) + std::string{unit};
 }
 
+// A note stepped by semitones, within MIDI's: C4 to C#4. Nothing for what isn't a note.
+std::optional<std::string> steppedPitch(std::string_view text, int steps)
+{
+    const auto pitch = core::parsePitch(text);
+    if (!pitch)
+        return std::nullopt;
+    return core::pitchName(static_cast<std::uint8_t>(std::clamp(*pitch + steps, 0, 127)));
+}
+
 } // namespace
 
 // The settings of a transform that asks them in turn, as a draft in the settings panel
@@ -75,7 +86,10 @@ public:
         const auto setting = settingOf(heading);
         if (!setting)
             return std::nullopt;
-        answerOf(*setting) = text;
+        if (transformSettings(op_)[*setting].listed)
+            choose(*setting, text);
+        else
+            answerOf(*setting) = text;
         return show();
     }
     std::optional<std::string> step(const std::string& heading, int steps) override;
@@ -137,6 +151,32 @@ private:
         }
         return std::nullopt;
     }
+    // A choice in a listed setting, as Remap's type: the settings after it as they were last
+    // with that choice while the panel's been open, or as they'd start with it, so going to
+    // another and back loses nothing.
+    void choose(std::size_t setting, const std::string& choice)
+    {
+        const auto settings = transformSettings(op_);
+        const auto was = answerOf(setting);
+        if (was == choice)
+            return;
+        std::vector<std::string> leaving;
+        for (std::size_t i = setting + 1; i < settings.size(); ++i)
+            leaving.push_back(answerOf(i));
+        byChoice_[was] = std::move(leaving);
+        answerOf(setting) = choice;
+        const auto kept = byChoice_.find(choice);
+        for (std::size_t i = setting + 1; i < settings.size(); ++i)
+        {
+            if (kept != byChoice_.end())
+                answerOf(i) = kept->second[i - setting - 1];
+            else
+            {
+                auto value = workspace_.settingDefault(op_, i, target_, answers_);
+                answerOf(i) = std::move(value);
+            }
+        }
+    }
     // Shows the draft, or keeps it; whether it could.
     bool use(bool keep);
     std::optional<std::string> refusal() const
@@ -152,6 +192,7 @@ private:
     std::uint64_t version_;
     std::size_t openingKeys_;
     bool accepted_ = false; // whether the transform took the draft as it's shown
+    std::map<std::string, std::vector<std::string>> byChoice_;
     core::Document::PreviewHold preview_;
 };
 
@@ -164,12 +205,14 @@ Inspection TransformDraft::inspection() const
         const auto* given = answerOf(i);
         auto values = workspace_.settingValues(op_, i, &target_, answers_);
         const bool offers = !values.empty();
+        const bool listed = settings[i].listed;
         result.fields.push_back({.heading = std::string{settings[i].heading},
                                  .value = given != nullptr ? *given : std::string{},
                                  .editable = true,
-                                 .freeText = true,
+                                 .freeText = !listed,
                                  .choices = std::move(values),
-                                 .suggestions = offers});
+                                 .suggestions = offers && !listed,
+                                 .column = listed});
     }
     return result;
 }
@@ -192,6 +235,8 @@ std::optional<std::string> TransformDraft::step(const std::string& heading, int 
     }
     else if (auto stepped = steppedNumber(answer, steps, transformSettings(op_)[*setting]))
         answer = std::move(*stepped);
+    else if (auto pitch = steppedPitch(answer, steps))
+        answer = std::move(*pitch);
     else
         return std::nullopt;
     // A step the transform refuses, as a lift past its press, isn't taken where the draft was
@@ -284,7 +329,7 @@ void Workspace::openTransformSettings(const std::string& op, const OperatorTarge
             continue;
         auto value = settingDefault(op, i, target, filled);
         // What it acts on, known from where it's used, isn't a question to start on.
-        if (first.empty() && !(settings[i].target && !value.empty()))
+        if (first.empty() && !(settings[i].target && !value.empty()) && !knownHere(op, i))
             first = settings[i].heading;
         filled.emplace_back(name, std::move(value));
     }

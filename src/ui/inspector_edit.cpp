@@ -111,6 +111,7 @@ void InspectorEditor::show(const Inspection& inspection, std::size_t index)
     last_ = fieldKey(field);
     name_ = field.heading;
     pressable_ = field.button;
+    column_ = field.column;
     line_.open(decodeUtf8(field.button ? std::string{} : editText(field)));
     fresh_ = true;
     list_.reset();
@@ -139,6 +140,7 @@ void InspectorEditor::showButton(std::string_view button)
     heading_ = std::string{button};
     name_ = std::string{button};
     pressable_ = false;
+    column_ = false;
     line_.open({});
     fresh_ = true;
     list_.reset();
@@ -210,7 +212,7 @@ void InspectorEditor::reshow(const Inspection& inspection)
 
 void InspectorEditor::type(char32_t character)
 {
-    if (onButton() || pressable_)
+    if (onButton() || pressable_ || column_)
     {
         return;
     }
@@ -322,6 +324,8 @@ std::optional<bool> InspectorEditor::runPanel(std::string_view command, ViewHost
                 hooks.press(*heading_);
             return true;
         }
+        if (column_)
+            return true;
         if (!list_ && !choices_.empty() && (!suggestions_ || fresh_))
         {
             openList();
@@ -335,6 +339,8 @@ std::optional<bool> InspectorEditor::runPanel(std::string_view command, ViewHost
     }
     if (command == "command-line-list")
     {
+        if (column_)
+            return true;
         if (!list_ && (!suggestions_ || fresh_ || setHere(host, hooks)))
         {
             if (suggestions_ && !fresh_)
@@ -370,6 +376,8 @@ std::optional<bool> InspectorEditor::runPanel(std::string_view command, ViewHost
         {
             const auto size = static_cast<int>(choices_.size());
             const auto at = static_cast<int>(current_.value_or(0));
+            if (column_ && (at - by < 0 || at - by >= size))
+                return true;
             const auto next = static_cast<std::size_t>(((at - by) % size + size) % size);
             why = hooks.set(*heading_, choices_[next]);
         }

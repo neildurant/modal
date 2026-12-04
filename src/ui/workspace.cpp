@@ -1409,7 +1409,10 @@ bool Workspace::takeKey(const Key& key, std::int64_t now)
         }
         return true;
     }
-    if (settingsDraft_ && key == Key::typed(U' ') && !settingsEditor_.list())
+    // Space plays the song with a settings draft, except once typing in a field has begun,
+    // where it's part of what's typed, as a track's name (decided 4 December 2026, for Split).
+    if (settingsDraft_ && key == Key::typed(U' ') && !settingsEditor_.list() &&
+        (!settingsEditor_.active() || settingsEditor_.replacing()))
         return transport("play-toggle");
 
     // The list of keys takes the keys while it shows: q, Escape or ? closes it, j and k (or the

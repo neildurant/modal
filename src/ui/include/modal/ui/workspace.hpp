@@ -81,6 +81,11 @@ struct TransformSetting
     // refused by the transform, saying so.
     int least = std::numeric_limits<int>::min();
     int most = std::numeric_limits<int>::max();
+    // Whether the panel shows its values as a list beside the other fields, the choice there
+    // deciding what they take, as Remap's type does (decided 4 December 2026); and whether its
+    // value belongs to the part it's used on, as Split's note, and so isn't remembered.
+    bool listed = false;
+    bool perPart = false;
 };
 
 std::span<const TransformSetting> transformSettings(std::string_view command);
@@ -1222,6 +1227,10 @@ private:
     // The settings last kept for a transform, without what it acts on.
     Answers rememberedAnswers(std::string_view op) const;
     void rememberAnswers(std::string_view op, const Answers& answers);
+    // Whether a setting that isn't what the transform acts on is still known from where it's
+    // used, as Remap's type, a controller, in a controller's lane: not remembered over that,
+    // nor where the panel starts.
+    bool knownHere(std::string_view op, std::size_t setting) const;
     // A setting's default: as remembered, or else as worked out where it's asked.
     std::string settingDefault(std::string_view op, std::size_t setting,
                                const OperatorTarget& target, const Answers& answers) const;

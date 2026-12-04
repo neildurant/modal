@@ -952,9 +952,30 @@ UngroupedWidths ungroupedWidths(const Inspection& inspection)
     return {.label = label, .group = label + 17};
 }
 
+// A field shown as a list down the left, and how many columns it takes, its widest choice or
+// heading with a cell for the mark before and room after; none where there isn't one.
+const InspectorField* listedField(const Inspection& inspection)
+{
+    const auto found = std::ranges::find_if(inspection.fields, &InspectorField::column);
+    return found == inspection.fields.end() ? nullptr : &*found;
+}
+int listedWidth(const Inspection& inspection)
+{
+    const auto* field = listedField(inspection);
+    if (field == nullptr)
+        return 0;
+    auto widest = decodeUtf8(field->heading).size();
+    for (const auto& choice : field->choices)
+        widest = std::max(widest, decodeUtf8(choice).size());
+    return static_cast<int>(widest) + 4;
+}
+
 int ungroupedColumns(const Inspection& inspection, int width, CellSize cell)
 {
-    return width / std::max(cell.width, 1) >= 2 * ungroupedWidths(inspection).group + 2 ? 2 : 1;
+    return width / std::max(cell.width, 1) - listedWidth(inspection) >=
+                   2 * ungroupedWidths(inspection).group + 2
+               ? 2
+               : 1;
 }
 
 } // namespace
@@ -968,7 +989,10 @@ int settingsPanelRows(const Inspection& inspection, int width, CellSize cell)
         return 3 + layOutGroups(inspection, room, {}).rows;
     }
     const int columns = ungroupedColumns(inspection, width, cell);
-    return 2 + (static_cast<int>(inspection.fields.size()) + columns - 1) / columns;
+    const auto* listed = listedField(inspection);
+    const int others = static_cast<int>(inspection.fields.size()) - (listed != nullptr ? 1 : 0);
+    const int listRows = listed != nullptr ? 1 + static_cast<int>(listed->choices.size()) : 0;
+    return 2 + std::max((others + columns - 1) / columns, listRows);
 }
 
 void addSettingsPanelRegion(Frame& frame, const Inspection& inspection, Rect bounds, CellSize cell,
@@ -1024,11 +1048,35 @@ void addSettingsPanelRegion(Frame& frame, const Inspection& inspection, Rect bou
     {
         const auto [labelWidth, groupWidth] = ungroupedWidths(inspection);
         const int columns = ungroupedColumns(inspection, bounds.width, cell);
+        // A listed field down the left, under its heading, the choice made lit, as the
+        // cursor while it's being chosen; the others beside it.
+        const int left = listedWidth(inspection);
+        if (const auto* listed = listedField(inspection))
+        {
+            const bool choosing = editor.active() && editor.heading() == fieldKey(*listed);
+            region.text.push_back({margin,
+                                   top + cell.height,
+                                   decodeUtf8(listed->heading),
+                                   {Role::Dim, Role::Panel, kPlain}});
+            for (std::size_t c = 0; c < listed->choices.size(); ++c)
+            {
+                const bool chosen = listed->choices[c] == listed->value;
+                const Style style = !chosen    ? Style{Role::Text, Role::Panel, kPlain}
+                                    : choosing ? Style{Role::CursorText, Role::Cursor, kBold}
+                                               : Style{Role::Accent, Role::Panel, kBold};
+                region.text.push_back(
+                    {margin, top + (2 + static_cast<int>(c)) * cell.height,
+                     (chosen ? U"▸" : U" ") + decodeUtf8(listed->choices[c]) + U" ", style});
+            }
+        }
+        int placed = 0;
         for (std::size_t i = 0; i < inspection.fields.size(); ++i)
         {
             const auto& field = inspection.fields[i];
-            const int index = static_cast<int>(i);
-            const int start = (index % columns) * groupWidth;
+            if (field.column)
+                continue;
+            const int index = placed++;
+            const int start = left + (index % columns) * groupWidth;
             const int x = margin + start * cell.width;
             const int y = top + (1 + index / columns) * cell.height;
             region.text.push_back(

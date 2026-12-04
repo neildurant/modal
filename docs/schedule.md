@@ -380,7 +380,7 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — Transforms reach the song through one edit, which a guard sends into a copy for previews. Internal.
         - [x] **Done** — Quantise previewed live from opening, without a Preview button, and a Pedals field in place of its question. Accepted on trial 4 December 2026; manual pending.
         - [x] **Done** — A transform draft made from each transform's settings, for velocity, controller, thin and pedal transforms, each remembering its rules. Accepted on trial 4 December 2026, with stepping kept within what each setting and transform takes, long headings clear of their values, and the pedal's Lift at and Press at timed from each change; manual pending.
-        - [ ] **To do** — Remap as a list of kinds beside their From and To; Split.
+        - [ ] **Doing** — Remap as a list of kinds beside their From and To; Split. Built, awaiting trial; see [status.md](status.md).
         - [ ] **To do** — Design, grammar and the manual, with figures.
     - [ ] **To do** — Use drop-down fields in single prompts that offer choices.
 - [ ] **To do** — Convenient default-note length and velocity controls, including the proposed length menu.
