@@ -157,7 +157,7 @@ private:
 
 Inspection TransformDraft::inspection() const
 {
-    Inspection result{.kind = title() + " · " + target_.what};
+    Inspection result{.kind = title() + " · " + target_.what, .fields = {}};
     const auto settings = transformSettings(op_);
     for (std::size_t i = 0; i < settings.size(); ++i)
     {
