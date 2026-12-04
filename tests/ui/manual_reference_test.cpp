@@ -96,6 +96,9 @@ std::string answer(std::string_view value)
         return "the pedaldown setting";
     if (value == "{first}")
         return "the first note";
+    if (value == "{split-at}")
+        return "the middle of the notes' pitches, or with one, just past it on the side that "
+               "keeps it";
     if (value == "{search}")
         return "the current search";
     if (value == "{track}")

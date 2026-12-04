@@ -310,7 +310,7 @@ Split the notes a range or object takes at a note, moving it and those above, or
 
 | Parameter | Enter takes | Form or choices |
 | --- | --- | --- |
-| first argument | `` C4 `` | `` a note `` |
+| first argument | the middle of the notes' pitches, or with one, just past it on the side that keeps it | `` a note `` |
 | `` side `` | `` above `` | `` above / below `` |
 | `` to `` | a suggested destination track | `` a track, or a new one's name `` |
 

@@ -2359,6 +2359,45 @@ TEST_CASE(":thin preserves resets in a dense controller gesture and undoes as on
     CHECK(o.ws.message().starts_with("Undid: Thin the cc1"));
 }
 
+TEST_CASE("Split starts at the middle of the notes' pitches, or beside a single one")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    Operating o{ppqn};
+    const auto& song = o.document.song();
+    const auto bassNotes = [&] { return o.notes().size(); };
+    const auto all = bassNotes();
+    const auto shows = [&](std::u32string_view text)
+    {
+        for (const auto& region : o.ws.frame())
+            for (const auto& run : region.text)
+                if (run.text.find(text) != std::u32string::npos)
+                    return true;
+        return false;
+    };
+    // Bar 1's E1 and G1: F#1, the middle, so G1 leaves and E1 stays.
+    o.type(U"gr!!y");
+    CHECK(shows(U"F#1"));
+    CHECK(bassNotes() == all - 1);
+    o.press(NamedKey::Escape);
+    CHECK(bassNotes() == all);
+    // Bar 2's A2 alone: just above it, so moving those above leaves it in place.
+    o.type(U"]b!!y");
+    CHECK(shows(U"A#2"));
+    CHECK(bassNotes() == all);
+    o.press(NamedKey::Escape);
+    // Moving those below, it's the note itself, which stays.
+    o.type(U"!!y");
+    o.press(NamedKey::Tab);
+    o.press(NamedKey::Up); // below
+    o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+    o.type(U"u");
+    o.type(U"!!y");
+    CHECK(shows(U"A2"));
+    CHECK(bassNotes() == all);
+    o.press(NamedKey::Escape);
+    CHECK(song.tracks().size() == 2);
+}
+
 TEST_CASE("Split's settings panel shows the notes leaving as its note steps by semitones")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});

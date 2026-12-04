@@ -518,7 +518,7 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
              .answer = "",
              .settings = {{.name = "",
                            .question = "at",
-                           .answer = "C4",
+                           .answer = "{split-at}",
                            .form = "a note",
                            .heading = "At",
                            .perPart = true},

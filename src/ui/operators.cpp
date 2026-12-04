@@ -501,6 +501,32 @@ std::string Workspace::defaultAnswer(std::string_view answer, const OperatorTarg
     {
         return firstPitch(target);
     }
+    if (answer == "{split-at}")
+    {
+        // The middle of the notes' pitches, so a split shows its effect without taking them
+        // all; with one pitch, just past it on the side that leaves it where it is (decided
+        // after trial, 4 December 2026).
+        std::optional<std::pair<int, int>> range;
+        for (const auto& part : target.parts)
+        {
+            const auto eventRead = core::targetEvents(songToChange(), part.target);
+            const auto& events = *eventRead;
+            for (const auto i : part.events)
+                if (const auto* note = std::get_if<core::Note>(&events[i].data))
+                    range = std::pair{std::min(range ? range->first : 127, int{note->pitch}),
+                                      std::max(range ? range->second : 0, int{note->pitch})};
+        }
+        if (!range)
+            return "C4";
+        auto side = givenAnswer(answers, "side");
+        if (side.empty())
+            side = givenAnswer(rememberedAnswers("transform-split"), "side");
+        const bool below = side == "below";
+        const int at = range->first == range->second
+                           ? (below ? range->first : std::min(range->first + 1, 127))
+                           : (range->first + range->second + 1) / 2;
+        return core::pitchName(static_cast<std::uint8_t>(at));
+    }
     if (answer == "{search}")
     {
         return searching_.query ? searching_.text : std::string{};
