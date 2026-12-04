@@ -378,7 +378,7 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — The manual and key reference, with the figure redrawn; the changes and the manual accepted 4 December 2026.
     - [ ] **Doing** — Extend the settings panel to transforms that ask several questions in turn, with live previews and remembered rules (plan agreed 4 December 2026; see [decisions.md](decisions.md#a-command-inspector-3-december-2026)).
         - [x] **Done** — Transforms reach the song through one edit, which a guard sends into a copy for previews. Internal.
-        - [ ] **To do** — Quantise previewed live from opening, without a Preview button, and a Pedals field in place of its question.
+        - [x] **Done** — Quantise previewed live from opening, without a Preview button, and a Pedals field in place of its question. Accepted on trial 4 December 2026; manual pending.
         - [ ] **To do** — A transform draft made from each transform's settings, for velocity, controller, thin and pedal transforms, each remembering its rules.
         - [ ] **To do** — Remap as a list of kinds beside their From and To; Split.
         - [ ] **To do** — Design, grammar and the manual, with figures.
