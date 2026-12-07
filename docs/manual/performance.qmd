@@ -32,8 +32,11 @@ Transforms use the editing language's targets. There are three useful routes:
 - A named `:` command takes the Visual selection, or otherwise the current
   bar. It can specify exact arguments and be found through the palette.
 
-A transform with a single question asks it on the message row: Enter takes
-the displayed default and Tab offers choices where available. A transform
+A transform with a single question asks it on the message row, and Enter
+takes the displayed default. Where the question has likely answers, such as
+note lengths, keys or the controllers in the passage, they appear above the
+line as soon as it asks and narrow as you type. Up and Down choose one, and
+Tab completes what you have started. A transform
 with several settings shows them together in a **settings panel** below the
 music, with the change already drawn and heard as a **draft**. Changing a
 setting redraws the draft at once, so you can try values by watching and
@@ -163,9 +166,10 @@ Notes outside the scale retain their distance above the scale note below.
 
 The key is explicit for the operation, rather than a global promise that
 all later editing follows a key. Names include forms such as `Eb`, `F#m`
-and `D dorian`. Modal offers a fitting key from the target notes; Tab and
-the offered alternatives help choose another interpretation. The musical
-judgement remains yours, particularly for short or chromatic passages.
+and `D dorian`. Modal offers the key that fits the target notes best as the
+default, with the other likely keys listed above the line; type a tonic and
+a space, and the scales follow. The musical judgement remains yours,
+particularly for short or chromatic passages.
 
 **Inversion** reflects pitches about a pivot. Chromatic inversion measures
 semitones; key-aware inversion measures scale degrees. **Retrograde** reflects

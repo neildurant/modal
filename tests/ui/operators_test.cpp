@@ -1589,7 +1589,7 @@ TEST_CASE("Each setting a transform asks for shows how it's written, and Tab its
     CHECK(o.ws.mode() == Mode::Normal);
 }
 
-TEST_CASE("Transforms in a key ask for it, the last offered again, with Up for those before")
+TEST_CASE("Transforms in a key ask for it, the last offered again, the tonics shown from the start")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
     Operating o{ppqn};
@@ -1612,10 +1612,16 @@ TEST_CASE("Transforms in a key ask for it, the last offered again, with Up for t
     o.press(NamedKey::Enter);
     CHECK(o.notes()[0] == std::pair{core::Tick{0}, 33}); // G1 to A1
     CHECK(o.notes()[1] == std::pair{core::Tick{0}, 29}); // E1 to F1
-    // The key offered again, Enter taking it; Up recalls it as typed.
+    // The key offered again, Enter taking it. The tonics show from the start, too few notes
+    // to suggest a key, and Up takes the one nearest the line rather than the key before.
     o.type(U"!!T");
+    REQUIRE(o.ws.completions());
+    CHECK(o.ws.completions()->matches.front() == "C");
+    CHECK_FALSE(o.ws.completions()->chosen);
     o.press(NamedKey::Up);
-    CHECK(line() == U"D dorian");
+    CHECK(line() == U"C");
+    o.press(NamedKey::Backspace);
+    CHECK(line().empty());
     o.press(NamedKey::Enter);
     o.type(U"-1");
     o.press(NamedKey::Enter);
@@ -1626,6 +1632,62 @@ TEST_CASE("Transforms in a key ask for it, the last offered again, with Up for t
     o.press(NamedKey::Enter);
     CHECK(o.ws.mode() == Mode::Normal);
     CHECK(o.notes()[0] == std::pair{core::Tick{0}, 43}); // G2
+}
+
+TEST_CASE("A question's suggestions show from its opening and follow what's typed")
+{
+    Operating o;
+    const auto line = [&] { return o.ws.commandLine().text(); };
+    const auto matches = [&]
+    { return o.ws.completions() ? o.ws.completions()->matches : std::vector<std::string>{}; };
+    const auto offers = [&](std::string_view match)
+    {
+        const auto shown = matches();
+        return std::ranges::find(shown, match) != shown.end();
+    };
+    o.type(U"gr,xTib");
+    REQUIRE(o.ws.mode() == Mode::CommandLine);
+    CHECK(matches().size() == core::tonicNames().size());
+    o.type(U"D");
+    CHECK(matches() == std::vector<std::string>{"Db", "D", "D#"});
+    o.type(U"#"); // one left, for Tab to complete
+    CHECK(matches().empty());
+    o.press(NamedKey::Backspace);
+    CHECK(matches() == std::vector<std::string>{"Db", "D", "D#"});
+    o.press(NamedKey::Backspace); // nothing typed: every tonic again
+    CHECK(matches().size() == core::tonicNames().size());
+    o.type(U"D "); // then the scales
+    CHECK(offers("dorian"));
+    o.type(U"m");
+    const auto scales = matches();
+    CHECK(std::ranges::all_of(scales, [](const auto& scale) { return scale.starts_with('m'); }));
+    o.press(NamedKey::Up); // the one nearest the line, into it
+    CHECK(line().starts_with(U"D m"));
+    CHECK(o.ws.completions()->chosen == 0);
+    o.press(NamedKey::Escape);
+    CHECK(o.ws.mode() == Mode::Normal);
+
+    // A setting asked alone shows its values and the lengths.
+    o.ws.setLineHandler([&](const std::string& text) { o.registry.runLine(text); });
+    o.type(U":vel-compress 50% centre=local threshold=all");
+    o.press(NamedKey::Enter);
+    REQUIRE(o.ws.mode() == Mode::CommandLine);
+    CHECK(offers("2bars"));
+    CHECK(offers("1/8"));
+    CHECK_FALSE(o.ws.completions()->chosen);
+    o.press(NamedKey::Down); // the top one shown
+    CHECK(o.ws.completions()->chosen);
+    o.press(NamedKey::Escape);
+
+    // A question without suggestions shows none: how far to transpose in the key.
+    o.type(U",xTib");
+    o.type(U"C major");
+    o.press(NamedKey::Enter);
+    REQUIRE(o.ws.mode() == Mode::CommandLine);
+    CHECK_FALSE(o.ws.completions());
+    o.type(U"+");
+    CHECK_FALSE(o.ws.completions());
+    o.press(NamedKey::Escape);
 }
 
 TEST_CASE("Inverting goes about the first note, at Enter, and retrograde reverses the notes")

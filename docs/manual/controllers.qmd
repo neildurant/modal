@@ -183,7 +183,8 @@ already supplies it. The same tools are under `, x K`. For example,
 `, c s ib` scales the cursor's bar. They ask which controller and then the
 amount or range, Enter taking the lane's own controller when the cursor is
 in a continuous controller lane. Elsewhere there is no default: choose the
-stream explicitly, with Tab offering those present in the passage. The
+stream explicitly from those present in the passage, which appear above
+the line as it asks. The
 scale question names the centre it will use.
 
 ### Smoothing a gesture

@@ -383,6 +383,7 @@ void Workspace::askSettings(const std::string& op, const OperatorTarget& target,
         prompt_.answerSetting = i;
         prompt_.answerTarget = target;
         prompt_.answerGiven = answers;
+        suggest();
         return;
     }
     (this->*findTransform(op)->apply)(op, target, settingsText(op, answers));
@@ -723,6 +724,7 @@ bool Workspace::askTransform(const TransformSpec& spec, const OperatorTarget& ta
         std::move(label), [this, name = std::string{spec.name}, target](const std::string& text)
         { applyTransform(name, target, text); }, answer);
     prompt_.answerCommand = spec.name;
+    suggest();
     return true;
 }
 
@@ -1139,6 +1141,7 @@ void Workspace::askKey(const OperatorTarget& target, std::function<void(const co
         },
         offered);
     prompt_.keyPrompt = true;
+    suggest();
 }
 
 void Workspace::askKeyed(const std::string& op, const OperatorTarget& target, const core::Key& key)

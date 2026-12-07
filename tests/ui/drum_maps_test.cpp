@@ -179,6 +179,41 @@ TEST_CASE("go to pitch accepts drum names and unnamed pitches without moving in 
     CHECK_FALSE(m.document.modified());
 }
 
+TEST_CASE("go to pitch shows the drum names at once, and pitch names once something's typed",
+          "[drum-maps]")
+{
+    Maps m;
+    const auto matches = [&]
+    { return m.ws.completions() ? m.ws.completions()->matches : std::vector<std::string>{}; };
+    const auto offers = [&](std::string_view match)
+    {
+        const auto shown = matches();
+        return std::ranges::find(shown, match) != shown.end();
+    };
+    m.type(U"gp"); // no map: nothing to suggest yet
+    CHECK(matches().empty());
+    m.type(U"C");
+    CHECK(offers("C-1"));
+    m.type(U"\x1b");
+
+    auto map = kit("Kick Centre");
+    map.notes[35] = "Kick Rim";
+    m.project(map);
+    m.type(U"gp");
+    CHECK(matches() == std::vector<std::string>{"Kick Rim", "Kick Centre", "Snare", "Closed HH"});
+    CHECK_FALSE(m.ws.completions()->chosen);
+    m.type(U"Kick "); // a name's space doesn't end it
+    CHECK(matches() == std::vector<std::string>{"Kick Rim", "Kick Centre"});
+    m.type(U"C"); // one left, for Tab to complete
+    CHECK(matches().empty());
+    m.press(NamedKey::Backspace);
+    CHECK(matches().size() == 2);
+    m.press(NamedKey::Down); // the top one shown
+    CHECK(m.ws.commandLine().text() == U"Kick Centre");
+    m.type(U"\n");
+    CHECK(m.ws.pianoRoll().cursor().pitch == 36);
+}
+
 TEST_CASE("a drum name can select one pitch row for an edit", "[drum-maps]")
 {
     Maps m{GENERATE(core::kPpqn, core::Ppqn{96})};

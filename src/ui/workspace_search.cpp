@@ -151,6 +151,7 @@ CommandResult Workspace::pitchCommand(std::string_view text, bool selecting)
                [this, selecting](const std::string& answer)
                { report(pitchCommand(answer, selecting)); });
         prompt_.answerChoices = Choices::Pitch;
+        suggest();
         return {true};
     }
     const auto number = midiPitch(text);

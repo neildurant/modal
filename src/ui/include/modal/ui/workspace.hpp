@@ -1726,6 +1726,10 @@ private:
     void chooseIndex(std::size_t to);
     // After the line is edited while the matches show, they're the matches of the word now.
     void refilter();
+    // Whether the question being answered offers suggestions for a typed answer: a key, a
+    // pitch or a transform's setting. They show from its opening, following what's typed.
+    bool answerSuggests() const;
+    void suggest();
     // The most matches the : prompt's completion shows at once, and how many it shows now.
     static constexpr std::size_t kCompletionRows = 10;
     static std::size_t completionRows(std::size_t matches)

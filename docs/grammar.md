@@ -64,7 +64,7 @@ Counts set a motion's distance, as `3l` or `2]b`; with `gg` and `G` they choose 
 
 `k` and `j` move a semitone, `K` and `J` an octave.
 
-`gp` asks for a pitch and moves to its row without changing time. Tab completes drum names and note spellings. `:select pitch PITCH` moves there and selects the row as `V` would. Both take a pitch such as `C2`, a MIDI number such as `36`, or a name from the current track's drum map. The palette's `~` prefix lists those names with their pitches and MIDI numbers.
+`gp` asks for a pitch and moves to its row without changing time. The current track's drum names show above the line as it asks, and note spellings with them once something's typed; Tab completes them. `:select pitch PITCH` moves there and selects the row as `V` would. Both take a pitch such as `C2`, a MIDI number such as `36`, or a name from the current track's drum map. The palette's `~` prefix lists those names with their pitches and MIDI numbers.
 
 `za` toggles pitch folding. `zF` or `:fold` chooses Occupied, Named or Both, across the whole track or current section. When folded, `j` and `k` move through the displayed rows and `V` edits only those pitches. A direct jump such as `gp` temporarily brings its destination into view.
 
@@ -381,6 +381,7 @@ Three keys make takes by hand, in the arrangement or piano roll, each one undo s
 
 - **A yes-or-no question** takes `y`, `n` or Escape; any other key shows it again.
 - **A question at the prompt** shows its default in brackets, which Enter takes ("how many (1)").
+- **A question offering suggestions** (decided 7 December 2026) shows them above the line from its opening, none chosen, narrowing as the answer's typed and back as it's taken away: a key (those suggested for the notes, or the tonics, then the scales after the tonic), a pitch (the drum names until something's typed), or a transform's setting asked alone (its values, lengths, the controllers in the range or the tracks). Up and Down move in them rather than through earlier answers; Enter on nothing typed still takes the default, and Escape gives the question up.
 - **In any line typed into,** Escape gives it up; Backspace on an empty line does nothing, so a press too many can't throw away what's being asked.
 - **`Ctrl-p`** opens the command palette: type part of a command's name or what it does. A first `@`, `#`, `'` or `?` searches sections, tracks, labels and marks, or settings. What's typed is at the palette's top, the best match first under it; Down and Ctrl-n go to the next, Up and Ctrl-p back.
 - The `:` prompt, search and questions are typed on the message row, above the status line, which nothing covers; Tab's matches show in a small popup above the word, the first nearest the line; Up goes on through them and Down back, Down from none chosen starting at the top one shown.

@@ -1211,6 +1211,17 @@ TEST_CASE("a sample of a question's list", "[.sample]")
         window->draw(view.frame(), *builtInTheme(theme));
         CHECK(window->saveFrame(base + "-question-list-" + theme + ".bmp"));
     }
+
+    // A key question's suggestions, shown from its opening, then narrowed to the scales.
+    view.handle(Key::of(NamedKey::Escape), 0);
+    for (const char32_t key : std::u32string_view{U",xTib"})
+        view.handle(Key::typed(key), 0);
+    window->draw(view.frame(), *builtInTheme("darker"));
+    CHECK(window->saveFrame(base + "-question-suggestions.bmp"));
+    for (const char32_t key : std::u32string_view{U"D m"})
+        view.handle(Key::typed(key), 0);
+    window->draw(view.frame(), *builtInTheme("darker"));
+    CHECK(window->saveFrame(base + "-question-suggestions-narrowed.bmp"));
 }
 
 TEST_CASE("a sample of the metronome settings panel", "[.sample]")

@@ -385,7 +385,7 @@ Deliver in this order, building on linear recording:
     - [ ] **Doing** — Use drop-down fields in single prompts that offer choices (plan agreed 4 December 2026; see [decisions.md](decisions.md)).
         - [x] **Done** — Questions answered from a fixed list open the list at once. Accepted on trial 4 December 2026.
         - [ ] **To do** — The drop-down list under a question tinted, as the settings panel is, so it stands out from the page as a menu (asked for on trial, 4 December 2026). Already on the panel's colour in the code and on Linux (7 December 2026); to check again on Windows, where it looked like the window's background. See [status.md](status.md#current-handoff).
-        - [ ] **To do** — Questions offering suggestions show them from the start, narrowing as the answer's typed.
+        - [ ] **Doing** — Questions offering suggestions show them from the start, narrowing as the answer's typed (plan agreed 7 December 2026). Built and documented, for trial. See [status.md](status.md#suggestions-from-a-questions-opening-7-december-2026).
 - [ ] **To do** — Convenient default-note length and velocity controls, including the proposed length menu.
 - [ ] **To do** — Mute selection - arrangement view. User can mute selections of bars from playing
 - [ ] **To do** — Mute selection/note - piano roll view. User can mute selections of notes from playing

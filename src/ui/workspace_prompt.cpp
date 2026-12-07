@@ -105,12 +105,8 @@ std::optional<bool> Workspace::runCommandLine(std::string_view command)
         return runPalette(command);
     }
     if (command == "command-line-next" || command == "command-line-previous")
-    {
-        const bool options =
-            prompt_.answer && (prompt_.keyPrompt || prompt_.answerChoices != Choices::None ||
-                               !transformSettings(prompt_.answerCommand).empty());
-        return (!prompt_.answer || options) && complete(command == "command-line-next" ? 1 : -1);
-    }
+        return (!prompt_.answer || answerSuggests()) &&
+               complete(command == "command-line-next" ? 1 : -1);
     if (prompt_.searchPrompt && (command == "command-line-run" || command == "command-line-cancel"))
     {
         // Back to Normal mode, or Visual mode if searching from it, the cursor moving with
@@ -229,7 +225,9 @@ std::optional<bool> Workspace::runCommandLine(std::string_view command)
         endVisual(); // a selection the question or the line was about
         return true;
     }
-    return editLine(prompt_.line, command);
+    const auto edited = editLine(prompt_.line, command);
+    suggest(); // a question's suggestions follow the line, back once something matches again
+    return edited;
 }
 
 void Workspace::setChoices(Choices kind, ChoiceSource source)
@@ -369,6 +367,10 @@ std::vector<std::string> Workspace::choices(Choices kind, std::string_view word)
                     found.push_back(name);
             }
         }
+        // Before anything's typed, the drum names alone: every pitch from C-1 up says nothing
+        // (decided 7 December 2026, as a question's suggestions show from its opening).
+        if (word.find_first_not_of(" \"") == std::string_view::npos)
+            return found;
         for (int pitch = 0; pitch < 128; ++pitch)
             found.push_back(core::pitchName(static_cast<std::uint8_t>(pitch)));
         return found;
@@ -643,8 +645,10 @@ void Workspace::refilter()
     const auto& text = prompt_.line.text();
     const auto at = prompt_.line.cursor();
     const auto word = completingWord();
-    // A space ends the word, unless it's in quotes.
-    const bool ended = at > 0 && (text[at - 1] == U' ' || text[at - 1] == U'\t') &&
+    // A space ends the word, unless it's in quotes; but a key goes on to its scale, and a drum
+    // name has spaces in it.
+    const bool ended = !prompt_.keyPrompt && word.kind != Choices::Pitch && at > 0 &&
+                       (text[at - 1] == U' ' || text[at - 1] == U'\t') &&
                        std::count(text.begin() + static_cast<std::ptrdiff_t>(word.start),
                                   text.begin() + static_cast<std::ptrdiff_t>(at), U'"') %
                                2 ==
@@ -658,6 +662,20 @@ void Workspace::refilter()
         return;
     }
     prompt_.completing = Completing{std::move(found), std::nullopt, word.start, text, 0};
+}
+
+bool Workspace::answerSuggests() const
+{
+    return prompt_.answer && (prompt_.keyPrompt || prompt_.answerChoices != Choices::None ||
+                              !transformSettings(prompt_.answerCommand).empty());
+}
+
+void Workspace::suggest()
+{
+    // Shown from the question's opening and following every edit, none chosen, so Enter on
+    // nothing typed still takes the default (decided 7 December 2026, as the palette's show).
+    if (mode_ == Mode::CommandLine && answerSuggests())
+        refilter();
 }
 
 Region Workspace::completionRegion(const Completions& shown) const
@@ -739,6 +757,7 @@ void Workspace::askFor(std::string label, std::function<void(const std::string&)
 {
     mode_ = Mode::CommandLine;
     prompt_.line.open();
+    prompt_.completing.reset();
     prompt_.answerLabel = std::move(label);
     prompt_.answer = std::move(answer);
     prompt_.answerChoices = Choices::None;

@@ -1494,6 +1494,8 @@ bool Workspace::takeKey(const Key& key, std::int64_t now)
                 {
                     refilter(); // the matches follow what's typed
                 }
+                else
+                    suggest(); // back once what's typed matches again
             }
             return true;
         }
