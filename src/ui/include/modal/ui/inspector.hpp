@@ -67,6 +67,7 @@ struct Inspection
     std::string kind; // Note, CC, Section, End and so on
     std::vector<InspectorField> fields;
     int beatDigits = 1; // the widest beat number of a note's meter, so its colons line up
+    bool muted = false; // an event muted, said beside its kind
 };
 
 Inspection inspect(const EventList& list, std::size_t row);

@@ -242,6 +242,8 @@ public:
     // it, whatever its message's kind (decided November 2026), and only then; a warning from a
     // command that did what was asked doesn't stop one.
     virtual void refuse(std::string message, MessageKind kind = MessageKind::Warning) = 0;
+    // The shortest keys for a command here, as typed, for a message to name; or its name.
+    virtual std::string keysOf(std::string_view command) const { return std::string{command}; }
 
     // Refuses event mutation before a view uses indices from a live preview.
     virtual std::optional<std::string> eventEditRefusal(core::TrackId) const

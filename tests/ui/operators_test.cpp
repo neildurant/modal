@@ -2220,6 +2220,50 @@ TEST_CASE("Every transform takes the defaults it offers")
     }
 }
 
+TEST_CASE("Every transform keeps muted notes muted, and makes none it adds sound")
+{
+    for (const auto& spec : Workspace::transformSpecs())
+    {
+        Operating o;
+        o.document.edit("Mute", {},
+                        [](core::Song& song)
+                        {
+                            for (const auto& track : song.tracks())
+                                song.updateEvents(track->id(),
+                                                  [](core::EventList& events)
+                                                  {
+                                                      auto all = events;
+                                                      events = {};
+                                                      for (auto event : all.all())
+                                                      {
+                                                          event.muted = true;
+                                                          events.insert(event);
+                                                      }
+                                                  });
+                        });
+        o.ws.setLineHandler([&](const std::string& line) { o.registry.runLine(line); });
+        o.type(U"gr:");
+        o.type(decodeUtf8(spec.name));
+        o.press(NamedKey::Enter);
+        o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+        for (int i = 0; i < 8 && o.ws.mode() == Mode::CommandLine; ++i)
+            o.press(NamedKey::Enter);
+        o.press(NamedKey::Escape);
+        o.press(NamedKey::Escape);
+        // Pedalling each bar or beat of a range pedals its bar lines whatever's in it, as it
+        // would an empty range: that isn't made from the notes.
+        if (spec.name == "transform-pedal-each")
+            continue;
+        const auto& song = o.document.song();
+        for (const auto& track : song.tracks())
+            for (const auto& event : song.events(track->id()).all())
+            {
+                INFO(spec.name << ": " << track->name << " at " << event.tick);
+                CHECK(event.muted);
+            }
+    }
+}
+
 TEST_CASE("No two commands share a name or an alias")
 {
     Operating o;

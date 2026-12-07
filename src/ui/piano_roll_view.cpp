@@ -61,6 +61,17 @@ constexpr std::array kCommands{
                 .description = "Shorten the current note by a nudge (the nudge setting), "
                                "{count} times",
                 .count = true},
+    CommandInfo{.name = "note-mute-toggle",
+                .description = "Mute the current note, or the notes selected, or unmute them",
+                .title = "Mute or unmute notes"},
+    CommandInfo{.name = "note-mute",
+                .description = "Mute the current note, or the notes selected",
+                .aliases = "mute",
+                .range = true},
+    CommandInfo{.name = "note-unmute",
+                .description = "Unmute the current note, or the notes selected",
+                .aliases = "unmute",
+                .range = true},
     CommandInfo{.name = "velocity-up",
                 .description = "The current note's velocity up, {count} at a time",
                 .count = true},
@@ -1377,8 +1388,7 @@ std::optional<std::string> PianoRollView::setNote(const std::string& heading,
     return std::nullopt;
 }
 
-bool PianoRollView::changeSelected(std::string_view verb,
-                                   const std::function<bool(core::Event&)>& change)
+std::vector<std::size_t> PianoRollView::selectedNotes() const
 {
     const auto& song = document_.song();
     const auto eventRead = targetEvents();
@@ -1395,6 +1405,54 @@ bool PianoRollView::changeSelected(std::string_view verb,
             which.push_back(i);
         }
     }
+    return which;
+}
+
+bool PianoRollView::muteNotes(std::string_view command)
+{
+    // M on what the cursor is on (decided 7 December 2026): here a note, or the notes selected;
+    // off one it's refused rather than muting the track, which has keys of its own here.
+    const bool toggle = command == "note-mute-toggle";
+    const auto eventRead = targetEvents();
+    if (!eventRead)
+    {
+        return false;
+    }
+    const auto& events = *eventRead;
+    std::vector<std::size_t> which;
+    if (selecting())
+    {
+        which = selectedNotes();
+    }
+    else if (const auto index = currentNote())
+    {
+        which.push_back(*index);
+    }
+    else
+    {
+        const bool unmuting = command == "note-unmute";
+        host_.refuse(std::string{"No note here to "} + (unmuting ? "unmute" : "mute") + ": " +
+                         host_.keysOf("track-mute-toggle") + " mutes the track",
+                     MessageKind::Warning);
+        return true;
+    }
+    const bool mute =
+        toggle ? !std::ranges::all_of(which, [&](std::size_t i) { return events[i].muted; })
+               : command == "note-mute";
+    return changeNote(mute ? "Mute" : "Unmute",
+                      [mute](core::Event& event)
+                      {
+                          event.muted = mute;
+                          return true;
+                      });
+}
+
+bool PianoRollView::changeSelected(std::string_view verb,
+                                   const std::function<bool(core::Event&)>& change)
+{
+    const auto eventRead = targetEvents();
+    const auto& events = *eventRead;
+    const auto which = selectedNotes();
     if (which.empty())
     {
         host_.refuse("No notes in the selection", MessageKind::Warning);
@@ -3612,7 +3670,8 @@ std::optional<bool> PianoRollView::runLane(std::string_view command, int count)
             auto& reg = host_.eventRegister();
             reg = EventRegister{};
             host_.took(Taken::Delete);
-            reg.tracks.emplace_back().push_back({0, event.data});
+            reg.tracks.emplace_back().push_back(
+                {.tick = 0, .data = event.data, .muted = event.muted});
             reg.span = 1;
             editEvents("Delete " + laneLabel() + " " + std::to_string(shown.value(event.data)) +
                            " in " + trackName(),
@@ -4474,6 +4533,10 @@ std::optional<bool> PianoRollView::runNoteEdit(std::string_view command, int cou
                 return true;
             });
     }
+    else if (command == "note-mute-toggle" || command == "note-mute" || command == "note-unmute")
+    {
+        return muteNotes(command);
+    }
     else if (command == "velocity-up" || command == "velocity-down")
     {
         // The current note's velocity, by 1 a press; steps one after another on a note undo
@@ -5194,6 +5257,7 @@ Inspection PianoRollView::inspection() const
         const auto& event = (*eventRead)[*index];
         result.fields.push_back({"Position", positionText(m, event.tick)});
         addNoteFields(result, song, m, event.tick, std::get<core::Note>(event.data));
+        result.muted = event.muted;
         addDrumField(result, *song.track(*trackId()), std::get<core::Note>(event.data).pitch);
         markEditable(result);
         addMusicalTiming(result, event, m, host_.timingUnit(grid()));
@@ -5808,7 +5872,20 @@ void PianoRollView::addRegions(Frame& frame) const
                 const int y = rowOf(note->pitch) * h + inset;
                 const int start =
                     event.tick >= p.start ? std::min(noteWidth, std::max(cell_.width / 2, 2)) : 0;
-                if (!silent)
+                if (!silent && event.muted)
+                {
+                    // Muted, in outline only (decided 7 December 2026): there, but not heard.
+                    const int t = std::max(lineWidth, 1);
+                    const Rect box{x0, y, noteWidth, h - 2 * inset};
+                    for (const Rect side : {Rect{box.x, box.y, box.width, t},
+                                            Rect{box.x, box.y + box.height - t, box.width, t},
+                                            Rect{box.x, box.y, t, box.height},
+                                            Rect{box.x + box.width - t, box.y, t, box.height}})
+                    {
+                        notes.under.push_back({side, role, 255});
+                    }
+                }
+                else if (!silent)
                 {
                     notes.under.push_back(
                         {{x0, y, start, h - 2 * inset}, role, velocityAlpha(note->velocity)});

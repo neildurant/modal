@@ -376,6 +376,14 @@ Region noteInspectorRegion(const Inspection& inspection, Rect bounds, int width,
 
     region.text.push_back(
         {x(0), y(0), decodeUtf8(inspection.kind), {Role::Accent, Role::Panel, kBold}});
+    if (inspection.muted)
+    {
+        // In a muted track's colour.
+        region.text.push_back({x(static_cast<int>(inspection.kind.size()) + 1),
+                               y(0),
+                               U"muted",
+                               {Role::TrackMute, Role::Panel, kBold}});
+    }
     const std::u32string fine = U"Fine(t)";
     region.text.push_back({x(38 + 8 - static_cast<int>(fine.size())), y(0), fine, label});
     // Over the exact values, each letter above its part: the T above the ticks' first digit.

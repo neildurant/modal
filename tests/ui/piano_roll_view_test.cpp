@@ -879,6 +879,87 @@ TEST_CASE("the default note key takes the current note's length and velocity, as
     CHECK(bass().noteVelocity == 100);
 }
 
+TEST_CASE("M mutes the note under the cursor or the notes selected, or unmutes them")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    Rolling r{ppqn};
+    const auto muted = [&]
+    {
+        const auto& song = r.document.song();
+        std::vector<bool> found;
+        for (const auto& event : song.events(song.tracks()[0]->id()).all())
+            found.push_back(event.muted);
+        return found;
+    };
+    // The chord at the start, A2 in bar 2, C2 in bar 5, A1 in bar 12.
+    const std::vector<bool> none(5, false);
+
+    // Off a note, refused, saying what mutes the track here.
+    r.type(U"M");
+    CHECK(muted() == none);
+    CHECK(r.ws.message().starts_with("No note here to mute: "));
+    CHECK(r.ws.message().ends_with(" mutes the track"));
+    CHECK(r.ws.message().find("M ") == std::string::npos);
+
+    // On A2: muted, said in the inspector, and an undo step of its own.
+    r.press(Key::of(NamedKey::Tab));
+    REQUIRE(r.view().time() == r.t.bar(2));
+    r.type(U"M");
+    CHECK(muted() == std::vector<bool>{false, false, true, false, false});
+    CHECK(r.document.latestStep()->title == "Mute A2 in Bass");
+    CHECK(contains(r.inspectorRows(), U"Note muted"));
+    r.type(U"M"); // and unmuted
+    CHECK(muted() == none);
+    CHECK_FALSE(contains(r.inspectorRows(), U"muted"));
+    r.type(U"u");
+    CHECK(muted() == std::vector<bool>{false, false, true, false, false});
+    r.type(U"u");
+    CHECK(muted() == none);
+
+    // . mutes the next note the same way.
+    r.type(U"M");
+    r.press(Key::of(NamedKey::Tab));
+    r.type(U".");
+    CHECK(muted() == std::vector<bool>{false, false, true, true, false});
+
+    // Visual: the chord and A2 muted together, as A2 isn't yet all of them; then all unmuted.
+    r.type(U"uu0");
+    REQUIRE(muted() == none);
+    r.type(U"gg");
+    r.type(U"v]b]b");
+    REQUIRE(r.ws.mode() == Mode::Visual);
+    r.type(U"M");
+    CHECK(muted() == std::vector<bool>{true, true, true, false, false});
+    CHECK(r.document.latestStep()->title == "Mute 3 notes in Bass");
+    r.type(U"M");
+    CHECK(muted() == none);
+    // Yanked muted, put muted.
+    r.type(U"My");
+    REQUIRE(r.ws.mode() == Mode::Normal);
+    r.type(U"6]bp");
+    CHECK(std::ranges::count(muted(), true) == 6);
+    r.type(U"uu");
+    REQUIRE(muted() == none);
+
+    // :mute and :unmute say which they do, whatever the note is now.
+    r.ws.setLineHandler([&](const std::string& line) { r.registry.runLine(line); });
+    r.press(Key::of(NamedKey::Tab));
+    r.type(U":mute");
+    r.press(Key::of(NamedKey::Enter));
+    r.type(U":mute");
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(std::ranges::count(muted(), true) == 1);
+    r.type(U":unmute");
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(muted() == none);
+
+    // The track's own mute is on its keys, untouched by M.
+    CHECK_FALSE(r.document.song().tracks()[0]->mute);
+    r.type(U",tm");
+    CHECK(r.document.song().tracks()[0]->mute);
+    CHECK(muted() == none);
+}
+
 TEST_CASE("the default note group sets its length by key, dotted, triplet or following the grid")
 {
     Rolling r;

@@ -503,6 +503,11 @@ private:
     // The same change to every note a selection takes, refused whole if it can't be made to
     // one, the selection going with them; moves one after another undo together.
     bool changeSelected(std::string_view verb, const std::function<bool(core::Event&)>& change);
+    // The notes a selection takes, by their index in the events.
+    std::vector<std::size_t> selectedNotes() const;
+    // Mutes or unmutes the selected notes or the current one; the toggle unmutes them where
+    // they're all muted already.
+    bool muteNotes(std::string_view command);
     // A time a number of nudges on, or back if negative: at least a tick each way, however
     // short the nudge is at the tempo there.
     core::Tick nudged(core::Tick tick, int nudges) const;

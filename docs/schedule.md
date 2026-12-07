@@ -392,7 +392,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 3: grammar, design, decisions, README and the manual.
 - [ ] **Doing** — Muting notes, events and bars in the piano roll, event list and arrangement (plan agreed 7 December 2026; see [design.md](design.md#playback-and-recording-behaviour) and [decisions.md](decisions.md#muted-events-7-december-2026)).
     - [x] **Done** — Step 1: a muted flag on events, saved with the song, left out of playback, chasing and MIDI export. Internal. See [status.md](status.md#muted-events-7-december-2026).
-    - [ ] **To do** — Step 2: the piano roll: `M` on the cursor's note, Visual `M`, `.`, notes drawn in outline, the inspector's Muted; the flag kept through yanking, putting and every transform (the piano roll's yank copies only an event's data today).
+    - [ ] **Doing** — Step 2 (built, awaiting trial): the piano roll: `M` on the cursor's note, Visual `M`, `.`, notes drawn in outline, the inspector's Muted; the flag kept through yanking, putting and every transform (the piano roll's yank copies only an event's data today).
     - [ ] **To do** — Step 3: the event list: `M` and Visual `M`, muted rows dimmed and marked.
     - [ ] **To do** — Step 4: the arrangement: Visual `M` on bars, the shade counting what plays, muted bars and tracks grey, a band on partly muted bars.
     - [ ] **To do** — Step 5: grammar, README and the manual.

@@ -2327,14 +2327,14 @@ bool Workspace::pedalAsked(std::string_view op, const OperatorTarget& target,
     {
         std::vector<std::size_t> notes;
         for (const auto i : part.events)
-            if (events[i].isNote())
+            if (events[i].isNote() && !events[i].muted)
                 notes.push_back(i);
         if (notes.empty())
         {
             for (std::size_t i = 0; i < events.size(); ++i)
             {
                 const auto* note = std::get_if<core::Note>(&events[i].data);
-                if (note != nullptr && events[i].tick < to &&
+                if (note != nullptr && !events[i].muted && events[i].tick < to &&
                     events[i].tick + note->duration > from)
                     notes.push_back(i);
             }
@@ -2378,8 +2378,11 @@ bool Workspace::pedalAsked(std::string_view op, const OperatorTarget& target,
         }
         title = each ? "Pedal " + target.what + " afresh on each " + (beats ? "beat" : "bar")
                      : "Re-pedal " + target.what + " at its chord changes";
-        change = [&, each, beats](const core::EventList& events, const OperatorTarget::Part& part)
+        change = [&, each, beats](const core::EventList& events, const OperatorTarget::Part& taken)
         {
+            // Pedalling follows what plays, so not muted notes (decided 7 December 2026).
+            auto part = taken;
+            std::erase_if(part.events, [&](std::size_t i) { return events[i].muted; });
             const auto [from, to] = each ? stretchOf(events, part) : chordStretch(events, part);
             std::vector<core::Tick> changes;
             core::Tick end = to;

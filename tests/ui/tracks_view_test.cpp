@@ -684,6 +684,12 @@ TEST_CASE("M, S and the track commands toggle the current track from every view"
     Tracking t;
     t.type(view);
     t.type(U"M");
+    if (view == U"gr")
+    {
+        // There M mutes a note, and , t m the track (decided 7 December 2026).
+        CHECK_FALSE(t.track().mute);
+        t.type(U",tm");
+    }
     CHECK(t.track().mute);
     CHECK(t.ws.message() == "Mute on: " + t.track().name);
     t.type(U"S");
@@ -942,8 +948,9 @@ TEST_CASE("M, S and , t c toggle selected rows in the tracks view, as one undo s
 
 TEST_CASE("M and S on a selection are for tracks, not a selection of notes or events")
 {
-    // The arrangement's V and Ctrl-v choose tracks, so mute and solo them, as its buttons show.
-    const auto view = GENERATE(as<std::u32string>{}, U"gr", U"ge");
+    // The arrangement's V and Ctrl-v choose tracks, so mute and solo them, as its buttons show;
+    // the piano roll's M mutes the notes selected (see piano_roll_view_test.cpp).
+    const auto view = GENERATE(as<std::u32string>{}, U"ge");
     Tracking t;
     t.type(view);
     t.type(U"V");
