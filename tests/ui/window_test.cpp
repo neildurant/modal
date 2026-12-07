@@ -1191,6 +1191,28 @@ TEST_CASE("a sample of the quantise settings panel", "[.sample]")
     CHECK(window->saveFrame(base + "-quantise-move.bmp"));
 }
 
+TEST_CASE("a sample of a question's list", "[.sample]")
+{
+    // zF's list open under its question over the piano roll, in darker and light.
+    auto window = offscreen(1000, 600);
+    const char* path = std::getenv("MODAL_SAMPLE_BMP");
+    std::string base = path != nullptr ? path : "sample.bmp";
+    base = base.substr(0, base.rfind('.'));
+
+    modal::core::Document document{demoSong()};
+    CommandRegistry registry;
+    Workspace view{registry, document};
+    view.resize(window->pixelWidth(), window->pixelHeight(), window->cellSize());
+    view.show(ViewKind::PianoRoll);
+    for (const char32_t key : std::u32string_view{U"zFj"})
+        view.handle(Key::typed(key), 0);
+    for (const auto* theme : {"darker", "light"})
+    {
+        window->draw(view.frame(), *builtInTheme(theme));
+        CHECK(window->saveFrame(base + "-question-list-" + theme + ".bmp"));
+    }
+}
+
 TEST_CASE("a sample of the metronome settings panel", "[.sample]")
 {
     // Over the arrangement, wide in darker with the downbeat's velocity being edited, the
