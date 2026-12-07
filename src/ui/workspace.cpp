@@ -327,6 +327,8 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                 {
                     return renameTrack(call.arguments);
                 }
+                if (name == "default-velocity")
+                    return defaultVelocity(call.arguments);
                 if (name.starts_with("transform-") && !call.line.empty())
                 {
                     return transformLine(name, call.arguments);

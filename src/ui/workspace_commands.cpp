@@ -647,6 +647,11 @@ constexpr std::array kSharedCommands{
                 .description = "Disarm every armed track",
                 .where =
                     onlyIn({Where::Tracks, Where::PianoRoll, Where::EventList, Where::TrackList})},
+    CommandInfo{.name = "default-velocity",
+                .description = "Set the velocity of the track's default note; with none, asking "
+                               "for it, the dynamics offered",
+                .usage = "[VELOCITY]",
+                .choices = {Choices::Velocity}},
     CommandInfo{.name = "track-rename",
                 .description = "Rename the cursor's track; with no name, asking for one, with "
                                "its name to edit",
@@ -895,7 +900,7 @@ std::span<const CommandInfo> Workspace::commands()
         // Where the views' commands do something, kept here beside each other, since a view
         // runs commands others describe; a test runs each binding offered in each place.
         using enum Where;
-        const std::array<std::pair<std::string_view, std::uint8_t>, 142> where{{
+        const std::array<std::pair<std::string_view, std::uint8_t>, 152> where{{
             {"track-import", onlyIn({Tracks, Strip, PianoRoll, EventList, TrackList, Lane})},
             {"ports-refresh", onlyIn({PortList})},
             {"tracks-mute-toggle", onlyIn({Tracks, TrackList})},
@@ -1036,6 +1041,16 @@ std::span<const CommandInfo> Workspace::commands()
             {"octave-up", onlyIn({PianoRoll})},
             {"note-add-advance", onlyIn({PianoRoll})},
             {"default-note-set", onlyIn({PianoRoll})},
+            {"default-length-1", onlyIn({PianoRoll})},
+            {"default-length-2", onlyIn({PianoRoll})},
+            {"default-length-4", onlyIn({PianoRoll})},
+            {"default-length-8", onlyIn({PianoRoll})},
+            {"default-length-16", onlyIn({PianoRoll})},
+            {"default-length-32", onlyIn({PianoRoll})},
+            {"default-length-dotted", onlyIn({PianoRoll})},
+            {"default-length-triplet", onlyIn({PianoRoll})},
+            {"default-length-grid", onlyIn({PianoRoll})},
+            {"default-velocity", onlyIn({PianoRoll})},
             {"grid-finer", onlyIn({PianoRoll})},
             {"grid-coarser", onlyIn({PianoRoll})},
             {"grid-triplets", onlyIn({PianoRoll})},

@@ -850,6 +850,9 @@ private:
                                      std::span<const std::size_t> chosen);
     CommandResult disarmTracks();
     CommandResult renameTrack(std::string_view name);
+    // The piano roll's track's default note's velocity, from a number or a dynamic (mf), or
+    // asked for with the dynamics offered.
+    CommandResult defaultVelocity(std::string_view text);
     // In the arrangement, a button for the tracks a V or Ctrl-v selection takes, as the
     // Tracks view's rows do, all following the cursor's track.
     bool toggleTracks(TrackField field);

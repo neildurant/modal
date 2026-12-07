@@ -27,6 +27,8 @@ add_library(modal_ui STATIC
     workspace_transform_settings.cpp
     config.cpp
     drum_maps.cpp
+    dynamics.cpp
+    workspace_default_note.cpp
     workspace_drum_maps.cpp
     workspace_event_insert.cpp
     workspace_file_picker.cpp

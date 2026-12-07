@@ -854,7 +854,7 @@ TEST_CASE("zl, zh and Ctrl-T change the track's grid, which h and l step by")
     CHECK(r.view().grid() == core::NoteFraction{1, 8});
 }
 
-TEST_CASE("the default note key takes the current note's length and velocity, as , n")
+TEST_CASE("the default note key takes the current note's length and velocity, as , n n")
 {
     Rolling r;
     const auto& bass = [&]() -> const core::Track& { return *r.document.song().tracks()[0]; };
@@ -862,12 +862,12 @@ TEST_CASE("the default note key takes the current note's length and velocity, as
     CHECK(contains(r.inspectorRows(), U"New note|"));
     CHECK(contains(r.inspectorRows(), U"Length: grid|"));
     CHECK(contains(r.inspectorRows(), U"Velocity: 100"));
-    r.type(U",n"); // on no note
+    r.type(U",nn"); // on no note
     CHECK(r.ws.message() == "No note here to take as the default");
     CHECK_FALSE(bass().noteLength);
 
     r.type(U"8j"); // E1, an eighth note at velocity 96
-    r.type(U",n");
+    r.type(U",nn");
     CHECK(bass().noteLength == core::NoteFraction{1, 8});
     CHECK(bass().noteVelocity == 96);
     CHECK(r.ws.message() == "Default note: 1/8, velocity 96");
@@ -876,6 +876,82 @@ TEST_CASE("the default note key takes the current note's length and velocity, as
     r.type(U"u");
     CHECK_FALSE(bass().noteLength);
     CHECK(bass().noteVelocity == 100);
+}
+
+TEST_CASE("the default note group sets its length by key, dotted, triplet or following the grid")
+{
+    Rolling r;
+    const auto& bass = [&]() -> const core::Track& { return *r.document.song().tracks()[0]; };
+    const auto grid = r.view().grid();
+    r.type(U",n8");
+    CHECK(bass().noteLength == core::NoteFraction{1, 8});
+    CHECK(r.ws.message() == "Default note: 1/8, velocity 100");
+    CHECK(contains(r.inspectorRows(), U"Length: 1/8"));
+    r.type(U",n."); // dotted
+    CHECK(bass().noteLength == core::NoteFraction{3, 16});
+    r.type(U",nt"); // a triplet in place of the dot
+    CHECK(bass().noteLength == core::NoteFraction{1, 12});
+    r.type(U",nt"); // and straight again
+    CHECK(bass().noteLength == core::NoteFraction{1, 8});
+    r.type(U",n.,n."); // dotted, and not
+    CHECK(bass().noteLength == core::NoteFraction{1, 8});
+    for (const auto& [key, denominator] :
+         {std::pair{U"1", 1}, {U"2", 2}, {U"4", 4}, {U"6", 16}, {U"3", 32}})
+    {
+        r.type(std::u32string{U",n"} + key);
+        CHECK(bass().noteLength == core::NoteFraction{1, denominator});
+    }
+    r.type(U",ng");
+    CHECK_FALSE(bass().noteLength);
+    CHECK(r.ws.message() == "Default note: grid, velocity 100");
+    r.type(U",nt"); // from the grid's length
+    CHECK(bass().noteLength == (core::NoteFraction{grid.numerator() * 2, grid.denominator() * 3}));
+    r.type(U"u");
+    CHECK_FALSE(bass().noteLength);
+    r.type(U"u");
+    CHECK(bass().noteLength == core::NoteFraction{1, 32});
+    const auto version = r.document.version();
+    r.type(U",n3"); // as it is: said, with no undo step
+    CHECK(r.document.version() == version);
+    CHECK(r.ws.message() == "Default note: 1/32, velocity 100");
+}
+
+TEST_CASE("the default note's velocity is asked for with the dynamics offered")
+{
+    Rolling r;
+    const auto& bass = [&]() -> const core::Track& { return *r.document.song().tracks()[0]; };
+    r.type(U",nv");
+    REQUIRE(r.ws.mode() == Mode::CommandLine);
+    REQUIRE(r.ws.completions());
+    CHECK(r.ws.completions()->matches == std::vector<std::string>{"16 ppp", "32 pp", "48 p",
+                                                                  "64 mp", "80 mf", "96 f",
+                                                                  "112 ff", "127 fff"});
+    r.type(U"mf"); // a dynamic's name finds it
+    CHECK_FALSE(r.ws.completions());
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(bass().noteVelocity == 80);
+    CHECK(r.ws.message() == "Default note: grid, velocity 80");
+    CHECK(contains(r.inspectorRows(), U"Velocity: 80"));
+
+    r.type(U",nv");
+    r.type(U"f"); // f, ff and fff
+    REQUIRE(r.ws.completions());
+    CHECK(r.ws.completions()->matches == std::vector<std::string>{"96 f", "112 ff", "127 fff"});
+    r.press(Key::of(NamedKey::Up)); // the nearest the line
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(bass().noteVelocity == 96);
+
+    r.type(U",nv");
+    r.press(Key::of(NamedKey::Enter)); // the velocity it has, kept
+    CHECK(bass().noteVelocity == 96);
+    r.type(U",nv200");
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(r.ws.message() == "Not a velocity: 200; type 1 to 127, or a dynamic from ppp to fff");
+    CHECK(bass().noteVelocity == 96);
+    CHECK(r.registry.runLine("default-velocity 101").changed);
+    CHECK(bass().noteVelocity == 101);
+    r.type(U"u");
+    CHECK(bass().noteVelocity == 96);
 }
 
 TEST_CASE(":grid and :len set the track's grid and default length")

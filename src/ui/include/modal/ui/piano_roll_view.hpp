@@ -360,6 +360,8 @@ private:
     void changeTrack(std::string title, std::string_view mergeKey,
                      const std::function<void(core::Track&)>& change);
     void setGrid(core::NoteFraction grid);
+    // The default note's length, or nothing to follow the grid, as an undo step, and said.
+    void setDefaultLength(std::optional<core::NoteFraction> length);
     // Changes the track's events as an undo step, merged as changeTrack's are.
     bool editEvents(std::string title, const std::function<void(core::EventList&)>& change,
                     std::string_view mergeKey = {});

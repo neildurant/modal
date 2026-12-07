@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -94,6 +95,18 @@ constexpr std::array kCommands{
                 .description = "Turn triplets in the track's grid on or off"},
     CommandInfo{.name = "default-note-set",
                 .description = "Take this note's length and velocity as the track's default note"},
+    CommandInfo{.name = "default-length-1", .description = "Default note a whole note long"},
+    CommandInfo{.name = "default-length-2", .description = "Default note a half note long"},
+    CommandInfo{.name = "default-length-4", .description = "Default note a quarter note long"},
+    CommandInfo{.name = "default-length-8", .description = "Default note an eighth note long"},
+    CommandInfo{.name = "default-length-16", .description = "Default note a 1/16 note long"},
+    CommandInfo{.name = "default-length-32", .description = "Default note a 1/32 note long"},
+    CommandInfo{.name = "default-length-dotted",
+                .description = "Dot the default note's length, or take its dot away"},
+    CommandInfo{.name = "default-length-triplet",
+                .description = "Make the default note's length a triplet, or straight again"},
+    CommandInfo{.name = "default-length-grid",
+                .description = "Make the default note's length follow the grid again"},
     CommandInfo{.name = "note-add-advance",
                 .description = "Add {count} notes one after another, moving on past each",
                 .count = true},
@@ -483,6 +496,20 @@ void PianoRollView::changeTrack(std::string title, std::string_view mergeKey,
         std::move(title), place(), [&](core::Song& song) { song.updateTrack(*id, change); },
         mergeKey);
     refresh();
+}
+
+void PianoRollView::setDefaultLength(std::optional<core::NoteFraction> length)
+{
+    const auto tracks = document_.song().tracks();
+    if (!trackId() || tracks.empty())
+        return;
+    const auto& track = *tracks[std::min(track_, tracks.size() - 1)];
+    const auto text = length ? core::toString(*length) : std::string{"grid"};
+    if (track.noteLength != length)
+        changeTrack("Default length " + text + " in " + trackName(), {},
+                    [&](core::Track& t) { t.noteLength = length; });
+    host_.setMessage("Default note: " + text + ", velocity " + std::to_string(track.noteVelocity),
+                     MessageKind::Information);
 }
 
 void PianoRollView::setGrid(core::NoteFraction grid)
@@ -4478,6 +4505,35 @@ std::optional<bool> PianoRollView::runNoteEdit(std::string_view command, int cou
                 events.insert(event);
             },
             key);
+    }
+    else if (command.starts_with("default-length-"))
+    {
+        // The length menu on , n (decided 7 December 2026): a plain length by its denominator,
+        // dotted or a triplet from the length now (the grid's while it follows the grid), one
+        // in place of the other, or following the grid again.
+        const auto tracks = song.tracks();
+        if (tracks.empty())
+            return false;
+        const auto& track = *tracks[std::min(track_, tracks.size() - 1)];
+        const auto now = track.noteLength.value_or(grid());
+        const bool dotted = now.numerator() % 3 == 0;
+        const auto plain =
+            dotted ? core::NoteFraction{now.numerator() / 3 * 2, now.denominator()} : straight(now);
+        const auto which = command.substr(std::string_view{"default-length-"}.size());
+        if (which == "grid")
+            setDefaultLength(std::nullopt);
+        else if (which == "dotted")
+            setDefaultLength(dotted ? plain : plain.dotted());
+        else if (which == "triplet")
+            setDefaultLength(isTriplet(now) ? plain : plain.triplet());
+        else
+        {
+            int denominator = 0;
+            std::from_chars(which.data(), which.data() + which.size(), denominator);
+            if (denominator <= 0)
+                return std::nullopt;
+            setDefaultLength(core::NoteFraction{1, denominator});
+        }
     }
     else if (command == "default-note-set")
     {

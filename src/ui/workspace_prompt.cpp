@@ -10,6 +10,7 @@
 #include <modal/ui/bar.hpp>
 #include <modal/ui/completion.hpp>
 #include <modal/ui/config.hpp>
+#include <modal/ui/dynamics.hpp>
 #include <modal/ui/event_edit.hpp>
 #include <modal/ui/event_text.hpp>
 #include <modal/ui/file_commands.hpp>
@@ -479,6 +480,8 @@ std::vector<std::string> Workspace::choices(Choices kind, std::string_view word)
                 "polypressure", "pressure", "program",   "sysex", "tempo",      "text"};
     case Choices::OnOff:
         return {"on", "off"};
+    case Choices::Velocity:
+        return dynamicChoices();
     case Choices::FreezePart:
         return {"all", "transpose", "velocity", "quantise", "time"};
     case Choices::Port:
@@ -524,8 +527,9 @@ Workspace::CompletingWord Workspace::completingWord() const
                           Choices::Command};
     if (prompt_.answer)
     {
-        if (prompt_.answerChoices == Choices::Pitch)
-            return {0, encodeUtf8(text.substr(0, prompt_.line.cursor())), Choices::Pitch};
+        // A pitch or a velocity, the whole answer, as names have spaces.
+        if (prompt_.answerChoices != Choices::None)
+            return {0, encodeUtf8(text.substr(0, prompt_.line.cursor())), prompt_.answerChoices};
         // A transform's question: its options, wherever they're typed; or a key.
         result.kind = prompt_.keyPrompt ? Choices::Key : Choices::Option;
         return result;
@@ -649,8 +653,9 @@ void Workspace::refilter()
     const auto at = prompt_.line.cursor();
     const auto word = completingWord();
     // A space ends the word, unless it's in quotes; but a key goes on to its scale, and a drum
-    // name has spaces in it.
-    const bool ended = !prompt_.keyPrompt && word.kind != Choices::Pitch && at > 0 &&
+    // name or an offered dynamic has spaces in it.
+    const bool ended = !prompt_.keyPrompt && word.kind != Choices::Pitch &&
+                       word.kind != Choices::Velocity && at > 0 &&
                        (text[at - 1] == U' ' || text[at - 1] == U'\t') &&
                        std::count(text.begin() + static_cast<std::ptrdiff_t>(word.start),
                                   text.begin() + static_cast<std::ptrdiff_t>(at), U'"') %
