@@ -361,7 +361,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Musical scopes and reversible selection steps, with Linux checks.
     - [x] **Done** — Manual and key reference, with both formats built.
     - [x] **Done** — Desktop trial accepted 3 December 2026. See [status.md](status.md#expand-region-3-december-2026).
-- [ ] **Doing** — Settings panel for settings that can be edited together.
+- [x] **Done** — Settings panel for settings that can be edited together.
     - [x] **Done** — Initial quantise settings panel, Linux checks, manual and desktop trial. See [status.md](status.md#quantise-settings-panel-3-december-2026).
     - [x] **Done** — Remember kept quantise settings and preserve exact repeat.
     - [x] **Done** — Quantise audition with Preview, Keep and Cancel, Linux checks, manual and desktop trial.
@@ -382,9 +382,9 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — A transform draft made from each transform's settings, for velocity, controller, thin and pedal transforms, each remembering its rules. Accepted on trial 4 December 2026, with stepping kept within what each setting and transform takes, long headings clear of their values, and the pedal's Lift at and Press at timed from each change; manual pending.
         - [x] **Done** — Remap as a list of kinds beside their From and To; Split. Accepted on trial 4 December 2026, with stepping offered values, refused values standing, words in any case and Split starting mid-range; manual pending.
         - [x] **Done** — Design, grammar and the manual, with figures: the settings panel explained once for every transform, Quantise's figure redrawn with a lengths example, a figure of Remap's panel, and pedalling's Lift at and Press at. Written 4 December 2026; accepted on review 7 December 2026.
-    - [ ] **Doing** — Use drop-down fields in single prompts that offer choices (plan agreed 4 December 2026; see [decisions.md](decisions.md)).
+    - [x] **Done** — Use drop-down fields in single prompts that offer choices (plan agreed 4 December 2026; see [decisions.md](decisions.md)).
         - [x] **Done** — Questions answered from a fixed list open the list at once. Accepted on trial 4 December 2026.
-        - [ ] **To do** — The drop-down list under a question tinted, as the settings panel is, so it stands out from the page as a menu (asked for on trial, 4 December 2026). Already on the panel's colour in the code and on Linux (7 December 2026); to check again on Windows, where it looked like the window's background. See [status.md](status.md#current-handoff).
+        - [x] **Done** — The drop-down list under a question tinted, as the settings panel is, so it stands out from the page as a menu (asked for on trial, 4 December 2026). Already on the panel's colour; the Windows trial's untinted list was that machine's imported base16 theme, whose panel equals its background (checked 7 December 2026). See [status.md](status.md#current-handoff).
         - [x] **Done** — Questions offering suggestions show them from the start, narrowing as the answer's typed (plan agreed 7 December 2026). Accepted on trial 7 December 2026, with a key's first word matching the suggested keys. See [status.md](status.md#suggestions-from-a-questions-opening-7-december-2026).
 - [x] **Done** — Convenient default-note length and velocity controls, including the proposed length menu (plan agreed 7 December 2026: `, n` a Default note group, the length menu on it rather than `, l`, now Labels and marks). See [status.md](status.md#default-note-controls-7-december-2026).
     - [x] **Done** — Step 1: `, n n` takes this note; `, n 1` `2` `4` `8` `6` `3` set the length, `.` and `t` dot it and make it a triplet, `g` follows the grid, `v` asks for the velocity. Accepted on trial 7 December 2026, with the lengths named as fractions.
