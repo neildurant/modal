@@ -167,8 +167,9 @@ Notes outside the scale retain their distance above the scale note below.
 The key is explicit for the operation, rather than a global promise that
 all later editing follows a key. Names include forms such as `Eb`, `F#m`
 and `D dorian`. Modal offers the key that fits the target notes best as the
-default, with the other likely keys listed above the line; type a tonic and
-a space, and the scales follow. The musical judgement remains yours,
+default, with the other likely keys listed above the line. Type a tonic and
+a space, and the scales follow; or type a scale's name, such as `minor`, to
+narrow the list to the likely keys in that scale. The musical judgement remains yours,
 particularly for short or chromatic passages.
 
 **Inversion** reflects pitches about a pivot. Chromatic inversion measures

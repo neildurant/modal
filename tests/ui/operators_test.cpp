@@ -9,9 +9,11 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <iterator>
 #include <map>
 #include <set>
 #include <string>
@@ -1687,6 +1689,44 @@ TEST_CASE("A question's suggestions show from its opening and follow what's type
     CHECK_FALSE(o.ws.completions());
     o.type(U"+");
     CHECK_FALSE(o.ws.completions());
+    o.press(NamedKey::Escape);
+}
+
+TEST_CASE("A scale's name typed first finds the suggested keys with it")
+{
+    Operating o;
+    const auto q = o.q;
+    auto song = o.document.song();
+    song.updateEvents(song.tracks()[0]->id(),
+                      [&](core::EventList& events)
+                      {
+                          // A C major scale up from C3 through bar 1, enough to suggest keys.
+                          const std::array pitches{48, 50, 52, 53, 55, 57, 59, 60};
+                          for (std::size_t i = 0; i < pitches.size(); ++i)
+                              events.insert(
+                                  {static_cast<core::Tick>(i) * q / 2,
+                                   core::Note{static_cast<std::uint8_t>(pitches[i]), 80, q / 2}});
+                      });
+    o.document.replace(std::move(song), std::nullopt);
+    o.ws.showSong();
+    o.type(U"gr,xTib");
+    REQUIRE(o.ws.completions());
+    CHECK(o.ws.completions()->matches ==
+          std::vector<std::string>{"C major", "E minor", "G major"}); // the bar's G1 and E1 too
+    o.type(U"major");
+    REQUIRE(o.ws.completions());
+    CHECK(o.ws.completions()->matches == std::vector<std::string>{"C major", "G major"});
+    o.press(NamedKey::Up); // the word typed becomes the key
+    CHECK(o.ws.commandLine().text() == U"C major");
+    o.press(NamedKey::Escape);
+
+    o.type(U",xTib");
+    o.type(U"minor"); // one left, for Tab to complete
+    CHECK_FALSE(o.ws.completions());
+    o.press(NamedKey::Tab);
+    CHECK(o.ws.commandLine().text() == U"E minor ");
+    o.press(NamedKey::Enter);
+    CHECK(o.ws.mode() == Mode::CommandLine); // then how far
     o.press(NamedKey::Escape);
 }
 

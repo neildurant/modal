@@ -334,7 +334,9 @@ std::vector<std::string> Workspace::choices(Choices kind, std::string_view word)
                 "1/4.", "1/8.", "1/4t", "1/8t", "1/16t", "grid"};
     case Choices::Key:
     {
-        // The keys suggested for the notes, at the start; then the tonic, then the scale.
+        // The keys suggested for the notes, at the start; then, typing the first word, them and
+        // the tonics, so a scale's name finds a suggested key with it (decided 7 December 2026,
+        // after trial, as minor found nothing); then, after the tonic, the scale.
         const auto before = encodeUtf8(prompt_.line.text().substr(0, prompt_.line.cursor()));
         const auto start = before.find_first_not_of(' ');
         if (start == std::string::npos && !keySuggestions_.empty())
@@ -343,6 +345,7 @@ std::vector<std::string> Workspace::choices(Choices kind, std::string_view word)
         }
         if (start == std::string::npos || before.find(' ', start) == std::string::npos)
         {
+            found = keySuggestions_;
             for (const auto name : core::tonicNames())
             {
                 found.emplace_back(name);
