@@ -5796,12 +5796,24 @@ void PianoRollView::addRegions(Frame& frame) const
     // tail after each note it holds past its end, to where it lifts, seen through the notes it
     // crosses (sustaintails; decided 15 November 2026, after renders).
     // As played, where a join between takes changes the pedalling (decided 1 December 2026).
+    // A muted pedal holds nothing (decided 7 December 2026), so not its events.
     std::vector<std::pair<core::Tick, core::Tick>> sustained;
     const auto* asPlayed = performedEvents();
-    for (const auto& region :
-         asPlayed ? core::pedalRegions(*asPlayed, 64, song.end()) : pedalRegions(64))
+    const auto own = asPlayed != nullptr || !trackId() ? nullptr : targetEvents();
+    if (const auto* pedalled = asPlayed != nullptr ? asPlayed : own.get())
     {
-        sustained.emplace_back(region.start, region.end);
+        core::EventList heard;
+        const bool anyMuted = std::ranges::any_of(pedalled->all(), &core::Event::muted);
+        if (anyMuted)
+        {
+            for (const auto& event : pedalled->all())
+                if (!event.muted)
+                    heard.insert(event);
+        }
+        for (const auto& region : core::pedalRegions(anyMuted ? heard : *pedalled, 64, song.end()))
+        {
+            sustained.emplace_back(region.start, region.end);
+        }
     }
     if (host_.sustainTint())
     {
@@ -5924,7 +5936,8 @@ void PianoRollView::addRegions(Frame& frame) const
                                                160});
                     }
                 }
-                if (host_.sustainTails() && !silent)
+                // Nothing held of a muted note, which doesn't sound.
+                if (host_.sustainTails() && !silent && !event.muted)
                 {
                     for (const auto& [down, up] : sustained)
                     {

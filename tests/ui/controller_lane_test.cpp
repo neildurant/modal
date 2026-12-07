@@ -608,6 +608,55 @@ TEST_CASE("the toggles , T s and , T S turn the sustain tails and tint on and of
     CHECK(count() > tails - 2);
 }
 
+TEST_CASE("a muted note has no sustain tail, and a muted pedal holds nothing")
+{
+    Lanes l;
+    pedal(l);
+    const auto count = [&]
+    {
+        std::size_t shapes = 0;
+        for (const auto& region : l.ws.frame())
+            shapes += region.under.size();
+        return shapes;
+    };
+    // Muting the notes, or else the pedal, by what they are.
+    const auto mute = [&](bool notes)
+    {
+        l.document.edit("Mute", {},
+                        [&](core::Song& song)
+                        {
+                            song.updateEvents(song.tracks()[0]->id(),
+                                              [&](core::EventList& events)
+                                              {
+                                                  core::EventList changed;
+                                                  for (auto event : events.all())
+                                                  {
+                                                      event.muted = event.isNote() == notes;
+                                                      changed.insert(event);
+                                                  }
+                                                  events = changed;
+                                              });
+                        });
+    };
+    const auto tailsMake = [&]
+    {
+        const auto with = count();
+        l.type(U",Ts");
+        const auto without = count();
+        l.type(U",Ts");
+        return with != without;
+    };
+    REQUIRE(tailsMake());
+    mute(true);
+    CHECK_FALSE(tailsMake());
+    mute(false);
+    CHECK_FALSE(tailsMake());
+    // Nor is anything tinted.
+    const auto untinted = count();
+    l.type(U",TS");
+    CHECK(count() == untinted);
+}
+
 TEST_CASE("0 and Enter set a controller's value to 0, though 0 alone goes to the start")
 {
     Lanes l;
