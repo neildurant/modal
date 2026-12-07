@@ -70,11 +70,33 @@ has a **default note**, separate from the note under the cursor. The default
 is a set of values for subsequent note entry; changing it leaves existing
 notes alone.
 
-`:len 1/8` fixes the default length at an eighth note. `:len grid` makes it
-follow the editing grid instead. The Tracks view also exposes the track's
-Grid, Length and Vel fields. `, n` takes the length and velocity of the
-current note as the new defaults: an existing phrase can supply the values
-for the next one.
+The `, n` group (n for note) gathers everything about the default note.
+`, n n` takes the length and velocity of the current note as the new
+defaults: an existing phrase can supply the values for the next one. A digit
+sets the length by the bottom of its fraction: `, n 4` for a 1/4 note,
+`, n 8` for a 1/8 note, and `, n 6` and `, n 3` for 1/16 and 1/32, by their
+last digit. `, n .` dots the length and `, n t` makes it a triplet; pressing
+either again takes it back to a plain length. `, n g` makes the length follow
+the editing grid, as it does to begin with, so a finer grid writes shorter
+notes.
+
+`, n v` asks for the velocity. The dynamics are offered as soon as it asks,
+from ppp at 16 up to fff at 127, so `mf` and Enter gives 80, a moderate
+touch; a number works too. `, n s` shows the length and velocity together in
+the settings panel, where the inspector's New note follows what you set and
+Ctrl-Enter keeps both. Every change can be undone, and the message row
+confirms the default note. `:len 1/8` and `:len grid` set the length at the
+`:` prompt, and the Tracks view also exposes the track's Grid, Length and Vel
+fields.
+
+| Keys | Default note |
+| --- | --- |
+| `, n n` | Take the current note's length and velocity |
+| `, n 1` `2` `4` `8` `6` `3` | A 1/1, 1/2, 1/4, 1/8, 1/16 or 1/32 note |
+| `, n .`, `, n t` | Dotted, triplet, or plain again |
+| `, n g` | Follow the grid |
+| `, n v` | Velocity, with the dynamics offered |
+| `, n s` | Length and velocity in the settings panel |
 
 In the piano roll, `o` adds the default note at the cursor's time and pitch.
 `O` adds it and advances the cursor. By default that advance is the note's

@@ -386,10 +386,10 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — Questions answered from a fixed list open the list at once. Accepted on trial 4 December 2026.
         - [ ] **To do** — The drop-down list under a question tinted, as the settings panel is, so it stands out from the page as a menu (asked for on trial, 4 December 2026). Already on the panel's colour in the code and on Linux (7 December 2026); to check again on Windows, where it looked like the window's background. See [status.md](status.md#current-handoff).
         - [x] **Done** — Questions offering suggestions show them from the start, narrowing as the answer's typed (plan agreed 7 December 2026). Accepted on trial 7 December 2026, with a key's first word matching the suggested keys. See [status.md](status.md#suggestions-from-a-questions-opening-7-december-2026).
-- [ ] **Doing** — Convenient default-note length and velocity controls, including the proposed length menu (plan agreed 7 December 2026: `, n` a Default note group, the length menu on it rather than `, l`, now Labels and marks).
-    - [ ] **Doing** — Step 1: `, n n` takes this note; `, n 1` `2` `4` `8` `6` `3` set the length, `.` and `t` dot it and make it a triplet, `g` follows the grid, `v` asks for the velocity. Built, for trial.
-    - [ ] **Doing** — Step 2: Length and Velocity in the settings panel on `, n s`. Built, for trial.
-    - [ ] **To do** — Step 3: grammar, design, decisions and the manual.
+- [x] **Done** — Convenient default-note length and velocity controls, including the proposed length menu (plan agreed 7 December 2026: `, n` a Default note group, the length menu on it rather than `, l`, now Labels and marks). See [status.md](status.md#default-note-controls-7-december-2026).
+    - [x] **Done** — Step 1: `, n n` takes this note; `, n 1` `2` `4` `8` `6` `3` set the length, `.` and `t` dot it and make it a triplet, `g` follows the grid, `v` asks for the velocity. Accepted on trial 7 December 2026, with the lengths named as fractions.
+    - [x] **Done** — Step 2: Length and Velocity in the settings panel on `, n s`. Accepted on trial 7 December 2026.
+    - [x] **Done** — Step 3: grammar, design, decisions, README and the manual.
 - [ ] **To do** — Mute selection - arrangement view. User can mute selections of bars from playing
 - [ ] **To do** — Mute selection/note - piano roll view. User can mute selections of notes from playing
 - [ ] **To do** — Mute selection/note - event list. User can mute selections of notes from playing

@@ -272,7 +272,7 @@ Velocities stop at 1 and 127. Steps one after another on a note undo together, a
 
 **Off the grid:** `H` / `L` (`Shift-Left` / `Shift-Right`) move the cursor a nudge at a time (the `nudge` setting), in the notes and a controller's lane, so `o` adds a note exactly there; `h` / `l` go back to the grid's steps (asked for 15 November 2026).
 
-**The grid and default note,** each track's own: `zh` `zl` finer and coarser, `Ctrl-t` triplets on and off, `:grid 1/16`, `:len 1/8`; `, n` takes the current note's length and velocity as the default note.
+**The grid and default note,** each track's own: `zh` `zl` finer and coarser, `Ctrl-t` triplets on and off, `:grid 1/16`, `:len 1/8`. The default note, which `o` adds, is the `, n` group (decided 7 December 2026): `, n n` takes the current note's length and velocity; `, n 1` `2` `4` `8` `6` `3` set a plain length, 1/1 to 1/32, 1/16 and 1/32 by their last digit; `, n .` dots it or takes the dot away and `, n t` makes it a triplet or straight, one in place of the other, from the grid's length while it follows the grid; `, n g` follows the grid again; `, n v` asks for the velocity, the dynamics offered (ppp 16 to fff 127 in steps of 16, a number, a dynamic or `80 mf` taken), as `:default-velocity 80` sets it; `, n s` shows Length and Velocity together in the settings panel, the inspector's New note following the draft, Ctrl-Enter keeping both as one undo step. Each change is an undo step, none where nothing changes, and the message row says the default note. In the piano roll only.
 
 **Audition:** the cursor landing on a note plays it, by any move but in Visual mode, as does adding one with `o` or `O` (the first, of several) or moving one note to a new pitch, for its length but from 150 ms to a second, on the track's port and channel; not while playing or recording. `, T a` turns it on and off (the `audition` setting), the status line saying `Audition off` while it is.
 
@@ -327,7 +327,7 @@ The leader is `,` (the `leader` setting). Its groups:
 | `, x` | Transforms |
 | `, v` | Views: `t` Tracks, `a` arrangement, `r` piano roll (as `gr`), `e` event list |
 | `, T` | Toggles: `Space` rewind, `a` audition notes, `g` grid advance, `q` bypass playback quantise, `m` quantise marks, `b` the tint of bars in a track's own meter, `n` names inside piano-roll notes, `z` Zen mode |
-| `, n` | Default note from this one |
+| `, n` | Default note: `n` from this note, `1` `2` `4` `8` `6` `3` a length (1/16 and 1/32 by their last digit), `.` dotted, `t` triplet, `g` follow the grid, `v` velocity, `s` both in the settings panel |
 | `, :` | The command palette (also `Ctrl-p`) |
 | `, ?` | The keys here |
 

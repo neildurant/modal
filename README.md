@@ -78,7 +78,7 @@ Above the tracks is the section strip: `gs` (or `k` from the first track) goes t
 | `zh` `zl`, `Ctrl-T` | A finer or coarser grid, triplets on or off (`:grid 1/16` sets it) |
 | `zi` `zo` `z0`, `zz` | Fewer or more bars to a page, or back to the page size it opens at; centre the cursor |
 | `o`, `O` | Add the track's default note at the cursor; or add it and move on to its end (`8O` eight in a row) |
-| `, n`, `:len 1/8` | Take this note's length and velocity as the track's default note, or set its length |
+| `, n n`, `, n 8`, `, n v`, `, n s` | The track's default note: take this note's length and velocity, set a length (`, n 1` to `, n 3`, `.` dotted, `t` triplet, `g` the grid), the velocity, or both in the settings panel; `:len 1/8` sets the length |
 | `x` `Y` | Delete or yank this note |
 | `d` `y` with a range | The notes starting from the cursor to `]b` the next bar line, `]s` the next section, `G` the end |
 | `dd` `yy`, `dib` `yib` | This bar's notes, `3dd` three bars' |

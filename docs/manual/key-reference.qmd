@@ -108,7 +108,9 @@ after counts multiply.
 | --- | --- |
 | `o`, `O` in notes | Add a note, add and advance |
 | `, e` | Choose a non-note event type and enter its fields |
-| `, n` | Default note from the current note |
+| `, n n` | Default note from the current note |
+| `, n 1` … `, n 3`, `, n .`, `, n t`, `, n g` | Default note length: 1/1 to 1/32 (`6` and `3` for 1/16 and 1/32), dotted, triplet, follow the grid |
+| `, n v`, `, n s` | Default note velocity; length and velocity in the settings panel |
 | `x`, `Y` | Delete / yank current note or event |
 | Alt with directions | Move a note or suitable lane event |
 | Alt-Shift-Left / Alt-Shift-Right, or `Alt-H` / `Alt-L` | Nudge an event in time |
