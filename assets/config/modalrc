@@ -281,7 +281,8 @@ nmap c          section-rename-strip "Rename"
 " and :len set them by length, such as 1/8 or 1/16t. The default note, which o adds, is on , n
 " (decided 7 December 2026): , n n takes the current note's length and velocity; the digits a
 " length by its denominator, 6 and 3 for 1/16 and 1/32 by their last digit; . and t dot it or
-" make it a triplet, or straight again; g follows the grid; v asks for the velocity. , T a turns audition on and off: the
+" make it a triplet, or straight again; g follows the grid; v asks for the velocity; s shows
+" both in the settings panel. , T a turns audition on and off: the
 " piano roll playing a note as the cursor lands on it, and as one is added or moved to a new
 " pitch, for its length but from 150 ms to a second, on the track's port and channel.
 keysection "The grid and default note"
@@ -302,6 +303,7 @@ nmap <leader>n. default-length-dotted     "Dotted, or not"
 nmap <leader>nt default-length-triplet    "Triplet, or straight"
 nmap <leader>ng default-length-grid       "Follow the grid"
 nmap <leader>nv default-velocity          "Velocity"
+nmap <leader>ns default-note-settings     "Length and velocity together"
 ngroup <leader>T "Toggles"
 nmap <leader>Tz zen "Zen mode"
 nmap <leader>Tq quantize-bypass-toggle "Bypass playback quantise, to compare"

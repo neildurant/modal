@@ -2625,6 +2625,11 @@ std::optional<bool> Workspace::runShowCommand(std::string_view command, int coun
         openMetronomeSettings();
         return true;
     }
+    if (command == "default-note-settings")
+    {
+        openDefaultNoteSettings();
+        return true;
+    }
     if (command == "view-tracks")
     {
         show(ViewKind::Tracks);

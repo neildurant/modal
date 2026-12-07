@@ -6,6 +6,7 @@
 #include <modal/ui/inspector.hpp>
 #include <modal/ui/key_notation.hpp>
 #include <modal/ui/settings.hpp>
+#include <modal/ui/track_fields.hpp>
 #include <modal/ui/view_parts.hpp>
 #include <modal/ui/window_commands.hpp>
 #include <modal/ui/workspace.hpp>
@@ -952,6 +953,56 @@ TEST_CASE("the default note's velocity is asked for with the dynamics offered")
     CHECK(bass().noteVelocity == 101);
     r.type(U"u");
     CHECK(bass().noteVelocity == 96);
+}
+
+TEST_CASE("the default note's settings panel sets its length and velocity as one undo step")
+{
+    Rolling r;
+    const auto& bass = [&]() -> const core::Track& { return *r.document.underlying().tracks()[0]; };
+    const auto before = r.document.version();
+    r.type(U",ns");
+    REQUIRE(r.ws.mode() == Mode::CommandLine);
+    CHECK(contains(r.inspectorRows(), U"Default note · Bass"));
+    CHECK(contains(r.inspectorRows(), U"[ Keep ]"));
+    r.type(U"1/8");
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(contains(r.inspectorRows(), U"Length: 1/8")); // New note shows the draft
+    CHECK_FALSE(bass().noteLength);                     // only shown so far
+    r.press(Key::of(NamedKey::Tab));
+    r.type(U"mf"); // a dynamic
+    r.press(Key::of(NamedKey::Enter));
+    for (int i = 0; i < 3; ++i)
+        r.press(Key::of(NamedKey::Up));
+    CHECK(contains(r.inspectorRows(), U"Velocity: 83"));
+    CHECK(bass().noteVelocity == 100);
+    r.press(Key::of(NamedKey::Enter, kCtrl));
+    CHECK(r.ws.mode() == Mode::Normal);
+    CHECK(bass().noteLength == core::NoteFraction{1, 8});
+    CHECK(bass().noteVelocity == 83);
+    CHECK(r.ws.message() == "Default note: 1/8, velocity 83");
+    r.type(U"u"); // both, in one step
+    CHECK_FALSE(bass().noteLength);
+    CHECK(bass().noteVelocity == 100);
+    CHECK(r.document.version() == before);
+
+    // Down steps the length shorter, from the grid's while it follows the grid; a length that
+    // isn't one is refused; Escape keeps nothing.
+    r.type(U",ns");
+    r.press(Key::of(NamedKey::Down));
+    CHECK(contains(r.inspectorRows(), U"Length: " + decodeUtf8(core::toString(
+                                                        stepQuantizeGrid(r.view().grid(), -1)))));
+    r.type(U"long");
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(r.ws.message() == "Not a length: long; type a note length, as 1/8, or grid");
+    r.press(Key::of(NamedKey::Escape));
+    r.press(Key::of(NamedKey::Escape));
+    CHECK(r.ws.mode() == Mode::Normal);
+    CHECK_FALSE(bass().noteLength);
+    CHECK(r.document.version() == before);
+
+    r.type(U"ga"); // the arrangement has no default note
+    r.type(U",ns");
+    CHECK(r.ws.mode() == Mode::Normal);
 }
 
 TEST_CASE(":grid and :len set the track's grid and default length")

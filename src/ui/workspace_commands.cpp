@@ -647,6 +647,9 @@ constexpr std::array kSharedCommands{
                 .description = "Disarm every armed track",
                 .where =
                     onlyIn({Where::Tracks, Where::PianoRoll, Where::EventList, Where::TrackList})},
+    CommandInfo{.name = "default-note-settings",
+                .description = "The default note's length and velocity, together in the settings "
+                               "panel"},
     CommandInfo{.name = "default-velocity",
                 .description = "Set the velocity of the track's default note; with none, asking "
                                "for it, the dynamics offered",
@@ -900,7 +903,7 @@ std::span<const CommandInfo> Workspace::commands()
         // Where the views' commands do something, kept here beside each other, since a view
         // runs commands others describe; a test runs each binding offered in each place.
         using enum Where;
-        const std::array<std::pair<std::string_view, std::uint8_t>, 152> where{{
+        const std::array<std::pair<std::string_view, std::uint8_t>, 153> where{{
             {"track-import", onlyIn({Tracks, Strip, PianoRoll, EventList, TrackList, Lane})},
             {"ports-refresh", onlyIn({PortList})},
             {"tracks-mute-toggle", onlyIn({Tracks, TrackList})},
@@ -1051,6 +1054,7 @@ std::span<const CommandInfo> Workspace::commands()
             {"default-length-triplet", onlyIn({PianoRoll})},
             {"default-length-grid", onlyIn({PianoRoll})},
             {"default-velocity", onlyIn({PianoRoll})},
+            {"default-note-settings", onlyIn({PianoRoll})},
             {"grid-finer", onlyIn({PianoRoll})},
             {"grid-coarser", onlyIn({PianoRoll})},
             {"grid-triplets", onlyIn({PianoRoll})},

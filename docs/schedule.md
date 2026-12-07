@@ -388,7 +388,7 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — Questions offering suggestions show them from the start, narrowing as the answer's typed (plan agreed 7 December 2026). Accepted on trial 7 December 2026, with a key's first word matching the suggested keys. See [status.md](status.md#suggestions-from-a-questions-opening-7-december-2026).
 - [ ] **Doing** — Convenient default-note length and velocity controls, including the proposed length menu (plan agreed 7 December 2026: `, n` a Default note group, the length menu on it rather than `, l`, now Labels and marks).
     - [ ] **Doing** — Step 1: `, n n` takes this note; `, n 1` `2` `4` `8` `6` `3` set the length, `.` and `t` dot it and make it a triplet, `g` follows the grid, `v` asks for the velocity. Built, for trial.
-    - [ ] **To do** — Step 2: Length and Velocity in the settings panel on `, n s`.
+    - [ ] **Doing** — Step 2: Length and Velocity in the settings panel on `, n s`. Built, for trial.
     - [ ] **To do** — Step 3: grammar, design, decisions and the manual.
 - [ ] **To do** — Mute selection - arrangement view. User can mute selections of bars from playing
 - [ ] **To do** — Mute selection/note - piano roll view. User can mute selections of notes from playing

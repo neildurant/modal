@@ -1217,6 +1217,7 @@ private:
     friend class QuantizeDraft;
     friend class MetronomeDraft;
     friend class TransformDraft;
+    friend class DefaultNoteDraft;
     std::unique_ptr<SettingsDraft> settingsDraft_;
     InspectorEditor settingsEditor_;
     void openSettingsDraft(std::unique_ptr<SettingsDraft> draft, std::string_view first);
@@ -1247,6 +1248,8 @@ private:
                                            const Answers& answers) const;
     // The metronome's and lead-ins' settings together over the view (, m s, :metronome).
     void openMetronomeSettings();
+    // The piano roll's track's default note, its length and velocity, together (, n s).
+    void openDefaultNoteSettings();
     bool quantizeHasPedals(const OperatorTarget& target, const Quantizing& how) const;
     bool applyQuantize(const OperatorTarget& target, const Quantizing& how);
     int settingsPanelRows() const;
