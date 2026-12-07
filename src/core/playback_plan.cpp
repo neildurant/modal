@@ -321,6 +321,9 @@ PlaybackPlan compilePlan(const Song& song, const DestinationResolver& resolveDes
                 played.push_back({event, event.tick});
             }
         }
+        // Muted events go no further: not played, nor chased, nor counted in a pedal held at a
+        // replacement.
+        std::erase_if(played, [](const QuantizedEvent& item) { return item.event.muted; });
         if (std::ranges::find(options.replacing, track.id()) != options.replacing.end())
         {
             played = replacedFrom(played, options.replacingFrom);

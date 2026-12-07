@@ -107,6 +107,9 @@ struct Event
 {
     Tick tick;
     EventData data;
+    // Silenced without being deleted: kept and edited as any other, but not played, chased or
+    // exported.
+    bool muted = false;
     bool isNote() const { return std::holds_alternative<Note>(data); }
 
     friend bool operator==(const Event&, const Event&) = default;

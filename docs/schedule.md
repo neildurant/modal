@@ -390,9 +390,12 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 1: `, n n` takes this note; `, n 1` `2` `4` `8` `6` `3` set the length, `.` and `t` dot it and make it a triplet, `g` follows the grid, `v` asks for the velocity. Accepted on trial 7 December 2026, with the lengths named as fractions.
     - [x] **Done** — Step 2: Length and Velocity in the settings panel on `, n s`. Accepted on trial 7 December 2026.
     - [x] **Done** — Step 3: grammar, design, decisions, README and the manual.
-- [ ] **To do** — Mute selection - arrangement view. User can mute selections of bars from playing
-- [ ] **To do** — Mute selection/note - piano roll view. User can mute selections of notes from playing
-- [ ] **To do** — Mute selection/note - event list. User can mute selections of notes from playing
+- [ ] **Doing** — Muting notes, events and bars in the piano roll, event list and arrangement (plan agreed 7 December 2026; see [design.md](design.md#playback-and-recording-behaviour) and [decisions.md](decisions.md#muted-events-7-december-2026)).
+    - [x] **Done** — Step 1: a muted flag on events, saved with the song, left out of playback, chasing and MIDI export. Internal. See [status.md](status.md#muted-events-7-december-2026).
+    - [ ] **To do** — Step 2: the piano roll: `M` on the cursor's note, Visual `M`, `.`, notes drawn in outline, the inspector's Muted; the flag kept through yanking, putting and every transform (the piano roll's yank copies only an event's data today).
+    - [ ] **To do** — Step 3: the event list: `M` and Visual `M`, muted rows dimmed and marked.
+    - [ ] **To do** — Step 4: the arrangement: Visual `M` on bars, the shade counting what plays, muted bars and tracks grey, a band on partly muted bars.
+    - [ ] **To do** — Step 5: grammar, README and the manual.
 - [ ] **To do** — Merging tracks: combining several tracks' events into one, as Sequencer Plus Gold's Merge (compared 15 November 2026).
 - [ ] **To do** — Moving a label to the cursor with `, l v`, choosing which (asked for and agreed 25 November 2026). See [design.md](design.md#data-model).
 - [ ] **To do** — Tempo shaping, after Sequencer Plus Gold's tempo transforms (compared 15 November 2026).

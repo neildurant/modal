@@ -250,6 +250,30 @@ TEST_CASE("mute and solo")
     CHECK(plan.events.size() == 2);
 }
 
+TEST_CASE("muted events aren't played, as stored or quantised as they play")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const Tick q = ppqn.quarter();
+    Song song = songAt(ppqn);
+    const auto id = addTrack(
+        song, 1,
+        [&](EditTrack& track)
+        {
+            track.events.insert({0, Note{60, 100, q}});
+            track.events.insert({.tick = q, .data = Note{62, 100, q}, .muted = true});
+            track.events.insert({.tick = q, .data = ControlChange{64, 127}, .muted = true});
+            track.events.insert({2 * q, Note{64, 100, q}});
+        });
+    const std::vector<ShortMessage> unmuted{bytes(0x90, 60, 100), bytes(0x90, 64, 100)};
+    CHECK(messagesOf(compilePlan(song, everythingToPort).events) == unmuted);
+
+    editTrack(song, id, [&](EditTrack& track)
+              { track.quantize = {true, NoteFraction{1, 4}, 100, 100, QuantizeMove::Both}; });
+    const auto quantised = compilePlan(song, everythingToPort);
+    REQUIRE(quantised.tracks.front().quantize);
+    CHECK(messagesOf(quantised.events) == unmuted);
+}
+
 TEST_CASE("tracks without a destination are left out and reported")
 {
     const auto ppqn = MODAL_ANY_PPQN();

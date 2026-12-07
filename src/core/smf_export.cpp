@@ -125,6 +125,11 @@ void addTrackEvents(const Track& track, const EventList& events, std::vector<Out
 
     for (const auto& event : events.all())
     {
+        // As heard: a muted event isn't played.
+        if (event.muted)
+        {
+            continue;
+        }
         const Tick tick = event.tick;
         std::visit(
             [&](const auto& data)

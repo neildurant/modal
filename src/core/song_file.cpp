@@ -36,6 +36,8 @@ using textFormat::tokenize;
 
 constexpr int kPlainVersion = 1;
 constexpr int kVersion = 2;
+// After an event's values, for one that's muted.
+constexpr std::string_view kMuted = "muted";
 constexpr auto kOldTakes = "this song uses the old take format, which cannot be opened";
 constexpr std::uintmax_t kMaxFileSize = 256u * 1024 * 1024;
 constexpr std::int64_t kMaxPpqn = std::int64_t{1} << 20;
@@ -1265,17 +1267,23 @@ bool Reader::readEvent(std::span<const Token> tokens)
     {
         return fail("the event is past the end of the section");
     }
-    const auto rest = tokens.subspan(1);
+    auto rest = tokens.subspan(1);
     if (rest.size() > 1 && !rest.back().quoted && rest.back().text.starts_with("take="))
     {
         return fail(kOldTakes);
+    }
+    // Unquoted, so a text event's own word can't be taken for it.
+    const bool muted = rest.size() > 1 && !rest.back().quoted && rest.back().text == kMuted;
+    if (muted)
+    {
+        rest = rest.first(rest.size() - 1);
     }
     auto data = eventData(rest);
     if (!data)
     {
         return false;
     }
-    Event event{*tick, std::move(*data)};
+    Event event{.tick = *tick, .data = std::move(*data), .muted = muted};
     if (!isValid(event))
     {
         return fail("the event has a value out of range");
@@ -2369,6 +2377,12 @@ std::string writeSong(const Song& song)
     }
 
     const EventText eventText{ppqn};
+    // A muted event says so last, after its values.
+    const auto eventLine = [&](const MeterMap& meter, const Event& event)
+    {
+        return positionText(meter, event.tick) + " " + std::visit(eventText, event.data) +
+               (event.muted ? " " + std::string{kMuted} : std::string{});
+    };
     for (const auto& section : song.sections())
     {
         const auto& meter = section->meter();
@@ -2455,8 +2469,7 @@ std::string writeSong(const Song& song)
             {
                 for (const auto& event : single->events.all())
                 {
-                    line(2, positionText(trackMeter, event.tick) + " " +
-                                std::visit(eventText, event.data));
+                    line(2, eventLine(trackMeter, event));
                 }
                 continue;
             }
@@ -2474,8 +2487,7 @@ std::string writeSong(const Song& song)
                 line(2, takeText);
                 for (const auto& event : take.events.all())
                 {
-                    line(3, positionText(trackMeter, event.tick) + " " +
-                                std::visit(eventText, event.data));
+                    line(3, eventLine(trackMeter, event));
                 }
             }
             for (const auto& range : content->comp)

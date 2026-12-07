@@ -108,6 +108,13 @@ Song everything(Ppqn ppqn)
                               {4 * bar, makeMetaText(MetaText::Kind::InstrumentName, "i")});
                           events.insert({4 * bar, makeMetaText(MetaText::Kind::Lyric, "la")});
                           events.insert({4 * bar, makeMetaText(MetaText::Kind::CuePoint, "")});
+                          // Muted, and a text that reads as the word for it.
+                          events.insert({.tick = 5 * q, .data = Note{50, 80, q}, .muted = true});
+                          events.insert({.tick = 5 * q, .data = PitchBend{100}, .muted = true});
+                          events.insert({4 * bar, makeMetaText(MetaText::Kind::Text, "muted")});
+                          events.insert({.tick = 4 * bar,
+                                         .data = makeMetaText(MetaText::Kind::Lyric, "muted"),
+                                         .muted = true});
                       });
     song.updateEvents(lead, [&](EventList& events)
                       { events.insert({3 * bar, Note{72, 100, q / 3}}); }); // a triplet
@@ -198,6 +205,40 @@ section "Verse 1" bars=1
   track 2 take=2 colour=1
     meter 1:1:0 7/8
 )");
+}
+
+TEST_CASE("a muted event says so after its values, and reads back muted")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const Tick q = ppqn.quarter();
+    Song song{ppqn};
+    const auto bass = song.addTrack("Bass");
+    song.updateEvents(bass,
+                      [&](EventList& events)
+                      {
+                          events.insert({0, Note{28, 96, q / 2}});
+                          events.insert({.tick = q, .data = Note{31, 90, q / 2}, .muted = true});
+                          events.insert({.tick = q, .data = ControlChange{64, 127}, .muted = true});
+                      });
+    const auto text = writeSong(song);
+    INFO(text);
+    CHECK(text.find("1:1:0 note E1 v=96 len=1/8\n") != std::string::npos);
+    CHECK(text.find("1:2:0 note G1 v=90 len=1/8 muted\n") != std::string::npos);
+    CHECK(text.find("1:2:0 cc 64 127 muted\n") != std::string::npos);
+
+    const auto back = readSong(text, ppqn);
+    INFO(back.error);
+    REQUIRE(back.song);
+    const auto events = back.song->events(back.song->tracks()[0]->id()).all();
+    REQUIRE(events.size() == 3);
+    CHECK_FALSE(events[0].muted);
+    CHECK(events[1].muted);
+    CHECK(events[2].muted);
+
+    // Only last, and only alone: anywhere else it's a setting the event doesn't have.
+    std::string misplaced = text;
+    misplaced.replace(misplaced.find("v=90 len=1/8 muted"), 18, "muted v=90 len=1/8");
+    CHECK_FALSE(readSong(misplaced, ppqn).song);
 }
 
 TEST_CASE("a song at another resolution is rescaled")

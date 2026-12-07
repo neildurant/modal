@@ -154,6 +154,27 @@ TEST_CASE("an exported song reads back the same")
     }
 }
 
+TEST_CASE("muted events are left out of an export, as they aren't heard")
+{
+    const Tick q = kPpqn.quarter();
+    Song song{kPpqn};
+    addTrack(song, "Piano", 1,
+             [&](EditTrack& track)
+             {
+                 track.events.insert({0, Note{60, 100, q}});
+                 track.events.insert({.tick = q, .data = Note{62, 100, q}, .muted = true});
+                 track.events.insert({.tick = q, .data = ControlChange{7, 90}, .muted = true});
+                 track.events.insert({2 * q, Note{64, 100, q}});
+             });
+
+    const auto result = exportSmf(song);
+    REQUIRE(result.error.empty());
+    const Song back = reimported(result.bytes);
+    REQUIRE(back.tracks().size() == 1);
+    CHECK(eventsOf(back, *back.tracks()[0]) ==
+          std::vector<Event>{{0, Note{60, 100, q}}, {2 * q, Note{64, 100, q}}});
+}
+
 TEST_CASE("sections are written as markers, and bookmarks as cue points")
 {
     const Tick bar = kPpqn.whole();
