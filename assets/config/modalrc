@@ -91,6 +91,8 @@ nmap <leader>ty track-yank        "Yank this whole track"
 nmap <leader>tp track-put-after   "Put whole tracks after this one"
 nmap <leader>tP track-put-before  "Put whole tracks before this one"
 nmap <leader>tD track-duplicate   "Duplicate this track"
+" g, from merge, as j would be joining end to end and M is muting's
+nmap <leader>tg track-merge       "Merge this track into another"
 nmap <A-Up>     track-move-up     "Move the track up"
 nmap <A-Down>   track-move-down   "Move the track down"
 nmap <A-k>      track-move-up     "Move the track up"
@@ -113,6 +115,7 @@ vmap <leader>tf track-freeze      "Freeze the selected whole tracks"
 vmap <leader>td track-delete      "Delete the selected tracks"
 vmap <leader>ty track-yank        "Yank the selected whole tracks"
 vmap <leader>tD track-duplicate   "Duplicate the selected tracks"
+vmap <leader>tg track-merge       "Merge the selected tracks into another"
 
 " Recording: arming tracks and sending MIDI input through to them
 keysection "Recording"

@@ -81,6 +81,7 @@ add_executable(modal_tests
     ui/file_commands_test.cpp
     ui/file_picker_test.cpp
     ui/freeze_test.cpp
+    ui/merge_tracks_test.cpp
     ui/inspector_test.cpp
     ui/grid_cursor_test.cpp
     ui/key_notation_test.cpp

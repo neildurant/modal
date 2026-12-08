@@ -4,6 +4,7 @@
 
 #include <modal/core/document.hpp>
 #include <modal/core/freeze.hpp>
+#include <modal/core/merge.hpp>
 #include <modal/core/player.hpp>
 #include <modal/core/recording_session.hpp>
 #include <modal/core/transforms.hpp>
@@ -1588,6 +1589,12 @@ private:
     // Bakes the source's comp over the range to the destination, or to a new track below it.
     CommandResult bakeCompToTrack(core::TrackId source, std::optional<core::TrackId> destination,
                                   core::Tick from, core::Tick to);
+    // , t g: the cursor's track, or a V selection's, merged into a track chosen from a list
+    // (decided 8 December 2026); then asking, where settings or drum maps differ, how.
+    CommandResult mergeTracksCommand();
+    CommandResult mergeInto(std::vector<core::TrackId> sources, core::TrackId target);
+    CommandResult mergeTracks(const std::vector<core::TrackId>& sources, core::TrackId target,
+                              core::MergeSound sound);
     // Whether the view edits one take, which changes to the song's time, its part's ramps and
     // freezing aren't made from (agreed 29 November 2026).
     bool editingTake() const;

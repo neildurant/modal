@@ -310,6 +310,10 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                 {
                     return deleteTracks();
                 }
+                if (name == "track-merge")
+                {
+                    return mergeTracksCommand();
+                }
                 if (name == "track-yank" || name == "track-duplicate")
                 {
                     return yankTracks(name == "track-duplicate", call.count);

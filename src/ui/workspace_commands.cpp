@@ -643,6 +643,11 @@ constexpr std::array kSharedCommands{
                                "register left as it was",
                 .where =
                     onlyIn({Where::Tracks, Where::PianoRoll, Where::EventList, Where::TrackList})},
+    CommandInfo{.name = "track-merge",
+                .description = "Merge the cursor's track, or those selected with V, into another "
+                               "chosen from a list, leaving them as they were",
+                .where =
+                    onlyIn({Where::Tracks, Where::PianoRoll, Where::EventList, Where::TrackList})},
     CommandInfo{.name = "tracks-disarm",
                 .description = "Disarm every armed track",
                 .where =
