@@ -405,9 +405,14 @@ Deliver in this order, building on linear recording:
 - [x] **Done** — Moving a label to the cursor with `, l v`, choosing which (asked for and agreed 25 November 2026; details agreed 8 December 2026). See [design.md](design.md#data-model) and [decisions.md](decisions.md#moving-a-label-8-december-2026).
     - [x] **Done** — Step 1: `moveLabel` in the core, ranges following; `, l v` and `:label-move`, with the list. Accepted on trial 8 December 2026, with the list's positions lined up after it.
     - [x] **Done** — Step 2: grammar, README and the manual. Accepted on review 8 December 2026.
-- [ ] **To do** — Tempo shaping, after Sequencer Plus Gold's tempo transforms (compared 15 November 2026).
-    - [ ] **To do** — Editable tempo curves for accelerando and ritardando. Adjust the span, endpoints and shape during playback, and bake the result into explicit conductor tempo changes.
-    - [ ] **To do** — Scale and shift the tempo map over a range, and thin or remove repeated tempo changes.
+- [ ] **Doing** — Tempo shaping, after Sequencer Plus Gold's tempo transforms (compared 15 November 2026; plan agreed 8 December 2026, the tempo lane brought forward from milestone 15). See [design.md](design.md#views) (Tempo shaping) and [decisions.md](decisions.md#tempo-shaping-8-december-2026).
+    - [ ] **To do** — Editable tempo ramps for accelerando and ritardando, edited in a tempo lane.
+        - [ ] **To do** — Step 1: the tempo ramp in the core: the conductor's, per section, saved with the song, holding its end tempo, hiding the tempo changes in its span, played, chased, exported and baked; a tempo edit while playing taking effect from the playhead. Tests.
+        - [ ] **To do** — Step 2: the lane reading and writing through a source, the track's events or the conductor's tempo, with no change in behaviour, checked with renders before and after. Internal; a slice of milestone 15's lane extraction.
+        - [ ] **To do** — Step 3: the tempo lane: Tempo in `, c c`, a 0–200 BPM scale growing as needed, plain tempo changes edited with the lane's keys, ramps with `, c r`, `, c R` and their keys and inspector; the rulers' marks kept, a ramp shown as one; the conductor's list marking a ramp's changes. Trial.
+        - [ ] **To do** — Step 4: the `, a` Tempo group: `, a r` making or editing a ramp from any view with time, `, a R` baking. Trial.
+        - [ ] **To do** — Step 5: grammar, README and the manual.
+    - [ ] **To do** — Scale and shift the tempo map over a range, and thin or remove repeated tempo changes, in the `, a` group. Plan once the ramps are tried.
 
 ## 13. Composition tools
 
@@ -440,13 +445,13 @@ Build on milestone 8's input and monitoring. Settle the Insert-mode palette/step
     - [ ] **To do** — A settings draft showing the notes a transform takes away (Split's, filter's) as ghosts where they were, so a draft that empties the view isn't disconcerting (asked for on trial, 4 December 2026).
 - [ ] **To do** — Open selected arrangement tracks as one editable track plus ghosts.
 - [ ] **To do** — Split piano-roll panes synchronised in time, with independent pitch scrolling.
-- [ ] **To do** — Extract the piano roll's controller lane before adding simultaneous lanes. See the [maintainability review](status.md#maintainability-review-30-november-2026).
+- [ ] **To do** — Extract the piano roll's controller lane before adding simultaneous lanes. See the [maintainability review](status.md#maintainability-review-30-november-2026). The lane reading and writing through a source comes first, in tempo shaping (milestone 12).
     - [ ] **To do** — Extract lane drawing with explicit inputs. Compare offscreen renders before and after.
     - [ ] **To do** — Review the ownership boundary for lane editing and ramp drafts against the shared cursor, selection, edit target, undo and playback.
     - [ ] **To do** — Extract ramp draft state and lifecycle. Validate keep, cancel and audition.
     - [ ] **To do** — Extract lane value and event editing. Validate cursor, selection and undo.
     - [ ] **To do** — Extract pedal and ramp command handling. Validate each path before adding simultaneous lanes.
-- [ ] **To do** — Several controller lanes displayed simultaneously, and tempo lanes.
+- [ ] **To do** — Several controller lanes displayed simultaneously. (The tempo lane moved to tempo shaping in milestone 12, 8 December 2026.)
 - [ ] **To do** — Outline view sharing the section strip's editing operations.
 - [ ] **To do** — Section cueing, cue slots and queued jumps, available from existing views as well as the outline.
 - [ ] **To do** — Section recolouring and remaining section-length commands.
