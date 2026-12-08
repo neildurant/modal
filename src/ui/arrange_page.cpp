@@ -795,10 +795,12 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
                     {{x0, y + inset, width, cell_.height - 2 * inset}, role, 255});
                 if (muted > 0)
                 {
-                    // A third of the bar's height, as thinner was easy to miss on trial.
-                    const int band = std::max((cell_.height - 2 * inset) / 3, 3);
+                    // Below the bar, on the row's own shade, which the theme's grey is made to
+                    // stand out from, where on the green it faded into the light shades or the
+                    // full ones by theme (decided on trial, 8 December 2026).
+                    const int band = std::max(inset - 1, 2);
                     timeline.under.push_back(
-                        {{x0, y + cell_.height - inset - band, width, band}, Role::Dim, 255});
+                        {{x0, y + cell_.height - band, width, band}, Role::Dim, 255});
                 }
             }
         }
