@@ -342,6 +342,72 @@ TEST_CASE("section and label motions go to their rows")
     CHECK(v.view.row() == 6); // none after: it stays
 }
 
+TEST_CASE("M mutes the event under the cursor or those selected, dimmed and marked")
+{
+    // The bass's rows: 0 section, 1 meter, 2 tempo, 3 program and 4 note at 1:1:000, 5 cc at
+    // 1:2:240, 6 label at 1:3:000, 7 section and 8 note at 2:1:000, and 9 the end. Its events:
+    // the program, E1, the cc and F1.
+    Viewing v;
+    const auto muted = [&]
+    {
+        std::vector<bool> found;
+        for (const auto& event :
+             v.document.song().events(v.document.song().tracks()[0]->id()).all())
+            found.push_back(event.muted);
+        return found;
+    };
+    // The margin's marks, and the panel's text.
+    const auto marks = [&]
+    {
+        int found = 0;
+        for (const auto& region : v.ws.frame())
+            for (const auto& run : region.text)
+                found += run.text == U"M" && run.style.foreground == Role::TrackMute ? 1 : 0;
+        return found;
+    };
+    const auto panel = [&]
+    {
+        std::u32string text;
+        for (const auto& region : v.ws.frame())
+            if (region.background == Role::Panel)
+                for (const auto& run : region.text)
+                    text += run.text + U" ";
+        return text;
+    };
+    const std::vector<bool> none(4, false);
+
+    // Off an event, refused, naming the track's keys.
+    type(v.ws, U"ggM");
+    CHECK(muted() == none);
+    CHECK(v.ws.message().starts_with("No event here to mute: "));
+    CHECK(v.ws.message().ends_with(" mutes the track"));
+
+    type(v.ws, U"3jM"); // the program
+    CHECK(muted() == std::vector<bool>{true, false, false, false});
+    CHECK(marks() == 1);
+    CHECK(contains(panel(), U"muted"));
+    type(v.ws, U"jM"); // E1, said by its pitch
+    CHECK(muted() == std::vector<bool>{true, true, false, false});
+    CHECK(marks() == 2);
+    type(v.ws, U"u");
+    CHECK(v.ws.message() == "Undid: Mute E1 in Bass");
+    type(v.ws, U"."); // mutes E1 again
+    CHECK(muted() == std::vector<bool>{true, true, false, false});
+    type(v.ws, U"u");
+    REQUIRE(muted() == std::vector<bool>{true, false, false, false});
+
+    // Visual: the program, E1 and the cc muted together, as not all were; then all unmuted.
+    type(v.ws, U"gg3jvjj");
+    REQUIRE(v.ws.mode() == Mode::Visual);
+    type(v.ws, U"M");
+    CHECK(muted() == std::vector<bool>{true, true, true, false});
+    type(v.ws, U"M");
+    CHECK(muted() == none);
+    CHECK(marks() == 0);
+    type(v.ws, U"u");
+    CHECK(v.ws.message() == "Undid: Unmute 3 events in Bass");
+}
+
 TEST_CASE("x deletes the event under the cursor, and u brings it back where it was")
 {
     // The bass's rows: 0 section, 1 meter, 2 tempo, 3 program and 4 note at 1:1:000, 5 cc at

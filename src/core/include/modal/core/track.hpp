@@ -40,6 +40,9 @@ public:
 
     void erase(std::size_t index);
 
+    // Mutes or unmutes an event, which keeps its place.
+    void setMuted(std::size_t index, bool muted) { events_[index].muted = muted; }
+
     friend bool operator==(const EventList&, const EventList&) = default;
 
 private:

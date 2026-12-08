@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <modal/core/note_fraction.hpp>
+#include <modal/core/pitch.hpp>
 #include <modal/core/ramp.hpp>
 #include <modal/core/takes.hpp>
 #include <modal/ui/bar.hpp>
@@ -683,6 +684,10 @@ std::optional<bool> EventListView::run(std::string_view command, int count)
     else if (command == "event-delete")
     {
         return operate("operator-delete", "object-note", count);
+    }
+    else if (command == "note-mute-toggle" || command == "note-mute" || command == "note-unmute")
+    {
+        return muteEvents(command);
     }
     else if (command == "put-merge" || command == "put-ending")
     {
@@ -1895,6 +1900,13 @@ Region EventListView::listRegion() const
         }
         const auto text = isAdded ? added : list_.text(row);
         auto style = !isAdded && list_.rows()[row].dim ? kDimText : kPlainText;
+        // Muted, dimmed and marked in the margin (decided 7 December 2026).
+        const bool muted = !isAdded && track && list_.rows()[row].kind == RowKind::Event &&
+                           song.events(*track)[list_.rows()[row].index].muted;
+        if (muted)
+        {
+            style.foreground = Role::Dim;
+        }
         // A ramp's points in the accent colour, as the lane draws them.
         const bool rampPoint = !isAdded && rampOf(row).has_value();
         if (rampPoint)
@@ -2001,6 +2013,10 @@ Region EventListView::listRegion() const
                 }
             }
         }
+        if (muted)
+        {
+            grid.write(0, line, "M", {Role::TrackMute, style.background, kBold});
+        }
         // The play-from marker in the margin, over the cursor's box if it's there.
         if (!isAdded && host_.player() != nullptr && row == rowAtOrBefore(host_.player()->marker()))
         {
@@ -2081,6 +2097,74 @@ std::optional<std::size_t> EventListView::rampOf(std::size_t row) const
         }
     }
     return std::nullopt;
+}
+
+bool EventListView::muteEvents(std::string_view command)
+{
+    // M on what the cursor is on (decided 7 December 2026): here an event, or those selected;
+    // off one it's refused rather than muting the track, which has keys of its own here.
+    const auto id = list_.track();
+    const bool unmuting = command == "note-unmute";
+    if (!id)
+    {
+        refuse("The conductor's changes can't be muted, as the song needs them",
+               MessageKind::Information);
+        return true;
+    }
+    const auto& events = document_.song().events(*id);
+    const auto& rows = list_.rows();
+    std::vector<std::size_t> taken;
+    if (auto chord = selectedChord())
+    {
+        taken = std::move(*chord);
+    }
+    else if (const auto selected = selectedRows())
+    {
+        // A ramp's points go with the ramp, as d and y leave them (decided 1 December 2026).
+        for (auto r = selected->first; r <= selected->second; ++r)
+            if (rows[r].kind == RowKind::Event && !rampOf(r))
+                taken.push_back(rows[r].index);
+        if (taken.empty())
+        {
+            refuse("No events in the selection", MessageKind::Warning);
+            return true;
+        }
+    }
+    else if (const auto ramp = rampOf(row_))
+    {
+        return refuseRampPoint(*ramp);
+    }
+    else if (rows[row_].kind == RowKind::Event)
+    {
+        taken.push_back(rows[row_].index);
+    }
+    else
+    {
+        refuse(std::string{"No event here to "} + (unmuting ? "unmute" : "mute") + ": " +
+                   host_.keysOf("track-mute-toggle") + " mutes the track",
+               MessageKind::Warning);
+        return true;
+    }
+    const bool mute =
+        command == "note-mute-toggle"
+            ? !std::ranges::all_of(taken, [&](std::size_t i) { return events[i].muted; })
+            : !unmuting;
+    const auto title = std::string{mute ? "Mute " : "Unmute "} +
+                       (taken.size() == 1 && events[taken[0]].isNote()
+                            ? core::pitchName(std::get<core::Note>(events[taken[0]].data).pitch)
+                            : eventCount(taken.size())) +
+                       " in " + trackName();
+    edit(title,
+         [&](core::Song& song)
+         {
+             song.updateEvents(*id,
+                               [&](core::EventList& list)
+                               {
+                                   for (const auto i : taken)
+                                       list.setMuted(i, mute);
+                               });
+         });
+    return true;
 }
 
 bool EventListView::refuseRampPoint(std::size_t ramp)

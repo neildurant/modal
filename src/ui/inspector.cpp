@@ -240,6 +240,7 @@ Inspection inspect(const EventList& list, std::size_t row)
             }
         },
         event.data);
+    result.muted = event.muted;
     return result;
 }
 

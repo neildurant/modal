@@ -740,6 +740,12 @@ Region inspectorRegion(const Inspection& inspection, Rect bounds, int width, Cel
 
     const int top = cell.height / 4;
     region.text.push_back({x(0), top, decodeUtf8(inspection.kind), kind});
+    if (inspection.muted)
+    {
+        // Under the kind, in a muted track's colour, where no event has a value.
+        region.text.push_back(
+            {x(0), top + cell.height, U"muted", {Role::TrackMute, Role::Panel, kBold}});
+    }
 
     int at = widthOf("Kind") + 3;
     for (const auto& field : inspection.fields)

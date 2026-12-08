@@ -684,9 +684,9 @@ TEST_CASE("M, S and the track commands toggle the current track from every view"
     Tracking t;
     t.type(view);
     t.type(U"M");
-    if (view == U"gr")
+    if (view == U"gr" || view == U"ge")
     {
-        // There M mutes a note, and , t m the track (decided 7 December 2026).
+        // There M mutes a note or event, and , t m the track (decided 7 December 2026).
         CHECK_FALSE(t.track().mute);
         t.type(U",tm");
     }
@@ -946,17 +946,16 @@ TEST_CASE("M, S and , t c toggle selected rows in the tracks view, as one undo s
     CHECK(t.document.song() == before);
 }
 
-TEST_CASE("M and S on a selection are for tracks, not a selection of notes or events")
+TEST_CASE("S on a selection is for tracks, not a selection of notes or events")
 {
-    // The arrangement's V and Ctrl-v choose tracks, so mute and solo them, as its buttons show;
-    // the piano roll's M mutes the notes selected (see piano_roll_view_test.cpp).
-    const auto view = GENERATE(as<std::u32string>{}, U"ge");
+    // The arrangement's V and Ctrl-v choose tracks, so solo them, as its buttons show; the
+    // piano roll's and event list's M mutes what's selected (see their tests).
+    const auto view = GENERATE(as<std::u32string>{}, U"gr", U"ge");
     Tracking t;
     t.type(view);
     t.type(U"V");
     REQUIRE(t.ws.mode() == Mode::Visual);
     const auto before = t.document.song();
-    t.type(U"M");
     t.type(U"S");
     CHECK(t.document.song() == before);
     CHECK(t.ws.mode() == Mode::Visual);
@@ -966,7 +965,11 @@ TEST_CASE("the conductor has no mute or solo to toggle")
 {
     Tracking t;
     const auto before = t.document.song();
+    // In the conductor's event list M is for its events, which the song needs; , t m for the
+    // track it hasn't.
     t.type(U"gcM");
+    CHECK(t.ws.message() == "The conductor's changes can't be muted, as the song needs them");
+    t.type(U",tm");
     CHECK(t.ws.message() == "Select a track to mute");
     t.type(U"S");
     CHECK(t.ws.message() == "Select a track to solo");

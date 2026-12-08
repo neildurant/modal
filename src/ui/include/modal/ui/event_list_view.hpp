@@ -164,6 +164,9 @@ private:
     // edit that point one by one, saying where its ramp is changed.
     std::optional<std::size_t> rampOf(std::size_t row) const;
     bool refuseRampPoint(std::size_t ramp);
+    // Mutes or unmutes the events selected or the one at the cursor; the toggle unmutes them
+    // where they're all muted already.
+    bool muteEvents(std::string_view command);
     std::optional<bool> runInspector(std::string_view command);
     bool openField();
     bool addNote(); // o: a note at the cursor's time, editing its pitch first
