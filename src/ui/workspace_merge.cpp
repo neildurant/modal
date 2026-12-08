@@ -84,14 +84,21 @@ CommandResult Workspace::mergeTracksCommand()
     if (std::ranges::all_of(sources, [&](core::TrackId id)
                             { return song.performedEvents(id).empty() && song.ramps(id).empty(); }))
         return {false, "Nothing plays on " + trackNames(song, sources) + " to merge", false, true};
+    // Numbered, as a track is easier found by its number among many (decided after trial,
+    // 8 December 2026), lined up as the import chooser's are; typing finds either.
+    const auto tracks = song.tracks();
+    const auto numberWidth = std::to_string(tracks.size()).size();
     std::vector<std::string> labels;
     std::vector<core::TrackId> targets;
-    for (const auto& track : song.tracks())
+    for (std::size_t i = 0; i < tracks.size(); ++i)
     {
-        if (std::ranges::find(sources, track->id()) == sources.end())
+        const auto id = tracks[i]->id();
+        if (std::ranges::find(sources, id) == sources.end())
         {
-            labels.push_back(trackName(song, track->id()));
-            targets.push_back(track->id());
+            auto number = std::to_string(i + 1);
+            number.insert(0, numberWidth - number.size(), ' ');
+            labels.push_back(number + "  " + trackName(song, id));
+            targets.push_back(id);
         }
     }
     if (targets.empty())
@@ -137,12 +144,13 @@ CommandResult Workspace::mergeInto(std::vector<core::TrackId> sources, core::Tra
     std::vector<std::string> choices;
     if (settings)
     {
+        // Processing rather than sounding as on the source, which reads as if it kept the
+        // source's sound, where the target's instrument plays it (decided after trial,
+        // 8 December 2026).
         choices.push_back("Merge, disregarding " +
                           (one ? trackName(song, sources.front()) + "'s" : std::string{"their"}) +
-                          " settings");
-        choices.push_back("Make " + std::string{one ? "it" : "them"} + " sound as on " +
-                          (one ? trackName(song, sources.front()) : std::string{"their tracks"}) +
-                          ", then merge");
+                          " track settings");
+        choices.emplace_back("Process track settings before merging");
     }
     else
     {
@@ -188,8 +196,7 @@ CommandResult Workspace::mergeTracks(const std::vector<core::TrackId>& sources,
         message +=
             " and " + std::to_string(merged.ramps) + (merged.ramps == 1 ? " ramp" : " ramps");
     if (sound == core::MergeSound::AsOnSource)
-        message +=
-            ", sounding as on " + (sources.size() == 1 ? names : std::string{"their tracks"});
+        message += ", track settings processed";
     if (merged.leftInPlace > 0)
         message += "; quantise left " + std::to_string(merged.leftInPlace) +
                    (merged.leftInPlace == 1 ? " note" : " notes") + " where stored";

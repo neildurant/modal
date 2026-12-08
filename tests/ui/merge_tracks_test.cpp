@@ -94,10 +94,11 @@ TEST_CASE("The leader then t and g merges this track into one chosen from a list
     Merging m{ppqn};
     const auto original = m.document.song();
     m.type(U"ggj,tg");
-    // The other tracks, in song order.
+    // The other tracks, in song order, numbered.
     CHECK(m.shows(U"Merge Bass into: "));
-    CHECK(m.offers(U"Keys"));
-    CHECK(m.offers(U"Pad"));
+    CHECK(m.offers(U"1  Keys"));
+    CHECK(m.offers(U"3  Pad"));
+    CHECK_FALSE(m.offers(U"2  Bass"));
     m.press(NamedKey::Down);
     m.press(NamedKey::Enter);
     CHECK(m.ws.message() == "Merged Bass into Pad: 1 event");
@@ -108,6 +109,12 @@ TEST_CASE("The leader then t and g merges this track into one chosen from a list
     CHECK(m.ws.message() == "Undid: Merge Bass into Pad");
     CHECK(m.document.song() == original);
 
+    SECTION("typing a track's number finds it")
+    {
+        m.type(U",tg3");
+        m.press(NamedKey::Enter);
+        CHECK(m.pitches(2) == std::vector<std::uint8_t>{61, 62});
+    }
     SECTION("from the piano roll and the event list too")
     {
         m.type(U"gr,tg");
@@ -181,8 +188,8 @@ TEST_CASE("A merge asks how where settings differ, and warns of differing drum m
     m.type(U"ggj,tg");
     m.press(NamedKey::Enter);
     CHECK(m.shows(U"Bass differs from Keys in transpose: "));
-    CHECK(m.offers(U"Merge, disregarding Bass's settings"));
-    CHECK(m.offers(U"Make it sound as on Bass, then merge"));
+    CHECK(m.offers(U"Merge, disregarding Bass's track settings"));
+    CHECK(m.offers(U"Process track settings before merging"));
     CHECK(m.offers(U"Cancel"));
 
     SECTION("disregarding them, the events as stored")
@@ -194,7 +201,7 @@ TEST_CASE("A merge asks how where settings differ, and warns of differing drum m
     {
         m.press(NamedKey::Down);
         m.press(NamedKey::Enter);
-        CHECK(m.ws.message() == "Merged Bass into Keys: 1 event, sounding as on Bass");
+        CHECK(m.ws.message() == "Merged Bass into Keys: 1 event, track settings processed");
         CHECK(m.pitches(0) == std::vector<std::uint8_t>{60, 63});
     }
     SECTION("Cancel or Escape, nothing merged")
