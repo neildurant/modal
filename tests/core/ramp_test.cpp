@@ -331,13 +331,16 @@ TEST_CASE("a ramp keeps to its section")
         CHECK_FALSE(song.splitSection(2 * bar - q, "C")); // at its end
         auto removed = song.removeBars(bar, 1);
         CHECK_FALSE(removed.done);
-        CHECK(removed.ramp == f.id);
+        REQUIRE(removed.ramp);
+        CHECK(removed.ramp->track == f.id);
         removed = song.removeBars(0, 1);
         CHECK_FALSE(removed.done);
-        CHECK(removed.ramp == f.id);
+        REQUIRE(removed.ramp);
+        CHECK(removed.ramp->track == f.id);
         const auto inserted = song.insertBars(bar, 1);
         CHECK_FALSE(inserted.done);
-        CHECK(inserted.ramp == f.id);
+        REQUIRE(inserted.ramp);
+        CHECK(inserted.ramp->track == f.id);
         CHECK(song == before);
     }
     SECTION("a split at its start takes it along")

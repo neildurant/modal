@@ -197,8 +197,15 @@ public:
     std::uint64_t id() const { return id_; }
     Tick length() const { return length_; }
 
-    // The conductor's tempo changes, in tick order, the first at 0.
+    // The conductor's tempo changes, in tick order, the first at 0, including those its tempo
+    // ramps hide.
     std::span<const TempoChange> tempo() const { return tempo_; }
+
+    // The conductor's tempo ramps, in order of start, each ending before the section does.
+    std::span<const TempoRamp> tempoRamps() const { return tempoRamps_; }
+
+    // The tempo changes as they play: those the ramps hide taken out, and theirs put in.
+    std::vector<TempoChange> playedTempo() const;
 
     // The conductor's meter. The section is a whole number of its bars.
     const MeterMap& meter() const { return meter_; }
@@ -216,6 +223,7 @@ public:
     // song can't be changed this way, since the song gives out only const sections.
     void setColour(std::optional<std::string> colour) { colour_ = std::move(colour); }
     void addTempo(TempoChange change); // after the others; at 0, replaces the first
+    void addTempoRamp(TempoRamp ramp); // after the others, inside the section
     void addLabel(Label label);        // after the others
     void addMark(Mark mark);           // of a letter not there yet
     void setContent(TrackId id, TrackContent content);
@@ -232,6 +240,7 @@ private:
     std::optional<std::string> colour_;
     Tick length_;
     std::vector<TempoChange> tempo_;
+    std::vector<TempoRamp> tempoRamps_;
     MeterMap meter_;
     std::vector<Label> labels_;
     std::vector<Mark> marks_;
@@ -439,6 +448,15 @@ public:
     // in the other part. Returns whether there was one after to join.
     bool joinSections(std::size_t index);
 
+    // A ramp a tick would cut, if a section started there: one starting before it and ending
+    // at it or after. As a track and the ramp's index in ramps(track), or, for none, the
+    // index in tempoRamps().
+    struct RampAt
+    {
+        std::optional<TrackId> track;
+        std::size_t index;
+    };
+
     // Bars on every track (decided October 2026), from a bar line of the conductor's, as
     // :bar-delete and :bar-insert make them, each section staying one section. What an edit
     // did, or why it couldn't, leaving the song as it was.
@@ -446,7 +464,7 @@ public:
     {
         bool done = false;
         std::optional<TrackId> misaligned; // a track with a meter of its own whose bars it cuts
-        std::optional<TrackId> ramp;       // a track with a ramp it would cut
+        std::optional<RampAt> ramp;        // a ramp it would cut
         std::vector<std::shared_ptr<const Section>> removed; // what removeBars took out
     };
 
@@ -463,21 +481,20 @@ public:
     BarsEdit insertBars(Tick at, std::int64_t count,
                         std::optional<TimeSignature> signature = std::nullopt);
 
-    // A ramp a tick would cut, if a section started there: one starting before it and ending
-    // at it or after. As a track and the ramp's index in ramps(track).
-    struct RampAt
-    {
-        TrackId track;
-        std::size_t index;
-    };
+    // The ramp a tick would cut, if any.
     std::optional<RampAt> rampAcross(Tick tick) const;
 
     // Sets the last section to the fewest whole bars, at least one, that hold everything in
     // it, including the ends of notes.
     void fitToContent();
 
-    // The flattened timeline.
+    // The flattened timeline. The tempo as it plays, with the tempo ramps' changes in place of
+    // those they hide.
     const TempoMap& tempo() const { return tempo_; }
+    // The tempo changes beneath, including those the ramps hide.
+    const TempoMap& sourceTempo() const { return sourceTempo_; }
+    // The tempo ramps, at ticks from the song's start, in order of start.
+    std::span<const TempoRamp> tempoRamps() const { return tempoRamps_; }
     const MeterMap& meter() const { return meter_; } // the conductor's
     std::span<const Label> labels() const { return labels_; }
     // The marks, by letter, at ticks from the song's start; and one by its letter, if set.
@@ -550,6 +567,17 @@ public:
     // the last, which grows to the next bar line instead. Editing a track's meter gives it a
     // meter of its own in every section. Return false if there's no such track.
     void updateTempo(const std::function<void(TempoMap&)>& edit);
+
+    // Tempo ramps (decided 8 December 2026), refused as controller ramps are: settings that
+    // don't make sense, reaching the song's end or the next section, or touching or overlapping
+    // another. An index is in tempoRamps(). Editing the tempo above, as it plays, leaves a
+    // ramp's span as it was, the tempo changes the ramp hides kept.
+    RampEdit addTempoRamp(TempoRamp ramp);
+    RampEdit replaceTempoRamp(std::size_t index, TempoRamp ramp);
+    // Removes a ramp, the tempo changes it hid heard again.
+    bool removeTempoRamp(std::size_t index);
+    // Makes a ramp's tempo changes ordinary ones, in place of those it hid, and removes it.
+    bool convertTempoRamp(std::size_t index);
     void updateMeter(const std::function<void(MeterMap&)>& edit);
     bool updateMeter(TrackId id, const std::function<void(MeterMap&)>& edit);
     bool updateEvents(TrackId id, const std::function<void(EventList&)>& edit);
@@ -662,6 +690,12 @@ private:
     void setRamps(std::size_t trackIndex, std::vector<ControllerRamp> ramps);
     RampEdit checkRamp(std::size_t trackIndex, const ControllerRamp& ramp,
                        std::optional<std::size_t> except) const;
+    RampEdit checkTempoRamp(const TempoRamp& ramp, std::optional<std::size_t> except) const;
+    // Lets `edit` change a section's tempo changes and tempo ramps, keeping the result if it
+    // changed; the conductor is rebuilt after.
+    void updateSectionTempo(
+        std::size_t index,
+        const std::function<void(std::vector<TempoChange>&, std::vector<TempoRamp>&)>& edit);
 
     // Grows the last section to the bar line at or after the tick.
     void growTo(Tick end);
@@ -692,7 +726,9 @@ private:
     std::uint64_t identity_ = newIdentity();
 
     // Flattened.
-    TempoMap tempo_;
+    TempoMap tempo_;       // as it plays
+    TempoMap sourceTempo_; // beneath the ramps
+    std::vector<TempoRamp> tempoRamps_;
     MeterMap meter_;
     std::vector<Label> labels_;
     std::vector<Mark> marks_;

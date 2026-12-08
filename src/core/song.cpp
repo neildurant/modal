@@ -229,6 +229,37 @@ Tempo tempoAt(std::span<const TempoChange> changes, Tick tick)
     return std::prev(it)->tempo;
 }
 
+// The tempo playing at a tick of a section, with its ramps.
+Tempo playedTempoAt(const Section& section, Tick tick)
+{
+    return tempoAt(section.playedTempo(), tick);
+}
+
+// The tempo for a section starting at a tick of another, so it plays as before: the tempo
+// playing there, or, where a ramp starts there and goes with it, the tempo beneath the ramp.
+Tempo startingTempoAt(const Section& section, Tick tick)
+{
+    const auto ramps = section.tempoRamps();
+    return std::ranges::find(ramps, tick, &TempoRamp::start) != ramps.end()
+               ? tempoAt(section.tempo(), tick)
+               : playedTempoAt(section, tick);
+}
+
+// The tempo ramps starting from one tick until another, positioned from the first.
+std::vector<TempoRamp> tempoRampsBetween(std::span<const TempoRamp> ramps, Tick from, Tick to)
+{
+    std::vector<TempoRamp> part;
+    for (auto ramp : ramps)
+    {
+        if (ramp.start >= from && ramp.start < to)
+        {
+            ramp.start -= from;
+            part.push_back(ramp);
+        }
+    }
+    return part;
+}
+
 } // namespace
 
 const Take* TrackContent::take(std::uint32_t id) const
@@ -341,6 +372,18 @@ void Section::addTempo(TempoChange change)
     tempo_.push_back(change);
 }
 
+void Section::addTempoRamp(TempoRamp ramp)
+{
+    assert(ramp.valid() && ramp.end() < length_);
+    assert(tempoRamps_.empty() || ramp.start > tempoRamps_.back().end());
+    tempoRamps_.push_back(ramp);
+}
+
+std::vector<TempoChange> Section::playedTempo() const
+{
+    return withTempoRamps(tempo_, tempoRamps_, meter_.ppqn());
+}
+
 void Section::addLabel(Label label)
 {
     assert(label.tick >= 0 && label.tick < length_);
@@ -371,8 +414,9 @@ bool operator==(const Section& a, const Section& b)
     const auto sameContent = [](const auto& x, const auto& y)
     { return x.first == y.first && (x.second == y.second || *x.second == *y.second); };
     return a.name_ == b.name_ && a.colour_ == b.colour_ && a.length_ == b.length_ &&
-           a.tempo_ == b.tempo_ && a.meter_ == b.meter_ && a.labels_ == b.labels_ &&
-           a.marks_ == b.marks_ && std::ranges::equal(a.content_, b.content_, sameContent);
+           a.tempo_ == b.tempo_ && a.tempoRamps_ == b.tempoRamps_ && a.meter_ == b.meter_ &&
+           a.labels_ == b.labels_ && a.marks_ == b.marks_ &&
+           std::ranges::equal(a.content_, b.content_, sameContent);
 }
 
 std::uint64_t Section::newId()
@@ -389,6 +433,7 @@ std::uint64_t Song::newIdentity()
 
 Song::Song(Ppqn ppqn)
     : tempo_(ppqn)
+    , sourceTempo_(ppqn)
     , meter_(ppqn)
 {
     const MeterMap meter{ppqn};
@@ -400,6 +445,7 @@ Song::Song(Ppqn ppqn)
 Song::Song(Ppqn ppqn, std::vector<Track> tracks, std::vector<Section> sections,
            std::uint32_t nextTakeId)
     : tempo_(ppqn)
+    , sourceTempo_(ppqn)
     , meter_(ppqn)
 {
     assert(!sections.empty());
@@ -461,6 +507,7 @@ Song::Song(Parts parts)
     , nextTakeId_(parts.nextTakeId)
     , identity_(parts.identity)
     , tempo_(parts.ppqn)
+    , sourceTempo_(parts.ppqn)
     , meter_(parts.ppqn)
 {
     assert(!sections_.empty());
@@ -803,7 +850,7 @@ std::optional<Song::Split> Song::splitSection(Tick tick, std::string name)
     auto first = std::make_shared<Section>(old);
     auto second =
         std::make_shared<Section>(uniqueSectionName(std::move(name)), old.length_ - at,
-                                  meterBetween(old.meter_, at, kForever), tempoAt(old.tempo_, at));
+                                  meterBetween(old.meter_, at, kForever), startingTempoAt(old, at));
     first->length_ = at;
     first->meter_ = meterBetween(old.meter_, 0, at);
     Split split{index + 1, cutAt(first->meter_, at), {}};
@@ -827,6 +874,8 @@ std::optional<Song::Split> Song::splitSection(Tick tick, std::string name)
             second->tempo_.push_back({change.tick - at, change.tempo});
         }
     }
+    first->tempoRamps_ = tempoRampsBetween(old.tempoRamps_, 0, at);
+    second->tempoRamps_ = tempoRampsBetween(old.tempoRamps_, at, kForever);
 
     std::erase_if(first->labels_, [at](const auto& label) { return label.tick >= at; });
     for (const auto& label : old.labels_)
@@ -1047,7 +1096,7 @@ bool Song::insertEmptySection(std::size_t index, std::string name, std::int64_t 
     {
         const Section& before = *sections_[index - 1];
         signature = before.meter_.signatureAt(before.length_ - 1);
-        tempo = tempoAt(before.tempo_, before.length_ - 1);
+        tempo = playedTempoAt(before, before.length_ - 1);
     }
     MeterMap meter{ppqn(), signature};
     sections_.insert(sections_.begin() + static_cast<std::ptrdiff_t>(index),
@@ -1117,6 +1166,7 @@ bool Song::resizeSection(std::size_t index, std::int64_t bars)
         section->length_ = end;
         section->meter_ = meterBetween(old.meter_, 0, end);
         std::erase_if(section->tempo_, [end](const auto& change) { return change.tick >= end; });
+        section->tempoRamps_ = tempoRampsBetween(old.tempoRamps_, 0, end);
         std::erase_if(section->labels_, [end](const auto& label) { return label.tick >= end; });
         std::erase_if(section->marks_, [end](const Mark& mark) { return mark.tick >= end; });
         for (auto it = section->content_.begin(); it != section->content_.end();)
@@ -1163,12 +1213,20 @@ bool Song::joinSections(std::size_t index)
         return meter;
     };
     joined->meter_ = followedBy(first.meter_, second.meter_);
+    // The second's own tempo at its start goes only where it changes nothing, as heard or
+    // beneath the ramps.
     for (const auto& change : second.tempo_)
     {
-        if (change.tick > 0 || change.tempo != tempoAt(first.tempo_, at - 1))
+        if (change.tick > 0 || change.tempo != tempoAt(first.tempo_, at - 1) ||
+            change.tempo != playedTempoAt(first, at - 1))
         {
             joined->tempo_.push_back({at + change.tick, change.tempo});
         }
+    }
+    for (auto ramp : second.tempoRamps_)
+    {
+        ramp.start += at;
+        joined->tempoRamps_.push_back(ramp);
     }
     for (const auto& label : second.labels_)
     {
@@ -1246,7 +1304,7 @@ Song::BarsEdit Song::removeBars(Tick from, std::int64_t count)
     {
         if (const auto ramp = rampAcross(tick))
         {
-            result.ramp = ramp->track;
+            result.ramp = ramp;
             return result;
         }
     }
@@ -1305,7 +1363,7 @@ Song::BarsEdit Song::insertBars(Tick at, std::int64_t count, std::optional<TimeS
     }
     if (const auto ramp = rampAcross(at))
     {
-        result.ramp = ramp->track;
+        result.ramp = ramp;
         return result;
     }
     const auto index = sectionAt(at);
@@ -1313,7 +1371,7 @@ Song::BarsEdit Song::insertBars(Tick at, std::int64_t count, std::optional<TimeS
     const Tick offset = at - starts_[index];
     const MeterMap meter{ppqn(), signature.value_or(old.meter_.signatureAt(offset))};
     auto added = std::make_shared<Section>(old.name_, meter.barStart(count + 1), meter,
-                                           tempoAt(old.tempo_, offset));
+                                           startingTempoAt(old, offset));
     for (const auto& [id, content] : old.content_)
     {
         if (content->meter)
@@ -1411,6 +1469,10 @@ void Song::fitToContent()
     for (const auto& change : section->tempo_)
     {
         extent = std::max(extent, change.tick + 1);
+    }
+    for (const auto& ramp : section->tempoRamps_)
+    {
+        extent = std::max(extent, ramp.end() + 1);
     }
 
     section->length_ = barLineAtOrAfter(section->meter_, extent);
@@ -1515,6 +1577,13 @@ std::optional<Song::RampAt> Song::rampAcross(Tick tick) const
             {
                 return RampAt{tracks_[i]->id(), r};
             }
+        }
+    }
+    for (std::size_t r = 0; r < tempoRamps_.size(); ++r)
+    {
+        if (tempoRamps_[r].start < tick && tempoRamps_[r].end() >= tick)
+        {
+            return RampAt{std::nullopt, r};
         }
     }
     return std::nullopt;
@@ -1673,25 +1742,175 @@ bool Song::convertRamp(TrackId id, std::size_t which)
 
 void Song::updateTempo(const std::function<void(TempoMap&)>& edit)
 {
-    TempoMap tempo = tempo_;
-    edit(tempo);
-    assert(tempo.ppqn() == ppqn());
-    growTo(tempo.changes().back().tick + 1);
+    TempoMap played = tempo_;
+    edit(played);
+    assert(played.ppqn() == ppqn());
+    growTo(played.changes().back().tick + 1);
+    const auto changeAt = [](const TempoMap& map, Tick tick)
+    { return std::ranges::binary_search(map.changes(), tick, {}, &TempoChange::tick); };
     for (std::size_t i = 0; i < sections_.size(); ++i)
     {
         const Tick start = starts_[i];
-        auto section = std::make_shared<Section>(*sections_[i]);
-        section->tempo_ = {{0, tempo.tempoAt(start)}};
-        for (const auto& change : tempo.changes())
+        const Tick next = i + 1 < sections_.size() ? starts_[i + 1] : end();
+        const Section& old = *sections_[i];
+        auto section = std::make_shared<Section>(old);
+        const auto hidden = [&](Tick tick)
         {
-            if (change.tick > start && change.tick < starts_[i + 1])
+            return std::ranges::any_of(old.tempoRamps_, [&](const TempoRamp& ramp)
+                                       { return ramp.owns(tick - start); });
+        };
+        // What the edit made of the tempo as it plays, outside the ramps' spans; beneath
+        // them, the changes they hide, as they were.
+        std::vector<TempoChange> changes{
+            {0, hidden(start) ? old.tempo_.front().tempo : played.tempoAt(start)}};
+        for (const auto& change : played.changes())
+        {
+            if (change.tick > start && change.tick < next && !hidden(change.tick))
             {
-                section->tempo_.push_back({change.tick - start, change.tempo});
+                changes.push_back({change.tick - start, change.tempo});
             }
         }
+        for (const auto& change : old.tempo_)
+        {
+            const Tick tick = start + change.tick;
+            if (change.tick == 0)
+            {
+                continue;
+            }
+            // Kept beneath a ramp, or where it was silent, repeating the tempo before it as
+            // played, and still is: it may be heard again when a ramp goes.
+            const bool silent = !changeAt(tempo_, tick) && !changeAt(played, tick) &&
+                                played.tempoAt(tick) == change.tempo;
+            if (hidden(tick) || silent)
+            {
+                changes.push_back(change);
+            }
+        }
+        std::ranges::stable_sort(changes, {}, &TempoChange::tick);
+        section->tempo_ = std::move(changes);
         replaceSection(i, std::move(section));
     }
     rebuildConductor();
+}
+
+Song::RampEdit Song::checkTempoRamp(const TempoRamp& ramp, std::optional<std::size_t> except) const
+{
+    if (!ramp.valid())
+    {
+        return {RampRefusal::Invalid};
+    }
+    if (ramp.end() >= end())
+    {
+        return {RampRefusal::PastEnd};
+    }
+    if (ramp.end() >= starts_[sectionAt(ramp.start) + 1])
+    {
+        return {RampRefusal::CrossesSection};
+    }
+    for (std::size_t r = 0; r < tempoRamps_.size(); ++r)
+    {
+        if (r != except && tempoRamps_[r].collides(ramp))
+        {
+            return {RampRefusal::Collides, r};
+        }
+    }
+    return {};
+}
+
+void Song::updateSectionTempo(
+    std::size_t index,
+    const std::function<void(std::vector<TempoChange>&, std::vector<TempoRamp>&)>& edit)
+{
+    auto section = std::make_shared<Section>(*sections_[index]);
+    edit(section->tempo_, section->tempoRamps_);
+    std::ranges::stable_sort(section->tempoRamps_, {}, &TempoRamp::start);
+    replaceSection(index, std::move(section));
+}
+
+Song::RampEdit Song::addTempoRamp(TempoRamp ramp)
+{
+    if (const auto refused = checkTempoRamp(ramp, std::nullopt); !refused.done())
+    {
+        return refused;
+    }
+    const auto index = sectionAt(ramp.start);
+    auto local = ramp;
+    local.start -= starts_[index];
+    updateSectionTempo(index,
+                       [&](auto&, std::vector<TempoRamp>& ramps) { ramps.push_back(local); });
+    rebuildConductor();
+    const auto at = std::ranges::find(tempoRamps_, ramp.start, &TempoRamp::start);
+    return {RampRefusal::None, static_cast<std::size_t>(at - tempoRamps_.begin())};
+}
+
+Song::RampEdit Song::replaceTempoRamp(std::size_t which, TempoRamp ramp)
+{
+    if (which >= tempoRamps_.size())
+    {
+        return {RampRefusal::NoRamp};
+    }
+    if (const auto refused = checkTempoRamp(ramp, which); !refused.done())
+    {
+        return refused;
+    }
+    auto old = tempoRamps_[which];
+    const auto from = sectionAt(old.start);
+    old.start -= starts_[from];
+    updateSectionTempo(from, [&](auto&, std::vector<TempoRamp>& ramps) { std::erase(ramps, old); });
+    const auto to = sectionAt(ramp.start);
+    auto local = ramp;
+    local.start -= starts_[to];
+    updateSectionTempo(to, [&](auto&, std::vector<TempoRamp>& ramps) { ramps.push_back(local); });
+    rebuildConductor();
+    const auto at = std::ranges::find(tempoRamps_, ramp.start, &TempoRamp::start);
+    return {RampRefusal::None, static_cast<std::size_t>(at - tempoRamps_.begin())};
+}
+
+bool Song::removeTempoRamp(std::size_t which)
+{
+    if (which >= tempoRamps_.size())
+    {
+        return false;
+    }
+    auto ramp = tempoRamps_[which];
+    const auto index = sectionAt(ramp.start);
+    ramp.start -= starts_[index];
+    updateSectionTempo(index,
+                       [&](auto&, std::vector<TempoRamp>& ramps) { std::erase(ramps, ramp); });
+    rebuildConductor();
+    return true;
+}
+
+bool Song::convertTempoRamp(std::size_t which)
+{
+    if (which >= tempoRamps_.size())
+    {
+        return false;
+    }
+    auto ramp = tempoRamps_[which];
+    const auto index = sectionAt(ramp.start);
+    ramp.start -= starts_[index];
+    updateSectionTempo(index,
+                       [&](std::vector<TempoChange>& changes, std::vector<TempoRamp>& ramps)
+                       {
+                           std::erase(ramps, ramp);
+                           std::erase_if(changes, [&](const TempoChange& change)
+                                         { return change.tick > 0 && ramp.owns(change.tick); });
+                           for (const auto& change : tempoRampChanges(ramp, ppqn()))
+                           {
+                               if (change.tick == 0)
+                               {
+                                   changes.front() = change;
+                               }
+                               else
+                               {
+                                   changes.push_back(change);
+                               }
+                           }
+                           std::ranges::stable_sort(changes, {}, &TempoChange::tick);
+                       });
+    rebuildConductor();
+    return true;
 }
 
 void Song::updateMeter(const std::function<void(MeterMap&)>& edit)
@@ -2199,7 +2418,9 @@ void Song::updateContent(std::size_t index, TrackId id,
 void Song::rebuildConductor()
 {
     const auto ppqn = tempo_.ppqn();
-    tempo_ = TempoMap{ppqn, sections_.front()->tempo_.front().tempo};
+    tempo_ = TempoMap{ppqn, sections_.front()->playedTempo().front().tempo};
+    sourceTempo_ = TempoMap{ppqn, sections_.front()->tempo_.front().tempo};
+    tempoRamps_.clear();
     meter_ = MeterMap{ppqn, sections_.front()->meter_.changes().front().signature};
     labels_.clear();
     marks_.clear();
@@ -2210,10 +2431,22 @@ void Song::rebuildConductor()
         starts_.push_back(start);
         for (const auto& change : section->tempo_)
         {
+            if (sourceTempo_.tempoAt(start + change.tick) != change.tempo)
+            {
+                sourceTempo_.set(start + change.tick, change.tempo);
+            }
+        }
+        for (const auto& change : section->playedTempo())
+        {
             if (tempo_.tempoAt(start + change.tick) != change.tempo)
             {
                 tempo_.set(start + change.tick, change.tempo);
             }
+        }
+        for (auto ramp : section->tempoRamps_)
+        {
+            ramp.start += start;
+            tempoRamps_.push_back(ramp);
         }
         for (const auto& change : section->meter_.changes())
         {

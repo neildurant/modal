@@ -4069,8 +4069,7 @@ CommandResult Workspace::section(std::string_view name)
     {
         if (const auto ramp = document_.song().rampAcross(tick))
         {
-            return CommandResult::error(
-                rampCutText(document_.song(), RampCut{ramp->track, ramp->index}));
+            return CommandResult::error(rampCutText(document_.song(), *ramp));
         }
         return CommandResult::error("Can't start a section at " + at);
     }
@@ -4242,7 +4241,7 @@ CommandResult Workspace::labelToSection()
     }
     if (const auto ramp = song.rampAcross(start))
     {
-        return CommandResult::error(rampCutText(song, RampCut{ramp->track, ramp->index}));
+        return CommandResult::error(rampCutText(song, *ramp));
     }
     const auto at = positionText(meter, start);
     const auto make = [this, label, start, at]
@@ -4378,7 +4377,7 @@ void Workspace::finishLabels(const LabelRun& run)
     {
         if (const auto ramp = document_.song().rampAcross(start))
         {
-            refuse(rampCutText(document_.song(), RampCut{ramp->track, ramp->index}));
+            refuse(rampCutText(document_.song(), *ramp));
             return;
         }
     }
@@ -4452,9 +4451,7 @@ CommandResult Workspace::deleteBars(core::Tick from, core::Tick to)
         }
         if (edit.ramp)
         {
-            return CommandResult::error("That would cut a ramp in " +
-                                        trackNameOf(song, *edit.ramp) +
-                                        ": move it, or , c R makes it events");
+            return CommandResult::error(rampCutText(song, *edit.ramp));
         }
         return CommandResult::error("A song keeps at least one bar");
     }
@@ -4557,9 +4554,7 @@ CommandResult Workspace::barInsert(std::string_view arguments)
         }
         if (edit.ramp)
         {
-            return CommandResult::error("That would cut a ramp in " +
-                                        trackNameOf(song, *edit.ramp) +
-                                        ": move it, or , c R makes it events");
+            return CommandResult::error(rampCutText(song, *edit.ramp));
         }
         return CommandResult::error("Can't insert " + what + " here");
     }

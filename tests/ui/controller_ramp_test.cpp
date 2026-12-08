@@ -621,8 +621,14 @@ TEST_CASE("bars can't be deleted or inserted through a ramp")
     REQUIRE(r.ramps()[0].start == 3 * q);
     REQUIRE(r.ramps()[0].end() == 5 * q);
     const auto before = r.document.song();
-    CHECK(r.registry.runLine("bar-delete").message.starts_with("That would cut a ramp in Synth"));
-    CHECK(r.registry.runLine("bar-insert").message.starts_with("That would cut a ramp in Synth"));
+    // Named as cutting a section does, with where it is.
+    const auto named = [](const std::string& message)
+    {
+        return message.starts_with("That would cut the ") &&
+               message.find(" ramp at 1:4:000 in Synth: ") != std::string::npos;
+    };
+    CHECK(named(r.registry.runLine("bar-delete").message));
+    CHECK(named(r.registry.runLine("bar-insert").message));
     CHECK(r.document.song() == before);
 }
 

@@ -107,6 +107,43 @@ TEST_CASE("the player plays the song's tracks to their ports, naming those it ca
     CHECK(p.lookedUp.size() == 4);
 }
 
+TEST_CASE("a tempo ramp added while playing is heard from the playhead on")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const auto q = ppqn.quarter();
+    auto song = fourNotes(ppqn);
+    Playing p{song};
+    REQUIRE(p.player.play(song));
+    p.runFor(250ms); // halfway through the first note, at 120 BPM
+
+    // Slowing from 120 to 60 over the second and third notes.
+    REQUIRE(song.addTempoRamp({.start = q,
+                               .length = 2 * q,
+                               .from = Tempo::fromBpm(120),
+                               .to = Tempo::fromBpm(60),
+                               .density = TempoRamp::kDefaultDensity})
+                .done());
+    p.player.update(song);
+    p.runFor(4s);
+
+    std::vector<std::chrono::nanoseconds> starts;
+    for (const auto& sent : p.sink.sent)
+    {
+        if ((sent.bytes[0] & 0xf0) == 0x90 && sent.bytes[2] > 0)
+        {
+            starts.push_back(sent.due);
+        }
+    }
+    REQUIRE(starts.size() == 4);
+    const auto& tempo = song.tempo();
+    for (std::size_t i = 1; i < starts.size(); ++i)
+    {
+        const auto tick = static_cast<Tick>(i) * q;
+        CHECK(starts[i] - starts[0] == tempo.toTime(tick));
+    }
+    CHECK(starts[3] - starts[0] > 3 * (starts[1] - starts[0])); // slower than before
+}
+
 TEST_CASE("recording retains each input's tempo mapping across live edits and delayed collection")
 {
     const auto ppqn = MODAL_ANY_PPQN();

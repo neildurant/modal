@@ -1651,7 +1651,7 @@ std::optional<std::string> shorteningCuts(const core::Song& song, std::size_t se
     const auto end = song.sectionStart(section) + meter.barStart(last + bars + 1);
     if (const auto ramp = song.rampAcross(end))
     {
-        return rampCutText(song, RampCut{ramp->track, ramp->index});
+        return rampCutText(song, *ramp);
     }
     return std::nullopt;
 }

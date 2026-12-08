@@ -151,6 +151,18 @@ constexpr std::array<std::string_view, 3> kModes{"none", "countin", "preroll"};
 
 // Reading.
 
+// A tempo in BPM, decimals allowed, from 1 to 1000.
+std::optional<Tempo> parseBpm(std::string_view text)
+{
+    double bpm = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), bpm);
+    if (error != std::errc{} || end != text.data() + text.size() || !(bpm >= 1 && bpm <= 1000))
+    {
+        return std::nullopt;
+    }
+    return Tempo::fromBpm(bpm);
+}
+
 std::optional<BarBeatTick> parsePosition(std::string_view text)
 {
     const auto first = text.find(':');
@@ -217,6 +229,7 @@ private:
     bool readSection(std::span<const Token> tokens);
     bool readMeter(std::span<const Token> tokens);
     bool readTempo(std::span<const Token> tokens);
+    bool readTempoRamp(std::span<const Token> tokens);
     bool readLabel(std::span<const Token> tokens);
     bool readMark(std::span<const Token> tokens);
     bool readBlock(std::span<const Token> tokens);
@@ -262,6 +275,7 @@ private:
         std::optional<MeterMap> meter;
         bool meterClosed = false; // by a tempo, label or track line
         std::vector<std::pair<Pending, Tempo>> tempo;
+        std::vector<std::pair<int, TempoRamp>> tempoRamps; // with their lines
         std::vector<std::pair<Pending, std::string>> labels;
         std::vector<std::pair<int, Mark>> marks; // with their lines
         std::optional<Section> section;          // once the conductor's part is complete
@@ -439,7 +453,8 @@ bool Reader::readLine(std::span<const Token> tokens)
         return readCountIn(tokens, word == "playback-lead-in");
     }
     // marker: labels' old name, so songs saved before they were renamed still open.
-    if (word == "meter" || word == "tempo" || word == "label" || word == "marker" || word == "mark")
+    if (word == "meter" || word == "tempo" || word == "tempo-ramp" || word == "label" ||
+        word == "marker" || word == "mark")
     {
         if (!section_)
         {
@@ -447,6 +462,7 @@ bool Reader::readLine(std::span<const Token> tokens)
         }
         return word == "meter"                       ? readMeter(tokens)
                : word == "tempo"                     ? readTempo(tokens)
+               : word == "tempo-ramp"                ? readTempoRamp(tokens)
                : word == "label" || word == "marker" ? readLabel(tokens)
                                                      : readMark(tokens);
     }
@@ -1097,14 +1113,106 @@ bool Reader::readTempo(std::span<const Token> tokens)
     {
         return false;
     }
-    double bpm = 0;
-    const auto& text = tokens[2].text;
-    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), bpm);
-    if (error != std::errc{} || end != text.data() + text.size() || !(bpm >= 1 && bpm <= 1000))
+    const auto tempo = parseBpm(tokens[2].text);
+    if (!tempo)
     {
         return fail("a tempo should be from 1 to 1000 BPM");
     }
-    section_->tempo.push_back({{line_, *tick}, Tempo::fromBpm(bpm)});
+    section_->tempo.push_back({{line_, *tick}, *tempo});
+    return true;
+}
+
+bool Reader::readTempoRamp(std::span<const Token> tokens)
+{
+    if (block_ || section_->section)
+    {
+        return fail("tempo-ramp lines come before the section's tracks");
+    }
+    if (tokens.size() < 2)
+    {
+        return fail("a tempo ramp is a position and settings, as tempo-ramp 1:1:0 len=2/1 "
+                    "from=100 to=80");
+    }
+    if (!section_->meter)
+    {
+        return fail("the section's meter comes before its tempo");
+    }
+    section_->meterClosed = true;
+    const auto tick = tickAt(*section_->meter, tokens[1].text);
+    if (!tick)
+    {
+        return false;
+    }
+    TempoRamp ramp{.start = *tick};
+    std::optional<Tick> rampLength;
+    std::optional<Tempo> from;
+    std::optional<Tempo> to;
+    for (const auto& token : tokens.subspan(2))
+    {
+        const auto [name, value] = settingOf(token);
+        if (value && name == "len")
+        {
+            rampLength = length(*value);
+            if (!rampLength)
+            {
+                return false;
+            }
+        }
+        else if (value && (name == "from" || name == "to"))
+        {
+            const auto tempo = parseBpm(*value);
+            if (!tempo)
+            {
+                return fail("a tempo ramp's tempos should be from 1 to 1000 BPM");
+            }
+            (name == "from" ? from : to) = tempo;
+        }
+        else if (value && name == "shape")
+        {
+            const auto shape = parseRampShape(*value);
+            if (!shape || *shape == TempoRamp::Shape::EqualPower)
+            {
+                return fail("a tempo ramp's shape is linear, curve or scurve");
+            }
+            ramp.shape = *shape;
+        }
+        else if (value && name == "amount")
+        {
+            const auto amount =
+                parseInteger(*value, -ControllerRamp::kMaxAmount, ControllerRamp::kMaxAmount);
+            if (!amount)
+            {
+                return fail("a tempo ramp's amount should be from -100 to 100");
+            }
+            ramp.amount = static_cast<int>(*amount);
+        }
+        else if (value && name == "density")
+        {
+            const auto density = parseInteger(*value, 1, ControllerRamp::kMaxDensity);
+            if (!density)
+            {
+                return fail("a tempo ramp's density should be from 1 to " +
+                            std::to_string(ControllerRamp::kMaxDensity));
+            }
+            ramp.density = static_cast<int>(*density);
+        }
+        else
+        {
+            return fail("unknown tempo ramp setting \"" + token.text + "\"");
+        }
+    }
+    if (!rampLength || !from || !to)
+    {
+        return fail("a tempo ramp needs its length and tempos, as len=2/1 from=100 to=80");
+    }
+    ramp.length = *rampLength;
+    ramp.from = *from;
+    ramp.to = *to;
+    if (!ramp.valid())
+    {
+        return fail("a tempo ramp needs a length");
+    }
+    section_->tempoRamps.push_back({line_, ramp});
     return true;
 }
 
@@ -1838,6 +1946,20 @@ bool Reader::closeConductor()
         }
         section.addTempo({at.tick, tempo});
     }
+    std::ranges::stable_sort(open.tempoRamps, {}, [](const auto& r) { return r.second.start; });
+    for (std::size_t i = 0; i < open.tempoRamps.size(); ++i)
+    {
+        const auto& [at, ramp] = open.tempoRamps[i];
+        if (ramp.end() >= length)
+        {
+            return failAt(at, "the tempo ramp runs past the end of the section");
+        }
+        if (i > 0 && open.tempoRamps[i - 1].second.collides(ramp))
+        {
+            return failAt(at, "the tempo ramp touches or overlaps another");
+        }
+        section.addTempoRamp(ramp);
+    }
     for (std::size_t i = 0; i < open.labels.size(); ++i)
     {
         const auto& [at, name] = open.labels[i];
@@ -2056,6 +2178,20 @@ std::optional<Song> rescaled(const Song& song, Ppqn to, std::string& error)
             {
                 section.addTempo({tick, change.tempo});
             }
+        }
+        for (auto ramp : old->tempoRamps())
+        {
+            const Tick start = ramp.start;
+            ramp.start = scale(start);
+            ramp.length = std::max(scale(start + ramp.length) - ramp.start, Tick{1});
+            if (ramp.end() >= length ||
+                (!section.tempoRamps().empty() && section.tempoRamps().back().collides(ramp)))
+            {
+                error = "two tempo ramps meet, or one meets its section's end, at " +
+                        std::to_string(to.value) + " PPQN";
+                return std::nullopt;
+            }
+            section.addTempoRamp(ramp);
         }
         for (const auto& label : old->labels())
         {
@@ -2407,6 +2543,25 @@ std::string writeSong(const Song& song)
         for (const auto& change : section->tempo())
         {
             line(1, "tempo " + positionText(meter, change.tick) + " " + bpmText(change.tempo));
+        }
+        for (const auto& ramp : section->tempoRamps())
+        {
+            std::string rampText = "tempo-ramp " + positionText(meter, ramp.start) +
+                                   " len=" + lengthText(ramp.length, ppqn) +
+                                   " from=" + bpmText(ramp.from) + " to=" + bpmText(ramp.to);
+            if (ramp.shape != TempoRamp::Shape::Linear)
+            {
+                rampText += " shape=" + std::string{toString(ramp.shape)};
+            }
+            if (ramp.amount != 0)
+            {
+                rampText += " amount=" + std::to_string(ramp.amount);
+            }
+            if (ramp.density != TempoRamp::kDefaultDensity)
+            {
+                rampText += " density=" + std::to_string(ramp.density);
+            }
+            line(1, rampText);
         }
         for (const auto& label : section->labels())
         {

@@ -96,6 +96,12 @@ TEST_CASE("Sections go onto the clipboard with the tracks they were taken from")
     auto s = song(ppqn);
     REQUIRE(s.splitSection(s.meter().barStart(3), "Chorus"));
     s.setLabel(s.meter().barStart(4), "fill");
+    const auto q = ppqn.quarter();
+    REQUIRE(s.addTempoRamp({.start = s.meter().barStart(3) + q,
+                            .length = q,
+                            .from = core::Tempo::fromBpm(120),
+                            .to = core::Tempo::fromBpm(90)})
+                .done());
     EventRegister reg;
     reg.sections.assign(s.sections().begin(), s.sections().end());
     takeSectionsFrom(reg, s);
@@ -109,6 +115,8 @@ TEST_CASE("Sections go onto the clipboard with the tracks they were taken from")
     REQUIRE(read.reg->sections.size() == 2);
     CHECK(read.reg->sections[1]->name() == "Chorus");
     CHECK(read.reg->sections[1]->labels().size() == 1);
+    REQUIRE(read.reg->sections[1]->tempoRamps().size() == 1);
+    CHECK(read.reg->sections[1]->tempoRamps()[0] == s.sections()[1]->tempoRamps()[0]);
     REQUIRE(read.reg->fromTracks.size() == 2);
     CHECK(read.reg->fromTracks[1]->name == "Lead");
     CHECK(clipboardText(*read.reg, ppqn) == text);

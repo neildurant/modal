@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 #include <numbers>
 #include <ranges>
 #include <utility>
@@ -36,6 +37,36 @@ EventData dataOf(const Lane& lane, int value)
         break;
     }
     return ControlChange{lane.controller, static_cast<std::uint8_t>(value)};
+}
+
+// How far a shape has gone from one value to the other at a fraction of the way, from 0 to 1.
+double shapedFraction(ControllerRamp::Shape shape, int amount, bool rising, double x)
+{
+    using Shape = ControllerRamp::Shape;
+    switch (shape)
+    {
+    case Shape::Linear:
+        break;
+    case Shape::Curve:
+    {
+        // Up to the fourth power either way.
+        const double power = 1.0 + 3.0 * std::abs(amount) / ControllerRamp::kMaxAmount;
+        return amount >= 0 ? std::pow(x, power) : 1.0 - std::pow(1.0 - x, power);
+    }
+    case Shape::SCurve:
+        return (1.0 - std::cos(std::numbers::pi * x)) / 2.0;
+    case Shape::EqualPower:
+        // Rising as a fade in's gain, falling as a fade out's.
+        return rising ? std::sin(x * std::numbers::pi / 2.0)
+                      : 1.0 - std::cos(x * std::numbers::pi / 2.0);
+    }
+    return x;
+}
+
+// How far a ramp from a start through a length has gone at a tick, from 0 to 1.
+double fractionAt(Tick start, Tick length, Tick tick)
+{
+    return std::clamp(static_cast<double>(tick - start) / static_cast<double>(length), 0.0, 1.0);
 }
 
 } // namespace
@@ -78,30 +109,78 @@ bool ControllerRamp::collides(const ControllerRamp& other) const
 
 double ControllerRamp::valueAt(Tick tick) const
 {
-    const double x =
-        std::clamp(static_cast<double>(tick - start) / static_cast<double>(length), 0.0, 1.0);
-    double f = x;
-    switch (shape)
+    return from +
+           (to - from) * shapedFraction(shape, amount, to >= from, fractionAt(start, length, tick));
+}
+
+bool TempoRamp::valid() const
+{
+    return start >= 0 && length > 0 && from.isValid() && to.isValid() &&
+           shape != Shape::EqualPower && amount >= -ControllerRamp::kMaxAmount &&
+           amount <= ControllerRamp::kMaxAmount && density >= 1 &&
+           density <= ControllerRamp::kMaxDensity;
+}
+
+double TempoRamp::bpmAt(Tick tick) const
+{
+    const double first = from.bpm();
+    const double last = to.bpm();
+    return first + (last - first) * shapedFraction(shape, amount, last >= first,
+                                                   fractionAt(start, length, tick));
+}
+
+std::vector<TempoChange> tempoRampChanges(const TempoRamp& ramp, Ppqn ppqn)
+{
+    std::vector<TempoChange> changes;
+    const auto add = [&](Tick tick, Tempo tempo, bool always)
     {
-    case Shape::Linear:
-        break;
-    case Shape::Curve:
+        if (!changes.empty() && changes.back().tick == tick)
+        {
+            // Steps finer than a tick, as at a low PPQN.
+            if (always)
+            {
+                changes.back().tempo = tempo;
+            }
+            return;
+        }
+        if (!always && !changes.empty() && changes.back().tempo == tempo)
+        {
+            return;
+        }
+        changes.push_back({tick, tempo});
+    };
+    const Tick quarter = ppqn.quarter();
+    for (std::int64_t k = 0;; ++k)
     {
-        // Up to the fourth power either way.
-        const double power = 1.0 + 3.0 * std::abs(amount) / kMaxAmount;
-        f = amount >= 0 ? std::pow(x, power) : 1.0 - std::pow(1.0 - x, power);
-        break;
+        const Tick tick = ramp.start + k * quarter / ramp.density;
+        if (tick >= ramp.end())
+        {
+            break;
+        }
+        add(tick, k == 0 ? ramp.from : Tempo::fromBpm(ramp.bpmAt(tick)), k == 0);
     }
-    case Shape::SCurve:
-        f = (1.0 - std::cos(std::numbers::pi * x)) / 2.0;
-        break;
-    case Shape::EqualPower:
-        // Rising as a fade in's gain, falling as a fade out's.
-        f = to >= from ? std::sin(x * std::numbers::pi / 2.0)
-                       : 1.0 - std::cos(x * std::numbers::pi / 2.0);
-        break;
+    add(ramp.end(), ramp.to, true);
+    return changes;
+}
+
+std::vector<TempoChange> withTempoRamps(std::span<const TempoChange> source,
+                                        std::span<const TempoRamp> ramps, Ppqn ppqn)
+{
+    std::vector<TempoChange> changes;
+    for (const auto& change : source)
+    {
+        if (std::ranges::none_of(ramps,
+                                 [&](const TempoRamp& ramp) { return ramp.owns(change.tick); }))
+        {
+            changes.push_back(change);
+        }
     }
-    return from + (to - from) * f;
+    for (const auto& ramp : ramps)
+    {
+        std::ranges::copy(tempoRampChanges(ramp, ppqn), std::back_inserter(changes));
+    }
+    std::ranges::stable_sort(changes, {}, &TempoChange::tick);
+    return changes;
 }
 
 std::string_view toString(ControllerRamp::Shape shape)

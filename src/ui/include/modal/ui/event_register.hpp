@@ -162,12 +162,9 @@ EventRegister takeEvents(const core::Song& song, std::size_t first, std::size_t 
 
 // A ramp on tracks (counting from 0, first to last) that a cut at a time, or either end of a
 // span, would go through, as taking time out, inserting it or taking a span does: one starting
-// before the time and ending at it or after. And a refusal naming it, saying what would cut it.
-struct RampCut
-{
-    core::TrackId track{0};
-    std::size_t index = 0;
-};
+// before the time and ending at it or after. And a refusal naming it, saying what would cut it,
+// which may be the tempo ramp a section's start would cut.
+using RampCut = core::Song::RampAt;
 std::optional<RampCut> rampCut(const core::Song& song, std::size_t first, std::size_t last,
                                core::Tick at);
 std::optional<RampCut> rampCut(const core::Song& song, std::size_t first, std::size_t last,

@@ -213,10 +213,15 @@ std::optional<std::string> rampPutRefusal(const core::Song& song, const EventReg
 
 std::string rampCutText(const core::Song& song, const RampCut& cut)
 {
-    const auto& ramp = song.ramps(cut.track)[cut.index];
-    const auto* track = song.track(cut.track);
+    if (!cut.track)
+    {
+        return "That would cut the tempo ramp at " +
+               positionText(song.meter(), song.tempoRamps()[cut.index].start) + ": move it first";
+    }
+    const auto& ramp = song.ramps(*cut.track)[cut.index];
+    const auto* track = song.track(*cut.track);
     return "That would cut the " + core::toString(ramp.lane) + " ramp at " +
-           positionText(song.meter(cut.track), ramp.start) +
+           positionText(song.meter(*cut.track), ramp.start) +
            (track != nullptr && !track->name.empty() ? " in " + track->name : std::string{}) +
            ": move it, or , c R makes it events";
 }
