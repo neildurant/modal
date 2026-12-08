@@ -11,6 +11,7 @@ add_library(modal_core STATIC
     event.cpp
     event_query.cpp
     input_queue.cpp
+    merge.cpp
     meter_map.cpp
     note_fraction.cpp
     pedalling.cpp

@@ -16,6 +16,7 @@ add_executable(modal_tests
     core/event_test.cpp
     core/freeze_test.cpp
     core/input_queue_test.cpp
+    core/merge_test.cpp
     core/meter_map_test.cpp
     core/note_fraction_test.cpp
     core/pedalling_test.cpp
