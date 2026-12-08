@@ -398,7 +398,10 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 3c, accepted on trial 8 December 2026: muting ramps: a ramp's own flag, its points muted with it; `M` on a ramp in the lane, and on its points in the event list.
     - [x] **Done** — Step 4, accepted on trial 8 December 2026, the band below the bar: the arrangement: Visual `M` on bars (`v` and `Ctrl-v`), the shade counting what plays, muted bars and tracks grey, a band on partly muted bars.
     - [x] **Done** — Step 5: grammar, README and the manual, with a figure of muted bars. Accepted on review 8 December 2026. See [status.md](status.md#muted-events-7-december-2026).
-- [ ] **To do** — Merging tracks: combining several tracks' events into one, as Sequencer Plus Gold's Merge (compared 15 November 2026).
+- [ ] **Doing** — Merging tracks: combining several tracks' events into one, as Sequencer Plus Gold's Merge (compared 15 November 2026; plan agreed 8 December 2026, see [design.md](design.md#views) and [decisions.md](decisions.md#merging-tracks-8-december-2026)).
+    - [ ] **Doing** — Step 1: the core merge, with what each source plays merged into the target's playing takes, the source's settings made into its events when asked, and tests.
+    - [ ] **To do** — Step 2: `, t g` and `:track-merge`, the list of targets, the question on differing settings and drum maps, and Workspace tests.
+    - [ ] **To do** — Step 3: grammar, README and the manual.
 - [ ] **To do** — Moving a label to the cursor with `, l v`, choosing which (asked for and agreed 25 November 2026). See [design.md](design.md#data-model).
 - [ ] **To do** — Tempo shaping, after Sequencer Plus Gold's tempo transforms (compared 15 November 2026).
     - [ ] **To do** — Editable tempo curves for accelerando and ritardando. Adjust the span, endpoints and shape during playback, and bake the result into explicit conductor tempo changes.
