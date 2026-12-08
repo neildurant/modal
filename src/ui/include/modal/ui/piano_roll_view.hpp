@@ -12,6 +12,7 @@
 #include <modal/ui/inspector.hpp>
 #include <modal/ui/inspector_edit.hpp>
 #include <modal/ui/join_inspector.hpp>
+#include <modal/ui/lane_source.hpp>
 #include <modal/ui/view.hpp>
 
 #include <array>
@@ -21,6 +22,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -205,6 +207,10 @@ public:
     // velocities, and its name on the left: vel, cc1, bend or pres.
     core::Lane lane() const;
     bool velocityLane() const;
+    // The points the lane shows and edits, and their values: the track's events in it. Only
+    // the view's own changes edit through it; the const one is for reading.
+    std::unique_ptr<LaneSource> laneSource() const;
+    std::unique_ptr<LaneSource> laneSource();
     // Whether the lane is a pedal's, sustain and the like; and drawn as its regions, not its
     // values (, c v).
     bool isPedalLane() const;
@@ -428,8 +434,6 @@ private:
     void lanePick();
     // Asks for a value, or a change to it, for the lane's event or selection (Enter alone).
     bool askValue();
-    // Where a selection keeps what it took: a note at its pitch, a controller's event at 0.
-    std::uint8_t lanePitch(const core::Event& event) const;
     // For messages: what the lane's values are (velocity, value, bend, pressure), so many of
     // what it takes (3 notes, 1 event), and that the cursor's on none.
     std::string laneValueName() const;

@@ -806,8 +806,6 @@ void PianoRollView::selectObject(std::string_view object, int count, Selection& 
             // it, rather than the cursor at its last tick going on to the next note (decided
             // 14 November 2026, after use, where vib ran into the next bar); a box takes
             // every velocity they have.
-            const auto eventRead = targetEvents();
-            const auto& events = *eventRead;
             std::vector<LaneEntry> inside;
             for (const auto& entry : laneEntries())
             {
@@ -825,12 +823,12 @@ void PianoRollView::selectObject(std::string_view object, int count, Selection& 
                                      notes ? inside.back().pitch : pitch_});
                 if (selection.kind == SelectionKind::Box)
                 {
-                    const auto shown = lane();
-                    auto low = shown.highest();
-                    auto high = shown.lowest();
+                    const auto source = laneSource();
+                    auto low = source->highest();
+                    auto high = source->lowest();
                     for (const auto& entry : inside)
                     {
-                        const auto value = shown.value(events[entry.index].data);
+                        const auto value = source->point(entry.index)->value;
                         low = std::min(low, value);
                         high = std::max(high, value);
                     }
@@ -2214,6 +2212,25 @@ bool PianoRollView::velocityLane() const
     return lane().kind == core::Lane::Kind::Velocity;
 }
 
+std::unique_ptr<LaneSource> PianoRollView::laneSource() const
+{
+    return std::make_unique<TrackLaneSource>(
+        targetEvents(), lane(),
+        velocityLane() ? std::span<const core::ControllerRamp>{} : shownRamps(),
+        document_.song().ppqn(), TrackLaneSource::EditEvents{});
+}
+
+std::unique_ptr<LaneSource> PianoRollView::laneSource()
+{
+    return std::make_unique<TrackLaneSource>(
+        targetEvents(), lane(),
+        velocityLane() ? std::span<const core::ControllerRamp>{} : shownRamps(),
+        document_.song().ppqn(),
+        [this](std::string title, const std::function<void(core::EventList&)>& change,
+               std::string_view mergeKey)
+        { return editEvents(std::move(title), change, mergeKey); });
+}
+
 bool PianoRollView::isPedalLane() const
 {
     // Sustain, portamento, sostenuto, soft, legato and hold 2: on or off.
@@ -2437,17 +2454,16 @@ std::optional<std::size_t> PianoRollView::laneNote() const
     // A note at the cursor's pitch starting in its grid step; or a controller's event at its
     // time.
     const auto end = notes ? std::max(gridAfter(time_), time_ + 1) : time_ + 1;
-    const auto eventRead = targetEvents();
-    const auto events = eventRead->all();
-    for (std::size_t i = 0; i < events.size() && events[i].tick < end; ++i)
+    const auto source = laneSource();
+    for (const auto& point : source->points())
     {
-        if (events[i].tick < time_ || !shown.shows(events[i].data))
+        if (point.tick >= end)
         {
-            continue;
+            break;
         }
-        if (!notes || std::get<core::Note>(events[i].data).pitch == pitch_)
+        if (point.tick >= time_ && (!notes || point.place == pitch_))
         {
-            return i;
+            return point.index;
         }
     }
     return std::nullopt;
@@ -2513,13 +2529,10 @@ std::vector<PianoRollView::LaneEntry> PianoRollView::laneEntries() const
     }
     if (!velocityLane())
     {
-        const auto shown = lane();
-        for (std::size_t i = 0; i < events.size(); ++i)
+        const auto source = laneSource();
+        for (const auto& point : source->points())
         {
-            if (shown.shows(events[i].data))
-            {
-                result.push_back({events[i].tick, 0, i});
-            }
+            result.push_back({point.tick, point.place, point.index});
         }
         return result;
     }
@@ -2742,21 +2755,13 @@ std::optional<std::pair<int, int>> PianoRollView::boxValues() const
     int value = shown.kind == core::Lane::Kind::PitchBend ? 0 : 64;
     if (const auto index = laneNote())
     {
-        value = shown.value((*targetEvents())[*index].data);
+        value = laneSource()->point(*index)->value;
     }
     else if (!velocityLane())
     {
         value = heldValue(time_); // between events, the value they hold there
     }
     return std::pair{value, value};
-}
-
-std::uint8_t PianoRollView::lanePitch(const core::Event& event) const
-{
-    // Where a selection keeps what it took: a note at its time and pitch, a controller's
-    // event at its time.
-    const auto* note = std::get_if<core::Note>(&event.data);
-    return note != nullptr ? note->pitch : std::uint8_t{0};
 }
 
 std::vector<std::size_t> PianoRollView::wholeRegions(const std::vector<std::size_t>& starts) const
@@ -2829,25 +2834,22 @@ std::vector<std::size_t> PianoRollView::laneTaken() const
         return taken;
     }
     const auto values = laneValues();
-    const auto shown = lane();
     // A box whose values have changed keeps those it took, though they've left it.
     const auto selection = host_.selection();
     const auto kept = values ? selection->movedNotes : nullptr;
     const auto id = *trackId();
-    const auto eventRead = targetEvents();
-    const auto events = eventRead->all();
-    const auto takes = [&](std::size_t i)
+    const auto source = laneSource();
+    const auto takes = [&](const LaneSource::Point& point)
     {
-        const auto value = shown.value(events[i].data);
-        return kept ? kept->contains(id, events[i].tick, lanePitch(events[i]))
-                    : !values || (value >= values->first && value <= values->second);
+        return kept ? kept->contains(id, point.tick, point.place)
+                    : !values || (point.value >= values->first && point.value <= values->second);
     };
     if (const auto range = laneRange())
     {
         const auto entries = laneEntries();
         for (auto i = range->first; i <= range->second; ++i)
         {
-            if (takes(entries[i].index))
+            if (takes(*source->point(entries[i].index)))
             {
                 taken.push_back(entries[i].index);
             }
@@ -2860,11 +2862,15 @@ std::vector<std::size_t> PianoRollView::laneTaken() const
         return taken; // between a controller's events, taking none
     }
     // An object's time, every event of the lane's starting in it.
-    for (std::size_t i = 0; i < events.size() && events[i].tick < span->second; ++i)
+    for (const auto& point : source->points())
     {
-        if (shown.shows(events[i].data) && events[i].tick >= span->first && takes(i))
+        if (point.tick >= span->second)
         {
-            taken.push_back(i);
+            break;
+        }
+        if (point.tick >= span->first && takes(point))
+        {
+            taken.push_back(point.index);
         }
     }
     return taken;
@@ -2874,21 +2880,18 @@ bool PianoRollView::setLaneValues(const std::vector<std::size_t>& indices,
                                   const std::function<int(int)>& change, std::string title,
                                   std::string_view mergeKey)
 {
-    const auto shown = lane();
-    const auto eventRead = targetEvents();
-    const auto& events = *eventRead;
-    std::vector<std::pair<std::size_t, core::Event>> changed;
+    const auto source = laneSource();
+    LaneSource::Edit edit;
     for (const auto i : indices)
     {
-        auto event = events[i];
-        const auto before = shown.value(event.data);
-        shown.setValue(event.data, change(before));
-        if (shown.value(event.data) != before)
+        const auto& point = *source->point(i);
+        const auto to = source->limit(change(point.value));
+        if (to != point.value)
         {
-            changed.emplace_back(i, event);
+            edit.changed.push_back({i, point.tick, to});
         }
     }
-    if (changed.empty())
+    if (edit.changed.empty())
     {
         return false;
     }
@@ -2897,26 +2900,14 @@ bool PianoRollView::setLaneValues(const std::vector<std::size_t>& indices,
         std::vector<Selection::NotePosition> kept;
         for (const auto i : indices)
         {
-            kept.emplace_back(events[i].tick, lanePitch(events[i]));
+            const auto& point = *source->point(i);
+            kept.emplace_back(point.tick, point.place);
         }
         host_.keepSelectionNotes(std::move(kept));
     }
-    // Taken out by index from the last, so the earlier indices stay put, then put back.
-    std::ranges::sort(changed, std::greater{}, &std::pair<std::size_t, core::Event>::first);
-    editEvents(
-        std::move(title),
-        [&](core::EventList& list)
-        {
-            for (const auto& [i, event] : changed)
-            {
-                list.erase(i);
-            }
-            for (const auto& [i, event] : changed)
-            {
-                list.insert(event);
-            }
-        },
-        mergeKey);
+    // From the last, as the events were taken out and put back.
+    std::ranges::sort(edit.changed, std::greater{}, &LaneSource::Edit::Change::index);
+    source->apply(std::move(title), edit, mergeKey);
     return true;
 }
 
@@ -3244,11 +3235,11 @@ bool PianoRollView::askValue()
         return true;
     }
     std::vector<std::pair<core::Tick, std::uint8_t>> places;
-    const auto eventRead = targetEvents();
-    const auto& events = *eventRead;
+    const auto source = laneSource();
     for (const auto i : taken)
     {
-        places.emplace_back(events[i].tick, lanePitch(events[i]));
+        const auto& point = *source->point(i);
+        places.emplace_back(point.tick, point.place);
     }
     const auto shown = lane();
     const auto what = taken.size() == 1 && velocityLane() ? core::pitchName(places.front().second)
@@ -3259,11 +3250,10 @@ bool PianoRollView::askValue()
                                                                    : "(100, +10, -10 or 80%)";
     // Filled with the value, as a reference to change or type over, where they're all the same.
     std::string now;
-    if (std::ranges::all_of(
-            taken, [&](std::size_t i)
-            { return shown.value(events[i].data) == shown.value(events[taken.front()].data); }))
+    const auto first = source->point(taken.front())->value;
+    if (std::ranges::all_of(taken, [&](std::size_t i) { return source->point(i)->value == first; }))
     {
-        now = std::to_string(shown.value(events[taken.front()].data));
+        now = std::to_string(first);
     }
     host_.askValue(
         name + " for " + what + " " + example + ": ", now,
@@ -3280,15 +3270,12 @@ bool PianoRollView::askValue()
                 return;
             }
             std::vector<std::size_t> found;
-            const auto eventRead = targetEvents();
-            const auto all = eventRead->all();
-            for (std::size_t i = 0; i < all.size(); ++i)
+            const auto source = laneSource();
+            for (const auto& point : source->points())
             {
-                if (shown.shows(all[i].data) &&
-                    std::ranges::find(places, std::pair{all[i].tick, lanePitch(all[i])}) !=
-                        places.end())
+                if (std::ranges::find(places, std::pair{point.tick, point.place}) != places.end())
                 {
-                    found.push_back(i);
+                    found.push_back(point.index);
                 }
             }
             if (!found.empty())
@@ -3302,18 +3289,18 @@ bool PianoRollView::askValue()
 
 std::optional<int> PianoRollView::priorValue(core::Tick tick) const
 {
-    // The value of the lane's last event at or before a time, as it sounds there.
-    const auto shown = lane();
+    // The value of the lane's last point at or before a time, as it sounds there.
     std::optional<int> value;
-    for (const auto events = targetEvents(); const auto& event : events->all())
+    const auto source = laneSource();
+    for (const auto& point : source->points())
     {
-        if (event.tick > tick)
+        if (point.tick > tick)
         {
             break;
         }
-        if (shown.shows(event.data) && !event.muted) // a muted event isn't heard
+        if (!point.muted) // a muted event isn't heard
         {
-            value = shown.value(event.data);
+            value = point.value;
         }
     }
     return value;
@@ -3321,35 +3308,23 @@ std::optional<int> PianoRollView::priorValue(core::Tick tick) const
 
 int PianoRollView::heldValue(core::Tick tick) const
 {
-    // Or, before any, the middle of a controller's range, and pitch bend's and pressure's rest.
-    return priorValue(tick).value_or(lane().kind == core::Lane::Kind::Controller ? 64 : 0);
+    // Or, before any, the value at rest.
+    return priorValue(tick).value_or(laneSource()->rest());
 }
 
 bool PianoRollView::addLaneEvent(core::Tick tick, int value)
 {
-    const auto shown = lane();
-    for (const auto events = targetEvents(); const auto& event : events->all())
+    const auto source = laneSource();
+    const auto points = source->points();
+    if (std::ranges::find(points, tick, &LaneSource::Point::tick) != points.end())
     {
-        if (event.tick == tick && shown.shows(event.data))
-        {
-            host_.refuse("There's an event here already: Ctrl-a, Ctrl-x or Enter change it",
-                         MessageKind::Information);
-            return true;
-        }
+        host_.refuse("There's an event here already: Ctrl-a, Ctrl-x or Enter change it",
+                     MessageKind::Information);
+        return true;
     }
-    core::EventData data = core::ChannelPressure{0};
-    if (shown.kind == core::Lane::Kind::Controller)
-    {
-        data = core::ControlChange{shown.controller, 0};
-    }
-    else if (shown.kind == core::Lane::Kind::PitchBend)
-    {
-        data = core::PitchBend{0};
-    }
-    shown.setValue(data, value);
-    editEvents("Add " + laneLabel() + " " + std::to_string(shown.value(data)) + " in " +
-                   trackName(),
-               [&](core::EventList& events) { events.insert({tick, data}); });
+    const auto to = source->limit(value);
+    source->apply("Add " + laneLabel() + " " + std::to_string(to) + " in " + trackName(),
+                  {.added = {{tick, to}}}, {});
     return true;
 }
 
@@ -3359,8 +3334,7 @@ bool PianoRollView::moveLaneEvents(std::string_view command, int n)
     // moves, keeping their spacing; refused where one would land on another of the lane's or
     // go past the song's ends.
     const auto id = *trackId();
-    const auto eventRead = targetEvents();
-    const auto& events = *eventRead;
+    const auto source = laneSource();
     std::vector<std::size_t> moving;
     if (laneSelecting())
     {
@@ -3375,7 +3349,7 @@ bool PianoRollView::moveLaneEvents(std::string_view command, int n)
         host_.refuse(laneSelecting() ? "No events there" : laneNothing(), MessageKind::Information);
         return true;
     }
-    const auto first = events[moving.front()].tick;
+    const auto first = source->point(moving.front())->tick;
     const bool earlier = command.starts_with("lane-event-earlier");
     core::Tick to = first;
     if (command.ends_with("-fine"))
@@ -3394,50 +3368,34 @@ bool PianoRollView::moveLaneEvents(std::string_view command, int n)
     {
         return false;
     }
-    const auto shown = lane();
-    std::vector<core::Event> moved;
+    LaneSource::Edit edit;
+    std::vector<Selection::NotePosition> positions;
     for (const auto i : moving)
     {
-        auto event = events[i];
-        event.tick += by;
-        if (event.tick < 0 || event.tick > lastTick())
+        const auto& point = *source->point(i);
+        const auto tick = point.tick + by;
+        if (tick < 0 || tick > lastTick())
         {
             host_.refuse("That would go past the song's start or end", MessageKind::Information);
             return true;
         }
-        moved.push_back(event);
+        edit.changed.push_back({i, tick, point.value});
+        positions.emplace_back(tick, point.place);
     }
-    for (std::size_t i = 0; i < events.size(); ++i)
+    for (const auto& point : source->points())
     {
-        if (shown.shows(events[i].data) && std::ranges::find(moving, i) == moving.end() &&
-            std::ranges::any_of(moved,
-                                [&](const core::Event& e) { return e.tick == events[i].tick; }))
+        if (std::ranges::find(moving, point.index) == moving.end() &&
+            std::ranges::find(edit.changed, point.tick, &LaneSource::Edit::Change::tick) !=
+                edit.changed.end())
         {
             host_.refuse("Another event is there already", MessageKind::Information);
             return true;
         }
     }
-    std::vector<Selection::NotePosition> positions;
-    for (const auto& event : moved)
-    {
-        positions.emplace_back(event.tick, lanePitch(event));
-    }
     const auto key = "lane move " + std::to_string(id.value);
-    if (!editEvents(
-            "Move " + laneTaking(moving.size()) + " " + (earlier ? "earlier" : "later") + " in " +
-                trackName(),
-            [&](core::EventList& list)
-            {
-                for (auto it = moving.rbegin(); it != moving.rend(); ++it)
-                {
-                    list.erase(*it);
-                }
-                for (const auto& event : moved)
-                {
-                    list.insert(event);
-                }
-            },
-            key))
+    if (!source->apply("Move " + laneTaking(moving.size()) + " " + (earlier ? "earlier" : "later") +
+                           " in " + trackName(),
+                       edit, key))
     {
         return true;
     }
@@ -3770,9 +3728,9 @@ std::optional<bool> PianoRollView::runLane(std::string_view command, int count)
             reg.tracks.emplace_back().push_back(
                 {.tick = 0, .data = event.data, .muted = event.muted});
             reg.span = 1;
-            editEvents("Delete " + laneLabel() + " " + std::to_string(shown.value(event.data)) +
-                           " in " + trackName(),
-                       [&](core::EventList& list) { list.erase(*index); });
+            laneSource()->apply("Delete " + laneLabel() + " " +
+                                    std::to_string(shown.value(event.data)) + " in " + trackName(),
+                                {.removed = {*index}}, {});
             return true;
         }
         return moveLaneEvents(command, n);
@@ -3859,17 +3817,16 @@ std::optional<bool> PianoRollView::runLane(std::string_view command, int count)
         host_.refuse(laneNothing(), MessageKind::Information);
         return true;
     }
-    const auto eventRead = targetEvents();
-    const auto& event = (*eventRead)[*index];
-    const auto to = std::clamp(change(shown.value(event.data)), lowest, highest);
+    const auto point = *laneSource()->point(*index);
+    const auto to = std::clamp(change(point.value), lowest, highest);
     // Steps one after another on an event undo together, as the notes area's do.
-    const auto key = "lane " + std::to_string(id->value) + " " + std::to_string(event.tick) + " " +
-                     std::to_string(lanePitch(event));
+    const auto key = "lane " + std::to_string(id->value) + " " + std::to_string(point.tick) + " " +
+                     std::to_string(point.place);
     auto name = laneValueName();
     name.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(name.front())));
     return setLaneValues({*index}, change,
                          name + " " + std::to_string(to) + " for " +
-                             (notes ? core::pitchName(lanePitch(event)) : laneLabel()) + " in " +
+                             (notes ? core::pitchName(point.place) : laneLabel()) + " in " +
                              trackName(),
                          set ? std::string_view{} : std::string_view{key});
 }
@@ -4073,7 +4030,7 @@ std::optional<bool> PianoRollView::run(std::string_view command, int count)
     {
         if (const auto index = laneNote())
         {
-            const auto value = lane().value((*targetEvents())[*index].data);
+            const auto value = laneSource()->point(*index)->value;
             const auto anchor = selection->values ? selection->values->first : value;
             host_.setSelectionValues({anchor, value});
         }
@@ -5330,7 +5287,7 @@ Inspection PianoRollView::inspection() const
         // Between events, the value held there from the last before, as it sounds (decided
         // 15 November 2026, after use).
         const auto held =
-            index ? std::optional{shown.value((*targetEvents())[*index].data)} : priorValue(time_);
+            index ? std::optional{laneSource()->point(*index)->value} : priorValue(time_);
         if (!held)
         {
             return result;
@@ -6557,15 +6514,13 @@ const core::EventList* PianoRollView::performedEvents() const
 // each holds until the next, as it sounds (decided 15 November 2026).
 void PianoRollView::addControllerValues(const LaneDrawing& d) const
 {
-    const auto& song = document_.song();
     const auto search = host_.searchQuery();
-    const auto eventRead = targetEvents();
-    const auto events = eventRead->all();
+    const auto source = laneSource();
+    const auto points = source->points();
     const int barWidth = std::max(2 * d.lineWidth, 2);
     const int base = d.shown.kind == core::Lane::Kind::PitchBend ? d.y(0) : d.height;
     const auto onEvent = laneNote();
     addRamps(d);
-    const auto ramps = shownRamps();
     // Where a join between takes changes the values, the line follows them as played, and a
     // value the join adds is a hollow dot, as it can't be edited (decided 1 December 2026).
     const auto* played = performedEvents();
@@ -6599,14 +6554,14 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
     // 2026).
     const int smallDot = std::max(3 * d.lineWidth, 4);
     const int largeDot = 2 * smallDot;
-    const auto dotSizes = [&](std::span<const core::Event> list)
+    const auto dotSizes = [&](const std::vector<core::Tick>& ticks)
     {
-        std::vector<int> sizes(list.size(), smallDot);
+        std::vector<int> sizes(ticks.size(), smallDot);
         std::vector<std::pair<std::size_t, int>> shown; // index and x, of those on the page
-        for (std::size_t i = 0; i < list.size() && list[i].tick < d.page.end; ++i)
+        for (std::size_t i = 0; i < ticks.size() && ticks[i] < d.page.end; ++i)
         {
-            if (list[i].tick >= d.page.start && d.shown.shows(list[i].data))
-                shown.emplace_back(i, d.scale.toX(list[i].tick));
+            if (ticks[i] >= d.page.start)
+                shown.emplace_back(i, d.scale.toX(ticks[i]));
         }
         for (std::size_t j = 0; j < shown.size(); ++j)
         {
@@ -6619,34 +6574,34 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
         }
         return sizes;
     };
-    const auto dots = dotSizes(events);
-    for (std::size_t i = 0; i < events.size() && events[i].tick < d.page.end; ++i)
+    std::vector<core::Tick> pointTicks;
+    for (const auto& point : points)
+        pointTicks.push_back(point.tick);
+    const auto dots = dotSizes(pointTicks);
+    for (std::size_t i = 0; i < points.size() && points[i].tick < d.page.end; ++i)
     {
-        if (!d.shown.shows(events[i].data))
-        {
-            continue;
-        }
-        const int value = d.shown.value(events[i].data);
+        const auto& point = points[i];
+        const int value = point.value;
         // A muted event in grey, and not in the value held, as it isn't heard (decided
         // 8 December 2026).
-        const bool muted = events[i].muted;
-        if (events[i].tick < d.page.start)
+        const bool muted = point.muted;
+        if (point.tick < d.page.start)
         {
             if (!muted)
                 held = value;
             continue;
         }
-        const int x = d.scale.toX(events[i].tick);
+        const int x = d.scale.toX(point.tick);
         if (played == nullptr && !muted)
         {
             step(x, value);
         }
         const int y = d.y(value);
-        const bool here = inLane_ && onEvent == i;
-        const bool picked = std::ranges::binary_search(d.taken, i);
-        const bool matched = search && core::matches(*search, events[i].data, song.ppqn());
+        const bool here = inLane_ && onEvent == point.index;
+        const bool picked = std::ranges::binary_search(d.taken, point.index);
+        const bool matched = search && source->matches(*search, point);
         // A ramp's points in its colour, as its own (decided 17 November 2026).
-        const bool owned = core::ownedByRamp(events[i], ramps);
+        const bool owned = point.owned;
         const auto role = here      ? Role::Text
                           : picked  ? Role::NoteSelected
                           : muted   ? Role::Dim
@@ -6666,14 +6621,27 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
     if (played != nullptr)
     {
         held.reset();
-        const auto all = played->all();
-        const auto rings = dotSizes(all);
-        for (std::size_t i = 0; i < all.size(); ++i)
+        // The track's own events, to tell those the join adds, and what it plays, with a dot's
+        // size for each the lane shows.
+        const auto eventRead = targetEvents();
+        const auto events = eventRead->all();
+        std::vector<core::Event> shownPlayed;
+        std::vector<core::Tick> playedTicks;
+        for (const auto& event : played->all())
         {
-            const auto& event = all[i];
+            if (d.shown.shows(event.data))
+            {
+                shownPlayed.push_back(event);
+                playedTicks.push_back(event.tick);
+            }
+        }
+        const auto rings = dotSizes(playedTicks);
+        for (std::size_t i = 0; i < shownPlayed.size(); ++i)
+        {
+            const auto& event = shownPlayed[i];
             if (event.tick >= d.page.end)
                 break;
-            if (!d.shown.shows(event.data) || event.muted)
+            if (event.muted)
                 continue;
             const int value = d.shown.value(event.data);
             if (event.tick < d.page.start)
