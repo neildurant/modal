@@ -189,6 +189,7 @@ after counts multiply.
 | `, k b` | Bake the comp in place: what plays becomes one take |
 | `, k B` | Bake the comp, of the track or the Visual selection's time, to a new track below (muting this one) or another track |
 | `, l l`, `, l d`, `, l s` | Add, delete a label; section from a label |
+| `, l v`, `:label-move [NAME]` | Move a label to the cursor, keeping its name, chosen from a list or named |
 | `, l m`, `, l x` | List marks, delete marks by name |
 | `, m m`, `, m c`, `, m s` | Click mode, lead-in mode, Metronome settings |
 | `, f f`, `, f o`, `, f n` | Open a file, switch open songs, new song |

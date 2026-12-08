@@ -138,6 +138,26 @@ for its name; `, l d` (`:label-delete`) removes one there, or all labels in a
 Visual range. `[l` and `]l` navigate between labels. The `, l` group,
 **labels and marks**, gathers these with the marks' commands.
 
+A label sometimes turns out to be in the wrong place: the bass comes in a
+bar later than you thought, or a transition starts half a beat early. Rather
+than deleting it and labelling the new place, move it. Put the cursor where
+the label should be, then `, l v` (labels, mo**v**e). A list offers the
+labels, each with its position, the one nearest the cursor highlighted, so
+nudging a label you're standing near is just `, l v` then Enter. Typing
+narrows the list to another; `:label-move NAME` moves a named one at once.
+The label keeps its name, and the move is one undo step.
+
+The cursor says where the label goes, as precisely as the view: the start
+of the bar in the arrangement, the grid in the piano roll, an exact event in
+the event list. A label can't be moved onto another one, which would lose
+it. Moved into a section that already has a label of that name, it's
+numbered (`Fill (2)`), as two labels in one section can't share a name.
+
+A loop or punch range armed between two labels (`, L l`, `, P l`) follows
+them, so moving either end lengthens or shortens the range
+(@sec-loop-playback). A move that would put a range's start after its end
+is refused, and the message says which range.
+
 An imported MIDI file may contain labels that already describe its form.
 `:label-to-section` (`, s l`, or `, l s`) converts the label at or before the cursor into
 a section boundary at its bar line. On a selection, it converts the labels in that

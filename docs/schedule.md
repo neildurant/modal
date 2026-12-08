@@ -404,7 +404,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 3: grammar, README and the manual. Accepted on review 8 December 2026.
 - [ ] **Doing** — Moving a label to the cursor with `, l v`, choosing which (asked for and agreed 25 November 2026; details agreed 8 December 2026). See [design.md](design.md#data-model) and [decisions.md](decisions.md#moving-a-label-8-december-2026).
     - [x] **Done** — Step 1: `moveLabel` in the core, ranges following; `, l v` and `:label-move`, with the list. Accepted on trial 8 December 2026, with the list's positions lined up after it.
-    - [ ] **Doing** — Step 2: grammar, README and the manual.
+    - [ ] **Doing** — Step 2: grammar, README and the manual. Written 8 December 2026; awaiting review.
 - [ ] **To do** — Tempo shaping, after Sequencer Plus Gold's tempo transforms (compared 15 November 2026).
     - [ ] **To do** — Editable tempo curves for accelerando and ritardando. Adjust the span, endpoints and shape during playback, and bake the result into explicit conductor tempo changes.
     - [ ] **To do** — Scale and shift the tempo map over a range, and thin or remove repeated tempo changes.
