@@ -45,15 +45,15 @@ CommandResult Workspace::moveLabelCommand(std::string_view name)
                          to);
     }
     // The label nearest the cursor first, earlier of two as near.
-    std::vector<std::string> choices;
+    std::vector<std::size_t> indices;
     std::size_t nearest = 0;
     for (std::size_t i = 0; i < labels.size(); ++i)
     {
-        choices.push_back(names[i] + "  " + positionText(song.meter(), labels[i].tick));
+        indices.push_back(i);
         if (std::abs(labels[i].tick - to) < std::abs(labels[nearest].tick - to))
             nearest = i;
     }
-    ChoiceList list{std::move(choices), nearest, true};
+    ChoiceList list{labelChoices(indices), nearest, true};
     list.name("label");
     chooser_.emplace("Move to " + positionText(song.meter(), to) + ": ", std::move(list),
                      [this, to](std::size_t chosen) { report(moveLabel(chosen, to)); });

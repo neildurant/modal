@@ -34,6 +34,34 @@ std::vector<std::string> Workspace::loopLabelNames() const
     return names;
 }
 
+std::vector<std::string> Workspace::labelChoices(const std::vector<std::size_t>& indices) const
+{
+    // Lined up so the positions read down as a column (decided after trial, 8 December 2026):
+    // each name padded to the longest, each position right-aligned to the widest, counted in
+    // characters for names such as Verse (2) › Fill.
+    const auto& song = document_.song();
+    const auto names = loopLabelNames();
+    std::vector<std::u32string> shown;
+    std::vector<std::string> positions;
+    std::size_t nameWidth = 0;
+    std::size_t positionWidth = 0;
+    for (const auto i : indices)
+    {
+        shown.push_back(decodeUtf8(names[i]));
+        positions.push_back(positionText(song.meter(), song.labels()[i].tick));
+        nameWidth = std::max(nameWidth, shown.back().size());
+        positionWidth = std::max(positionWidth, positions.back().size());
+    }
+    std::vector<std::string> choices;
+    for (std::size_t c = 0; c < shown.size(); ++c)
+    {
+        shown[c].resize(nameWidth, U' ');
+        choices.push_back(encodeUtf8(shown[c]) + "  " +
+                          std::string(positionWidth - positions[c].size(), ' ') + positions[c]);
+    }
+    return choices;
+}
+
 std::variant<Workspace::NamedLabels, CommandResult>
 Workspace::namedLabels(std::string_view arguments, std::string_view command,
                        std::string_view chooser) const
@@ -232,7 +260,6 @@ CommandResult Workspace::chooseLoopLabel(std::optional<std::size_t> from, LabelP
     const auto names = loopLabelNames();
     const auto& last = purpose == LabelPurpose::Loop ? lastLoopLabels_ : lastPunchLabels_;
     const auto previous = last.find(song.identity());
-    std::vector<std::string> choices;
     std::vector<std::size_t> indices;
     std::size_t highlighted = 0;
     for (std::size_t i = 0; i < labels.size(); ++i)
@@ -241,11 +268,10 @@ CommandResult Workspace::chooseLoopLabel(std::optional<std::size_t> from, LabelP
             continue;
         if (previous != last.end() &&
             names[i] == (from ? previous->second.second : previous->second.first))
-            highlighted = choices.size();
-        choices.push_back(names[i] + "  " + positionText(song.meter(), labels[i].tick));
+            highlighted = indices.size();
         indices.push_back(i);
     }
-    ChoiceList list{std::move(choices), highlighted, true};
+    ChoiceList list{labelChoices(indices), highlighted, true};
     list.name("label");
     const bool punch = purpose == LabelPurpose::Punch;
     chooser_.emplace(from ? (punch ? "Punch out: " : "Loop end: ")

@@ -1069,8 +1069,18 @@ TEST_CASE("The leader then l and v moves a label to the cursor, chosen with the 
     };
     const auto before = song;
 
-    // Bar 4: Chorus, at bar 3, is the nearest.
+    // Bar 4: Chorus, at bar 3, is the nearest; the positions lined up after the names.
     a.type(U"lll,lv");
+    const auto offers = [&](std::u32string_view text)
+    {
+        for (const auto& region : a.ws.frame())
+            for (const auto& run : region.text)
+                if (run.text.starts_with(text))
+                    return true;
+        return false;
+    };
+    CHECK(offers(U" Top     1:1:000"));
+    CHECK(offers(U" Chorus  3:1:000"));
     a.press(Key::of(NamedKey::Enter));
     CHECK(a.ws.message() == "Moved Chorus from 3:1:000 to 4:1:000");
     CHECK(song.labels()[1] == core::Label{3 * kBar, "Chorus"});

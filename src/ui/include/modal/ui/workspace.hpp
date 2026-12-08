@@ -1507,6 +1507,9 @@ private:
     LabelPairs lastLoopLabels_;
     LabelPairs lastPunchLabels_;
     std::vector<std::string> loopLabelNames() const;
+    // The labels at those indices as a chooser lists them, by name, their positions lined up
+    // on the right after the longest.
+    std::vector<std::string> labelChoices(const std::vector<std::size_t>& indices) const;
     // The two labels named in :loop's or :punch's arguments, as indices in the song's labels,
     // their names noted; or why not.
     struct NamedLabels
