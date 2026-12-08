@@ -146,7 +146,7 @@ std::vector<Event> rampEvents(const ControllerRamp& ramp, Ppqn ppqn)
         {
             return;
         }
-        events.push_back({tick, dataOf(ramp.lane, value)});
+        events.push_back({.tick = tick, .data = dataOf(ramp.lane, value), .muted = ramp.muted});
     };
     const auto rounded = [&](Tick tick)
     {

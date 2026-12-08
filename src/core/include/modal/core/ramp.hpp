@@ -43,6 +43,7 @@ struct ControllerRamp
     Shape shape = Shape::Linear;
     int amount = 0;                // for a curve, from -kMaxAmount to kMaxAmount
     int density = kDefaultDensity; // points a quarter note
+    bool muted = false;            // silenced as a whole, its points made muted
 
     Tick end() const { return start + length; }
 

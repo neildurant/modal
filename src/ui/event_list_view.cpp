@@ -2102,7 +2102,9 @@ std::optional<std::size_t> EventListView::rampOf(std::size_t row) const
 bool EventListView::muteEvents(std::string_view command)
 {
     // M on what the cursor is on (decided 7 December 2026): here an event, or those selected;
-    // off one it's refused rather than muting the track, which has keys of its own here.
+    // off one it's refused rather than muting the track, which has keys of its own here. A
+    // ramp's point mutes its ramp, as a whole, its points being made from it (decided
+    // 8 December 2026).
     const auto id = list_.track();
     const bool unmuting = command == "note-unmute";
     if (!id)
@@ -2111,32 +2113,36 @@ bool EventListView::muteEvents(std::string_view command)
                MessageKind::Information);
         return true;
     }
-    const auto& events = document_.song().events(*id);
+    const auto& song = document_.song();
+    const auto& events = song.events(*id);
+    const auto ramps = song.ramps(*id);
     const auto& rows = list_.rows();
     std::vector<std::size_t> taken;
+    std::vector<std::size_t> rampsTaken;
+    const auto take = [&](std::size_t row)
+    {
+        if (const auto ramp = rampOf(row))
+            rampsTaken.push_back(*ramp);
+        else if (rows[row].kind == RowKind::Event)
+            taken.push_back(rows[row].index);
+    };
     if (auto chord = selectedChord())
     {
         taken = std::move(*chord);
     }
     else if (const auto selected = selectedRows())
     {
-        // A ramp's points go with the ramp, as d and y leave them (decided 1 December 2026).
         for (auto r = selected->first; r <= selected->second; ++r)
-            if (rows[r].kind == RowKind::Event && !rampOf(r))
-                taken.push_back(rows[r].index);
-        if (taken.empty())
+            take(r);
+        if (taken.empty() && rampsTaken.empty())
         {
             refuse("No events in the selection", MessageKind::Warning);
             return true;
         }
     }
-    else if (const auto ramp = rampOf(row_))
-    {
-        return refuseRampPoint(*ramp);
-    }
     else if (rows[row_].kind == RowKind::Event)
     {
-        taken.push_back(rows[row_].index);
+        take(row_);
     }
     else
     {
@@ -2145,24 +2151,41 @@ bool EventListView::muteEvents(std::string_view command)
                MessageKind::Warning);
         return true;
     }
+    std::ranges::sort(rampsTaken);
+    rampsTaken.erase(std::ranges::unique(rampsTaken).begin(), rampsTaken.end());
     const bool mute =
         command == "note-mute-toggle"
-            ? !std::ranges::all_of(taken, [&](std::size_t i) { return events[i].muted; })
+            ? !(std::ranges::all_of(taken, [&](std::size_t i) { return events[i].muted; }) &&
+                std::ranges::all_of(rampsTaken, [&](std::size_t r) { return ramps[r].muted; }))
             : !unmuting;
-    const auto title = std::string{mute ? "Mute " : "Unmute "} +
-                       (taken.size() == 1 && events[taken[0]].isNote()
-                            ? core::pitchName(std::get<core::Note>(events[taken[0]].data).pitch)
-                            : eventCount(taken.size())) +
-                       " in " + trackName();
-    edit(title,
-         [&](core::Song& song)
+    std::string what;
+    if (taken.empty() && rampsTaken.size() == 1)
+        what = "the " + core::toString(ramps[rampsTaken[0]].lane) + " ramp";
+    else if (taken.size() == 1 && rampsTaken.empty() && events[taken[0]].isNote())
+        what = core::pitchName(std::get<core::Note>(events[taken[0]].data).pitch);
+    else
+    {
+        if (!taken.empty())
+            what = eventCount(taken.size());
+        if (!rampsTaken.empty())
+            what += (what.empty() ? "" : " and ") + std::to_string(rampsTaken.size()) +
+                    (rampsTaken.size() == 1 ? " ramp" : " ramps");
+    }
+    edit(std::string{mute ? "Mute " : "Unmute "} + what + " in " + trackName(),
+         [&](core::Song& s)
          {
-             song.updateEvents(*id,
-                               [&](core::EventList& list)
-                               {
-                                   for (const auto i : taken)
-                                       list.setMuted(i, mute);
-                               });
+             s.updateEvents(*id,
+                            [&](core::EventList& list)
+                            {
+                                for (const auto i : taken)
+                                    list.setMuted(i, mute);
+                            });
+             for (const auto r : rampsTaken)
+             {
+                 auto ramp = s.ramps(*id)[r];
+                 ramp.muted = mute;
+                 s.replaceRamp(*id, r, ramp);
+             }
          });
     return true;
 }

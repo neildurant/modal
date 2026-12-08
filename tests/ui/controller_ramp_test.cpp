@@ -335,6 +335,49 @@ TEST_CASE("a ramp's points aren't edited one by one, and , c R makes them events
     CHECK(r.ramps().size() == 1);
 }
 
+TEST_CASE("M mutes a ramp as a whole, its points with it, from the lane or the event list")
+{
+    Ramps r;
+    r.type(U",cr");
+    r.keep();
+    REQUIRE(r.ramps().size() == 1);
+    // Each of the ramp's points as it plays, whether muted.
+    const auto points = [&]
+    {
+        std::vector<bool> found;
+        for (const auto& event : r.document.song().events(r.id()).all())
+            if (r.ramps().front().owns(event))
+                found.push_back(event.muted);
+        return found;
+    };
+    REQUIRE(points().size() > 1);
+    r.type(U"M");
+    CHECK(r.ramps().front().muted);
+    CHECK(std::ranges::all_of(points(), [](bool muted) { return muted; }));
+    CHECK(r.document.latestStep()->title == "Mute the cc1 ramp in Synth");
+    r.type(U"M");
+    CHECK_FALSE(r.ramps().front().muted);
+    CHECK(std::ranges::none_of(points(), [](bool muted) { return muted; }));
+
+    // Made events, a muted ramp's are muted.
+    r.type(U"M,cR");
+    REQUIRE(r.ramps().empty());
+    std::size_t muted = 0;
+    for (const auto& event : r.document.song().events(r.id()).all())
+        muted += event.muted ? 1 : 0;
+    CHECK(muted > 1);
+    r.type(U"uu");
+    REQUIRE(r.ramps().size() == 1);
+    REQUIRE_FALSE(r.ramps().front().muted);
+
+    // In the event list, a selection taking its points mutes the ramp with the events.
+    r.type(U"gegg");
+    r.type(U"vG");
+    r.type(U"M");
+    CHECK(r.ramps().front().muted);
+    CHECK(r.document.latestStep()->title.ends_with(" and 1 ramp in Synth"));
+}
+
 TEST_CASE("Ramping with , c r takes a lane selection's time, and needs a controller lane")
 {
     Ramps r;

@@ -395,7 +395,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 2: the piano roll, accepted on trial 7 December 2026, with no tails after muted notes: `M` on the cursor's note, Visual `M`, `.`, notes drawn in outline, the inspector's Muted; the flag kept through yanking, putting and every transform (the piano roll's yank copies only an event's data today).
     - [x] **Done** — Step 3a: the event list: `M` and Visual `M`, muted rows dimmed and marked. Accepted on trial 8 December 2026.
     - [ ] **Doing** — Step 3b (built, awaiting trial): grey in place of outlines for muted notes; muted controller events grey in the lane and left out of the value in effect; `M` in the lane, a pedal by its whole region.
-    - [ ] **To do** — Step 3c: muting ramps: a ramp's own flag, its points muted with it; `M` on a ramp in the lane, and on its points in the event list.
+    - [ ] **Doing** — Step 3c (built, awaiting trial): muting ramps: a ramp's own flag, its points muted with it; `M` on a ramp in the lane, and on its points in the event list.
     - [ ] **To do** — Step 4: the arrangement: Visual `M` on bars, the shade counting what plays, muted bars and tracks grey, a band on partly muted bars.
     - [ ] **To do** — Step 5: grammar, README and the manual.
 - [ ] **To do** — Merging tracks: combining several tracks' events into one, as Sequencer Plus Gold's Merge (compared 15 November 2026).

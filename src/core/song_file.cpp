@@ -1590,6 +1590,10 @@ bool Reader::readRamp(std::span<const Token> tokens)
             }
             ramp.density = static_cast<int>(*density);
         }
+        else if (!value && name == kMuted)
+        {
+            ramp.muted = true;
+        }
         else
         {
             return fail("unknown ramp setting \"" + token.text + "\"");
@@ -2462,6 +2466,10 @@ std::string writeSong(const Song& song)
                 if (ramp.density != ControllerRamp::kDefaultDensity)
                 {
                     rampText += " density=" + std::to_string(ramp.density);
+                }
+                if (ramp.muted)
+                {
+                    rampText += " " + std::string{kMuted};
                 }
                 line(2, rampText);
             }

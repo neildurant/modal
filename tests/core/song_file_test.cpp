@@ -235,6 +235,32 @@ TEST_CASE("a muted event says so after its values, and reads back muted")
     CHECK(events[1].muted);
     CHECK(events[2].muted);
 
+    // A muted ramp says so after its settings, and its points come back muted.
+    const Lane modulation{.kind = Lane::Kind::Controller, .controller = 1};
+    REQUIRE(song.addRamp(bass, {.lane = modulation,
+                                .start = 2 * q,
+                                .length = q,
+                                .from = 0,
+                                .to = 100,
+                                .muted = true})
+                .done());
+    const auto withRamp = writeSong(song);
+    INFO(withRamp);
+    CHECK(withRamp.find("ramp 1:3:0 cc1 len=1/4 from=0 to=100 muted\n") != std::string::npos);
+    const auto rampBack = readSong(withRamp, ppqn);
+    REQUIRE(rampBack.song);
+    const auto id = rampBack.song->tracks()[0]->id();
+    REQUIRE(rampBack.song->ramps(id).size() == 1);
+    CHECK(rampBack.song->ramps(id)[0].muted);
+    std::size_t points = 0;
+    for (const auto& event : rampBack.song->events(id).all())
+        if (rampBack.song->ramps(id)[0].owns(event))
+        {
+            ++points;
+            CHECK(event.muted);
+        }
+    CHECK(points > 1);
+
     // Only last, and only alone: anywhere else it's a setting the event doesn't have.
     std::string misplaced = text;
     misplaced.replace(misplaced.find("v=90 len=1/8 muted"), 18, "muted v=90 len=1/8");

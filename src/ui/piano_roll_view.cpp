@@ -1460,7 +1460,8 @@ bool PianoRollView::muteLaneEvents(std::string_view command)
 {
     // In the lane, its event under the cursor or those its selection takes: a pedal by its
     // whole region, press and lift together, as muting one would leave it held or lift
-    // nothing (decided 8 December 2026).
+    // nothing; and a ramp as a whole, its points being made from it (decided 8 December 2026).
+    const auto id = *trackId();
     const auto eventRead = targetEvents();
     const auto& events = *eventRead;
     std::vector<std::size_t> which;
@@ -1472,11 +1473,6 @@ bool PianoRollView::muteLaneEvents(std::string_view command)
     {
         which.push_back(*index);
     }
-    else
-    {
-        host_.refuse(laneNothing(), MessageKind::Information);
-        return true;
-    }
     if (isSwitchLane())
     {
         std::vector<std::size_t> regions;
@@ -1485,33 +1481,66 @@ bool PianoRollView::muteLaneEvents(std::string_view command)
                 std::ranges::copy(regionEvents(region), std::back_inserter(regions));
         which = std::move(regions);
     }
-    // A ramp's points are made from it, so aren't muted one by one.
     const auto ramps = shownRamps();
-    const auto points =
-        std::erase_if(which, [&](std::size_t i) { return core::ownedByRamp(events[i], ramps); });
-    if (which.empty())
+    std::vector<std::size_t> rampsTaken;
+    for (const auto i : which)
+        for (std::size_t r = 0; r < ramps.size(); ++r)
+            if (ramps[r].owns(events[i]))
+                rampsTaken.push_back(r);
+    if (!laneSelecting())
+        if (const auto ramp = currentRamp())
+            rampsTaken.push_back(*ramp);
+    std::erase_if(which, [&](std::size_t i) { return core::ownedByRamp(events[i], ramps); });
+    std::ranges::sort(which);
+    which.erase(std::ranges::unique(which).begin(), which.end());
+    std::ranges::sort(rampsTaken);
+    rampsTaken.erase(std::ranges::unique(rampsTaken).begin(), rampsTaken.end());
+    if (which.empty() && rampsTaken.empty())
     {
-        host_.refuse(points > 0 ? "A ramp's points go with the ramp" : laneNothing(),
-                     MessageKind::Information);
+        host_.refuse(laneNothing(), MessageKind::Information);
         return true;
     }
-    std::ranges::sort(which);
-    const auto [first, last] = std::ranges::unique(which);
-    which.erase(first, last);
     const bool mute =
         command == "note-mute-toggle"
-            ? !std::ranges::all_of(which, [&](std::size_t i) { return events[i].muted; })
+            ? !(std::ranges::all_of(which, [&](std::size_t i) { return events[i].muted; }) &&
+                std::ranges::all_of(rampsTaken, [&](std::size_t r) { return ramps[r].muted; }))
             : command == "note-mute";
-    const auto count = which.size();
-    editEvents(std::string{mute ? "Mute " : "Unmute "} + std::to_string(count) +
-                   (velocityLane() ? (count == 1 ? " note" : " notes")
-                                   : (count == 1 ? " event" : " events")) +
-                   " in " + trackName(),
-               [&](core::EventList& list)
-               {
-                   for (const auto i : which)
-                       list.setMuted(i, mute);
-               });
+    // What it mutes: the ramp, by its lane, or how many events and ramps.
+    const auto counted = [](std::size_t n, std::string_view one, std::string_view many)
+    { return std::to_string(n) + " " + std::string{n == 1 ? one : many}; };
+    std::string what;
+    if (which.empty() && rampsTaken.size() == 1)
+        what = "the " + toString(ramps[rampsTaken[0]].lane) + " ramp";
+    else
+    {
+        if (!which.empty())
+            what = velocityLane() ? counted(which.size(), "note", "notes")
+                                  : counted(which.size(), "event", "events");
+        if (!rampsTaken.empty())
+            what += (what.empty() ? "" : " and ") + counted(rampsTaken.size(), "ramp", "ramps");
+    }
+    if (const auto refusal = host_.eventEditRefusal(id))
+    {
+        host_.refuse(*refusal);
+        return true;
+    }
+    const auto target = *editTarget();
+    auto changed = events;
+    for (const auto i : which)
+        changed.setMuted(i, mute);
+    document_.edit(std::string{mute ? "Mute " : "Unmute "} + what + " in " + trackName(), place(),
+                   [&](core::Song& song)
+                   {
+                       core::updateTargetEvents(song, target,
+                                                [&](core::EventList& list) { list = changed; });
+                       for (const auto r : rampsTaken)
+                       {
+                           auto ramp = song.ramps(id)[r];
+                           ramp.muted = mute;
+                           song.replaceRamp(id, r, ramp);
+                       }
+                   });
+    refresh();
     return true;
 }
 
@@ -7830,14 +7859,16 @@ void PianoRollView::addRamps(const LaneDrawing& d) const
         const auto last = std::min(ramp.end(), d.page.end - 1);
         const int x0 = d.scale.toX(first);
         const int x1 = d.scale.toX(last) + cap;
+        // A muted ramp in grey, as muted events are (decided 8 December 2026).
+        const auto role = ramp.muted ? Role::Dim : Role::Accent;
         d.lane.under.push_back({{x0, 0, std::max(x1 - x0, 1), d.height},
-                                Role::Accent,
+                                role,
                                 i == current ? kCurrentRampTint : kRampTint});
         for (const auto end : {ramp.start, ramp.end()})
         {
             if (end >= d.page.start && end < d.page.end)
             {
-                d.lane.over.push_back({{d.scale.toX(end), 0, cap, d.height}, Role::Accent, 255});
+                d.lane.over.push_back({{d.scale.toX(end), 0, cap, d.height}, role, 255});
             }
         }
         // The curve, a dot every few pixels.
@@ -7847,7 +7878,7 @@ void PianoRollView::addRamps(const LaneDrawing& d) const
             const auto tick = first + (last - first) * s / steps;
             const int value = static_cast<int>(std::lround(ramp.valueAt(tick)));
             d.lane.over.push_back(
-                {{d.scale.toX(tick), d.y(value) - dot / 2, dot, dot}, Role::Accent, kRampCurve});
+                {{d.scale.toX(tick), d.y(value) - dot / 2, dot, dot}, role, kRampCurve});
         }
     }
 }
