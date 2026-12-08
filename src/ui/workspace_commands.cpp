@@ -675,6 +675,10 @@ constexpr std::array kSharedCommands{
     CommandInfo{.name = "tracks-mute-toggle",
                 .description = "Mute or unmute the selected tracks, as the cursor's track isn't",
                 .modes = modeBit(Mode::Visual)},
+    CommandInfo{.name = "bars-mute-toggle",
+                .description = "Mute what the bars selected hold (v, Ctrl-v), or the tracks (V); "
+                               "or unmute",
+                .modes = modeBit(Mode::Visual)},
     CommandInfo{.name = "tracks-solo-toggle",
                 .description = "Solo the selected tracks or stop, as the cursor's track isn't",
                 .modes = modeBit(Mode::Visual)},
@@ -903,10 +907,11 @@ std::span<const CommandInfo> Workspace::commands()
         // Where the views' commands do something, kept here beside each other, since a view
         // runs commands others describe; a test runs each binding offered in each place.
         using enum Where;
-        const std::array<std::pair<std::string_view, std::uint8_t>, 156> where{{
+        const std::array<std::pair<std::string_view, std::uint8_t>, 157> where{{
             {"track-import", onlyIn({Tracks, Strip, PianoRoll, EventList, TrackList, Lane})},
             {"ports-refresh", onlyIn({PortList})},
             {"tracks-mute-toggle", onlyIn({Tracks, TrackList})},
+            {"bars-mute-toggle", onlyIn({Tracks})},
             {"tracks-solo-toggle", onlyIn({Tracks, TrackList})},
             {"tracks-chase-toggle", onlyIn({TrackList})},
             {"tracks-quantize-toggle", onlyIn({TrackList})},

@@ -96,6 +96,8 @@ nmap <A-Down>   track-move-down   "Move the track down"
 nmap <A-k>      track-move-up     "Move the track up"
 nmap <A-j>      track-move-down   "Move the track down"
 vmap M          tracks-mute-toggle "Mute the selected tracks, or unmute"
+" In the arrangement, M mutes what a v range or Ctrl-v box of bars holds, or V's tracks
+vmap M          bars-mute-toggle  "Mute the bars selected, or unmute"
 vmap S          tracks-solo-toggle "Solo the selected tracks, or stop"
 vmap A          tracks-arm-toggle "Arm the selected tracks, or disarm them"
 " M on what the cursor's on: a note or event in the piano roll and event list, the track's

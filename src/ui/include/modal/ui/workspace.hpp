@@ -856,6 +856,9 @@ private:
     // In the arrangement, a button for the tracks a V or Ctrl-v selection takes, as the
     // Tracks view's rows do, all following the cursor's track.
     bool toggleTracks(TrackField field);
+    // Mutes the events a v range or Ctrl-v box of bars takes, or unmutes them where they're
+    // all muted; a ramp they take as a whole.
+    bool muteBars();
 
     // The message row is reserved in the usual layout and drawn over the view in Zen mode.
     Rect messageRow() const

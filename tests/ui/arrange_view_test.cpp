@@ -314,6 +314,83 @@ constexpr core::Tick kQuarter = core::kPpqn.quarter();
 
 } // namespace
 
+// Whether each of a track's events is muted, in order.
+std::vector<bool> mutedOf(const core::Document& document, std::size_t track)
+{
+    std::vector<bool> muted;
+    for (const auto& event : document.song().events(document.song().tracks()[track]->id()).all())
+        muted.push_back(event.muted);
+    return muted;
+}
+
+TEST_CASE("M on a Ctrl-v box mutes the bars' events on its tracks, and on v across them all")
+{
+    Arranging a{operatorSong()};
+    // The grey drawn under the bars: how many shapes the bar's height, and how many bands.
+    const auto grey = [&]
+    {
+        std::pair<int, int> found{0, 0};
+        for (const auto& region : a.ws.frame())
+            for (const auto& shape : region.under)
+                if (shape.role == Role::Dim)
+                    ++(shape.rect.height > kCell.height / 2 ? found.first : found.second);
+        return found;
+    };
+    const auto before = grey();
+
+    // Bars 2 and 3 of the Bass and the Lead.
+    a.type(U"l");
+    a.press(Key::typed(U'v', kCtrl));
+    a.type(U"jlM");
+    CHECK(mutedOf(a.document, 0) == std::vector<bool>{false, true, true, false});
+    CHECK(mutedOf(a.document, 1) == std::vector<bool>{true});
+    CHECK(a.document.latestStep()->title.starts_with("Mute "));
+    CHECK(a.ws.mode() == Mode::Normal);
+    // Bar 2 of the Bass all muted and bar 3 too, and the Lead's bar 2: grey, as tall as a bar.
+    CHECK(grey().first == before.first + 3);
+    a.type(U"gvM");
+    CHECK(mutedOf(a.document, 0) == std::vector<bool>{false, false, false, false});
+    CHECK(mutedOf(a.document, 1) == std::vector<bool>{false});
+    CHECK(a.document.latestStep()->title.starts_with("Unmute "));
+
+    // Bar 1 to 2 across every track: the Bass's first note and the Lead's.
+    a.type(U"gg0vlM");
+    CHECK(mutedOf(a.document, 0) == std::vector<bool>{true, true, false, false});
+    CHECK(mutedOf(a.document, 1) == std::vector<bool>{true});
+    a.type(U"u");
+    CHECK(mutedOf(a.document, 0) == std::vector<bool>{false, false, false, false});
+
+    // A bar partly muted gets a band along its foot, not a grey bar.
+    const auto unmuted = grey();
+    a.document.edit("Mute one", {},
+                    [&](core::Song& song)
+                    {
+                        song.updateEvents(song.tracks()[0]->id(), [](core::EventList& events)
+                                          { events.setMuted(0, true); });
+                    });
+    a.document.edit("Add one", {},
+                    [&](core::Song& song)
+                    {
+                        song.updateEvents(
+                            song.tracks()[0]->id(), [](core::EventList& events)
+                            { events.insert({kQuarter, core::Note{50, 100, kQuarter}}); });
+                    });
+    a.ws.refresh();
+    CHECK(grey().first == unmuted.first);
+    CHECK(grey().second == unmuted.second + 1);
+
+    // V's tracks are muted whole; the leader then t and m mutes the tracks a box covers.
+    a.type(U"kVM");
+    CHECK(a.document.song().tracks()[0]->mute);
+    // A muted track's bars are grey, the Bass's four bars with notes.
+    CHECK(grey().first == unmuted.first + 4);
+    a.type(U"l");
+    a.press(Key::typed(U'v', kCtrl));
+    a.type(U"j,tm"); // as the cursor's track, the Lead, isn't
+    CHECK(a.document.song().tracks()[0]->mute);
+    CHECK(a.document.song().tracks()[1]->mute);
+}
+
 TEST_CASE("dd deletes the events starting in the cursor's bar, and u brings them back")
 {
     Arranging a{operatorSong()};
@@ -1653,14 +1730,14 @@ TEST_CASE("the arrangement shows Mute, Solo and Arm beside the track names")
     CHECK(badge(U" M ") == Role::Dim);
     CHECK(badge(U" S ") == Role::Dim);
     // Several, chosen by V, follow the cursor's track; a v range, across every track, chooses
-    // none.
+    // none for the leader then t and m (M mutes the events in it).
     a.type(U"Vj");
     a.type(U"M");
     CHECK(a.ws.message() == "Mute on: " + a.document.song().tracks()[a.page().track() - 1]->name +
                                 ", " + a.document.song().tracks()[a.page().track()]->name);
     CHECK(badge(U" M ") == Role::ToggleText);
     CHECK(a.document.song().tracks()[a.page().track() - 1]->mute);
-    a.type(U"vM");
+    a.type(U"v,tm");
     CHECK(a.ws.message().starts_with("v selects time across every track"));
     a.press(Key::of(NamedKey::Escape));
 

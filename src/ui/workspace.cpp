@@ -2293,6 +2293,14 @@ std::optional<bool> Workspace::runTransportCommand(std::string_view command)
 // The tracks' buttons and order, from whichever view.
 std::optional<bool> Workspace::runTrackCommand(std::string_view command, int count)
 {
+    if (command == "bars-mute-toggle")
+    {
+        // M on a selection in the arrangement: what a v range or Ctrl-v box holds, or the
+        // tracks V selects, while the leader then t and m mutes tracks (decided 8 December 2026).
+        return selection_ && selection_->kind != SelectionKind::Rows
+                   ? muteBars()
+                   : toggleTracks(TrackField::Mute);
+    }
     if ((command == "tracks-mute-toggle" || command == "tracks-solo-toggle" ||
          command == "tracks-arm-toggle") &&
         where() == Where::Tracks)
@@ -4847,6 +4855,86 @@ CommandResult Workspace::renameSection(std::string_view name)
     refresh();
     // As renamed, numbered if another section had the name.
     return {true, "Renamed " + old + " to " + document_.song().sections()[index]->name(), false};
+}
+
+bool Workspace::muteBars()
+{
+    // M on a range of time or a box of bars mutes what's in it (decided 8 December 2026): the
+    // events starting in it on the tracks it covers, and any ramp whose points it takes, as a
+    // whole, its points being made from it. V and M mute whole tracks.
+    auto target = view().target("visual", 0);
+    if (!target)
+    {
+        return true; // refused, saying why
+    }
+    const auto& song = document_.song();
+    struct Taken
+    {
+        core::EditTarget target;
+        std::vector<std::size_t> events;
+        std::vector<std::size_t> ramps;
+    };
+    std::vector<Taken> taken;
+    bool allMuted = true;
+    std::size_t count = 0;
+    for (const auto& part : target->parts)
+    {
+        const auto events = core::targetEvents(song, part.target);
+        const auto ramps = part.target.take ? std::span<const core::ControllerRamp>{}
+                                            : song.ramps(part.target.track);
+        Taken one{part.target, {}, {}};
+        for (const auto i : part.events)
+        {
+            const auto& event = (*events)[i];
+            bool owned = false;
+            for (std::size_t r = 0; r < ramps.size(); ++r)
+                if (ramps[r].owns(event))
+                {
+                    owned = true;
+                    if (std::ranges::find(one.ramps, r) == one.ramps.end())
+                    {
+                        one.ramps.push_back(r);
+                        allMuted = allMuted && ramps[r].muted;
+                    }
+                }
+            if (!owned)
+            {
+                one.events.push_back(i);
+                allMuted = allMuted && event.muted;
+            }
+        }
+        count += one.events.size() + one.ramps.size();
+        if (!one.events.empty() || !one.ramps.empty())
+            taken.push_back(std::move(one));
+    }
+    if (count == 0)
+    {
+        refuse("Nothing to mute in " + target->what, MessageKind::Information);
+        return true;
+    }
+    const bool mute = !allMuted;
+    endVisual();
+    document_.edit(std::string{mute ? "Mute " : "Unmute "} + target->what, view().place(),
+                   [&](core::Song& edited)
+                   {
+                       for (const auto& one : taken)
+                       {
+                           core::updateTargetEvents(edited, one.target,
+                                                    [&](core::EventList& list)
+                                                    {
+                                                        for (const auto i : one.events)
+                                                            list.setMuted(i, mute);
+                                                    });
+                           for (const auto r : one.ramps)
+                           {
+                               auto ramp = edited.ramps(one.target.track)[r];
+                               ramp.muted = mute;
+                               edited.replaceRamp(one.target.track, r, ramp);
+                           }
+                       }
+                   });
+    refresh();
+    return true;
 }
 
 bool Workspace::toggleTracks(TrackField field)

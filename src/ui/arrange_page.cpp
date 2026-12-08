@@ -10,6 +10,7 @@
 #include <modal/ui/view_parts.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <iterator>
 #include <optional>
@@ -27,6 +28,8 @@ namespace
 constexpr Style kDim{Role::Dim, Role::Background, kPlain};
 constexpr std::uint8_t kOwnMeterAlpha = 90;
 constexpr std::uint8_t kFaint = 96; // the opacity of label lines
+// A muted bar's grey at each density, from faint to full, as the green's shades go.
+constexpr std::array<std::uint8_t, 4> kMutedDensity{70, 120, 180, 240};
 
 std::string signatureText(core::TimeSignature signature)
 {
@@ -755,8 +758,15 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
                 }
                 continue;
             }
+            // The shade counts what plays; a bar that's all muted, or on a muted track, is grey,
+            // shaded by what it holds, so grey is silent but not empty; one partly muted has a
+            // grey band along its foot (decided 7 December 2026).
+            const auto inBar = events.startingIn(start, barEnd);
+            const auto muted = static_cast<std::size_t>(
+                std::ranges::count_if(inBar, [](const core::Event& e) { return e.muted; }));
+            const bool silent = track.mute || muted == inBar.size();
             const auto level =
-                density(events.startingIn(start, barEnd).size(), barEnd - start, song_.ppqn());
+                density(silent ? inBar.size() : inBar.size() - muted, barEnd - start, song_.ppqn());
             if (level == 0)
             {
                 // Dim where it crosses the cursor's bar, as the empty tracks' dots are, since
@@ -772,11 +782,23 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
                     timeline.under.push_back({{from, lineY, to - from, thickness}, Role::Dim, 255});
                 }
             }
+            else if (silent)
+            {
+                timeline.under.push_back({{x0, y + inset, width, cell_.height - 2 * inset},
+                                          Role::Dim,
+                                          kMutedDensity[static_cast<std::size_t>(level - 1)]});
+            }
             else
             {
                 const auto role = static_cast<Role>(static_cast<int>(Role::Density1) + level - 1);
                 timeline.under.push_back(
                     {{x0, y + inset, width, cell_.height - 2 * inset}, role, 255});
+                if (muted > 0)
+                {
+                    const int band = std::max(cell_.height / 8, 2);
+                    timeline.under.push_back(
+                        {{x0, y + cell_.height - inset - band, width, band}, Role::Dim, 255});
+                }
             }
         }
     }
