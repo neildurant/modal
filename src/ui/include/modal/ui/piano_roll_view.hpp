@@ -508,6 +508,8 @@ private:
     // Mutes or unmutes the selected notes or the current one; the toggle unmutes them where
     // they're all muted already.
     bool muteNotes(std::string_view command);
+    // The same in the lane: its events, a pedal by its whole region.
+    bool muteLaneEvents(std::string_view command);
     // A time a number of nudges on, or back if negative: at least a tick each way, however
     // short the nudge is at the tempo there.
     core::Tick nudged(core::Tick tick, int nudges) const;

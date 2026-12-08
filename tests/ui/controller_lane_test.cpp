@@ -657,6 +657,54 @@ TEST_CASE("a muted note has no sustain tail, and a muted pedal holds nothing")
     CHECK(count() == untinted);
 }
 
+TEST_CASE("M in the lane mutes its event, or a pedal's whole region, in grey and not held")
+{
+    Lanes l;
+    pedal(l);
+    const auto muted = [&](const core::Lane& lane)
+    {
+        std::vector<bool> found;
+        for (const auto& event : l.document.song().events(l.track().id()).all())
+            if (lane.shows(event.data) && !event.isNote())
+                found.push_back(event.muted);
+        return found;
+    };
+    const auto greys = [&]
+    {
+        std::size_t found = 0;
+        for (const auto& region : l.ws.frame())
+            for (const auto* shapes : {&region.under, &region.over})
+                found +=
+                    static_cast<std::size_t>(std::ranges::count(*shapes, Role::Dim, &Shape::role));
+        return found;
+    };
+
+    // A pedal by its region: the first's press and lift, then the second's press, half-pedal
+    // and lift.
+    l.line(U"lane cc64");
+    l.type(U"gggl");
+    const auto before = greys();
+    l.type(U"M");
+    CHECK(muted(kSustain) == std::vector<bool>{true, true, false, false, false});
+    l.type(U"	"); // grey once the cursor's off it, as the cursor's own is brightest
+    CHECK(greys() > before);
+    l.type(U"M");
+    CHECK(muted(kSustain) == std::vector<bool>{true, true, true, true, true});
+    l.type(U"M");
+    CHECK(muted(kSustain) == std::vector<bool>{true, true, false, false, false});
+    l.type(U"u");
+    CHECK(muted(kSustain) == std::vector<bool>(5, true));
+
+    // A controller's event: the 40, which the value held after it then leaves out, so an
+    // event added after it takes the 10 before.
+    l.line(U"lane cc1");
+    l.type(U"gggl	");
+    l.type(U"M");
+    CHECK(muted(kModWheel) == std::vector<bool>{false, true, false});
+    l.type(U"lo");
+    CHECK(l.values(kModWheel) == std::vector<int>{10, 40, 10, 80});
+}
+
 TEST_CASE("0 and Enter set a controller's value to 0, though 0 alone goes to the start")
 {
     Lanes l;

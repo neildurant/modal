@@ -282,6 +282,7 @@ constexpr std::uint8_t kJoinLine = 200;      // a join between takes, in its inc
 constexpr std::uint8_t kDimmed = 150;        // and of the shade over a note's part outside a range
 constexpr std::uint8_t kHeldLine = 110;      // and of the line a controller's values hold along
 constexpr std::uint8_t kControllerBar = 160; // and of a controller's events' bars
+constexpr std::uint8_t kMutedNote = 140;     // and of a muted note or event, in grey
 
 bool isBlackKey(int pitch)
 {
@@ -1423,6 +1424,10 @@ bool PianoRollView::muteNotes(std::string_view command)
         return false;
     }
     const auto& events = *eventRead;
+    if (inLane_)
+    {
+        return muteLaneEvents(command);
+    }
     std::vector<std::size_t> which;
     if (selecting())
     {
@@ -1449,6 +1454,65 @@ bool PianoRollView::muteNotes(std::string_view command)
                           event.muted = mute;
                           return true;
                       });
+}
+
+bool PianoRollView::muteLaneEvents(std::string_view command)
+{
+    // In the lane, its event under the cursor or those its selection takes: a pedal by its
+    // whole region, press and lift together, as muting one would leave it held or lift
+    // nothing (decided 8 December 2026).
+    const auto eventRead = targetEvents();
+    const auto& events = *eventRead;
+    std::vector<std::size_t> which;
+    if (laneSelecting())
+    {
+        which = laneTaken();
+    }
+    else if (const auto index = laneNote())
+    {
+        which.push_back(*index);
+    }
+    else
+    {
+        host_.refuse(laneNothing(), MessageKind::Information);
+        return true;
+    }
+    if (isSwitchLane())
+    {
+        std::vector<std::size_t> regions;
+        for (const auto& region : pedalRegions(lane().controller))
+            if (std::ranges::find(which, region.index) != which.end())
+                std::ranges::copy(regionEvents(region), std::back_inserter(regions));
+        which = std::move(regions);
+    }
+    // A ramp's points are made from it, so aren't muted one by one.
+    const auto ramps = shownRamps();
+    const auto points =
+        std::erase_if(which, [&](std::size_t i) { return core::ownedByRamp(events[i], ramps); });
+    if (which.empty())
+    {
+        host_.refuse(points > 0 ? "A ramp's points go with the ramp" : laneNothing(),
+                     MessageKind::Information);
+        return true;
+    }
+    std::ranges::sort(which);
+    const auto [first, last] = std::ranges::unique(which);
+    which.erase(first, last);
+    const bool mute =
+        command == "note-mute-toggle"
+            ? !std::ranges::all_of(which, [&](std::size_t i) { return events[i].muted; })
+            : command == "note-mute";
+    const auto count = which.size();
+    editEvents(std::string{mute ? "Mute " : "Unmute "} + std::to_string(count) +
+                   (velocityLane() ? (count == 1 ? " note" : " notes")
+                                   : (count == 1 ? " event" : " events")) +
+                   " in " + trackName(),
+               [&](core::EventList& list)
+               {
+                   for (const auto i : which)
+                       list.setMuted(i, mute);
+               });
+    return true;
 }
 
 bool PianoRollView::changeSelected(std::string_view verb,
@@ -3218,7 +3282,7 @@ std::optional<int> PianoRollView::priorValue(core::Tick tick) const
         {
             break;
         }
-        if (shown.shows(event.data))
+        if (shown.shows(event.data) && !event.muted) // a muted event isn't heard
         {
             value = shown.value(event.data);
         }
@@ -5890,16 +5954,13 @@ void PianoRollView::addRegions(Frame& frame) const
                     event.tick >= p.start ? std::min(noteWidth, std::max(cell_.width / 2, 2)) : 0;
                 if (!silent && event.muted)
                 {
-                    // Muted, in outline only (decided 7 December 2026): there, but not heard.
-                    const int t = std::max(lineWidth, 1);
-                    const Rect box{x0, y, noteWidth, h - 2 * inset};
-                    for (const Rect side : {Rect{box.x, box.y, box.width, t},
-                                            Rect{box.x, box.y + box.height - t, box.width, t},
-                                            Rect{box.x, box.y, t, box.height},
-                                            Rect{box.x + box.width - t, box.y, t, box.height}})
-                    {
-                        notes.under.push_back({side, role, 255});
-                    }
+                    // Muted, in grey (decided 8 December 2026): there, but not heard; its
+                    // start in the selection's colour where it's current or selected, so it
+                    // still stands out. Outlines are for ghost notes.
+                    const auto head = picked ? role : Role::Dim;
+                    notes.under.push_back({{x0, y, start, h - 2 * inset}, head, kMutedNote});
+                    notes.under.push_back(
+                        {{x0 + start, y, noteWidth - start, h - 2 * inset}, Role::Dim, kMutedNote});
                 }
                 else if (!silent)
                 {
@@ -6015,9 +6076,10 @@ void PianoRollView::addRegions(Frame& frame) const
                 // out (decided 14 November 2026, after use).
                 const bool bright = here;
                 lane.under.push_back({{x, y, barWidth, laneHeight - y},
-                                      bright               ? Role::Text
-                                      : matched && !picked ? Role::Match
-                                                           : role,
+                                      bright                   ? Role::Text
+                                      : event.muted && !picked ? Role::Dim
+                                      : matched && !picked     ? Role::Match
+                                                               : role,
                                       bright ? std::uint8_t{255} : bodyAlpha(note->velocity)});
             }
         }
@@ -6318,10 +6380,12 @@ void PianoRollView::addPedalRegions(const LaneDrawing& d) const
         const auto alpha = static_cast<std::uint8_t>(60 + (*held - 64) * 100 / 63);
         // The region the cursor's in, in the brightest colour, as a current event is.
         // And those a selection takes in its colour, as notes are (decided 16 November 2026).
+        // A muted region in grey (decided 8 December 2026).
         const auto role = press && *press == onRegion ? Role::Text
                           : press && std::ranges::binary_search(d.taken, *press)
                               ? Role::NoteSelected
-                              : Role::Note;
+                          : press && events[*press].muted ? Role::Dim
+                                                          : Role::Note;
         const auto down = [&](core::Tick a, core::Tick b)
         {
             const int x0 = d.scale.toX(std::max(a, d.page.start));
@@ -6534,13 +6598,17 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
             continue;
         }
         const int value = d.shown.value(events[i].data);
+        // A muted event in grey, and not in the value held, as it isn't heard (decided
+        // 8 December 2026).
+        const bool muted = events[i].muted;
         if (events[i].tick < d.page.start)
         {
-            held = value;
+            if (!muted)
+                held = value;
             continue;
         }
         const int x = d.scale.toX(events[i].tick);
-        if (played == nullptr)
+        if (played == nullptr && !muted)
         {
             step(x, value);
         }
@@ -6552,12 +6620,15 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
         const bool owned = core::ownedByRamp(events[i], ramps);
         const auto role = here      ? Role::Text
                           : picked  ? Role::NoteSelected
+                          : muted   ? Role::Dim
                           : matched ? Role::Match
                           : owned   ? Role::Accent
                                     : Role::Note;
         d.lane.under.push_back({{x, std::min(y, base), barWidth, std::max(std::abs(base - y), 1)},
                                 role,
-                                here ? std::uint8_t{255} : kControllerBar});
+                                here    ? std::uint8_t{255}
+                                : muted ? kMutedNote
+                                        : kControllerBar});
         // A dot at its value, in the bar's colour at full strength, so even a small value's
         // event shows, and which is current (decided 15 November 2026, after use).
         const int dot = dots[i];
@@ -6573,7 +6644,7 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
             const auto& event = all[i];
             if (event.tick >= d.page.end)
                 break;
-            if (!d.shown.shows(event.data))
+            if (!d.shown.shows(event.data) || event.muted)
                 continue;
             const int value = d.shown.value(event.data);
             if (event.tick < d.page.start)

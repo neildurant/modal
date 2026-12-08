@@ -916,11 +916,21 @@ TEST_CASE("M mutes the note under the cursor or the notes selected, or unmutes t
     r.type(U"u");
     CHECK(muted() == none);
 
-    // . mutes the next note the same way.
+    // . mutes the next note the same way; a muted note is drawn in grey.
+    const auto greys = [&]
+    {
+        std::size_t found = 0;
+        for (const auto& region : r.ws.frame())
+            found +=
+                static_cast<std::size_t>(std::ranges::count(region.under, Role::Dim, &Shape::role));
+        return found;
+    };
+    const auto unmutedGreys = greys();
     r.type(U"M");
     r.press(Key::of(NamedKey::Tab));
     r.type(U".");
     CHECK(muted() == std::vector<bool>{false, false, true, true, false});
+    CHECK(greys() > unmutedGreys);
 
     // Visual: the chord and A2 muted together, as A2 isn't yet all of them; then all unmuted.
     r.type(U"uu0");
