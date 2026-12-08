@@ -795,7 +795,8 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
                     {{x0, y + inset, width, cell_.height - 2 * inset}, role, 255});
                 if (muted > 0)
                 {
-                    const int band = std::max(cell_.height / 8, 2);
+                    // A third of the bar's height, as thinner was easy to miss on trial.
+                    const int band = std::max((cell_.height - 2 * inset) / 3, 3);
                     timeline.under.push_back(
                         {{x0, y + cell_.height - inset - band, width, band}, Role::Dim, 255});
                 }
