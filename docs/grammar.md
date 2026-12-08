@@ -209,6 +209,14 @@ In the Tracks view, `j` / `k` select rows and `h` / `l` select columns. `0` / `$
 - Normal `p` / `P` insert copies after/before the current row, with new IDs and unique numbered names. Visual `p` / `P` replace selected rows as one undo step. Routing and mute/solo are preserved. Named registers work (`V"ay`, `"ap`); appending adds rows. Event contents and sections remain separate payloads, and cannot be pasted as whole tracks.
 - The first implementation requires matching PPQN, section names, order and lengths when pasting. An incompatible paste leaves the song and register unchanged. `yit` in the editing views still takes only event contents.
 
+## Merging tracks
+
+`, t g` or `:track-merge` (the g from merge) merges the current track, from the arrangement, the Tracks view, the piano roll or the event list, or the tracks a `V` selection takes in the arrangement or Tracks view, into another track. A list, `Merge Bass into: `, offers the other tracks in song order, numbered (`12  Strings`); typing part of a name or a number narrows it, Enter merges and Escape leaves. Merging is of whole tracks: a `v` range, a `Ctrl-v` box and the piano roll's `V` are refused (`Merging takes whole tracks: V selects them`), as are tracks with nothing playing, editing a take and recording.
+
+What each source plays, its join rules applied, goes into the target as an overdub would, into the take playing at each place; a note meeting one of its pitch already there follows `p`'s rule, the earlier ending where the later starts; muted events stay muted, and ramps come as ramps, refused where one would meet a ramp of its controller on the target. The sources are left as they were. It's one undo step (`Merge Bass into Keys`), and the message says how many events and ramps went in.
+
+Channel and port aren't compared. Where a source's transpose, velocity offset, time offset or playback quantise differ from the target's, a question names what differs (`Bass differs from Keys in transpose and time offset: `) and offers **Merge, disregarding Bass's track settings**, **Process Bass's track settings before merging** ("their" for several sources) and **Cancel**. Processing them transposes, offsets and moves the merged events by the source's settings less the target's, its quantise applied first where the target's isn't alike, so they're heard through the target's settings as they were; the target's quantise then applies too. Where a source and the target both have drum maps that differ, the question names the drum map too, with **Merge anyway** where nothing else differs.
+
 ## Freezing playback transforms
 
 `, t f` or `:track-freeze` opens a list: **All**, Transpose, Velocity, Quantise and Time offset. Up/Down choose any entry, including dimmed ones, stopping at the first and last entries. Enter freezes an available choice; on a dimmed choice it does nothing, shows no status message and keeps the list open. Escape cancels. All is selected initially. Unavailable choices stay dimmed with their reason. `:track-freeze all`, `transpose`, `velocity`, `quantise` or `time` makes the choice directly (`quantize` and `offset` are aliases); a refused direct command still reports why.
@@ -320,7 +328,7 @@ The leader is `,` (the `leader` setting). Its groups:
 | `, k` | Takes: `o` keep only the playing take, `d` discard it |
 | `, f` | Files: `f` open a file (`:e`), `o` switch to an open song (`:song-select`), `n` new song, `s` save, `S` save as, `c` close this song, `x` export MIDI, `i` import tracks from a file (`:track-import`), `r` recent songs (`:song-recent`), `t` the song's title (`:song-title`), `b` open a backup of the song's file as a new song (`:song-backups`) |
 | `, s` | Sections, on the cursor's section |
-| `, t` | Tracks: `a` add after, `i` add before, `d` delete, `r` rename, `m` mute, `s` solo, `c` chase, `q` quantise as it plays, `o` reorder, `f` freeze playback transforms |
+| `, t` | Tracks: `a` add after, `i` add before, `d` delete, `r` rename, `m` mute, `s` solo, `c` chase, `q` quantise as it plays, `o` reorder, `f` freeze playback transforms, `g` merge into another track |
 | `, v m` `gm` | The Ports view: this machine's MIDI ports, to enable, alias and choose the default input and output |
 | `, r` | Recording: `a` arm this track, `t` its Thru, `m` replace or overdub, `A` disarm every track, `p` arm a punch range, `l` a punch range between labels, `P` clear it |
 | `, m` | Metronome: `m` off, while recording or always; `c` count-in, pre-roll or neither; `s` the Metronome settings |

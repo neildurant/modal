@@ -157,6 +157,73 @@ to reach the same confirmation. A same-name load also opens review when the
 copies differ. If a saved file changes while a review is open, Modal shows
 the current comparison before a replacement can proceed.
 
+## Merging tracks {#sec-merging-tracks}
+
+Some work is easier with a part spread over several tracks. A drummer's
+snare can be split out with the Split transform (@sec-transform-reference),
+played again on a track of its own and then put back. Several attempts at a
+fill can sit on their own tracks while you decide. A layer can be built up
+on a separate track, so it can be muted and compared. **Merging** brings such
+a track back into another: everything it plays goes into the other track,
+which then plays both.
+
+`, t g` (Tracks, mer**g**e; `m` is mute) merges the current track. A list
+asks which track to merge it into, offering the others in song order, each
+with its number. Typing narrows the list: part of a name, or a number, which
+is quicker among many tracks. Enter merges, and Escape leaves everything as
+it was. To merge several tracks at once, select them with `V` in the
+arrangement or the Tracks view first. The list asks in the same way, so the
+target can be above the tracks merged, below them or between them.
+
+The tracks merged are left as they were, neither deleted nor muted, since
+only you know whether you still want them. Mute (`M` in the arrangement) or
+delete (`, t d`) them afterwards if you don't. The merge is one undo step.
+
+A merge takes whole tracks. A `v` range or a Ctrl-V box of bars is refused.
+To merge only part of a track, yank those bars onto a new track first and
+merge that.
+
+What goes into the target is what the merged track plays. Where it has
+takes, that's the take chosen at each point, not the alternatives. In the
+target, the events go into whichever take plays there, as an overdub would.
+Muted events stay muted, and controller ramps arrive as ramps. Where a
+merged note meets one of the same pitch already there, the earlier one ends
+where the later one starts, as when `p` puts notes over others. A ramp that
+would meet a ramp of the same controller on the target is refused, and the
+message names it.
+
+### When the tracks' settings differ
+
+Channel and output port are never compared: moving notes to another
+instrument is what a merge is for. Transpose, velocity offset, time offset
+and playback quantise are another matter. They change how the stored
+notes are heard, and the target's settings will apply to the merged notes
+in place of the merged track's.
+
+So where those differ, a question names them, for example `Bass differs
+from Keys in transpose: `, and offers three choices:
+
+| Choice | Result |
+| --- | --- |
+| Merge, disregarding Bass's track settings | The notes go in as stored, and the target's settings apply to them |
+| Process Bass's track settings before merging | The notes are changed so that they're heard as they were |
+| Cancel | Nothing is merged |
+
+Processing changes the merged notes by the difference between the two
+tracks' settings, rather than by the merged track's own. Suppose Bass is
+transposed up 2 and Keys up 5. A note Bass stores as C is heard as D. To
+be heard as D through Keys' +5, it must go in as A, three semitones lower.
+Velocity and time offsets work in the same way. Quantise can't be taken
+away again, so where Bass quantises as it plays and Keys doesn't (or
+quantises differently), Bass's quantise is applied to the notes first. Keys'
+quantise then applies on top as it plays.
+
+Where both tracks have drum maps (@sec-drum-maps) and the maps differ, the
+question says so, as the same note numbers may have different names. A
+drum map changes no notes, so there's nothing to process. If nothing else
+differs, the choices are Merge anyway and Cancel. A track without a map is
+no reason to ask.
+
 ## Mute, Solo, Arm and Thru
 
 The coloured letter buttons are related but answer different questions.

@@ -154,6 +154,7 @@ after counts multiply.
 | Visual `M` | Mute the notes, events, bars or tracks selected, or unmute them where all are muted |
 | `:mute`, `:unmute` | Mute or unmute, in the piano roll or event list |
 | `, t c`, `, t q`, `, t f` | Chase notes, playback quantise, freeze |
+| `, t g` | Merge the track, or the `V` selection's tracks, into another chosen from a list |
 | `, t k` | Choose or review the track's drum map (**k** for kit) |
 | `, s r`, `, s i`, `, s a`, `, s j` | Rename, insert before/after, join sections |
 | `, s s`, `, s l`, `, s f` | Split at bar, label to section, follow meter |
