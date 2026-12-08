@@ -189,7 +189,7 @@ TEST_CASE("A merge asks how where settings differ, and warns of differing drum m
     m.press(NamedKey::Enter);
     CHECK(m.shows(U"Bass differs from Keys in transpose: "));
     CHECK(m.offers(U"Merge, disregarding Bass's track settings"));
-    CHECK(m.offers(U"Process track settings before merging"));
+    CHECK(m.offers(U"Process Bass's track settings before merging"));
     CHECK(m.offers(U"Cancel"));
 
     SECTION("disregarding them, the events as stored")

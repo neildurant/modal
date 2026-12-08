@@ -145,12 +145,11 @@ CommandResult Workspace::mergeInto(std::vector<core::TrackId> sources, core::Tra
     if (settings)
     {
         // Processing rather than sounding as on the source, which reads as if it kept the
-        // source's sound, where the target's instrument plays it (decided after trial,
-        // 8 December 2026).
-        choices.push_back("Merge, disregarding " +
-                          (one ? trackName(song, sources.front()) + "'s" : std::string{"their"}) +
-                          " track settings");
-        choices.emplace_back("Process track settings before merging");
+        // source's sound, where the target's instrument plays it; whose settings named in
+        // both, so they read as a pair (decided after trial, 8 December 2026).
+        const auto whose = one ? trackName(song, sources.front()) + "'s" : std::string{"their"};
+        choices.push_back("Merge, disregarding " + whose + " track settings");
+        choices.push_back("Process " + whose + " track settings before merging");
     }
     else
     {

@@ -400,8 +400,8 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 5: grammar, README and the manual, with a figure of muted bars. Accepted on review 8 December 2026. See [status.md](status.md#muted-events-7-december-2026).
 - [ ] **Doing** — Merging tracks: combining several tracks' events into one, as Sequencer Plus Gold's Merge (compared 15 November 2026; plan agreed 8 December 2026, see [design.md](design.md#views) and [decisions.md](decisions.md#merging-tracks-8-december-2026)).
     - [x] **Done** — Step 1: the core merge, with what each source plays merged into the target's playing takes, the source's settings made into its events when asked, and tests. Internal. See [status.md](status.md#merging-tracks-8-december-2026).
-    - [ ] **Doing** — Step 2: `, t g` and `:track-merge`, the list of targets, the question on differing settings and drum maps, and Workspace tests. Accepted on trial 8 December 2026, with "track settings", **Process track settings before merging** and numbered tracks asked for; made, to look at.
-    - [ ] **To do** — Step 3: grammar, README and the manual.
+    - [x] **Done** — Step 2: `, t g` and `:track-merge`, the list of targets, the question on differing settings and drum maps, and Workspace tests. Accepted on trial 8 December 2026, with "track settings", **Process Bass's track settings before merging** and numbered tracks asked for and made.
+    - [ ] **Doing** — Step 3: grammar, README and the manual.
 - [ ] **To do** — Moving a label to the cursor with `, l v`, choosing which (asked for and agreed 25 November 2026). See [design.md](design.md#data-model).
 - [ ] **To do** — Tempo shaping, after Sequencer Plus Gold's tempo transforms (compared 15 November 2026).
     - [ ] **To do** — Editable tempo curves for accelerando and ritardando. Adjust the span, endpoints and shape during playback, and bake the result into explicit conductor tempo changes.
