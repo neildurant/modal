@@ -3323,8 +3323,9 @@ bool PianoRollView::addLaneEvent(core::Tick tick, int value)
         return true;
     }
     const auto to = source->limit(value);
-    source->apply("Add " + laneLabel() + " " + std::to_string(to) + " in " + trackName(),
-                  {.added = {{tick, to}}}, {});
+    LaneSource::Edit edit;
+    edit.added.emplace_back(tick, to);
+    source->apply("Add " + laneLabel() + " " + std::to_string(to) + " in " + trackName(), edit, {});
     return true;
 }
 
@@ -3728,9 +3729,11 @@ std::optional<bool> PianoRollView::runLane(std::string_view command, int count)
             reg.tracks.emplace_back().push_back(
                 {.tick = 0, .data = event.data, .muted = event.muted});
             reg.span = 1;
+            LaneSource::Edit edit;
+            edit.removed.push_back(*index);
             laneSource()->apply("Delete " + laneLabel() + " " +
                                     std::to_string(shown.value(event.data)) + " in " + trackName(),
-                                {.removed = {*index}}, {});
+                                edit, {});
             return true;
         }
         return moveLaneEvents(command, n);

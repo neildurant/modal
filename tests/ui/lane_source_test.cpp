@@ -151,5 +151,7 @@ TEST_CASE("a lane source made for reading edits nothing", "[lane]")
 {
     const auto ppqn = MODAL_ANY_PPQN();
     const TrackLaneSource source{someEvents(ppqn), kVolume, {}, ppqn, {}};
-    CHECK_FALSE(source.apply("Title", {.removed = {0}}, {}));
+    LaneSource::Edit edit;
+    edit.removed.push_back(0);
+    CHECK_FALSE(source.apply("Title", edit, {}));
 }
