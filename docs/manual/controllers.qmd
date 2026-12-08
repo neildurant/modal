@@ -92,6 +92,7 @@ value is not itself a number of semitones; the receiver's bend range matters.
 | Enter | Ask for an exact value or relative change |
 | `o` | Add an event using the preceding value |
 | `x`, or `d` with a target | Delete events |
+| `M`, or `M` on a selection | Mute or unmute events, a pedal by its whole region (@sec-muting-events) |
 | Alt-Left / Alt-Right, or `Alt-h` / `Alt-l` | Move events by grid steps |
 | Alt-Shift-Left / Alt-Shift-Right, or `Alt-H` / `Alt-L` | Move events by a nudge |
 
@@ -541,7 +542,9 @@ Re-pedal and re-time find the chord changes in the notes. You can select
 in the notes or in the sustain lane: selecting pedal regions in the lane
 re-pedals the chords under them, the chord already sounding where the
 selection starts included. Where there are no notes at all, they say so
-and leave the pedal alone.
+and leave the pedal alone. Pedalling is for what is heard, so Re-pedal takes
+its chord changes, and Each bar or beat the stretch it pedals, only from
+notes that play, leaving muted notes out (@sec-muting-events).
 
 Their **Lift at** and **Press at** are times in milliseconds from each
 chord change, earlier ones negative. The defaults, from `pedallift` and

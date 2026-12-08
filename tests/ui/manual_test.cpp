@@ -449,4 +449,20 @@ TEST_CASE("render the manual's worked examples offscreen", "[.manual-images]")
     j.join();
     window->draw(j.ws.frame(), theme);
     CHECK(window->saveFrame(utf8Text(directory / "takes-join.bmp")));
+
+    // Muting, in a song of its own: the melody's E4 in bar 2 muted in the piano roll, so its bar
+    // is partly muted, and bars 3 and 4 of both tracks muted with a Ctrl-v box in the arrangement,
+    // zoomed in so the bars are wider, the cursor left on bar 6 of the bass, clear of them.
+    Manual muted{modal::core::kPpqn};
+    player.update(muted.document.song());
+    muted.ws.setPlayer(&player);
+    muted.ws.resize(width, height, cell);
+    muted.piano();
+    for (int note = 0; note < 3; ++note)
+        muted.press(NamedKey::Tab);
+    muted.type(U"Mga0ll");
+    muted.ws.handle(Key::typed(U'v', kCtrl), 0);
+    muted.type(U"jlMgg0lllllzi");
+    window->draw(muted.ws.frame(), theme);
+    CHECK(window->saveFrame(utf8Text(directory / "muted-bars.bmp")));
 }

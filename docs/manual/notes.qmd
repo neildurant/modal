@@ -132,6 +132,10 @@ a Visual selection grows. `, T a` switches it on or off.
 | `+` / `_` | Lengthen / shorten it by a nudge |
 | Ctrl-A / Ctrl-X | Increase / decrease its velocity |
 | `x` / `Y` | Delete / yank the current note |
+| `M` | Mute or unmute the current note, keeping it in place |
+
+Muting suits a note you want to hear the passage without but may want
+back; it turns grey and stays where it is (@sec-muting-events).
 
 A **nudge** is a small time adjustment measured in milliseconds, initially
 5 ms, controlled by `:set nudge=5`. It suits a performance adjustment whose

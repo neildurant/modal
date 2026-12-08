@@ -397,7 +397,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 3b, accepted on trial 8 December 2026: grey in place of outlines for muted notes; muted controller events grey in the lane and left out of the value in effect; `M` in the lane, a pedal by its whole region.
     - [x] **Done** — Step 3c, accepted on trial 8 December 2026: muting ramps: a ramp's own flag, its points muted with it; `M` on a ramp in the lane, and on its points in the event list.
     - [x] **Done** — Step 4, accepted on trial 8 December 2026, the band below the bar: the arrangement: Visual `M` on bars (`v` and `Ctrl-v`), the shade counting what plays, muted bars and tracks grey, a band on partly muted bars.
-    - [ ] **Doing** — Step 5: grammar, README and the manual.
+    - [ ] **Doing** — Step 5: grammar, README and the manual, with a figure of muted bars. Written 8 December 2026; awaiting review. See [status.md](status.md#muted-events-7-december-2026).
 - [ ] **To do** — Merging tracks: combining several tracks' events into one, as Sequencer Plus Gold's Merge (compared 15 November 2026).
 - [ ] **To do** — Moving a label to the cursor with `, l v`, choosing which (asked for and agreed 25 November 2026). See [design.md](design.md#data-model).
 - [ ] **To do** — Tempo shaping, after Sequencer Plus Gold's tempo transforms (compared 15 November 2026).

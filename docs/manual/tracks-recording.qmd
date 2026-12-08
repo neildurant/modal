@@ -174,8 +174,10 @@ Mute and Solo concern stored playback; Thru is how a live performance is
 heard. An armed, muted track can therefore still pass live input. If any
 track is soloed, a soloed track plays even when its Mute button is also on.
 
-`M`, `S` and `A` work from musical views with a current track as well as
-from Tracks. Arming is independent for each track, so several may be armed
+`S` and `A` work from musical views with a current track as well as from
+Tracks, and so does `M` in the arrangement. In the piano roll and the event
+list `M` mutes a note or event instead, and `, t m` the track
+(@sec-muting-events). Arming is independent for each track, so several may be armed
 at once. Modal names already-armed parts when another is armed to help make
 that choice visible. `, r A` disarms every armed track at once, wherever the
 cursor is, without going to each track.
@@ -183,6 +185,89 @@ cursor is, without going to each track.
 `, r t` changes the current track's Thru. `, T t` is the machine-wide Thru
 switch: both the machine switch and the track's own choice must permit it.
 An unarmed track does not receive Thru merely because its T is enabled.
+
+## Muting part of a track {#sec-muting-events}
+
+The Mute button silences a whole track. Often only part of it should be
+silent: a fill you want to hear the song without, a doubled note in a
+recorded chord, or the bass for a couple of bars while the rest plays on.
+Deleting that music would lose it. **Muting** it keeps every note and event
+where it is, but stops it playing. Any event can be muted: a note, a
+controller change or a program change.
+
+A muted event is still part of the music. It is edited, selected, copied,
+transformed and undone like any other, and stays muted through all of
+that, so a muted bar copied elsewhere arrives muted. It is saved with the
+song. It isn't played, and it isn't chased when playback starts after it.
+A MIDI export leaves it out, so the exported file sounds as the song does
+in Modal. Recording puts its new events in unmuted, even in a bar whose
+events are all muted, so a new take is always heard.
+
+`M` acts on what the cursor is on. In the piano roll and the event list
+that is a note or an event, so `M` mutes it. In the Tracks view and on the
+arrangement's tracks it is a track. Wherever `M` means a note, `, t m`
+(Tracks, **m**ute) mutes the track. Off a note, `M` is refused rather than
+muting the track, so a part is never silenced by accident, and the message
+names `, t m`.
+
+| Where | `M` | Visual `M` |
+| --- | --- | --- |
+| Piano roll | The note under the cursor | The notes selected |
+| Controller lane | The event under the cursor, a pedal's whole region, or a ramp | The events selected |
+| Event list | The event on the cursor's row | The events selected |
+| Arrangement | The current track | `v` or Ctrl-V: the bars selected; `V`: the tracks |
+
+`M` is a switch: on a muted note it unmutes it. On a selection it mutes
+everything the selection takes, unless all of it is muted already, when it
+unmutes it all. A second `M` therefore undoes the first, and a selection
+mixing muted and playing notes is muted whole. Where you want to say which,
+`:mute` and `:unmute` do one or the other in the piano roll and the event
+list. Each is one undo step, and `.` repeats it on the next note.
+
+Grey means muted, in every view. In the piano roll a muted note is drawn
+grey. While it is current or selected its start is lit, so you can still
+see where it is. It has no sustain tail, since a tail shows the pedal
+holding a note that sounds. The inspector says `muted` beside Note. In the
+controller lane a muted event's bar and dot are grey, and the line showing
+the value in effect passes over it, since that value is never sent. In the
+event list a muted row is dimmed, with an `M` in its margin.
+
+Muting a controller or pedal event mutes a change, not the sound around it.
+A muted change to the volume leaves the volume where it was before it. A
+muted pedal press or lift would likewise leave the pedal down, or never
+press it, so in the lane `M` mutes a pedal by its whole region, press and
+lift together. A muted pedal holds no notes, and draws no tails or tint.
+A ramp (@sec-controller-ramps) is muted as a whole too, as its points are
+made from it. That's so whether you press `M` in the lane or on one of its
+points in the event list. Turning it into events with `, c R` keeps them
+muted. The event list mutes each row on its own, so mute a pedal's press
+and lift together there. The conductor's tempo and meter changes can't be
+muted: the song needs them to keep time.
+
+### Muted bars in the arrangement
+
+In the arrangement, a bar's green shade grows with the number of events
+in it. Muted events don't count, because they don't play. Visual `M` mutes
+bars: `v` takes bars across every track, so `v` then `M` silences those bars
+of the whole song, and a Ctrl-V box takes some bars of some tracks. A `V`
+selection of whole tracks mutes the tracks instead, and `, t m` mutes the
+tracks a box covers, as the Tracks group always acts on tracks.
+
+![Bars 3 and 4 muted on both tracks, and one note muted in the melody's bar 2.](images/muted-bars.png){#fig-muted-bars fig-alt="The arrangement of Melody and Bass. Bars 3 and 4 are grey on both tracks, the melody's a little darker as they hold more notes. The melody's bar 2 keeps its green, with a thin grey band just below it."}
+
+A bar whose events are all muted turns grey. It is still darker where it
+holds more, so you can see how much is there to unmute. A muted track's
+bars are all grey too. A bar with only some of its events muted keeps its
+green for what plays, and gains a thin grey band just below it. The band
+says that something in the bar is silent, without saying what: open the
+bar in the piano roll (`gr`) or the event list (`ge`) to see which notes.
+In @fig-muted-bars, one of the melody's notes in bar 2 has been muted in
+the piano roll, and a Ctrl-V box over bars 3 and 4 of both tracks has muted
+those bars.
+
+A track's Mute button and its muted events are independent. Unmuting the
+track leaves its muted bars muted, and muting the track leaves them as they
+were for when it is unmuted again.
 
 ## Hearing and diagnosing input
 
