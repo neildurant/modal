@@ -8,6 +8,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
+
 using namespace modal::core;
 
 namespace
@@ -126,6 +128,59 @@ TEST_CASE("Armed labels follow their labels, by section and name", "[song][armed
 
     song.removeLabel(7 * bar + bar / 2);
     CHECK(find(song, range).gone == "the label out is gone");
+}
+
+TEST_CASE("A label moved keeps its name, and the ranges between labels follow it", "[song][armed]")
+{
+    const auto ppqn = GENERATE(kPpqn, Ppqn{96});
+    auto song = threeSections(ppqn);
+    const Tick bar = ppqn.whole();
+    song.setLabel(bar, "in");      // in A
+    song.setLabel(6 * bar, "out"); // in C
+    song.setLabel(7 * bar, "in");  // in C too
+    song.loop = ArmedRange::labels(song, 0, 1);
+    song.punch = ArmedRange::labels(song, 0, 1);
+
+    SECTION("within its section")
+    {
+        const auto moved = moveLabel(song, 0, bar / 2);
+        CHECK(moved.done);
+        CHECK(moved.name == "in");
+        CHECK(song.labels()[0].tick == bar / 2);
+        CHECK(spanOf(song, *song.loop) == ArmedSpan{bar / 2, 6 * bar});
+    }
+    SECTION("into another section, numbered where it has one of that name, followed there")
+    {
+        // A's in, the loop's start, to bar 6 in C, beside C's own in.
+        const auto moved = moveLabel(song, 0, 5 * bar + bar / 2);
+        CHECK(moved.done);
+        CHECK(moved.name == "in (2)");
+        CHECK(spanOf(song, *song.loop) == ArmedSpan{5 * bar + bar / 2, 6 * bar});
+        CHECK(spanOf(song, *song.punch) == ArmedSpan{5 * bar + bar / 2, 6 * bar});
+        // The other in, C's, left as it was.
+        CHECK(std::ranges::count(song.labels(), "in", &Label::name) == 1);
+    }
+    SECTION("refused onto another label, or crossing a range's ends, changing nothing")
+    {
+        const auto before = song;
+        auto moved = moveLabel(song, 0, 7 * bar);
+        CHECK_FALSE(moved.done);
+        CHECK(moved.refused == "in is there already");
+        moved = moveLabel(song, 0, 6 * bar + bar / 2);
+        CHECK(moved.refused == "That would put the punch range's start after its end");
+        moved = moveLabel(song, 1, bar / 2);
+        CHECK(moved.refused == "That would put the punch range's end before its start");
+        moved = moveLabel(song, 1, 6 * bar);
+        CHECK(moved.refused == "out is here already");
+        CHECK(song == before);
+    }
+    SECTION("a label no range is armed between moves past them")
+    {
+        const auto moved = moveLabel(song, 2, bar / 2);
+        CHECK(moved.done);
+        CHECK(moved.name == "in (2)");
+        CHECK(spanOf(song, *song.loop) == ArmedSpan{bar, 6 * bar});
+    }
 }
 
 TEST_CASE("An armed span of time stays in time, cut short at the song's end", "[song][armed]")

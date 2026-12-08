@@ -1041,6 +1041,10 @@ private:
     CommandResult songTitle(std::string_view title);
     CommandResult setSongTitle(std::string title);
     CommandResult deleteLabels();
+    // , l v and :label-move [NAME]: a label moved to the cursor's time, chosen from the labels,
+    // the nearest first, or named.
+    CommandResult moveLabelCommand(std::string_view name);
+    CommandResult moveLabel(std::size_t index, core::Tick to);
     std::optional<SongCursor> jumpedFrom_;
     core::Tick jumpTime_ = -1;
     // The jump list (decided 23 November 2026): the places jumped from, across views and

@@ -257,6 +257,10 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                 {
                     return label(call.arguments);
                 }
+                if (name == "label-move")
+                {
+                    return moveLabelCommand(call.arguments);
+                }
                 if (name == "label-delete")
                 {
                     return deleteLabels();

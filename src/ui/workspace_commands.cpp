@@ -597,6 +597,13 @@ constexpr std::array kSharedCommands{
                 .description = "Put a label named NAME at the cursor, or rename the one there; "
                                "with no name, asking for one, with its name to edit",
                 .usage = "[NAME]"},
+    CommandInfo{.name = "label-move",
+                .description = "Move a label to the cursor, keeping its name, chosen from the "
+                               "labels, the nearest first, or named; ranges armed between labels "
+                               "follow it",
+                .usage = "[NAME]",
+                .where = onlyIn({Where::Tracks, Where::Strip, Where::PianoRoll, Where::EventList,
+                                 Where::Lane})},
     CommandInfo{.name = "label-delete",
                 .description = "Delete the label at the cursor, or every label in a selection",
                 .range = true},

@@ -137,4 +137,52 @@ std::optional<ArmedRange> restored(const Song& song, const SavedRange& range)
     return ArmedRange{std::get<ArmedRange::OfTime>(range.source)};
 }
 
+MovedLabel moveLabel(Song& song, std::size_t index, Tick to)
+{
+    const auto refuse = [](std::string why) { return MovedLabel{false, {}, std::move(why)}; };
+    const auto labels = song.labels();
+    if (index >= labels.size() || to < 0 || to >= song.end())
+        return refuse("No label to move there");
+    const auto label = labels[index];
+    if (label.tick == to)
+        return refuse(label.name + " is here already");
+    if (const auto there = std::ranges::find(labels, to, &Label::tick); there != labels.end())
+        return refuse(there->name + " is there already");
+
+    // A range between labels mustn't be left with its ends crossed.
+    const auto was = labelAt(song, index);
+    for (const auto* range : {&song.punch, &song.loop})
+    {
+        const auto* of = *range ? std::get_if<ArmedRange::OfLabels>(&(*range)->source) : nullptr;
+        if (of == nullptr || (of->from != was && of->to != was))
+            continue;
+        const auto from = of->from == was ? std::optional<Tick>{to} : labelTick(song, of->from);
+        const auto end = of->to == was ? std::optional<Tick>{to} : labelTick(song, of->to);
+        if (from && end && *from >= *end)
+        {
+            const std::string whose = range == &song.loop ? "the loop's" : "the punch range's";
+            return refuse("That would put " + whose +
+                          (of->from == was ? " start after its end" : " end before its start"));
+        }
+    }
+
+    song.removeLabel(label.tick);
+    song.setLabel(to, label.name);
+    const auto now = song.labels();
+    const auto moved = std::ranges::find(now, to, &Label::tick);
+    const auto at = labelAt(song, static_cast<std::size_t>(moved - now.begin()));
+    for (auto* range : {&song.punch, &song.loop})
+    {
+        auto* of = *range ? std::get_if<ArmedRange::OfLabels>(&(*range)->source) : nullptr;
+        if (of == nullptr)
+            continue;
+        for (auto* end : {&of->from, &of->to})
+        {
+            if (*end == was)
+                *end = at;
+        }
+    }
+    return {true, at.name, {}};
+}
+
 } // namespace modal::core

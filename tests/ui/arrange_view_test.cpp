@@ -1055,6 +1055,55 @@ TEST_CASE(":label puts a label at the cursor or renames it, and :label-delete de
     CHECK(song.labels().size() == 5);
 }
 
+TEST_CASE("The leader then l and v moves a label to the cursor, chosen with the nearest first")
+{
+    Arranging a{labelSong()};
+    a.ws.setLineHandler([&](const std::string& line) { a.ws.report(a.registry.runLine(line)); });
+    const auto& song = a.document.song();
+    const auto ticks = [&]
+    {
+        std::vector<core::Tick> result;
+        for (const auto& label : song.labels())
+            result.push_back(label.tick);
+        return result;
+    };
+    const auto before = song;
+
+    // Bar 4: Chorus, at bar 3, is the nearest.
+    a.type(U"lll,lv");
+    a.press(Key::of(NamedKey::Enter));
+    CHECK(a.ws.message() == "Moved Chorus from 3:1:000 to 4:1:000");
+    CHECK(song.labels()[1] == core::Label{3 * kBar, "Chorus"});
+    a.type(U"u");
+    CHECK(a.ws.message() == "Undid: Move label Chorus to 4:1:000");
+    CHECK(song == before);
+
+    // Typing narrows the labels to another.
+    a.type(U",lvLate");
+    a.press(Key::of(NamedKey::Enter));
+    CHECK(ticks() == std::vector<core::Tick>{0, 2 * kBar, 3 * kBar, 4 * kBar + kQuarter});
+    CHECK(song.labels()[2].name == "Late");
+    a.type(U"u");
+
+    // Named, at once; onto another label, refused.
+    CHECK(a.registry.runLine("label-move Fill").message == "Moved Fill from 5:2:000 to 4:1:000");
+    a.type(U"u");
+    a.type(U"0");
+    CHECK(a.registry.runLine("label-move Fill").message == "Top is there already");
+    CHECK(a.registry.runLine("label-move Nowhere").message == "No label named Nowhere");
+    CHECK(song == before);
+
+    // A loop armed between labels follows; its ends aren't crossed.
+    a.document.edit("Loop", {}, [](core::Song& edited)
+                    { edited.loop = core::ArmedRange::labels(edited, 1, 2); });
+    a.type(U"lll");
+    CHECK(a.registry.runLine("label-move Chorus").changed);
+    CHECK(core::find(song, *song.loop).span == core::ArmedSpan{3 * kBar, 4 * kBar + kQuarter});
+    a.type(U"$");
+    CHECK(a.registry.runLine("label-move Chorus").message ==
+          "That would put the loop's start after its end");
+}
+
 TEST_CASE(":label-to-section on a selection goes through its labels, asking about those off a "
           "bar line")
 {
