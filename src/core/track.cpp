@@ -31,6 +31,8 @@ bool Lane::shows(const EventData& data) const
         return std::holds_alternative<ChannelPressure>(data);
     case Kind::Velocity:
         return std::holds_alternative<Note>(data);
+    case Kind::Tempo:
+        break;
     }
     return false;
 }
@@ -97,6 +99,8 @@ std::string toString(const Lane& lane)
         return "bend";
     case Lane::Kind::Pressure:
         return "pressure";
+    case Lane::Kind::Tempo:
+        return "tempo";
     case Lane::Kind::Velocity:
         break;
     }
@@ -114,6 +118,8 @@ std::optional<Lane> parseLane(std::string_view text)
         return Lane{.kind = Lane::Kind::PitchBend};
     if (lower == "pressure" || lower == "aftertouch" || lower == "pres")
         return Lane{.kind = Lane::Kind::Pressure};
+    if (lower == "tempo")
+        return Lane{.kind = Lane::Kind::Tempo};
     std::string_view number = lower;
     if (number.starts_with("cc"))
         number.remove_prefix(2);

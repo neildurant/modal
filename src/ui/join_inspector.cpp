@@ -274,6 +274,7 @@ std::optional<core::JoinStream> laneStream(const core::Lane& lane)
     case core::Lane::Kind::Pressure:
         return core::JoinStream{Kind::Pressure, 0};
     case core::Lane::Kind::Velocity:
+    case core::Lane::Kind::Tempo:
         break;
     }
     return std::nullopt;

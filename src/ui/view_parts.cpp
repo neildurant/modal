@@ -1577,6 +1577,8 @@ std::string laneTitle(const core::Lane& lane)
         return "Pitch bend";
     case core::Lane::Kind::Pressure:
         return "Aftertouch";
+    case core::Lane::Kind::Tempo:
+        return "Tempo";
     case core::Lane::Kind::Velocity:
         break;
     }

@@ -4,12 +4,14 @@
 
 #include <modal/core/event_query.hpp>
 #include <modal/core/ramp.hpp>
+#include <modal/core/song.hpp>
 #include <modal/core/track.hpp>
 
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -64,6 +66,12 @@ public:
     virtual int highest() const = 0;
     virtual int limit(int value) const = 0;
     virtual int rest() const = 0;
+    // The values the lane's height shows, from its bottom to its top.
+    virtual std::pair<int, int> scale() const { return {lowest(), highest()}; }
+    // A value as shown and typed, and how many of the lane's values a typed whole number is,
+    // so 1 BPM is 100 of the tempo's hundredths; with more than one, decimals can be typed.
+    virtual std::string text(int value) const { return std::to_string(value); }
+    virtual int unit() const { return 1; }
     // Whether a search finds a point.
     virtual bool matches(const core::EventQuery& query, const Point& point) const = 0;
     // Makes the changes as an undo step with a title, merged with the step before if it has the
@@ -97,6 +105,48 @@ private:
     core::Lane lane_;
     core::Ppqn ppqn_;
     EditEvents edit_;
+    std::vector<Point> points_;
+};
+
+// The song's tempo as it plays, the conductor's (decided 8 December 2026), in hundredths of a
+// BPM: a point at each tempo change, those a tempo ramp makes its own. Edits change the tempo
+// as it plays, as the conductor's event list does, refused inside a ramp's span and for moving
+// or deleting a section's own tempo at its start, which can be changed.
+class ConductorLaneSource final : public LaneSource
+{
+public:
+    using EditSong =
+        std::function<bool(std::string, const std::function<void(core::Song&)>&, std::string_view)>;
+    using Refuse = std::function<void(std::string)>;
+
+    static constexpr int kUnit = 100; // hundredths of a BPM
+
+    ConductorLaneSource(const core::Song& song, EditSong edit, Refuse refuse);
+
+    std::span<const Point> points() const override { return points_; }
+    int lowest() const override { return kUnit; }         // 1 BPM
+    int highest() const override { return 1000 * kUnit; } // 1000 BPM
+    int limit(int value) const override;
+    int rest() const override;
+    std::pair<int, int> scale() const override;
+    std::string text(int value) const override;
+    int unit() const override { return kUnit; }
+    bool matches(const core::EventQuery& query, const Point& point) const override;
+    bool apply(std::string title, const Edit& edit, std::string_view mergeKey) const override;
+
+    // A tempo as the lane's value, and back.
+    static int valueOf(core::Tempo tempo);
+    static core::Tempo tempoOf(int value);
+
+private:
+    // Why an edit can't be made, or nothing if it can.
+    std::optional<std::string> refusal(const Edit& edit) const;
+    bool sectionStart(core::Tick tick) const;
+    bool inRamp(core::Tick tick) const;
+
+    const core::Song& song_;
+    EditSong edit_;
+    Refuse refuse_;
     std::vector<Point> points_;
 };
 

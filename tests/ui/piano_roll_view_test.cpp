@@ -2131,7 +2131,11 @@ TEST_CASE("the ruler marks where the tempo changes, as the arrangement's does")
                         song.updateTempo([&](core::TempoMap& tempo)
                                          { tempo.set(r.t.quarters(2), core::Tempo::fromBpm(96)); });
                     });
-    CHECK(signs() == std::vector<std::u32string>{U"\u25B2", U"96"});
+    // The verse keeps its own tempo at its start (decided 8 December 2026), marked where it's on
+    // the page.
+    const auto found = signs();
+    CHECK(std::ranges::count(found, U"96") == 1);
+    CHECK(r.document.song().tempo().tempoAt(r.t.bar(3)) == core::Tempo::fromBpm(120));
 }
 
 TEST_CASE("a quantised track's notes are marked where they'll be heard, unless far too close")

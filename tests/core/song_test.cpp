@@ -410,7 +410,9 @@ TEST_CASE("splitting a section")
         CHECK(intro.tempo().size() == 2);
         REQUIRE(verse.tempo().size() == 1);
         CHECK(verse.tempo()[0] == TempoChange{0, Tempo{400'000}});
-        CHECK(song.tempo().changes().size() == 2); // with no repeat at the boundary
+        // The verse's own tempo, as written, though it repeats the one before (decided
+        // 8 December 2026).
+        CHECK(song.tempo().changes().size() == 3);
 
         // The label and events move to the Verse, positioned from its start.
         CHECK(intro.labels().empty());
@@ -555,7 +557,7 @@ TEST_CASE("a song made from its parts")
     CHECK(song.end() == 2 * bar + 6 * q);
     CHECK(song.sections()[1]->colour() == "blue");
     CHECK(ticksOf(song.events(TrackId{3})) == std::vector<Tick>{0, 2 * bar});
-    CHECK(song.tempo().changes().size() == 2); // the verse's tempo repeats the one before
+    CHECK(song.tempo().changes().size() == 3); // the verse's tempo, repeating the one before
     CHECK(song.labels()[0] == Label{bar, "fill"});
     CHECK(song.meter(TrackId{3}).signatureAt(2 * bar) == TimeSignature{3, 4});
 

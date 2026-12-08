@@ -268,10 +268,11 @@ TEST_CASE("gg goes to the first row and G to the end, or with a count to that ba
 TEST_CASE("time motions go to the event at or after where they land, in the track's bars")
 {
     // The bass's rows: 0 section, 1 meter, 2 tempo, 3 program and 4 note at 1:1:000, 5 cc at
-    // 1:2:240, 6 label at 1:3:000, 7 section and 8 note at 2:1:000, and 9 the end.
+    // 1:2:240, 6 label at 1:3:000, 7 section, 8 its own tempo and 9 note at 2:1:000, and 10 the
+    // end.
     Viewing v;
     type(v.ws, U"6j}"); // a bar on from 1:3:000 is 2:3:000, with nothing after but the end
-    CHECK(v.view.row() == 9);
+    CHECK(v.view.row() == 10);
     type(v.ws, U"gg}");
     CHECK(v.view.row() == 7); // a bar on from 1:1:000, the verse's section row
 
@@ -296,9 +297,9 @@ TEST_CASE("( and ) go by chords: events starting within the chord window of each
     type(v.ws, U")");
     CHECK(v.view.row() == 5);
     type(v.ws, U"2)");
-    CHECK(v.view.row() == 9); // past the last, the end
+    CHECK(v.view.row() == 10); // past the last, the end
     type(v.ws, U"(");
-    CHECK(v.view.row() == 8);
+    CHECK(v.view.row() == 9);
     type(v.ws, U"k(");
     CHECK(v.view.row() == 5); // from inside a chord, its start first
     type(v.ws, U"gg(");
@@ -618,7 +619,7 @@ TEST_CASE("the conductor's list edits its names, tempos and meters, and deletes 
     type(v.ws, U"gg3j");
     REQUIRE(v.view.list().rows()[v.view.row()].kind == RowKind::Tempo);
     type(v.ws, U"x");
-    CHECK(song().tempo().changes().size() == 1);
+    CHECK(song().tempo().changes().size() == 2); // the song's tempo, and the verse's own
     CHECK(v.ws.message().empty());
 
     // Its positions, and yanking and putting there, wait.
@@ -866,14 +867,14 @@ TEST_CASE("a note's length shows as bars, beats and ticks, with the value it's c
     Viewing v;
     type(v.ws, U"4j");
     CHECK(v.view.list().text(v.view.row())[Column::Length] == "0:0:480 (1/8)");
-    type(v.ws, U"4j"); // the verse's note
+    type(v.ws, U"5j"); // the verse's note, after its own tempo
     CHECK(v.view.list().text(v.view.row())[Column::Length] == "0:0:492 (≈1/8)");
 }
 
 TEST_CASE("the list shows the song as it is after a change, at the same time")
 {
     Viewing v;
-    type(v.ws, U"8j"); // the verse's note
+    type(v.ws, U"9j"); // the verse's note
     v.document.edit("Add a note", {},
                     [&](core::Song& song)
                     {
@@ -882,7 +883,7 @@ TEST_CASE("the list shows the song as it is after a change, at the same time")
                     });
     v.view.refresh();
     CHECK(v.view.list().rows()[v.view.row()].tick == 4 * q);
-    CHECK(v.view.list().rows().size() == 11);
+    CHECK(v.view.list().rows().size() == 12);
 }
 
 TEST_CASE("the built-in modalrc binds keys only to the views', the window's and the file commands")

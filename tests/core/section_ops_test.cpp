@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "support/heard_tempo.hpp"
 #include "support/ppqn.hpp"
 
 #include <modal/core/song.hpp>
@@ -186,7 +187,7 @@ TEST_CASE("joining a section with the next makes one of both, with everything wh
     // B has a meter of its own on a second track.
     const auto lead = s.song.addTrack("Lead");
     s.song.updateMeter(lead, [&](MeterMap& meter) { meter.set(2 * bar, TimeSignature{3, 4}); });
-    const auto before = s.song.tempo().changes().size();
+    const auto before = modal::test::heardTempo(s.song.tempo());
 
     CHECK(s.song.joinSections(0));
     CHECK(s.names() == std::vector<std::string>{"A", "C"});
@@ -194,7 +195,7 @@ TEST_CASE("joining a section with the next makes one of both, with everything wh
     CHECK(s.pitches() == std::vector<int>{40, 41, 42, 43, 44, 45, 46, 47});
     REQUIRE(s.song.labels().size() == 1);
     CHECK(s.song.labels()[0].tick == 3 * bar);
-    CHECK(s.song.tempo().changes().size() == before);
+    CHECK(modal::test::heardTempo(s.song.tempo()) == before);
     // The lead keeps its own meter from where B was, following the conductor's before.
     CHECK(s.song.meter(lead).signatureAt(0) == TimeSignature{4, 4});
     CHECK(s.song.meter(lead).signatureAt(2 * bar) == TimeSignature{3, 4});
@@ -267,10 +268,12 @@ TEST_CASE("removing bars takes the tempo and meter changes and labels in them")
     s.song.setLabel(3 * bar, "gone");
     s.song.setLabel(4 * bar + q, "kept");
     s.song.removeBars(3 * bar, 1);
-    const auto changes = s.song.tempo().changes();
-    REQUIRE(changes.size() == 2);
+    const auto changes = modal::test::heardTempo(s.song.tempo());
+    REQUIRE(changes.size() == 3);
     CHECK(changes[1].tick == 3 * bar);
     CHECK(changes[1].tempo == Tempo{450'000});
+    // C keeps its own tempo at its start (decided 8 December 2026).
+    CHECK(changes[2] == TempoChange{4 * bar, kDefaultTempo});
     REQUIRE(s.song.labels().size() == 1);
     CHECK(s.song.labels()[0].name == "kept");
     CHECK(s.song.labels()[0].tick == 3 * bar + q);

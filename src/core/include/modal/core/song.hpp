@@ -489,7 +489,7 @@ public:
     void fitToContent();
 
     // The flattened timeline. The tempo as it plays, with the tempo ramps' changes in place of
-    // those they hide.
+    // those they hide; every change as written, one repeating the tempo before it too.
     const TempoMap& tempo() const { return tempo_; }
     // The tempo changes beneath, including those the ramps hide.
     const TempoMap& sourceTempo() const { return sourceTempo_; }

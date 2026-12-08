@@ -207,7 +207,10 @@ public:
     // velocities, and its name on the left: vel, cc1, bend or pres.
     core::Lane lane() const;
     bool velocityLane() const;
-    // The points the lane shows and edits, and their values: the track's events in it. Only
+    // Whether it's the song's tempo, the conductor's, rather than the track's.
+    bool tempoLane() const;
+    // The points the lane shows and edits, and their values: the track's events in it, or the
+    // song's tempo changes. Only
     // the view's own changes edit through it; the const one is for reading.
     std::unique_ptr<LaneSource> laneSource() const;
     std::unique_ptr<LaneSource> laneSource();
@@ -439,6 +442,10 @@ private:
     std::string laneValueName() const;
     std::string laneTaking(std::size_t count) const;
     std::string laneNothing() const;
+    std::string laneNoneThere() const; // that a selection takes none
+    // Where an edit in the lane is, for its undo step's title: in the track, or nothing for the
+    // tempo, the song's.
+    std::string laneIn() const;
     // The value the lane holds at a time, from its last event there; adding an event with a
     // value; moving the current event or a selection's (Alt-h, Alt-l, Alt-H, Alt-L); and d
     // and y on a controller's events.

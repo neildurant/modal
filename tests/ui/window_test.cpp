@@ -1433,6 +1433,55 @@ TEST_CASE("a sample of controller lanes", "[.sample]")
     CHECK(window->saveFrame(base + "-choose.bmp"));
 }
 
+TEST_CASE("a sample of the tempo lane", "[.sample]")
+{
+    // The song's tempo in the piano's lane: a slowing, a quicker section and a decimal tempo.
+    auto window = offscreen(1000, 600);
+    const char* path = std::getenv("MODAL_SAMPLE_BMP");
+    std::string base = path != nullptr ? path : "sample.bmp";
+    base = base.substr(0, base.rfind('.'));
+    modal::core::Document document{demoSong()};
+    CommandRegistry registry;
+    Workspace view{registry, document};
+    registry.add(windowCommands());
+    view.setLineHandler([&](const std::string& line) { registry.runLine(line); });
+    view.resize(window->pixelWidth(), window->pixelHeight(), window->cellSize());
+    document.edit("Tempo", {},
+                  [](modal::core::Song& song)
+                  {
+                      const auto q = song.ppqn().quarter();
+                      song.updateTempo(
+                          [&](modal::core::TempoMap& tempo)
+                          {
+                              tempo.set(4 * q, modal::core::Tempo::fromBpm(110));
+                              tempo.set(6 * q, modal::core::Tempo::fromBpm(96.5));
+                              tempo.set(8 * q, modal::core::Tempo::fromBpm(140));
+                              tempo.set(12 * q, modal::core::Tempo::fromBpm(140));
+                          });
+                  });
+    const auto type = [&](std::u32string_view keys)
+    {
+        for (const char32_t key : keys)
+        {
+            view.handle(Key::typed(key), 0);
+        }
+    };
+    type(U"gr");
+    view.handle(Key::of(NamedKey::PageDown, kCtrl), 0);
+    view.handle(Key::of(NamedKey::PageDown, kCtrl), 0);
+    type(U":lane tempo");
+    view.handle(Key::of(NamedKey::Enter), 0);
+    type(U"gl");
+    for (int i = 0; i < 2; ++i)
+    {
+        view.handle(Key::of(NamedKey::Tab), 0);
+    }
+    window->draw(view.frame(), *builtInTheme("dark"));
+    CHECK(window->saveFrame(base + "-tempo.bmp"));
+    window->draw(view.frame(), *builtInTheme("light"));
+    CHECK(window->saveFrame(base + "-tempo-light.bmp"));
+}
+
 TEST_CASE("a sample of controller ramps", "[.sample]")
 {
     // A swell of the expression controller across bar 2, curved, its draft open in the

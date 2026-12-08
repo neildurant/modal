@@ -3,6 +3,7 @@
 #include <modal/ui/lane_source.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <ranges>
 
 namespace modal::ui
@@ -92,6 +93,155 @@ bool TrackLaneSource::apply(std::string title, const Edit& edit, std::string_vie
                 list.erase(i);
             for (const auto& event : put)
                 list.insert(event);
+        },
+        mergeKey);
+}
+
+ConductorLaneSource::ConductorLaneSource(const core::Song& song, EditSong edit, Refuse refuse)
+    : song_{song}
+    , edit_{std::move(edit)}
+    , refuse_{std::move(refuse)}
+{
+    const auto changes = song_.tempo().changes();
+    for (std::size_t i = 0; i < changes.size(); ++i)
+    {
+        points_.push_back({.tick = changes[i].tick,
+                           .value = valueOf(changes[i].tempo),
+                           .place = 0,
+                           .muted = false,
+                           .owned = inRamp(changes[i].tick),
+                           .index = i});
+    }
+}
+
+int ConductorLaneSource::valueOf(core::Tempo tempo)
+{
+    return static_cast<int>(std::lround(tempo.bpm() * kUnit));
+}
+
+core::Tempo ConductorLaneSource::tempoOf(int value)
+{
+    return core::Tempo::fromBpm(static_cast<double>(value) / kUnit);
+}
+
+int ConductorLaneSource::limit(int value) const
+{
+    return std::clamp(value, lowest(), highest());
+}
+
+int ConductorLaneSource::rest() const
+{
+    return valueOf(core::kDefaultTempo); // never wanted, a song's tempo starting at its start
+}
+
+std::pair<int, int> ConductorLaneSource::scale() const
+{
+    // 0 to 200 BPM, as most music falls within it, growing in steps of 50 to fit a faster
+    // tempo in the song (decided 8 December 2026).
+    constexpr int kStep = 50 * kUnit;
+    int top = 200 * kUnit;
+    for (const auto& point : points_)
+        top = std::max(top, (point.value + kStep - 1) / kStep * kStep);
+    return {0, top};
+}
+
+std::string ConductorLaneSource::text(int value) const
+{
+    // 120, 96.5, 96.25: the hundredths only where there are any.
+    auto result = std::to_string(value / kUnit);
+    if (const int hundredths = value % kUnit; hundredths != 0)
+    {
+        result += hundredths % 10 == 0
+                      ? "." + std::to_string(hundredths / 10)
+                      : (hundredths < 10 ? ".0" : ".") + std::to_string(hundredths);
+    }
+    return result;
+}
+
+bool ConductorLaneSource::matches(const core::EventQuery&, const Point&) const
+{
+    return false; // a search finds events, which the tempo isn't
+}
+
+bool ConductorLaneSource::sectionStart(core::Tick tick) const
+{
+    for (std::size_t i = 0; i < song_.sections().size(); ++i)
+    {
+        if (song_.sectionStart(i) == tick)
+            return true;
+    }
+    return false;
+}
+
+bool ConductorLaneSource::inRamp(core::Tick tick) const
+{
+    return std::ranges::any_of(song_.tempoRamps(),
+                               [&](const core::TempoRamp& ramp) { return ramp.owns(tick); });
+}
+
+std::optional<std::string> ConductorLaneSource::refusal(const Edit& edit) const
+{
+    for (const auto index : edit.removed)
+    {
+        if (points_[index].owned)
+            return "That tempo change is a ramp's, made and changed with it";
+        if (sectionStart(points_[index].tick))
+            return "A section's own tempo at its start can be changed, but not deleted";
+    }
+    for (const auto& change : edit.changed)
+    {
+        const auto& point = points_[change.index];
+        if (point.owned)
+            return "That tempo change is a ramp's, made and changed with it";
+        if (change.tick != point.tick && sectionStart(point.tick))
+            return "A section's own tempo stays at its start";
+        if (inRamp(change.tick))
+            return "That's inside a tempo ramp, which makes the tempo there";
+    }
+    for (const auto& [tick, value] : edit.added)
+    {
+        if (inRamp(tick))
+            return "That's inside a tempo ramp, which makes the tempo there";
+    }
+    return std::nullopt;
+}
+
+bool ConductorLaneSource::apply(std::string title, const Edit& edit,
+                                std::string_view mergeKey) const
+{
+    if (!edit_)
+        return false;
+    if (const auto why = refusal(edit))
+    {
+        if (refuse_)
+            refuse_(*why);
+        return false;
+    }
+    // Those moved or removed taken out first, so one moved onto another's old place stays.
+    std::vector<core::Tick> removed;
+    std::vector<core::TempoChange> set;
+    for (const auto index : edit.removed)
+        removed.push_back(points_[index].tick);
+    for (const auto& change : edit.changed)
+    {
+        if (change.tick != points_[change.index].tick)
+            removed.push_back(points_[change.index].tick);
+        set.push_back({change.tick, tempoOf(limit(change.value))});
+    }
+    for (const auto& [tick, value] : edit.added)
+        set.push_back({tick, tempoOf(limit(value))});
+    return edit_(
+        std::move(title),
+        [&](core::Song& song)
+        {
+            song.updateTempo(
+                [&](core::TempoMap& tempo)
+                {
+                    for (const auto tick : removed)
+                        tempo.remove(tick);
+                    for (const auto& change : set)
+                        tempo.set(change.tick, change.tempo);
+                });
         },
         mergeKey);
 }

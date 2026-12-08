@@ -922,8 +922,8 @@ bool Reader::readTrack(std::span<const Token> tokens)
             const auto lane = parseLane(*value);
             if (!lane)
             {
-                return fail("lane should be velocity, a controller such as cc74, bend or "
-                            "pressure");
+                return fail("lane should be velocity, a controller such as cc74, bend, "
+                            "pressure or tempo");
             }
             track.lane = *lane;
         }

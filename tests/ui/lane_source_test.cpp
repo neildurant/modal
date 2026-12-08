@@ -7,8 +7,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace modal;
@@ -154,4 +157,97 @@ TEST_CASE("a lane source made for reading edits nothing", "[lane]")
     LaneSource::Edit edit;
     edit.removed.push_back(0);
     CHECK_FALSE(source.apply("Title", edit, {}));
+}
+
+TEST_CASE("the conductor's lane source has the song's tempo changes in hundredths of a BPM",
+          "[lane]")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const auto q = ppqn.quarter();
+    core::Song song{ppqn};
+    song.updateTempo(
+        [&](core::TempoMap& tempo)
+        {
+            tempo.set(4 * q, core::Tempo::fromBpm(96.5));
+            tempo.set(8 * q, core::Tempo::fromBpm(96.5)); // a repeat, kept as written
+        });
+    const ui::ConductorLaneSource source{song, {}, {}};
+    const auto points = source.points();
+    REQUIRE(points.size() == 3);
+    CHECK(points[0].tick == 0);
+    CHECK(points[0].value == 12000);
+    CHECK(points[1].tick == 4 * q);
+    CHECK(points[1].value == 9650);
+    CHECK(points[2].value == 9650);
+    CHECK(source.unit() == 100);
+    CHECK(source.lowest() == 100);     // 1 BPM
+    CHECK(source.highest() == 100000); // 1000 BPM
+    CHECK(source.limit(0) == 100);
+
+    // Shown with decimals only where there are any.
+    CHECK(source.text(12000) == "120");
+    CHECK(source.text(9650) == "96.5");
+    CHECK(source.text(9625) == "96.25");
+    CHECK(source.text(10005) == "100.05");
+
+    // A tempo back from its value is the one it came from, to the microsecond.
+    for (const auto bpm : {120.0, 96.5, 33.33, 1.0, 1000.0})
+    {
+        const auto tempo = core::Tempo::fromBpm(bpm);
+        CHECK(ui::ConductorLaneSource::tempoOf(ui::ConductorLaneSource::valueOf(tempo)) == tempo);
+    }
+
+    // For reading only, it edits nothing.
+    LaneSource::Edit edit;
+    edit.removed.push_back(1);
+    CHECK_FALSE(source.apply("Title", edit, {}));
+}
+
+TEST_CASE("the conductor's lane source scales to 200 BPM, growing in steps of 50", "[lane]")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    core::Song song{ppqn};
+    CHECK(ui::ConductorLaneSource{song, {}, {}}.scale() == std::pair{0, 20000});
+    song.updateTempo([&](core::TempoMap& tempo)
+                     { tempo.set(ppqn.quarter(), core::Tempo::fromBpm(201)); });
+    CHECK(ui::ConductorLaneSource{song, {}, {}}.scale() == std::pair{0, 25000});
+    song.updateTempo([&](core::TempoMap& tempo)
+                     { tempo.set(ppqn.quarter(), core::Tempo::fromBpm(250)); });
+    CHECK(ui::ConductorLaneSource{song, {}, {}}.scale() == std::pair{0, 25000});
+}
+
+TEST_CASE("the conductor's lane source edits the song's tempo, refusing a section's start",
+          "[lane]")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const auto q = ppqn.quarter();
+    core::Song song{ppqn};
+    song.updateTempo([&](core::TempoMap& tempo) { tempo.set(4 * q, core::Tempo::fromBpm(90)); });
+    std::string refused;
+    std::string title;
+    const ui::ConductorLaneSource source{
+        song,
+        [&](std::string t, const std::function<void(core::Song&)>& change, std::string_view)
+        {
+            title = std::move(t);
+            change(song);
+            return true;
+        },
+        [&](std::string why) { refused = std::move(why); }};
+
+    LaneSource::Edit start;
+    start.removed.push_back(0);
+    CHECK_FALSE(source.apply("Delete", start, {}));
+    CHECK(refused.starts_with("A section's own tempo at its start can be changed"));
+
+    // Moved and changed, and one added, together.
+    LaneSource::Edit edit;
+    edit.changed.push_back({1, 6 * q, 8050});
+    edit.added.emplace_back(2 * q, 10000);
+    CHECK(source.apply("Edit", edit, {}));
+    CHECK(title == "Edit");
+    const auto changes = song.tempo().changes();
+    REQUIRE(changes.size() == 3);
+    CHECK(changes[1] == core::TempoChange{2 * q, core::Tempo::fromBpm(100)});
+    CHECK(changes[2] == core::TempoChange{6 * q, core::Tempo::fromBpm(80.5)});
 }

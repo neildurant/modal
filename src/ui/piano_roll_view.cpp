@@ -701,15 +701,16 @@ std::optional<std::string> PianoRollView::selectionStatus() const
         if (const auto box = laneValues())
         {
             const auto name = laneValueName();
+            const auto source = laneSource();
             values = ", " +
                      (name == "velocity" ? std::string{"velocities"}
                       : name == "value"  ? std::string{"values"}
                                          : name) +
-                     " " + std::to_string(box->first) +
-                     (box->second == box->first ? "" : "–" + std::to_string(box->second));
+                     " " + source->text(box->first) +
+                     (box->second == box->first ? "" : "–" + source->text(box->second));
         }
         return laneTaking(taken) + values + ", " + positionText(m, lane->first) + " to " +
-               positionText(m, lane->second) + " in " + trackName();
+               positionText(m, lane->second) + laneIn();
     }
     const auto span = selected();
     if (!span)
@@ -1076,6 +1077,12 @@ bool PianoRollView::operateOn(std::string_view op, const std::vector<std::size_t
 
 bool PianoRollView::put(bool insert, bool ending, bool atPitch)
 {
+    if (inLane_ && tempoLane())
+    {
+        host_.refuse("p puts a track's events: in the tempo lane, o adds a tempo change",
+                     MessageKind::Information);
+        return true;
+    }
     // At the cursor's pitch too (Alt-p, Alt-P): its notes moved by as many semitones as take
     // the pitch the cursor was on when they were taken, or their lowest, to the cursor's,
     // refused where one would go out of range.
@@ -1422,6 +1429,11 @@ bool PianoRollView::muteNotes(std::string_view command)
         return false;
     }
     const auto& events = *eventRead;
+    if (inLane_ && tempoLane())
+    {
+        host_.refuse("A tempo change can't be muted: x deletes it", MessageKind::Information);
+        return true;
+    }
     if (inLane_)
     {
         return muteLaneEvents(command);
@@ -2212,8 +2224,18 @@ bool PianoRollView::velocityLane() const
     return lane().kind == core::Lane::Kind::Velocity;
 }
 
+bool PianoRollView::tempoLane() const
+{
+    return lane().kind == core::Lane::Kind::Tempo;
+}
+
 std::unique_ptr<LaneSource> PianoRollView::laneSource() const
 {
+    if (tempoLane())
+    {
+        return std::make_unique<ConductorLaneSource>(
+            document_.song(), ConductorLaneSource::EditSong{}, ConductorLaneSource::Refuse{});
+    }
     return std::make_unique<TrackLaneSource>(
         targetEvents(), lane(),
         velocityLane() ? std::span<const core::ControllerRamp>{} : shownRamps(),
@@ -2222,6 +2244,24 @@ std::unique_ptr<LaneSource> PianoRollView::laneSource() const
 
 std::unique_ptr<LaneSource> PianoRollView::laneSource()
 {
+    if (tempoLane())
+    {
+        // The conductor's, undone as one step, whichever track's piano roll it's edited in.
+        return std::make_unique<ConductorLaneSource>(
+            document_.song(),
+            [this](std::string title, const std::function<void(core::Song&)>& change,
+                   std::string_view mergeKey)
+            {
+                const bool edited = document_.edit(std::move(title), place(), change, mergeKey);
+                if (auto why = document_.takeRefusal())
+                {
+                    host_.refuse(std::move(*why));
+                }
+                refresh();
+                return edited;
+            },
+            [this](std::string why) { host_.refuse(std::move(why), MessageKind::Information); });
+    }
     return std::make_unique<TrackLaneSource>(
         targetEvents(), lane(),
         velocityLane() ? std::span<const core::ControllerRamp>{} : shownRamps(),
@@ -2572,6 +2612,10 @@ std::vector<int> PianoRollView::laneBarXs(const TimeScale& scale) const
     const auto eventRead = targetEvents();
     const auto events = eventRead->all();
     std::vector<int> xs(events.size(), 0);
+    if (tempoLane())
+    {
+        return xs; // the song's tempo changes, not the track's events
+    }
     if (!velocityLane())
     {
         for (const auto& entry : laneEntries())
@@ -2738,9 +2782,9 @@ std::optional<std::pair<int, int>> PianoRollView::laneValues() const
     {
         return std::nullopt;
     }
-    const auto shown = lane();
+    const auto source = laneSource();
     const auto [anchor, edge] =
-        selection->values.value_or(std::pair{shown.lowest(), shown.highest()});
+        selection->values.value_or(std::pair{source->lowest(), source->highest()});
     return std::pair{std::min(anchor, edge), std::max(anchor, edge)};
 }
 
@@ -2785,6 +2829,11 @@ std::optional<std::variant<CopySelection, std::string>> PianoRollView::copySelec
     if (!trackId() || !(inLane_ ? laneSelecting() : selecting()))
     {
         return std::nullopt;
+    }
+    if (inLane_ && tempoLane())
+    {
+        return std::string{"Tempo changes can't be copied: a selection there takes the "
+                           "conductor's tempo, not a track's events"};
     }
     const auto eventRead = targetEvents();
     const auto& events = *eventRead;
@@ -2914,9 +2963,41 @@ bool PianoRollView::setLaneValues(const std::vector<std::size_t>& indices,
 namespace
 {
 
+// A typed number in a lane's values, a unit of them to each whole number: up to five digits,
+// and where a unit is more than one, decimals down to it (96.5 BPM is 9650 hundredths).
+std::optional<int> typedValue(std::string_view text, int unit)
+{
+    const auto digits = [](std::string_view s)
+    {
+        return std::ranges::all_of(s, [](char c)
+                                   { return std::isdigit(static_cast<unsigned char>(c)); });
+    };
+    const auto point = text.find('.');
+    const auto whole = text.substr(0, point);
+    const auto fraction =
+        point == std::string_view::npos ? std::string_view{} : text.substr(point + 1);
+    int places = 0;
+    for (int u = unit; u > 1; u /= 10)
+        ++places;
+    if (whole.size() > 5 || !digits(whole) || !digits(fraction) ||
+        (whole.empty() && fraction.empty()) ||
+        (point != std::string_view::npos && (fraction.empty() || std::ssize(fraction) > places)))
+        return std::nullopt;
+    int value = whole.empty() ? 0 : std::stoi(std::string{whole}) * unit;
+    int scale = unit;
+    for (const char c : fraction)
+    {
+        scale /= 10;
+        value += (c - '0') * scale;
+    }
+    return value;
+}
+
 // What a typed value makes of each one: 100 sets it, +30 and -10 change it by as much, and
-// 80% scales it; or none if it isn't one of those, or past the highest it can be set to.
-std::optional<std::function<int(int)>> valueChange(std::string_view text, int lowest, int highest)
+// 80% scales it; or none if it isn't one of those, or past the highest it can be set to. A
+// value is in whole numbers, a unit of the lane's values each (see typedValue).
+std::optional<std::function<int(int)>> valueChange(std::string_view text, int lowest, int highest,
+                                                   int unit = 1)
 {
     while (!text.empty() && text.front() == ' ')
         text.remove_prefix(1);
@@ -2930,41 +3011,36 @@ std::optional<std::function<int(int)>> valueChange(std::string_view text, int lo
     if (const auto at = text.find_first_of("+-", 1); at != std::string_view::npos && !percent)
     {
         const auto base = text.substr(0, at);
-        const auto by = text.substr(at + 1);
-        const auto digits = [](std::string_view s)
-        {
-            return !s.empty() && s.size() <= 5 &&
-                   std::ranges::all_of(s, [](char c)
-                                       { return std::isdigit(static_cast<unsigned char>(c)); });
-        };
         const bool negative = base.starts_with('-');
-        const auto number = negative ? base.substr(1) : base;
-        if (!digits(number) || !digits(by))
+        const auto number = typedValue(negative ? base.substr(1) : base, unit);
+        const auto by = typedValue(text.substr(at + 1), unit);
+        if (!number || !by)
             return std::nullopt;
-        const int sum = (negative ? -1 : 1) * std::stoi(std::string{number}) +
-                        (text[at] == '+' ? 1 : -1) * std::stoi(std::string{by});
+        const int sum = (negative ? -1 : 1) * *number + (text[at] == '+' ? 1 : -1) * *by;
         return [sum, lowest, highest](int) { return std::clamp(sum, lowest, highest); };
     }
     const char sign =
         !text.empty() && (text.front() == '+' || text.front() == '-') ? text.front() : '\0';
     if (sign != '\0')
         text.remove_prefix(1);
-    if (text.empty() || text.size() > 5 ||
-        !std::ranges::all_of(text,
-                             [](char c) { return std::isdigit(static_cast<unsigned char>(c)); }))
-        return std::nullopt;
-    const int number = std::stoi(std::string{text});
-    if (percent && sign == '\0')
-        return [number](int value) { return (value * number + 50) / 100; };
     if (percent)
+    {
+        // A whole percentage, of whatever the value is.
+        const auto number = typedValue(text, 1);
+        if (!number || sign != '\0')
+            return std::nullopt;
+        return [number = *number](int value) { return (value * number + 50) / 100; };
+    }
+    const auto number = typedValue(text, unit);
+    if (!number)
         return std::nullopt;
     if (sign == '+')
-        return [number](int value) { return value + number; };
+        return [number = *number](int value) { return value + number; };
     if (sign == '-')
-        return [number](int value) { return value - number; };
-    if (number < std::max(lowest, 0) || number > highest)
+        return [number = *number](int value) { return value - number; };
+    if (*number < std::max(lowest, 0) || *number > highest)
         return std::nullopt;
-    return [number](int) { return number; };
+    return [number = *number](int) { return number; };
 }
 
 } // namespace
@@ -2979,6 +3055,8 @@ std::string PianoRollView::laneValueName() const
         return "bend";
     case core::Lane::Kind::Pressure:
         return "pressure";
+    case core::Lane::Kind::Tempo:
+        return "tempo";
     case core::Lane::Kind::Controller:
         break;
     }
@@ -2988,6 +3066,10 @@ std::string PianoRollView::laneValueName() const
 std::string PianoRollView::laneTaking(std::size_t count) const
 {
     const bool notes = velocityLane();
+    if (tempoLane())
+    {
+        return std::to_string(count) + (count == 1 ? " tempo change" : " tempo changes");
+    }
     return std::to_string(count) +
            (notes ? (count == 1 ? " note" : " notes") : (count == 1 ? " event" : " events"));
 }
@@ -2995,7 +3077,20 @@ std::string PianoRollView::laneTaking(std::size_t count) const
 std::string PianoRollView::laneNothing() const
 {
     return velocityLane() ? "No note starts here: Tab goes to the next"
+           : tempoLane()  ? "No tempo change here: Tab goes to the next"
                           : "No event here: Tab goes to the next";
+}
+
+std::string PianoRollView::laneNoneThere() const
+{
+    return velocityLane() ? "No notes there"
+           : tempoLane()  ? "No tempo changes there"
+                          : "No events there";
+}
+
+std::string PianoRollView::laneIn() const
+{
+    return tempoLane() ? std::string{} : " in " + trackName();
 }
 
 std::string PianoRollView::laneLabel() const
@@ -3009,6 +3104,8 @@ std::string PianoRollView::laneLabel() const
         return "bend";
     case core::Lane::Kind::Pressure:
         return "pres";
+    case core::Lane::Kind::Tempo:
+        return "tempo";
     case core::Lane::Kind::Velocity:
         break;
     }
@@ -3069,6 +3166,9 @@ std::vector<std::pair<core::Lane, std::string>> PianoRollView::laneChoices() con
                (count == counts.end() ? "" : " (" + std::to_string(count->second) + ")");
     };
     add(core::Lane{}, "Velocity");
+    // The song's tempo next, the conductor's, in any track's piano roll (decided 8 December
+    // 2026).
+    add(core::Lane{.kind = core::Lane::Kind::Tempo}, "Tempo");
     for (const auto& name : host_.recentLanes())
     {
         if (const auto lane = core::parseLane(name))
@@ -3147,14 +3247,15 @@ void PianoRollView::showLane(const core::Lane& shown, bool chosen)
 
 bool PianoRollView::stepLane(int by)
 {
-    // Through what the track has: velocity, then its controllers by number, then pitch bend and
+    // Through what the track has: velocity, the song's tempo (decided 8 December 2026, as what's
+    // wanted matters more than whose it is), then its controllers by number, then pitch bend and
     // aftertouch.
     const auto id = trackId();
     if (!id)
     {
         return false;
     }
-    std::vector<core::Lane> lanes{core::Lane{}};
+    std::vector<core::Lane> lanes{core::Lane{}, core::Lane{.kind = core::Lane::Kind::Tempo}};
     for (const auto events = targetEvents(); const auto& event : events->all())
     {
         if (const auto of = laneOf(event.data); of && std::ranges::find(lanes, *of) == lanes.end())
@@ -3165,18 +3266,13 @@ bool PianoRollView::stepLane(int by)
     const auto order = [](const core::Lane& lane)
     {
         return std::pair{static_cast<int>(lane.kind == core::Lane::Kind::Velocity     ? 0
-                                          : lane.kind == core::Lane::Kind::Controller ? 1
-                                          : lane.kind == core::Lane::Kind::PitchBend  ? 2
-                                                                                      : 3),
+                                          : lane.kind == core::Lane::Kind::Tempo      ? 1
+                                          : lane.kind == core::Lane::Kind::Controller ? 2
+                                          : lane.kind == core::Lane::Kind::PitchBend  ? 3
+                                                                                      : 4),
                          static_cast<int>(lane.controller)};
     };
     std::ranges::sort(lanes, {}, order);
-    if (lanes.size() < 2)
-    {
-        host_.refuse("This track has no controllers to step through: , c c chooses one",
-                     MessageKind::Information);
-        return true;
-    }
     const auto here = std::ranges::find(lanes, lane());
     const auto at = here == lanes.end() ? 0 : here - lanes.begin();
     const auto size = std::ssize(lanes);
@@ -3205,33 +3301,37 @@ bool PianoRollView::askValue()
     {
         // On an empty spot in a controller's lane, a new event's value, or a change to the
         // value before it.
-        const auto shown = lane();
+        const auto source = laneSource();
+        const auto lowest = source->lowest();
+        const auto highest = source->highest();
+        const auto unit = source->unit();
         const auto tick = time_;
         const auto held = heldValue(tick);
-        host_.askValue(
-            "Value for a new " + laneLabel() + " event (100, +10, -10): ", std::to_string(held),
-            [this, shown, tick, held](const std::string& answer)
-            {
-                const auto change = valueChange(answer, shown.lowest(), shown.highest());
-                if (!change)
-                {
-                    host_.refuse("A value is " + std::to_string(std::max(shown.lowest(), 0)) +
-                                     " to " + std::to_string(shown.highest()) +
-                                     ", or a change such as +10 or -10",
-                                 MessageKind::Warning);
-                    return;
-                }
-                addLaneEvent(tick, std::clamp((*change)(held), shown.lowest(), shown.highest()));
-            });
+        const bool tempo = tempoLane();
+        host_.askValue(tempo ? std::string{"Tempo for a new tempo change (120, 96.5, +10, -10): "}
+                             : "Value for a new " + laneLabel() + " event (100, +10, -10): ",
+                       source->text(held),
+                       [this, lowest, highest, unit, tick, held, tempo](const std::string& answer)
+                       {
+                           const auto change = valueChange(answer, lowest, highest, unit);
+                           if (!change)
+                           {
+                               host_.refuse(
+                                   tempo ? std::string{"A tempo is 1 to 1000 BPM, or a change such "
+                                                       "as +10 or -10"}
+                                         : "A value is " + std::to_string(std::max(lowest, 0)) +
+                                               " to " + std::to_string(highest) +
+                                               ", or a change such as +10 or -10",
+                                   MessageKind::Warning);
+                               return;
+                           }
+                           addLaneEvent(tick, std::clamp((*change)(held), lowest, highest));
+                       });
         return true;
     }
     if (taken.empty())
     {
-        host_.refuse(
-            laneSelecting()
-                ? std::string{"No " + std::string{velocityLane() ? "notes" : "events"} + " there"}
-                : laneNothing(),
-            MessageKind::Information);
+        host_.refuse(laneSelecting() ? laneNoneThere() : laneNothing(), MessageKind::Information);
         return true;
     }
     std::vector<std::pair<core::Tick, std::uint8_t>> places;
@@ -3247,24 +3347,29 @@ bool PianoRollView::askValue()
     auto name = laneValueName();
     name.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(name.front())));
     const auto example = shown.kind == core::Lane::Kind::PitchBend ? "(0, +500, -500 or 80%)"
+                         : tempoLane()                             ? "(120, 96.5, +10 or 80%)"
                                                                    : "(100, +10, -10 or 80%)";
     // Filled with the value, as a reference to change or type over, where they're all the same.
     std::string now;
     const auto first = source->point(taken.front())->value;
     if (std::ranges::all_of(taken, [&](std::size_t i) { return source->point(i)->value == first; }))
     {
-        now = std::to_string(first);
+        now = source->text(first);
     }
+    const auto lowest = shown.kind == core::Lane::Kind::Velocity ? 1 : source->lowest();
+    const auto highest = source->highest();
+    const auto unit = source->unit();
+    const auto range = tempoLane()
+                           ? std::string{"1 to 1000 BPM"}
+                           : std::to_string(std::max(lowest, 0)) + " to " + std::to_string(highest);
     host_.askValue(
         name + " for " + what + " " + example + ": ", now,
-        [this, places, what, shown, name](const std::string& answer)
+        [this, places, what, name, lowest, highest, unit, range](const std::string& answer)
         {
-            const auto lowest = shown.kind == core::Lane::Kind::Velocity ? 1 : shown.lowest();
-            const auto change = valueChange(answer, lowest, shown.highest());
+            const auto change = valueChange(answer, lowest, highest, unit);
             if (!change)
             {
-                host_.refuse(name + " is " + std::to_string(std::max(lowest, 0)) + " to " +
-                                 std::to_string(shown.highest()) +
+                host_.refuse(name + " is " + range +
                                  ", a change such as +10 or -10, or a scale such as 80%",
                              MessageKind::Warning);
                 return;
@@ -3280,8 +3385,7 @@ bool PianoRollView::askValue()
             }
             if (!found.empty())
             {
-                setLaneValues(found, *change,
-                              name + " " + answer + " for " + what + " in " + trackName(), {});
+                setLaneValues(found, *change, name + " " + answer + " for " + what + laneIn(), {});
             }
         });
     return true;
@@ -3318,14 +3422,16 @@ bool PianoRollView::addLaneEvent(core::Tick tick, int value)
     const auto points = source->points();
     if (std::ranges::find(points, tick, &LaneSource::Point::tick) != points.end())
     {
-        host_.refuse("There's an event here already: Ctrl-a, Ctrl-x or Enter change it",
+        host_.refuse(std::string{tempoLane() ? "There's a tempo change here already"
+                                             : "There's an event here already"} +
+                         ": Ctrl-a, Ctrl-x or Enter change it",
                      MessageKind::Information);
         return true;
     }
     const auto to = source->limit(value);
     LaneSource::Edit edit;
     edit.added.emplace_back(tick, to);
-    source->apply("Add " + laneLabel() + " " + std::to_string(to) + " in " + trackName(), edit, {});
+    source->apply("Add " + laneLabel() + " " + source->text(to) + laneIn(), edit, {});
     return true;
 }
 
@@ -3347,7 +3453,7 @@ bool PianoRollView::moveLaneEvents(std::string_view command, int n)
     }
     if (moving.empty())
     {
-        host_.refuse(laneSelecting() ? "No events there" : laneNothing(), MessageKind::Information);
+        host_.refuse(laneSelecting() ? laneNoneThere() : laneNothing(), MessageKind::Information);
         return true;
     }
     const auto first = source->point(moving.front())->tick;
@@ -3389,13 +3495,15 @@ bool PianoRollView::moveLaneEvents(std::string_view command, int n)
             std::ranges::find(edit.changed, point.tick, &LaneSource::Edit::Change::tick) !=
                 edit.changed.end())
         {
-            host_.refuse("Another event is there already", MessageKind::Information);
+            host_.refuse(tempoLane() ? "Another tempo change is there already"
+                                     : "Another event is there already",
+                         MessageKind::Information);
             return true;
         }
     }
     const auto key = "lane move " + std::to_string(id.value);
     if (!source->apply("Move " + laneTaking(moving.size()) + " " + (earlier ? "earlier" : "later") +
-                           " in " + trackName(),
+                           laneIn(),
                        edit, key))
     {
         return true;
@@ -3722,6 +3830,17 @@ std::optional<bool> PianoRollView::runLane(std::string_view command, int count)
                 host_.refuse(laneNothing(), MessageKind::Information);
                 return true;
             }
+            if (tempoLane())
+            {
+                // Not into the register, which holds a track's events (decided 8 December
+                // 2026).
+                const auto source = laneSource();
+                LaneSource::Edit edit;
+                edit.removed.push_back(*index);
+                source->apply("Delete tempo " + source->text(source->point(*index)->value), edit,
+                              {});
+                return true;
+            }
             const auto event = (*targetEvents())[*index];
             auto& reg = host_.eventRegister();
             reg = EventRegister{};
@@ -3741,9 +3860,12 @@ std::optional<bool> PianoRollView::runLane(std::string_view command, int count)
     const bool up = command.starts_with("lane-value-up") || command.starts_with("lane-box-up");
     const bool zero = command == "lane-value-set-zero";
     const bool set = command == "lane-value-set" || zero;
-    const int by = (command.ends_with("-coarse") ? 10 : 1) * n * (up ? 1 : -1);
-    const int lowest = notes ? 1 : shown.lowest();
-    const int highest = shown.highest();
+    const auto source = laneSource();
+    // A step of one of what's typed, 1 BPM for the tempo, or ten coarsely.
+    const int unit = source->unit();
+    const int by = (command.ends_with("-coarse") ? 10 : 1) * n * (up ? 1 : -1) * unit;
+    const int lowest = notes ? 1 : source->lowest();
+    const int highest = source->highest();
     if (command.starts_with("lane-box-"))
     {
         // k and j size a Ctrl-v box, moving its other edge, as moves size any selection; the
@@ -3781,23 +3903,24 @@ std::optional<bool> PianoRollView::runLane(std::string_view command, int count)
         host_.refuse("A velocity goes from 1 to 127", MessageKind::Information);
         return true;
     }
-    if (set && count > highest)
+    if (set && (count > highest / unit || count * unit < std::max(lowest, 0)))
     {
-        host_.refuse(notes ? std::string{"A velocity goes from 1 to 127"}
-                           : "A value goes from " + std::to_string(std::max(lowest, 0)) + " to " +
-                                 std::to_string(highest),
+        host_.refuse(notes         ? std::string{"A velocity goes from 1 to 127"}
+                     : tempoLane() ? std::string{"A tempo goes from 1 to 1000 BPM"}
+                                   : "A value goes from " + std::to_string(std::max(lowest, 0)) +
+                                         " to " + std::to_string(highest),
                      MessageKind::Information);
         return true;
     }
-    const auto change = [&](int value) { return set ? count : value + by; };
+    const int typed = count * unit;
+    const auto change = [&](int value) { return set ? typed : value + by; };
     if (laneSelecting())
     {
         // Every event taken, keeping their differences, or each set to the same.
         const auto taken = laneTaken();
         if (taken.empty())
         {
-            host_.refuse(std::string{"No "} + (notes ? "notes" : "events") + " there",
-                         MessageKind::Information);
+            host_.refuse(laneNoneThere(), MessageKind::Information);
             return true;
         }
         const auto key =
@@ -3805,22 +3928,22 @@ std::optional<bool> PianoRollView::runLane(std::string_view command, int count)
         auto name = laneValueName();
         name.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(name.front())));
         return setLaneValues(taken, change,
-                             (set ? name + " " + std::to_string(count) + " for " : name + " of ") +
-                                 laneTaking(taken.size()) + " in " + trackName(),
+                             (set ? name + " " + source->text(typed) + " for " : name + " of ") +
+                                 laneTaking(taken.size()) + laneIn(),
                              set ? std::string_view{} : std::string_view{key});
     }
     const auto index = laneNote();
     if (!index && set && !notes)
     {
         // A number and Enter on an empty spot in a controller's lane adds an event there.
-        return addLaneEvent(time_, count);
+        return addLaneEvent(time_, typed);
     }
     if (!index)
     {
         host_.refuse(laneNothing(), MessageKind::Information);
         return true;
     }
-    const auto point = *laneSource()->point(*index);
+    const auto point = *source->point(*index);
     const auto to = std::clamp(change(point.value), lowest, highest);
     // Steps one after another on an event undo together, as the notes area's do.
     const auto key = "lane " + std::to_string(id->value) + " " + std::to_string(point.tick) + " " +
@@ -3828,9 +3951,10 @@ std::optional<bool> PianoRollView::runLane(std::string_view command, int count)
     auto name = laneValueName();
     name.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(name.front())));
     return setLaneValues({*index}, change,
-                         name + " " + std::to_string(to) + " for " +
-                             (notes ? core::pitchName(point.place) : laneLabel()) + " in " +
-                             trackName(),
+                         tempoLane()
+                             ? "Tempo " + source->text(to)
+                             : name + " " + source->text(to) + " for " +
+                                   (notes ? core::pitchName(point.place) : laneLabel()) + laneIn(),
                          set ? std::string_view{} : std::string_view{key});
 }
 
@@ -3898,6 +4022,12 @@ std::optional<bool> PianoRollView::run(std::string_view command, int count)
     if (!inLane_)
     {
         return runNotes(command, count);
+    }
+    if ((command == "lane-ramp" || command == "lane-ramp-convert") && tempoLane())
+    {
+        host_.refuse("Tempo ramps can't be made or baked in the lane yet",
+                     MessageKind::Information);
+        return true;
     }
     if (command == "lane-ramp")
     {
@@ -4760,6 +4890,15 @@ bool PianoRollView::operate(std::string_view op, std::string_view motion, int co
     {
         return false;
     }
+    if (inLane_ && tempoLane())
+    {
+        // The register holds a track's events, not the conductor's tempo (decided 8 December
+        // 2026; copying tempo changes is an idea for later, in schedule.md).
+        host_.refuse("In the tempo lane, x deletes a tempo change; d, y and the transforms "
+                     "take a track's events",
+                     MessageKind::Information);
+        return true;
+    }
     if (inLane_ && !velocityLane())
     {
         return laneOperate(op, motion, count);
@@ -4959,6 +5098,12 @@ std::optional<OperatorTarget> PianoRollView::target(std::string_view motion, int
     const auto& events = *eventRead;
     OperatorTarget result{.parts = {{*editTarget(), {}}}, .what = {}, .notesOnly = true};
     auto& taken = result.parts.front().events;
+    if (motion == "visual" && laneSelecting() && tempoLane())
+    {
+        host_.refuse("The transforms take a track's events, not the conductor's tempo",
+                     MessageKind::Information);
+        return std::nullopt;
+    }
     if (motion == "visual" && laneSelecting())
     {
         taken = laneTaken();
@@ -5282,21 +5427,29 @@ Inspection PianoRollView::inspection() const
         Inspection result;
         const auto shown = lane();
         const auto index = laneNote();
-        result.kind = !index                                       ? "No event"
+        const bool tempo = tempoLane();
+        result.kind = !index && tempo                              ? "No tempo change"
+                      : !index                                     ? "No event"
+                      : tempo                                      ? "Tempo"
                       : shown.kind == core::Lane::Kind::Controller ? "CC"
                       : shown.kind == core::Lane::Kind::PitchBend  ? "Bend"
                                                                    : "Pressure";
         result.fields.push_back({"Position", positionText(m, time_)});
         // Between events, the value held there from the last before, as it sounds (decided
         // 15 November 2026, after use).
-        const auto held =
-            index ? std::optional{laneSource()->point(*index)->value} : priorValue(time_);
+        const auto source = laneSource();
+        const auto held = index ? std::optional{source->point(*index)->value} : priorValue(time_);
         if (!held)
         {
             return result;
         }
-        const auto value = std::to_string(*held);
-        if (shown.kind == core::Lane::Kind::Controller)
+        const auto value = source->text(*held);
+        if (tempo)
+        {
+            // The tempo there, as it plays, the song's (decided 8 December 2026).
+            result.fields.push_back({"BPM", value});
+        }
+        else if (shown.kind == core::Lane::Kind::Controller)
         {
             result.fields.push_back({"Controller", laneTitle(shown)});
             result.fields.push_back({"Value", value});
@@ -5746,8 +5899,9 @@ void PianoRollView::addRegions(Frame& frame) const
     // From the lowest value at the bottom to the highest at the top, pitch bend's centre in the
     // middle.
     const auto shownLane = this->lane();
-    const int laneLow = velocityLane() ? 0 : shownLane.lowest();
-    const int laneHigh = shownLane.highest();
+    const auto laneScale = trackId() ? laneSource()->scale() : std::pair{0, 127};
+    const int laneLow = laneScale.first;
+    const int laneHigh = laneScale.second;
     // The lowest a little above the lane's bottom, so a line holding 0 shows, apart from no
     // value at all (decided 15 November 2026, after use).
     const int laneFloor = laneHeight - std::max(2 * lineWidth, 2);
@@ -6526,7 +6680,7 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
     addRamps(d);
     // Where a join between takes changes the values, the line follows them as played, and a
     // value the join adds is a hollow dot, as it can't be edited (decided 1 December 2026).
-    const auto* played = performedEvents();
+    const auto* played = tempoLane() ? nullptr : performedEvents();
     std::optional<int> held; // the value before, and where it was set
     int heldX = 0;
     const auto hold = [&](int to)
@@ -7160,13 +7314,15 @@ Inspection PianoRollView::rampInspection(const core::ControllerRamp& ramp) const
 
 bool PianoRollView::rampTaken() const
 {
-    if (!laneSelecting())
+    // A tempo ramp's changes are refused by the conductor's source, saying so, until tempo
+    // ramps are edited in the lane.
+    if (!laneSelecting() || tempoLane())
     {
         return false;
     }
-    const auto ramps = shownRamps();
-    return std::ranges::any_of(laneTaken(), [&](std::size_t index)
-                               { return core::ownedByRamp((*targetEvents())[index], ramps); });
+    const auto source = laneSource();
+    return std::ranges::any_of(laneTaken(),
+                               [&](std::size_t index) { return source->point(index)->owned; });
 }
 
 std::string PianoRollView::rampRefusal(const core::Song::RampEdit& edit,

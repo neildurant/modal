@@ -34,6 +34,7 @@ EventData dataOf(const Lane& lane, int value)
         return ChannelPressure{static_cast<std::uint8_t>(value)};
     case Lane::Kind::Controller:
     case Lane::Kind::Velocity:
+    case Lane::Kind::Tempo:
         break;
     }
     return ControlChange{lane.controller, static_cast<std::uint8_t>(value)};
@@ -81,6 +82,7 @@ bool rampable(const Lane& lane)
     case Lane::Kind::Pressure:
         return true;
     case Lane::Kind::Velocity:
+    case Lane::Kind::Tempo:
         break;
     }
     return false;

@@ -117,7 +117,8 @@ std::optional<QuantizeMove> quantizeMove(std::string_view name);
 std::string_view quantizeMoveName(QuantizeMove move);
 
 // What the piano roll's lane below the notes shows (decided 15 November 2026): the notes'
-// velocities, a controller's values, pitch bend or channel pressure (aftertouch).
+// velocities, a controller's values, pitch bend or channel pressure (aftertouch); or the song's
+// tempo, the conductor's (decided 8 December 2026), which no track's events are on.
 struct Lane
 {
     enum class Kind : std::uint8_t
@@ -126,6 +127,7 @@ struct Lane
         Controller,
         PitchBend,
         Pressure,
+        Tempo,
     };
     Kind kind = Kind::Velocity;
     std::uint8_t controller = 0; // for a controller
@@ -153,8 +155,8 @@ enum class LaneHeight : std::uint8_t
 std::string_view toString(LaneHeight height);
 std::optional<LaneHeight> parseLaneHeight(std::string_view text);
 
-// A lane as a song file and the prompt write it, velocity, cc74, bend or pressure; and read
-// back, taking vel, a controller's number alone, pitchbend and aftertouch too, in any case.
+// A lane as a song file and the prompt write it, velocity, cc74, bend, pressure or tempo; and
+// read back, taking vel, a controller's number alone, pitchbend and aftertouch too, in any case.
 std::string toString(const Lane& lane);
 std::optional<Lane> parseLane(std::string_view text);
 

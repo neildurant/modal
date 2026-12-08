@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "support/heard_tempo.hpp"
 #include "support/ppqn.hpp"
 
 #include <modal/core/ramp.hpp>
@@ -130,9 +131,9 @@ TEST_CASE("a tempo ramp hides the tempo changes beneath it, and its last tempo h
     CHECK(added.index == 0);
     REQUIRE(song.tempoRamps().size() == 1);
 
-    // Its first tempo repeats the one before, so isn't a change as it plays.
+    // Its first tempo repeats the one before, kept as written, silent.
     CHECK(changesOf(song.tempo().changes()) ==
-          changesAt({{0, 120}, {2 * q, 90}, {3 * q, 60}, {8 * q, 140}}));
+          changesAt({{0, 120}, {q, 120}, {2 * q, 90}, {3 * q, 60}, {8 * q, 140}}));
     CHECK(song.sourceTempo().changes().size() == source.changes().size());
     CHECK(std::ranges::equal(song.sourceTempo().changes(), source.changes()));
     CHECK(song.tempo().tempoAt(6 * q) == bpm(60));
@@ -169,7 +170,7 @@ TEST_CASE("a tempo ramp hides the tempo changes beneath it, and its last tempo h
                 tempo.set(5 * q, bpm(80));
             });
         CHECK(changesOf(song.tempo().changes()) ==
-              changesAt({{0, 120}, {2 * q, 90}, {3 * q, 60}, {5 * q, 80}, {8 * q, 140}}));
+              changesAt({{0, 120}, {q, 120}, {2 * q, 90}, {3 * q, 60}, {5 * q, 80}, {8 * q, 140}}));
         CHECK(song.sourceTempo().tempoAt(2 * q) == bpm(100));
         REQUIRE(song.removeTempoRamp(0));
         CHECK(song.tempo().tempoAt(2 * q) == bpm(100));
@@ -177,7 +178,9 @@ TEST_CASE("a tempo ramp hides the tempo changes beneath it, and its last tempo h
     SECTION("a change repeating its last tempo, silent as it plays, is kept through edits")
     {
         song.updateTempo([&](TempoMap& tempo) { tempo.set(5 * q, bpm(60)); });
-        CHECK(song.tempo().changes().size() == 4); // silent
+        // Silent, but there as written, with the ramp's first, repeating the tempo before it.
+        CHECK(changesOf(song.tempo().changes()) ==
+              changesAt({{0, 120}, {q, 120}, {2 * q, 90}, {3 * q, 60}, {5 * q, 60}, {8 * q, 140}}));
         song.updateTempo([&](TempoMap& tempo) { tempo.set(9 * q, bpm(130)); });
         REQUIRE(song.removeTempoRamp(0));
         CHECK(song.tempo().tempoAt(4 * q) == bpm(100));
@@ -266,11 +269,11 @@ TEST_CASE("a tempo ramp keeps to its section through the section's edits")
         CHECK(song.sections()[1]->tempo().front().tempo == bpm(60));
         CHECK(song.sections()[0]->tempoRamps().size() == 1);
         CHECK(song.sections()[1]->tempoRamps().empty());
-        CHECK(std::ranges::equal(song.tempo().changes(), played.changes()));
+        CHECK(modal::test::heardTempo(song.tempo()) == modal::test::heardTempo(played));
 
         // Joined again, the same as it plays.
         REQUIRE(song.joinSections(0));
-        CHECK(std::ranges::equal(song.tempo().changes(), played.changes()));
+        CHECK(modal::test::heardTempo(song.tempo()) == modal::test::heardTempo(played));
         CHECK(song.tempoRamps().size() == 1);
     }
     SECTION("a section split where it starts takes it along, the tempo beneath it kept")

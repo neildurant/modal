@@ -1746,8 +1746,6 @@ void Song::updateTempo(const std::function<void(TempoMap&)>& edit)
     edit(played);
     assert(played.ppqn() == ppqn());
     growTo(played.changes().back().tick + 1);
-    const auto changeAt = [](const TempoMap& map, Tick tick)
-    { return std::ranges::binary_search(map.changes(), tick, {}, &TempoChange::tick); };
     for (std::size_t i = 0; i < sections_.size(); ++i)
     {
         const Tick start = starts_[i];
@@ -1777,11 +1775,8 @@ void Song::updateTempo(const std::function<void(TempoMap&)>& edit)
             {
                 continue;
             }
-            // Kept beneath a ramp, or where it was silent, repeating the tempo before it as
-            // played, and still is: it may be heard again when a ramp goes.
-            const bool silent = !changeAt(tempo_, tick) && !changeAt(played, tick) &&
-                                played.tempoAt(tick) == change.tempo;
-            if (hidden(tick) || silent)
+            // Kept beneath a ramp, to be heard again when it goes.
+            if (hidden(tick))
             {
                 changes.push_back(change);
             }
@@ -2429,19 +2424,15 @@ void Song::rebuildConductor()
     for (const auto& section : sections_)
     {
         starts_.push_back(start);
+        // Every change as written, one repeating the tempo before it too, as a controller's
+        // repeated value is kept (decided 8 December 2026): silent, but there to see and edit.
         for (const auto& change : section->tempo_)
         {
-            if (sourceTempo_.tempoAt(start + change.tick) != change.tempo)
-            {
-                sourceTempo_.set(start + change.tick, change.tempo);
-            }
+            sourceTempo_.set(start + change.tick, change.tempo);
         }
         for (const auto& change : section->playedTempo())
         {
-            if (tempo_.tempoAt(start + change.tick) != change.tempo)
-            {
-                tempo_.set(start + change.tick, change.tempo);
-            }
+            tempo_.set(start + change.tick, change.tempo);
         }
         for (auto ramp : section->tempoRamps_)
         {

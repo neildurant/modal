@@ -127,10 +127,12 @@ TEST_CASE(":lane chooses what the lane shows, kept with the track and undone as 
     CHECK(l.track().lane == core::Lane{});
 }
 
-TEST_CASE("]c and [c step through the controllers the track has")
+TEST_CASE("]c and [c step through the tempo and the controllers the track has")
 {
     Lanes l;
     l.type(U"gl");
+    l.type(U"]c");
+    CHECK(l.track().lane.kind == core::Lane::Kind::Tempo);
     l.type(U"]c");
     CHECK(l.track().lane == kModWheel);
     l.type(U"]c");
@@ -143,7 +145,8 @@ TEST_CASE("]c and [c step through the controllers the track has")
     CHECK(l.track().lane == kBend);
 }
 
-TEST_CASE("the lane's list, , c c, has Velocity first, then the latest used, then the track's own")
+TEST_CASE("the lane's list, , c c, has Velocity and Tempo first, then the latest used, then the "
+          "track's own")
 {
     Lanes l;
     l.type(U",cc");
@@ -154,17 +157,21 @@ TEST_CASE("the lane's list, , c c, has Velocity first, then the latest used, the
     CHECK(l.track().lane == kModWheel);
     CHECK(l.view().laneChooser() == nullptr);
     l.line(U"lane bend");
-    // The list opens on the lane shown: bend, now the latest used, second after Velocity; and
-    // the mod wheel, used before it, third.
+    // The list opens on the lane shown: bend, now the latest used, after Velocity and Tempo; and
+    // the mod wheel, used before it, after bend.
     l.type(U",cc");
     REQUIRE(l.view().laneChooser() != nullptr);
-    CHECK(l.view().laneChooser()->chosen() == 1);
+    CHECK(l.view().laneChooser()->chosen() == 2);
     l.press(Key::of(NamedKey::Down));
     l.enter();
     CHECK(l.track().lane == kModWheel);
-    // Velocity is always first.
+    // Tempo is always second, and Velocity first: the mod wheel, now the latest used, after them.
     l.type(U",cc");
+    REQUIRE(l.view().laneChooser()->chosen() == 2);
     l.press(Key::of(NamedKey::Up));
+    l.enter();
+    CHECK(l.track().lane.kind == core::Lane::Kind::Tempo);
+    l.type(U",cc");
     l.press(Key::of(NamedKey::Up));
     l.enter();
     CHECK(l.track().lane == core::Lane{});
