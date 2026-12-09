@@ -412,7 +412,10 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — Step 3a: the tempo lane with plain tempo changes: Tempo second in `, c c` and in `]c` / `[c`, a 0–200 BPM scale growing as needed, tempo changes edited with the lane's keys in BPM, decimals allowed; tempo changes kept as written, a repeat too. Accepted on trial 8 December 2026. See [status.md](status.md#tempo-ramps-the-tempo-lane-8-december-2026).
         - [x] **Done** — Step 3b: tempo ramps in the lane: `, c r` (over the Visual selection, or the cursor's bar), `, c R`, their keys and inspector; the rulers showing a ramp as one mark; the conductor's list marking a ramp's changes. Accepted on trial 9 December 2026. See [status.md](status.md#tempo-ramps-in-the-lane-9-december-2026).
         - [x] **Done** — Step 3c: muting tempo changes and tempo ramps with `M`, in the lane and the conductor's list, as muting a controller disables it (decided after trial, 8 December 2026); a section's own tempo at its start can't be muted. Accepted on trial 9 December 2026. See [status.md](status.md#muting-tempo-9-december-2026).
-        - [ ] **To do** — Step 3d: the rulers' marks for tempo ramps and crowded tempo changes, one mark for each that never pushes later marks along; its look to be chosen from renders (design.md, To decide, Tempo shaping). Trial.
+        - [ ] **To do** — Step 3d: the tempo strip in the rulers, in place of their tempo marks (chosen from renders 9 December 2026). See [design.md](design.md#views) (The tempo strip) and [decisions.md](decisions.md#tempo-shaping-8-december-2026) (The tempo strip).
+            - [ ] **To do** — 3d-1: extract the lane's drawing of values (held line, stems, dots) with explicit inputs, brought forward in part from milestone 15; compare renders before and after. Internal.
+            - [ ] **To do** — 3d-2: the small strip in both rulers, the ▲ tempo marks gone; small where the tempo's heard to change, else hidden. Trial.
+            - [ ] **To do** — 3d-3: the large strip with values, `, a l` cycling each view's strip, the states saved with the song. Trial.
         - [ ] **To do** — Step 4: the `, a` Tempo group: `, a r` making or editing a ramp from any view with time, `, a R` baking. Trial.
         - [ ] **To do** — Step 5: grammar, README and the manual.
     - [ ] **To do** — Scale and shift the tempo map over a range, and thin or remove repeated tempo changes, in the `, a` group. Plan once the ramps are tried.
@@ -449,7 +452,7 @@ Build on milestone 8's input and monitoring. Settle the Insert-mode palette/step
 - [ ] **To do** — Open selected arrangement tracks as one editable track plus ghosts.
 - [ ] **To do** — Split piano-roll panes synchronised in time, with independent pitch scrolling.
 - [ ] **To do** — Extract the piano roll's controller lane before adding simultaneous lanes. See the [maintainability review](status.md#maintainability-review-30-november-2026). The lane reading and writing through a source comes first, in tempo shaping (milestone 12).
-    - [ ] **To do** — Extract lane drawing with explicit inputs. Compare offscreen renders before and after.
+    - [ ] **To do** — Extract lane drawing with explicit inputs. Compare offscreen renders before and after. The drawing of values (held line, stems, dots) brought forward to tempo shaping's step 3d-1 (milestone 12), for the tempo strip (9 December 2026); ramps, pedal regions, the join's labels and the velocity lane remain.
     - [ ] **To do** — Review the ownership boundary for lane editing and ramp drafts against the shared cursor, selection, edit target, undo and playback.
     - [ ] **To do** — Extract ramp draft state and lifecycle. Validate keep, cancel and audition.
     - [ ] **To do** — Extract lane value and event editing. Validate cursor, selection and undo.
