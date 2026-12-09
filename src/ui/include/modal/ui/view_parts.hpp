@@ -231,6 +231,12 @@ void addRowSigns(Region& region, std::vector<RowSign> signs, CellSize cell);
 // the line at the time.
 void addMarkDot(Region& region, int x, int y, CellSize cell);
 
+// How a view's tempo strip shows: as chosen, or until one is chosen small where the tempo's
+// heard to change and hidden otherwise. Its rows: none hidden, one small and three large.
+core::TempoStrip shownTempoStrip(const core::Song& song, std::optional<core::TempoStrip> chosen);
+int tempoStripRows(core::TempoStrip strip);
+inline constexpr int kLargeTempoStripRows = 3;
+
 // Whether a tempo, as it plays, changes anywhere: a change to the tempo already playing, such
 // as a section starting at it, isn't one, and neither is the first, which every song has.
 bool tempoChanges(const core::TempoMap& tempo);
@@ -240,7 +246,9 @@ bool tempoChanges(const core::TempoMap& tempo);
 // fill beneath it, and a thin line at each change up to the graph line, so a change too slight
 // to move the line still shows; where they crowd, as in a ramp, they thin to a comb. Scaled
 // from the slowest tempo to the fastest, at least 20 BPM apart, so a tempo is at the same height
-// wherever the view is scrolled.
+// wherever the view is scrolled. More than a row high, its top row is kept for values: each
+// stretch of held tempo has its BPM just above its line, where the stretch is wide enough to
+// hold it with a gap, so a ramp's or a crowded run's have none and no two meet.
 void addTempoStrip(Region& region, const core::TempoMap& tempo, core::Tick from, core::Tick to,
                    int y, int rows, const std::function<int(core::Tick)>& toX, CellSize cell);
 

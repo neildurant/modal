@@ -873,6 +873,8 @@ private:
     Region songTabline() const;
     bool editingInspector() const;
     CommandResult zen(std::string_view argument);
+    // The current view's tempo strip, in turn or as given.
+    CommandResult tempoStrip(std::string_view argument);
     // The prompt's line, on the message row, or at the top of the palette, whose matches stand
     // on the message row.
     Region promptRegion() const;

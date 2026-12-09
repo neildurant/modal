@@ -143,3 +143,66 @@ TEST_CASE("the tempo strip's lines thin to a comb where changes crowd, as in a r
     CHECK(found.size() < 32);
     CHECK(std::ranges::adjacent_find(found, [](int a, int b) { return b - a < 3; }) == found.end());
 }
+
+namespace
+{
+
+// The values the strip shows, each with where it is.
+std::vector<std::pair<int, std::u32string>> valuesOf(const Region& region)
+{
+    std::vector<std::pair<int, std::u32string>> found;
+    for (const auto& run : region.text)
+        found.emplace_back(run.x, run.text);
+    return found;
+}
+
+} // namespace
+
+TEST_CASE("the large tempo strip has each held tempo's value above its line, where there's room")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const auto q = ppqn.quarter();
+    core::TempoMap tempo{ppqn, core::Tempo::fromBpm(120)};
+    tempo.set(2 * q, core::Tempo::fromBpm(60));
+    tempo.set(4 * q, core::Tempo::fromBpm(60)); // a repeat, the stretch running on through it
+    tempo.set(6 * q, core::Tempo::fromBpm(96.5));
+    // Forty pixels to a quarter note.
+    const auto wide = [q](core::Tick tick) { return static_cast<int>(tick * 40 / q); };
+    Region region;
+    addTempoStrip(region, tempo, 0, 10 * q, 0, kLargeTempoStripRows, wide, kCell);
+    // Two pixels in from each stretch's start; the line's top row the fastest, the values
+    // above their lines, the top one in the row kept for them.
+    CHECK(valuesOf(region) ==
+          std::vector<std::pair<int, std::u32string>>{{2, U"120"}, {82, U"60"}, {242, U"96.5"}});
+    REQUIRE(region.text.size() == 3);
+    CHECK(region.text[0].y == 0);
+    CHECK(region.text[0].y + kCell.height == lineAt(region, 10));
+    CHECK(region.text[1].y + kCell.height == lineAt(region, 100));
+    CHECK(region.text[2].style.foreground == Role::Dim);
+
+    // A row high, none.
+    Region small;
+    addTempoStrip(small, tempo, 0, 10 * q, 0, 1, wide, kCell);
+    CHECK(small.text.empty());
+}
+
+TEST_CASE("the large tempo strip leaves out values with too little room, as in a ramp")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const auto q = ppqn.quarter();
+    core::TempoMap tempo{ppqn, core::Tempo::fromBpm(120)};
+    // A ramp of a change every 1/32 note over a bar from the sixth quarter, then 80 held.
+    for (int i = 1; i <= 32; ++i)
+        tempo.set(5 * q + i * q / 8, core::Tempo::fromBpm(120 - static_cast<double>(i) * 40 / 32));
+    // Ten pixels to a quarter: 120 has fifty pixels, room for its value and a gap; the ramp's
+    // tempos have a pixel or so each, and 80 the thirty to the end, too few.
+    Region region;
+    addTempoStrip(region, tempo, 0, 12 * q, 0, kLargeTempoStripRows, quarters(ppqn), kCell);
+    CHECK(valuesOf(region) == std::vector<std::pair<int, std::u32string>>{{2, U"120"}});
+    // Zoomed in, the stretches widen: 80 has room now, the ramp's still none.
+    const auto wide = [q](core::Tick tick) { return static_cast<int>(tick * 40 / q); };
+    Region zoomed;
+    addTempoStrip(zoomed, tempo, 0, 12 * q, 0, kLargeTempoStripRows, wide, kCell);
+    CHECK(valuesOf(zoomed) ==
+          std::vector<std::pair<int, std::u32string>>{{2, U"120"}, {362, U"80"}});
+}

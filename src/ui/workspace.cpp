@@ -131,6 +131,12 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                 }
                 if (name == "zen")
                     return zen(call.arguments);
+                if (name == "tempo-strip")
+                {
+                    if (!offered(name))
+                        return {sayWhereFor(name)};
+                    return tempoStrip(call.arguments);
+                }
                 if (name == "selection-grow" || name == "selection-shrink")
                 {
                     if (!offered(name))
@@ -573,6 +579,41 @@ CommandResult Workspace::zen(std::string_view argument)
         layOut();
     }
     return {true, zen_ ? "Zen mode on" : "Zen mode off"};
+}
+
+CommandResult Workspace::tempoStrip(std::string_view argument)
+{
+    // The arrangement and the piano roll each keep their own, saved with the song (decided
+    // 9 December 2026); stepped on from what's showing, as it shows before one is chosen.
+    const bool arrangement = current_ == arrange_.get();
+    const auto& song = document_.song();
+    const auto shown =
+        shownTempoStrip(song, arrangement ? song.arrangeTempoStrip : song.rollTempoStrip);
+    using core::TempoStrip;
+    std::optional<TempoStrip> next;
+    if (argument.empty())
+        next = shown == TempoStrip::Hidden  ? TempoStrip::Small
+               : shown == TempoStrip::Small ? TempoStrip::Large
+                                            : TempoStrip::Hidden;
+    else if (argument == "hidden")
+        next = TempoStrip::Hidden;
+    else if (argument == "small")
+        next = TempoStrip::Small;
+    else if (argument == "large")
+        next = TempoStrip::Large;
+    else
+        return CommandResult::error("Use :tempo-strip, or :tempo-strip hidden, small or large");
+    const std::string said = *next == TempoStrip::Hidden  ? "hidden"
+                             : *next == TempoStrip::Small ? "small"
+                                                          : "large";
+    const std::string whose = arrangement ? "arrangement's" : "piano roll's";
+    // Stepping again before anything else undoes as one, as the lane's height does.
+    document_.edit(
+        "Tempo strip " + said, view().place(), [&](core::Song& changed)
+        { (arrangement ? changed.arrangeTempoStrip : changed.rollTempoStrip) = next; },
+        "tempo-strip");
+    refresh();
+    return {true, "The " + whose + " tempo strip is " + said};
 }
 
 void Workspace::layOut()

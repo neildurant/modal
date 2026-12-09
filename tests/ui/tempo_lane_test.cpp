@@ -570,3 +570,61 @@ TEST_CASE("Visual M in the tempo lane mutes the changes and ramps it takes, toge
     CHECK(t.document.latestStep()->title == "Mute 1 tempo change and 1 tempo ramp");
     CHECK(t.document.song().tempo().tempoAt(6 * q) == core::Tempo::fromBpm(120));
 }
+
+TEST_CASE("the leader then a and l steps each view's tempo strip on its own, kept with the song")
+{
+    Tempo t{MODAL_ANY_PPQN()};
+    const auto& song = [&]() -> const core::Song& { return t.document.song(); };
+    // Small until chosen, the tempo changing in this song.
+    CHECK(t.view().tempoRows() == 1);
+    t.type(U",al");
+    CHECK(song().rollTempoStrip == core::TempoStrip::Large);
+    CHECK(t.view().tempoRows() == 3);
+    CHECK(t.ws.message() == "The piano roll's tempo strip is large");
+    CHECK(t.shows(U"90"));
+    t.type(U",al");
+    CHECK(song().rollTempoStrip == core::TempoStrip::Hidden);
+    CHECK(t.view().tempoRows() == 0);
+    t.type(U",al");
+    CHECK(song().rollTempoStrip == core::TempoStrip::Small);
+    CHECK(t.view().tempoRows() == 1);
+    // Stepped one after another, one undo step, back to none chosen.
+    t.type(U"u");
+    CHECK_FALSE(song().rollTempoStrip);
+
+    // The arrangement's apart from the piano roll's.
+    t.line(U"tempo-strip hidden");
+    t.type(U"ga");
+    CHECK(t.ws.arrangement().page().tempoRows() == 1);
+    t.type(U",al");
+    CHECK(song().arrangeTempoStrip == core::TempoStrip::Large);
+    CHECK(t.ws.arrangement().page().tempoRows() == 3);
+    CHECK(song().rollTempoStrip == core::TempoStrip::Hidden);
+    CHECK(t.ws.message() == "The arrangement's tempo strip is large");
+    t.line(U"tempo-strip small");
+    CHECK(song().arrangeTempoStrip == core::TempoStrip::Small);
+    CHECK(t.registry.runLine("tempo-strip tall").message ==
+          "Use :tempo-strip, or :tempo-strip hidden, small or large");
+    CHECK(song().arrangeTempoStrip == core::TempoStrip::Small);
+
+    // Where there's no ruler, it says where it is.
+    t.type(U"gc");
+    t.type(U",al");
+    CHECK(t.ws.message().find("the piano roll") != std::string::npos);
+    CHECK(song().arrangeTempoStrip == core::TempoStrip::Small);
+}
+
+TEST_CASE("a large tempo strip is drawn small where the window is too short for it")
+{
+    Tempo t;
+    t.line(U"tempo-strip large");
+    REQUIRE(t.view().tempoRows() == 3);
+    // Room for a row of strip in each view, but not three.
+    t.ws.resize(120 * kCell.width, 15 * kCell.height, kCell);
+    CHECK(t.view().tempoRows() == 1);
+    t.type(U"ga");
+    t.line(U"tempo-strip large");
+    CHECK(t.ws.arrangement().page().tempoRows() == 1);
+    t.ws.resize(120 * kCell.width, 30 * kCell.height, kCell);
+    CHECK(t.ws.arrangement().page().tempoRows() == 3);
+}

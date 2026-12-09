@@ -1893,10 +1893,16 @@ int PianoRollView::rulerRows() const
 
 int PianoRollView::tempoRows() const
 {
-    // Small where the tempo's heard to change, and hidden otherwise.
+    // None in a window too short for it, and large only where it leaves the lane and two rows
+    // of notes.
     if (layout_.main.height < (kRulerRows + 2) * cell_.height)
         return 0;
-    return tempoChanges(document_.song().tempo()) ? 1 : 0;
+    const auto& song = document_.song();
+    const auto strip = shownTempoStrip(song, song.rollTempoStrip);
+    if (strip == core::TempoStrip::Large &&
+        layout_.main.height < (kRulerRows + kLargeTempoStripRows + kLaneRows + 2) * cell_.height)
+        return tempoStripRows(core::TempoStrip::Small);
+    return tempoStripRows(strip);
 }
 
 int PianoRollView::takeBandRows() const

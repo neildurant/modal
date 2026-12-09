@@ -53,8 +53,9 @@ enum class Choices : std::uint8_t
     Label,       // a song label, qualified by section when its name repeats
     OnOff,       // an explicit switch value
     Velocity,    // a velocity, offered as the dynamics: 80 mf
+    TempoStrip,  // how the tempo strip shows: hidden, small or large
 };
-inline constexpr std::size_t kChoicesCount = static_cast<std::size_t>(Choices::Velocity) + 1;
+inline constexpr std::size_t kChoicesCount = static_cast<std::size_t>(Choices::TempoStrip) + 1;
 
 // Where a command does something, for the hint menu and the palette to offer only what works
 // there (decided October 2026): each view, the arrangement's section strip apart from its tracks.

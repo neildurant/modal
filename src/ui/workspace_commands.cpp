@@ -830,6 +830,12 @@ constexpr std::array kSharedCommands{
                 .description = "Toggle Zen mode or set it on or off",
                 .usage = "[on|off]",
                 .choices = {Choices::OnOff}},
+    CommandInfo{.name = "tempo-strip",
+                .description = "Show the tempo strip in the ruler hidden, small or large, in turn "
+                               "or as given",
+                .usage = "[hidden|small|large]",
+                .where = onlyIn({Where::Tracks, Where::Strip, Where::PianoRoll, Where::Lane}),
+                .choices = {Choices::TempoStrip}},
     atPrompt("command-line-run", "Run the command line"),
     atPrompt("command-line-cancel", "Close the command line"),
     atPrompt("command-line-backspace", "Delete the character before the cursor"),

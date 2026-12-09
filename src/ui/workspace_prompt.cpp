@@ -480,6 +480,8 @@ std::vector<std::string> Workspace::choices(Choices kind, std::string_view word)
                 "polypressure", "pressure", "program",   "sysex", "tempo",      "text"};
     case Choices::OnOff:
         return {"on", "off"};
+    case Choices::TempoStrip:
+        return {"hidden", "small", "large"};
     case Choices::Velocity:
         return dynamicChoices();
     case Choices::FreezePart:

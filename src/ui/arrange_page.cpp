@@ -272,8 +272,12 @@ core::Tick ArrangePage::columnTicks() const
 
 int ArrangePage::tempoRows() const
 {
-    // Small where the tempo's heard to change, and hidden otherwise.
-    return tempoChanges(song_.tempo()) ? 1 : 0;
+    // Large only where it leaves room for two tracks below the ruler.
+    const auto strip = shownTempoStrip(song_, song_.arrangeTempoStrip);
+    if (strip == core::TempoStrip::Large &&
+        main_.height < (5 + kLargeTempoStripRows + 2) * cell_.height)
+        return tempoStripRows(core::TempoStrip::Small);
+    return tempoStripRows(strip);
 }
 
 int ArrangePage::trackRowsInView() const

@@ -1197,6 +1197,20 @@ void addMarkDot(Region& region, int x, int y, CellSize cell)
     region.under.push_back({{x + ring, top, side, side}, Role::Text, 255});
 }
 
+core::TempoStrip shownTempoStrip(const core::Song& song, std::optional<core::TempoStrip> chosen)
+{
+    if (chosen)
+        return *chosen;
+    return tempoChanges(song.tempo()) ? core::TempoStrip::Small : core::TempoStrip::Hidden;
+}
+
+int tempoStripRows(core::TempoStrip strip)
+{
+    return strip == core::TempoStrip::Hidden  ? 0
+           : strip == core::TempoStrip::Small ? 1
+                                              : kLargeTempoStripRows;
+}
+
 bool tempoChanges(const core::TempoMap& tempo)
 {
     const auto changes = tempo.changes();
@@ -1232,7 +1246,7 @@ void addTempoStrip(Region& region, const core::TempoMap& tempo, core::Tick from,
                                .lineWidth = line,
                                .low = low,
                                .high = high,
-                               .top = y + 2 * line,
+                               .top = rows > 1 ? y + cell.height : y + 2 * line,
                                .floor = base - 2 * line},
                       .base = base,
                       .stemWidth = line,
@@ -1262,6 +1276,32 @@ void addTempoStrip(Region& region, const core::TempoMap& tempo, core::Tick from,
                                 .dotSize = 0});
     }
     addLaneValues(region, values);
+    if (rows < 2)
+        return;
+    // As far as the strip shows: to its end, or the region's edge where it has one.
+    const int edge = region.bounds.width > 0 ? std::min(toX(to), region.bounds.width) : toX(to);
+    for (std::size_t i = 0; i < changes.size() && changes[i].tick < to; ++i)
+    {
+        // A stretch runs on through repeats of its tempo, to the next change of it.
+        if (i > 0 && changes[i].tempo == changes[i - 1].tempo)
+            continue;
+        auto next = i + 1;
+        while (next < changes.size() && changes[next].tempo == changes[i].tempo)
+            ++next;
+        const auto end = next < changes.size() ? std::min(changes[next].tick, to) : to;
+        if (end <= from)
+            continue;
+        const int x0 = toX(std::max(changes[i].tick, from)) + 2 * line;
+        const int x1 = std::min(toX(end), edge);
+        auto text = decodeUtf8(ConductorLaneSource::bpmText(value(changes[i].tempo)));
+        const int width = static_cast<int>(text.size()) * cell.width;
+        if (x1 - x0 < width + cell.width)
+            continue;
+        region.text.push_back({x0,
+                               values.area.y(value(changes[i].tempo)) - cell.height,
+                               std::move(text),
+                               {Role::Dim, Role::Background, kPlain}});
+    }
 }
 
 void addRangeBracket(Region& region, const RangeBracket& bracket, int bottom, CellSize cell)

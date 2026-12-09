@@ -402,6 +402,31 @@ TEST_CASE("a punch line naming what a song hasn't stops it being read, saying wh
     CHECK(late.error.find("comes before the sections") != std::string::npos);
 }
 
+TEST_CASE("a song keeps each view's tempo strip as chosen, and leaves out what hasn't been")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Song song{ppqn};
+    song.addTrack("Keys");
+    CHECK(writeSong(song).find("tempo-strip") == std::string::npos);
+    song.arrangeTempoStrip = TempoStrip::Large;
+    {
+        const auto text = writeSong(song);
+        CHECK(text.find("\ntempo-strip arrange=large\n") != std::string::npos);
+        const auto back = readSong(text, ppqn);
+        REQUIRE(back.song);
+        CHECK(back.song->arrangeTempoStrip == TempoStrip::Large);
+        CHECK_FALSE(back.song->rollTempoStrip);
+    }
+    song.rollTempoStrip = TempoStrip::Hidden;
+    const auto text = writeSong(song);
+    CHECK(text.find("\ntempo-strip arrange=large roll=hidden\n") != std::string::npos);
+    const auto back = readSong(text, ppqn);
+    REQUIRE(back.song);
+    CHECK(back.song->arrangeTempoStrip == TempoStrip::Large);
+    CHECK(back.song->rollTempoStrip == TempoStrip::Hidden);
+    CHECK(writeSong(*back.song) == text);
+}
+
 TEST_CASE("a song's loop is saved as its punch range is, with off when looping is off")
 {
     const auto ppqn = MODAL_ANY_PPQN();
@@ -609,6 +634,11 @@ TEST_CASE("anything wrong in a song file stops it being read, saying where")
         {header + "record mode=sometimes\n", "line 4", "replace or overdub"},
         {header + "record take=1\n", "line 4", "unknown record setting"},
         {header + section + "record mode=overdub\n", "line 7", "before the sections"},
+        {header + "tempo-strip arrange=tall\n", "line 4", "hidden, small or large"},
+        {header + "tempo-strip arrange=large lane=small\n", "line 4", "unknown tempo-strip"},
+        {header + "tempo-strip arrange=large\ntempo-strip roll=small\n", "line 5",
+         "one tempo-strip line"},
+        {header + section + "tempo-strip roll=small\n", "line 7", "before the sections"},
         {header + "bogus\n", "line 4", "unknown line"},
         {header + section + "  mark A 1:1:0\n", "line 7", "letter from a to z"},
         {header + section + "  mark a 1:1:0\n  mark a 2:1:0\n", "line 8", "already a mark a"},

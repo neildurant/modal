@@ -542,6 +542,8 @@ Song::Song(Parts parts)
     , punchOn(parts.punchOn)
     , loop(std::move(parts.loop))
     , loopOn(parts.loopOn)
+    , arrangeTempoStrip(parts.arrangeTempoStrip)
+    , rollTempoStrip(parts.rollTempoStrip)
     , tracks_(std::move(parts.tracks))
     , sections_(std::move(parts.sections))
     , nextTrackId_(parts.nextTrackId)
@@ -569,6 +571,8 @@ Song::Parts Song::parts() const
             punchOn,
             loop,
             loopOn,
+            arrangeTempoStrip,
+            rollTempoStrip,
             tracks_,
             sections_,
             nextTrackId_,
@@ -584,7 +588,8 @@ bool operator==(const Song& a, const Song& b)
            a.repeatPlaybackLeadIn == b.repeatPlaybackLeadIn &&
            a.repeatRecordingLeadIn == b.repeatRecordingLeadIn && a.recordMode == b.recordMode &&
            a.punch == b.punch && a.punchOn == b.punchOn && a.loop == b.loop &&
-           a.loopOn == b.loopOn && std::ranges::equal(a.tracks_, b.tracks_, same) &&
+           a.loopOn == b.loopOn && a.arrangeTempoStrip == b.arrangeTempoStrip &&
+           a.rollTempoStrip == b.rollTempoStrip && std::ranges::equal(a.tracks_, b.tracks_, same) &&
            std::ranges::equal(a.sections_, b.sections_, same);
 }
 

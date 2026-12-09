@@ -32,6 +32,14 @@ enum class RecordMode : std::uint8_t
     Overdub, // the take is merged with it
 };
 
+// How a view's tempo strip shows (decided 9 December 2026).
+enum class TempoStrip : std::uint8_t
+{
+    Hidden,
+    Small, // a row
+    Large, // three rows, with values
+};
+
 // A bookmark: a named position with no structural meaning.
 struct Label
 {
@@ -344,6 +352,11 @@ public:
     // punch range is, and whether looping is on, so it can be off without being forgotten.
     std::optional<ArmedRange> loop;
     bool loopOn = true;
+    // The arrangement's and the piano roll's tempo strips as chosen with , a l (decided
+    // 9 December 2026), saved with the song; none until chosen, when a strip shows where the
+    // tempo's heard to change.
+    std::optional<TempoStrip> arrangeTempoStrip;
+    std::optional<TempoStrip> rollTempoStrip;
 
     // Tracks in display order; track 1 is tracks()[0].
     std::span<const std::shared_ptr<const Track>> tracks() const { return tracks_; }
@@ -667,6 +680,8 @@ public:
         bool punchOn;
         std::optional<ArmedRange> loop;
         bool loopOn;
+        std::optional<TempoStrip> arrangeTempoStrip;
+        std::optional<TempoStrip> rollTempoStrip;
         std::vector<std::shared_ptr<const Track>> tracks;
         std::vector<std::shared_ptr<const Section>> sections;
         std::uint64_t nextTrackId;

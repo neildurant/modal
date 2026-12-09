@@ -1567,6 +1567,12 @@ TEST_CASE("a sample of the tempo strip", "[.sample]")
     save("arrange-zoomed");
     type(U"gggr");
     save("roll");
+    // Large, with the tempos above the line where there's room.
+    registry.runLine("tempo-strip large");
+    save("roll-large");
+    type(U"ga");
+    registry.runLine("tempo-strip large");
+    save("arrange-zoomed-large");
 }
 
 TEST_CASE("a sample of controller ramps", "[.sample]")

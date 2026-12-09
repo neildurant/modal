@@ -223,6 +223,7 @@ private:
     bool readMetronome(std::span<const Token> tokens);
     bool readCountIn(std::span<const Token> tokens, bool playback);
     bool readRecord(std::span<const Token> tokens);
+    bool readTempoStrip(std::span<const Token> tokens);
     bool readRange(Song& song, bool loop);
     bool readTrack(std::span<const Token> tokens);
     bool readDrumMap(std::span<const Token> tokens);
@@ -311,6 +312,9 @@ private:
     bool repeatPlaybackLeadIn_ = false;
     bool repeatRecordingLeadIn_ = false;
     RecordMode recordMode_ = RecordMode::Replace;
+    std::optional<TempoStrip> arrangeTempoStrip_;
+    std::optional<TempoStrip> rollTempoStrip_;
+    std::size_t tempoStripLine_ = 0; // where it was read, as the song has one
     // The punch and loop lines, read once the song's sections are known, as they name them.
     struct RangeLine
     {
@@ -379,6 +383,8 @@ SongReadResult Reader::read(std::string_view text)
     result.song->repeatPlaybackLeadIn = repeatPlaybackLeadIn_;
     result.song->repeatRecordingLeadIn = repeatRecordingLeadIn_;
     result.song->recordMode = recordMode_;
+    result.song->arrangeTempoStrip = arrangeTempoStrip_;
+    result.song->rollTempoStrip = rollTempoStrip_;
     if ((punchLine_.line != 0 && !readRange(*result.song, false)) ||
         (loopLine_.line != 0 && !readRange(*result.song, true)))
     {
@@ -432,7 +438,7 @@ bool Reader::readLine(std::span<const Token> tokens)
         return readDrumMap(tokens);
     }
     if (word == "metronome" || word == "countin" || word == "playback-lead-in" ||
-        word == "record" || word == "punch" || word == "loop")
+        word == "record" || word == "punch" || word == "loop" || word == "tempo-strip")
     {
         if (stage_ != Stage::Header)
         {
@@ -442,6 +448,8 @@ bool Reader::readLine(std::span<const Token> tokens)
             return readMetronome(tokens);
         if (word == "record")
             return readRecord(tokens);
+        if (word == "tempo-strip")
+            return readTempoStrip(tokens);
         if (word == "punch" || word == "loop")
         {
             auto& range = word == "punch" ? punchLine_ : loopLine_;
@@ -630,6 +638,28 @@ bool Reader::readRecord(std::span<const Token> tokens)
             return fail("record mode should be replace or overdub");
         }
         recordMode_ = *value == "overdub" ? RecordMode::Overdub : RecordMode::Replace;
+    }
+    return true;
+}
+
+bool Reader::readTempoStrip(std::span<const Token> tokens)
+{
+    // tempo-strip arrange=large roll=hidden, either left out where it hasn't been chosen.
+    if (tempoStripLine_ != 0)
+        return fail("the song has one tempo-strip line");
+    tempoStripLine_ = line_;
+    for (const auto& token : tokens.subspan(1))
+    {
+        const auto [name, value] = settingOf(token);
+        if (!value || (name != "arrange" && name != "roll"))
+            return fail("unknown tempo-strip setting \"" + token.text + "\"");
+        const auto strip = *value == "hidden"  ? std::optional{TempoStrip::Hidden}
+                           : *value == "small" ? std::optional{TempoStrip::Small}
+                           : *value == "large" ? std::optional{TempoStrip::Large}
+                                               : std::nullopt;
+        if (!strip)
+            return fail("a tempo strip should be hidden, small or large");
+        (name == "arrange" ? arrangeTempoStrip_ : rollTempoStrip_) = strip;
     }
     return true;
 }
@@ -2324,6 +2354,8 @@ std::optional<Song> rescaled(const Song& song, Ppqn to, std::string& error)
     result.loop = rescaledRange(song.loop);
     result.loopOn = song.loopOn;
     result.punchOn = song.punchOn;
+    result.arrangeTempoStrip = song.arrangeTempoStrip;
+    result.rollTempoStrip = song.rollTempoStrip;
     return result;
 }
 
@@ -2428,6 +2460,21 @@ std::string writeSong(const Song& song)
     };
     writeRange("punch", song.punch, song.punchOn ? "" : " off");
     writeRange("loop", song.loop, song.loopOn ? "" : " off");
+    if (song.arrangeTempoStrip || song.rollTempoStrip)
+    {
+        const auto name = [](TempoStrip strip)
+        {
+            return strip == TempoStrip::Hidden  ? "hidden"
+                   : strip == TempoStrip::Small ? "small"
+                                                : "large";
+        };
+        std::string text = "tempo-strip";
+        if (song.arrangeTempoStrip)
+            text += std::string{" arrange="} + name(*song.arrangeTempoStrip);
+        if (song.rollTempoStrip)
+            text += std::string{" roll="} + name(*song.rollTempoStrip);
+        line(0, text);
+    }
 
     if (!song.tracks().empty())
     {
