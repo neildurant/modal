@@ -5731,7 +5731,7 @@ void PianoRollView::addRuler(Region& ruler, const TimeScale& scale, const Page& 
     if (tempo > 0)
     {
         addTempoStrip(
-            ruler, song.tempo(), p.start, p.end, 2 * h, tempo,
+            ruler, song.tempo(), song.tempoRamps(), p.start, p.end, 2 * h, tempo,
             [&](core::Tick tick) { return scale.toX(tick); }, cell_);
     }
 

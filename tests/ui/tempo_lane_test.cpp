@@ -93,13 +93,14 @@ struct Tempo
                     return true;
         return false;
     }
-    // Where the tempo strip's thin lines are, at its changes.
+    // Where the tempo strip's thin lines are, at its changes, a ramp's in the accent colour.
     std::vector<int> stems() const
     {
         std::vector<int> found;
         for (const auto& region : ws.frame())
             for (const auto& shape : region.under)
-                if (shape.role == Role::EventSign && shape.alpha == 150)
+                if ((shape.role == Role::EventSign || shape.role == Role::Accent) &&
+                    shape.alpha == 150)
                     found.push_back(shape.rect.x);
         return found;
     }

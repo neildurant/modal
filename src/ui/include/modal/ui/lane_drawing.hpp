@@ -46,6 +46,9 @@ struct LaneMark
     std::uint8_t stemAlpha = 255;
     LaneDot dot = LaneDot::Solid;
     int dotSize = 0;
+    // The colour of the held line and its fill from here to the next that steps it, where it
+    // isn't the lane's own, as a tempo ramp's in the tempo strip.
+    std::optional<Role> line = std::nullopt;
 };
 
 // A shade beneath the held line, down to the base.
@@ -70,6 +73,7 @@ struct LaneValues
     std::vector<LaneMark> marks; // in time order, on the page
     std::optional<LaneFill> fill;
     int stemGap = 0;
+    std::optional<Role> heldLine = std::nullopt; // as a mark's line, for what's held from the left
 };
 
 // Draws the values: the held line, a hairline, and stems beneath the text; dots over it.

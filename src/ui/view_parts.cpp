@@ -1218,8 +1218,9 @@ bool tempoChanges(const core::TempoMap& tempo)
            changes.end();
 }
 
-void addTempoStrip(Region& region, const core::TempoMap& tempo, core::Tick from, core::Tick to,
-                   int y, int rows, const std::function<int(core::Tick)>& toX, CellSize cell)
+void addTempoStrip(Region& region, const core::TempoMap& tempo,
+                   std::span<const core::TempoRamp> ramps, core::Tick from, core::Tick to, int y,
+                   int rows, const std::function<int(core::Tick)>& toX, CellSize cell)
 {
     // In hundredths of a BPM, as the tempo lane's values are.
     const auto value = [](core::Tempo t) { return static_cast<int>(std::lround(t.bpm() * 100)); };
@@ -1256,6 +1257,28 @@ void addTempoStrip(Region& region, const core::TempoMap& tempo, core::Tick from,
                       .marks = {},
                       .fill = LaneFill{.role = Role::EventSign, .alpha = 60},
                       .stemGap = 3 * line};
+    // A ramp's colour runs from its start to its end, where its last tempo is held as any is.
+    const auto lineFrom = [&](core::Tick tick) -> std::optional<Role>
+    {
+        const bool ramp =
+            std::ranges::any_of(ramps, [&](const core::TempoRamp& r)
+                                { return !r.muted && r.start <= tick && tick < r.end(); });
+        return ramp ? std::optional{Role::Accent} : std::nullopt;
+    };
+    const auto mark = [&](core::Tick tick, core::Tempo at, bool stem)
+    {
+        const auto line = lineFrom(tick);
+        return LaneMark{.x = toX(tick),
+                        .value = value(at),
+                        .holds = true,
+                        .stem = stem,
+                        .role = line.value_or(Role::EventSign),
+                        .stemAlpha = 150,
+                        .dot = LaneDot::None,
+                        .dotSize = 0,
+                        .line = line};
+    };
+    std::map<core::Tick, LaneMark> marks;
     for (std::size_t i = 0; i < changes.size() && changes[i].tick < to; ++i)
     {
         const auto& change = changes[i];
@@ -1266,15 +1289,16 @@ void addTempoStrip(Region& region, const core::TempoMap& tempo, core::Tick from,
         }
         if (i > 0 && change.tempo == changes[i - 1].tempo)
             continue;
-        values.marks.push_back({.x = toX(change.tick),
-                                .value = value(change.tempo),
-                                .holds = true,
-                                .stem = i > 0,
-                                .role = Role::EventSign,
-                                .stemAlpha = 150,
-                                .dot = LaneDot::None,
-                                .dotSize = 0});
+        marks.emplace(change.tick, mark(change.tick, change.tempo, i > 0));
     }
+    values.heldLine = lineFrom(from);
+    // Where a ramp starts or ends without changing the tempo, the colour changes all the same.
+    for (const auto& ramp : ramps)
+        for (const auto edge : {ramp.start, ramp.end()})
+            if (!ramp.muted && edge >= from && edge < to)
+                marks.try_emplace(edge, mark(edge, tempo.tempoAt(edge), false));
+    for (const auto& [tick, each] : marks)
+        values.marks.push_back(each);
     addLaneValues(region, values);
     if (rows < 2)
         return;

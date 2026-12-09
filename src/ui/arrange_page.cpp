@@ -1137,8 +1137,9 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
     if (const int tempo = tempoRows(); tempo > 0)
     {
         addTempoStrip(
-            timeline, song_.tempo(), leftTick_, shownEnd, kTempoRow * cell_.height, tempo,
-            [&](core::Tick tick) { return scale.toX(tick); }, cell_);
+            timeline, song_.tempo(), song_.tempoRamps(), leftTick_, shownEnd,
+            kTempoRow * cell_.height, tempo, [&](core::Tick tick) { return scale.toX(tick); },
+            cell_);
     }
     // The playhead, a line through the ruler and the tracks.
     if (playhead_ && *playhead_ >= leftTick_ && *playhead_ < right)

@@ -248,9 +248,12 @@ bool tempoChanges(const core::TempoMap& tempo);
 // from the slowest tempo to the fastest, at least 20 BPM apart, so a tempo is at the same height
 // wherever the view is scrolled. More than a row high, its top row is kept for values: each
 // stretch of held tempo has its BPM just above its line, where the stretch is wide enough to
-// hold it with a gap, so a ramp's or a crowded run's have none and no two meet.
-void addTempoStrip(Region& region, const core::TempoMap& tempo, core::Tick from, core::Tick to,
-                   int y, int rows, const std::function<int(core::Tick)>& toX, CellSize cell);
+// hold it with a gap, so a ramp's or a crowded run's have none and no two meet. A tempo ramp that
+// plays is in the accent colour over its span, as in the tempo lane, to tell one that can still
+// be opened from one baked into tempo changes (decided 9 December 2026, after use).
+void addTempoStrip(Region& region, const core::TempoMap& tempo,
+                   std::span<const core::TempoRamp> ramps, core::Tick from, core::Tick to, int y,
+                   int rows, const std::function<int(core::Tick)>& toX, CellSize cell);
 
 struct TimeScale;
 

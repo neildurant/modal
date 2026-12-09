@@ -13,7 +13,8 @@ void addLaneValues(Region& lane, const LaneValues& values)
     const auto& area = values.area;
     const int stemWidth = values.stemWidth;
     std::optional<int> held = values.held;
-    int heldX = 0;            // where the value held was set
+    int heldX = 0; // where the value held was set
+    auto line = values.heldLine;
     std::optional<int> stemX; // the last stem's
     const auto hold = [&](int to)
     {
@@ -24,11 +25,12 @@ void addLaneValues(Region& lane, const LaneValues& values)
             {
                 lane.under.push_back(
                     {{heldX, y + area.lineWidth, to - heldX, values.base - y - area.lineWidth},
-                     values.fill->role,
+                     line.value_or(values.fill->role),
                      values.fill->alpha});
             }
-            lane.under.push_back(
-                {{heldX, y, to - heldX, area.lineWidth}, values.lineRole, values.lineAlpha});
+            lane.under.push_back({{heldX, y, to - heldX, area.lineWidth},
+                                  line.value_or(values.lineRole),
+                                  values.lineAlpha});
         }
     };
     for (const auto& mark : values.marks)
@@ -42,9 +44,10 @@ void addLaneValues(Region& lane, const LaneValues& values)
                 const int b = area.y(mark.value);
                 lane.under.push_back(
                     {{mark.x, std::min(a, b), area.lineWidth, std::abs(a - b) + area.lineWidth},
-                     values.lineRole,
+                     mark.line.value_or(values.lineRole),
                      values.lineAlpha});
             }
+            line = mark.line;
             held = mark.value;
             heldX = mark.x;
         }
