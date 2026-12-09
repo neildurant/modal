@@ -1123,10 +1123,10 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
         }
     }
     addRowSigns(timeline, std::move(signs), cell_);
-    if (const int rows = tempoRows(); rows > 0)
+    if (const int tempo = tempoRows(); tempo > 0)
     {
         addTempoStrip(
-            timeline, song_.tempo(), leftTick_, shownEnd, kTempoRow * cell_.height, rows,
+            timeline, song_.tempo(), leftTick_, shownEnd, kTempoRow * cell_.height, tempo,
             [&](core::Tick tick) { return scale.toX(tick); }, cell_);
     }
     // The playhead, a line through the ruler and the tracks.
