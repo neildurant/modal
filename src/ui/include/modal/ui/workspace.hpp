@@ -1269,6 +1269,7 @@ private:
     // The tempo ramp the cursor's in, by its index; the time a new one takes without a
     // selection; and the meter positions are read in at the cursor.
     std::optional<std::size_t> tempoRampHere() const;
+    std::optional<std::size_t> tempoRampAcrossSelection() const; // one the selection is all in
     std::pair<core::Tick, core::Tick> tempoRampSpan() const;
     const core::MeterMap& meterHere() const;
     bool quantizeHasPedals(const OperatorTarget& target, const Quantizing& how) const;

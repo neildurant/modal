@@ -267,6 +267,40 @@ TEST_CASE("the leader then a and r opens the tempo ramp here, its changes one un
     CHECK(r.document.version() == version);
 }
 
+TEST_CASE("a selection wholly inside a tempo ramp opens the ramp")
+{
+    Ramps r{MODAL_ANY_PPQN()};
+    r.add(0, 8 * r.q - 1);
+    SECTION("one of its bars in the arrangement")
+    {
+        r.type(U"v,ar");
+    }
+    SECTION("all of it")
+    {
+        r.type(U"vl,ar");
+    }
+    SECTION("its section on the strip")
+    {
+        r.type(U"kv,ar");
+    }
+    SECTION("some of it in the piano roll")
+    {
+        r.type(U"gr:grid 1/4\nggllvl,ar");
+    }
+    SECTION("some of it in the tempo lane")
+    {
+        r.type(U"gr:grid 1/4\n:lane tempo\nggllglvl,ar");
+        REQUIRE(r.ws.pianoRoll().draftingRamp());
+    }
+    CHECK(r.shows(U"Tempo ramp"));
+    CHECK_FALSE(r.shows(U"New tempo ramp"));
+    CHECK(r.ws.mode() == Mode::CommandLine);
+    r.type(U"\x1b");
+    CHECK(r.ws.mode() == Mode::Normal);
+    REQUIRE(r.kept().size() == 1);
+    CHECK(r.kept()[0].end() == 8 * r.q - 1);
+}
+
 TEST_CASE("in the tempo lane the leader then a and r uses the lane's inspector")
 {
     Ramps r;

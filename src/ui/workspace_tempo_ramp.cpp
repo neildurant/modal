@@ -177,13 +177,28 @@ std::optional<std::size_t> Workspace::tempoRampHere() const
                              : std::optional{static_cast<std::size_t>(it - ramps.begin())};
 }
 
+std::optional<std::size_t> Workspace::tempoRampAcrossSelection() const
+{
+    // A selection wholly inside a ramp means the ramp, as no other could go there (decided
+    // 9 December 2026, after use).
+    const auto span = view().selectionSpan();
+    const auto ramps = document_.song().tempoRamps();
+    const auto it = std::ranges::find_if(
+        ramps, [&](const core::TempoRamp& ramp)
+        { return span && ramp.start <= span->first && span->second - 1 <= ramp.end(); });
+    return it == ramps.end() ? std::nullopt
+                             : std::optional{static_cast<std::size_t>(it - ramps.begin())};
+}
+
 void Workspace::openTempoRamp()
 {
     if (settingsDraft_)
         return;
-    const auto here = selection_ ? std::nullopt : tempoRampHere();
+    const auto here = selection_ ? tempoRampAcrossSelection() : tempoRampHere();
     if (where() == Where::Lane && pianoRoll_->tempoLane())
     {
+        if (here)
+            endVisual();
         // The lane's own inspector, which can move the ramp's ends too.
         pianoRoll_->run(here ? "inspector-edit" : "lane-ramp", 0);
         return;

@@ -422,7 +422,8 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — 4a: a ramp's field rules shared by the lane and the settings panel. Internal.
             - [x] **Done** — 4b: `, a r` making or changing a ramp in the settings panel.
             - [x] **Done** — 4c: `, a R` baking the ramp here, and refusals naming both keys.
-        - [ ] **To do** — Step 5: grammar, README and the manual.
+            - [ ] **Doing** — 4d: editable ramps in the accent colour in the tempo strip, and `, a r` with a selection inside a ramp opening it (asked for after trial, 9 December 2026). Built; trial pending.
+        - [ ] **Doing** — Step 5: grammar, README and the manual.
     - [ ] **To do** — Scale and shift the tempo map over a range, and thin or remove repeated tempo changes, in the `, a` group. Plan once the ramps are tried.
 
 ## 13. Composition tools
