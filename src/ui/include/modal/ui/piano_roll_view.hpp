@@ -506,7 +506,6 @@ private:
     std::optional<std::string> setRampField(const std::string& heading, const std::string& text);
     std::optional<std::string> stepRampField(const std::string& heading, int steps);
     std::optional<std::string> applyRamp(const core::ControllerRamp& ramp);
-    std::string rampRefusal(const core::Song::RampEdit& edit, const core::Song& song) const;
     // Once a draft is kept or cancelled: says which, and on cancelling while playing sends
     // the value at the playhead again.
     void rampFinished(bool kept);

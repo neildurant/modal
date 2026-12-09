@@ -119,13 +119,15 @@ public:
         std::function<bool(std::string, const std::function<void(core::Song&)>&, std::string_view)>;
     using Refuse = std::function<void(std::string)>;
 
-    static constexpr int kUnit = 100; // hundredths of a BPM
+    static constexpr int kUnit = 100;             // hundredths of a BPM
+    static constexpr int kLowest = kUnit;         // 1 BPM
+    static constexpr int kHighest = 1000 * kUnit; // 1000 BPM
 
     ConductorLaneSource(const core::Song& song, EditSong edit, Refuse refuse);
 
     std::span<const Point> points() const override { return points_; }
-    int lowest() const override { return kUnit; }         // 1 BPM
-    int highest() const override { return 1000 * kUnit; } // 1000 BPM
+    int lowest() const override { return kLowest; }
+    int highest() const override { return kHighest; }
     int limit(int value) const override;
     int rest() const override;
     std::pair<int, int> scale() const override;

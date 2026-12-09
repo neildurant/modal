@@ -13,6 +13,7 @@
 #include <modal/ui/lane_drawing.hpp>
 #include <modal/ui/musical_time.hpp>
 #include <modal/ui/piano_roll_view.hpp>
+#include <modal/ui/ramp_fields.hpp>
 #include <modal/ui/time_motions.hpp>
 #include <modal/ui/view_parts.hpp>
 #include <modal/ui/view_state.hpp>
@@ -3077,91 +3078,6 @@ bool PianoRollView::setLaneValues(const std::vector<std::size_t>& indices,
     source->apply(std::move(title), edit, mergeKey);
     return true;
 }
-
-namespace
-{
-
-// A typed number in a lane's values, a unit of them to each whole number: up to five digits,
-// and where a unit is more than one, decimals down to it (96.5 BPM is 9650 hundredths).
-std::optional<int> typedValue(std::string_view text, int unit)
-{
-    const auto digits = [](std::string_view s)
-    {
-        return std::ranges::all_of(s, [](char c)
-                                   { return std::isdigit(static_cast<unsigned char>(c)); });
-    };
-    const auto point = text.find('.');
-    const auto whole = text.substr(0, point);
-    const auto fraction =
-        point == std::string_view::npos ? std::string_view{} : text.substr(point + 1);
-    int places = 0;
-    for (int u = unit; u > 1; u /= 10)
-        ++places;
-    if (whole.size() > 5 || !digits(whole) || !digits(fraction) ||
-        (whole.empty() && fraction.empty()) ||
-        (point != std::string_view::npos && (fraction.empty() || std::ssize(fraction) > places)))
-        return std::nullopt;
-    int value = whole.empty() ? 0 : std::stoi(std::string{whole}) * unit;
-    int scale = unit;
-    for (const char c : fraction)
-    {
-        scale /= 10;
-        value += (c - '0') * scale;
-    }
-    return value;
-}
-
-// What a typed value makes of each one: 100 sets it, +30 and -10 change it by as much, and
-// 80% scales it; or none if it isn't one of those, or past the highest it can be set to. A
-// value is in whole numbers, a unit of the lane's values each (see typedValue).
-std::optional<std::function<int(int)>> valueChange(std::string_view text, int lowest, int highest,
-                                                   int unit = 1)
-{
-    while (!text.empty() && text.front() == ' ')
-        text.remove_prefix(1);
-    while (!text.empty() && text.back() == ' ')
-        text.remove_suffix(1);
-    const bool percent = text.ends_with('%');
-    if (percent)
-        text.remove_suffix(1);
-    // A value and a change after it, as typed after the value the prompt starts with (64+10):
-    // the two together, a value.
-    if (const auto at = text.find_first_of("+-", 1); at != std::string_view::npos && !percent)
-    {
-        const auto base = text.substr(0, at);
-        const bool negative = base.starts_with('-');
-        const auto number = typedValue(negative ? base.substr(1) : base, unit);
-        const auto by = typedValue(text.substr(at + 1), unit);
-        if (!number || !by)
-            return std::nullopt;
-        const int sum = (negative ? -1 : 1) * *number + (text[at] == '+' ? 1 : -1) * *by;
-        return [sum, lowest, highest](int) { return std::clamp(sum, lowest, highest); };
-    }
-    const char sign =
-        !text.empty() && (text.front() == '+' || text.front() == '-') ? text.front() : '\0';
-    if (sign != '\0')
-        text.remove_prefix(1);
-    if (percent)
-    {
-        // A whole percentage, of whatever the value is.
-        const auto number = typedValue(text, 1);
-        if (!number || sign != '\0')
-            return std::nullopt;
-        return [number = *number](int value) { return (value * number + 50) / 100; };
-    }
-    const auto number = typedValue(text, unit);
-    if (!number)
-        return std::nullopt;
-    if (sign == '+')
-        return [number = *number](int value) { return value + number; };
-    if (sign == '-')
-        return [number = *number](int value) { return value - number; };
-    if (*number < std::max(lowest, 0) || *number > highest)
-        return std::nullopt;
-    return [number = *number](int) { return number; };
-}
-
-} // namespace
 
 std::string PianoRollView::laneValueName() const
 {
@@ -7301,32 +7217,6 @@ bool sameStream(const core::Lane& a, const core::Lane& b)
            (a.kind != core::Lane::Kind::Controller || a.controller == b.controller);
 }
 
-// A whole number typed into a field, or a change to one, as +5 or -5.
-std::optional<int> typedNumber(std::string_view text, int current)
-{
-    while (!text.empty() && text.front() == ' ')
-    {
-        text.remove_prefix(1);
-    }
-    while (!text.empty() && text.back() == ' ')
-    {
-        text.remove_suffix(1);
-    }
-    const bool relative = !text.empty() && (text.front() == '+' || text.front() == '-');
-    const auto digits = text.substr(relative ? 1 : 0);
-    if (digits.empty() || digits.size() > 6 ||
-        !std::ranges::all_of(digits, [](char c) { return c >= '0' && c <= '9'; }))
-    {
-        return std::nullopt;
-    }
-    const int number = std::stoi(std::string{digits});
-    if (!relative)
-    {
-        return number;
-    }
-    return text.front() == '+' ? current + number : current - number;
-}
-
 } // namespace
 
 std::optional<JoinPlace> PianoRollView::currentJoin() const
@@ -7410,38 +7300,6 @@ bool PianoRollView::rampTaken() const
                                [&](std::size_t index) { return source->point(index)->owned; });
 }
 
-std::string PianoRollView::rampRefusal(const core::Song::RampEdit& edit,
-                                       const core::Song& song) const
-{
-    using Refusal = core::Song::RampRefusal;
-    switch (edit.refusal)
-    {
-    case Refusal::Invalid:
-        return std::string{"A ramp needs a length, "} +
-               (tempoLane() ? "tempos from 1 to 1000 BPM" : "values in the lane's range") +
-               ", an amount from -100 to 100 and a density from 1 to " +
-               std::to_string(core::ControllerRamp::kMaxDensity);
-    case Refusal::PastEnd:
-        return "A ramp ends before the song does";
-    case Refusal::CrossesSection:
-        return "A ramp keeps to its section";
-    case Refusal::Collides:
-    {
-        const auto ramps = song.ramps(*trackId());
-        const auto tempoRamps = song.tempoRamps();
-        const auto at = tempoLane()
-                            ? (edit.index < tempoRamps.size() ? tempoRamps[edit.index].start : 0)
-                            : (edit.index < ramps.size() ? ramps[edit.index].start : 0);
-        return "That would touch or overlap the ramp at " + positionText(meter(), at);
-    }
-    case Refusal::NoTrack:
-    case Refusal::NoRamp:
-    case Refusal::None:
-        break;
-    }
-    return "There's no ramp here";
-}
-
 bool PianoRollView::makeRamp()
 {
     const auto id = trackId();
@@ -7506,7 +7364,7 @@ bool PianoRollView::makeRamp()
     const auto made = changeRamp(song, *id, RampOp::Add, 0, ramp);
     if (!made.done())
     {
-        host_.refuse(rampRefusal(made, song), MessageKind::Warning);
+        host_.refuse(rampRefusal(made, song, shown, *id, meter()), MessageKind::Warning);
         return true;
     }
     // Made inside the panel's group, so cancelling it makes no ramp.
@@ -7575,17 +7433,6 @@ std::optional<std::string> PianoRollView::setRampField(const std::string& headin
         }
         return std::get<core::Event>(moved).tick;
     };
-    const auto number = [&](int current, int lowest, int highest,
-                            std::string_view what) -> std::variant<int, std::string>
-    {
-        const auto typed = typedNumber(text, current);
-        if (!typed || *typed < lowest || *typed > highest)
-        {
-            return std::string{what} + " goes from " + std::to_string(lowest) + " to " +
-                   std::to_string(highest);
-        }
-        return *typed;
-    };
     if (heading == "Start" || heading == "End")
     {
         // Each end on its own, the other staying where it is.
@@ -7604,58 +7451,9 @@ std::optional<std::string> PianoRollView::setRampField(const std::string& headin
         ramp->start = start;
         ramp->length = end - start;
     }
-    else if ((heading == "From" || heading == "To") && ramp->lane.kind == core::Lane::Kind::Tempo)
+    else if (auto why = ui::setRampField(*ramp, heading, text))
     {
-        // In BPM, decimals allowed, as the tempo lane's values are.
-        auto& value = heading == "From" ? ramp->from : ramp->to;
-        const auto source = laneSource();
-        const auto change = valueChange(text, source->lowest(), source->highest(), source->unit());
-        const auto changed = change ? std::optional{(*change)(value)} : std::nullopt;
-        if (!changed || *changed < source->lowest() || *changed > source->highest())
-        {
-            return std::string{"A tempo goes from 1 to 1000 BPM"};
-        }
-        value = *changed;
-    }
-    else if (heading == "From" || heading == "To")
-    {
-        const auto value = number(heading == "From" ? ramp->from : ramp->to, ramp->lane.lowest(),
-                                  ramp->lane.highest(), "A value");
-        if (const auto* why = std::get_if<std::string>(&value))
-        {
-            return *why;
-        }
-        (heading == "From" ? ramp->from : ramp->to) = std::get<int>(value);
-    }
-    else if (heading == "Shape")
-    {
-        const auto shapes = rampShapes(ramp->lane);
-        const auto it =
-            std::ranges::find_if(shapes, [&](const auto& each) { return each.second == text; });
-        if (it == shapes.end())
-        {
-            return std::string{ramp->lane.kind == core::Lane::Kind::Tempo
-                                   ? "A tempo ramp's shape is linear, curve or S-curve"
-                                   : "A shape is linear, curve, S-curve or equal power"};
-        }
-        ramp->shape = it->first;
-    }
-    else if (heading == "Amount" || heading == "Density")
-    {
-        const bool amount = heading == "Amount";
-        const auto value =
-            amount ? number(ramp->amount, -core::ControllerRamp::kMaxAmount,
-                            core::ControllerRamp::kMaxAmount, "The amount")
-                   : number(ramp->density, 1, core::ControllerRamp::kMaxDensity, "The density");
-        if (const auto* why = std::get_if<std::string>(&value))
-        {
-            return *why;
-        }
-        (amount ? ramp->amount : ramp->density) = std::get<int>(value);
-    }
-    else
-    {
-        return heading + " can't be changed";
+        return why;
     }
     return applyRamp(*ramp);
 }
@@ -7686,33 +7484,7 @@ std::optional<std::string> PianoRollView::stepRampField(const std::string& headi
             return std::string{"A ramp has to end after it starts"};
         }
     }
-    else if (heading == "From" || heading == "To")
-    {
-        // By 1, pitch bend's by 64 and a tempo by 1 BPM, within the lane's range.
-        auto& value = heading == "From" ? ramp->from : ramp->to;
-        const auto source = laneSource();
-        const int unit = ramp->lane.kind == core::Lane::Kind::PitchBend ? 64 : source->unit();
-        value = std::clamp(value + steps * unit, source->lowest(), source->highest());
-    }
-    else if (heading == "Shape")
-    {
-        const auto shapes = rampShapes(ramp->lane);
-        const auto at = std::ranges::find(
-            shapes, ramp->shape, &std::pair<core::ControllerRamp::Shape, std::string_view>::first);
-        const auto size = static_cast<int>(shapes.size());
-        const auto next = (((at - shapes.begin()) + steps) % size + size) % size;
-        ramp->shape = shapes[static_cast<std::size_t>(next)].first;
-    }
-    else if (heading == "Amount")
-    {
-        ramp->amount = std::clamp(ramp->amount + steps * 5, -core::ControllerRamp::kMaxAmount,
-                                  core::ControllerRamp::kMaxAmount);
-    }
-    else if (heading == "Density")
-    {
-        ramp->density = std::clamp(ramp->density + steps, 1, core::ControllerRamp::kMaxDensity);
-    }
-    else
+    else if (!ui::stepRampField(*ramp, heading, steps))
     {
         return std::nullopt;
     }
@@ -7729,7 +7501,7 @@ std::optional<std::string> PianoRollView::applyRamp(const core::ControllerRamp& 
     const auto changed = changeRamp(song, id, RampOp::Replace, rampDraft_->index, ramp);
     if (!changed.done())
     {
-        return rampRefusal(changed, song);
+        return rampRefusal(changed, song, ramp.lane, id, meter());
     }
     if (const auto refusal = tempo ? std::nullopt : host_.eventEditRefusal(id))
     {
@@ -8059,7 +7831,7 @@ bool PianoRollView::retimeRamp(std::size_t index, std::string_view command, int 
     const auto changed = changeRamp(song, id, RampOp::Replace, index, ramp);
     if (!changed.done())
     {
-        host_.refuse(rampRefusal(changed, song), MessageKind::Warning);
+        host_.refuse(rampRefusal(changed, song, ramp.lane, id, meter()), MessageKind::Warning);
         return true;
     }
     document_.edit((moving ? "Move " : "Resize ") + rampName(ramp.lane), place(),

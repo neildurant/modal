@@ -58,6 +58,7 @@ add_library(modal_ui STATIC
     lane_source.cpp
     list_chooser.cpp
     prompt.cpp
+    ramp_fields.cpp
     registers.cpp
     settings.cpp
     status_bar.cpp
