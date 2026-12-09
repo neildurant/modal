@@ -1090,6 +1090,10 @@ Only unresolved design choices belong here, grouped by feature rather than imple
 **Recording**
 
 
+**Tempo shaping**
+
+- How `, a r` opens a tempo ramp's settings outside the tempo lane (raised 9 December 2026, before step 4's plan). In the settings panel at the bottom of the window, as Quantise and the metronome open: a tempo ramp draft of From, To, Shape, Amount and Density, heard while open, kept or cancelled, the same in the arrangement, the piano roll's notes and the event list, moving and resizing staying in the tempo lane, and in the lane itself `, a r` opening the lane's own inspector as `, c r` does (recommended, as it keeps the view and works alike everywhere, a `SettingsDraft` like the transforms'). Or by switching to the piano roll's tempo lane with the ramp open in its inspector, reusing it whole but leaving the arrangement.
+
 **Controller lanes, drum maps and folding**
 
 - When ghost notes are added, decide whether folding can also show pitches used only by ghosts.
