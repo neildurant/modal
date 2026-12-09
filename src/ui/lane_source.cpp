@@ -102,14 +102,15 @@ ConductorLaneSource::ConductorLaneSource(const core::Song& song, EditSong edit, 
     , edit_{std::move(edit)}
     , refuse_{std::move(refuse)}
 {
-    const auto changes = song_.tempo().changes();
-    for (std::size_t i = 0; i < changes.size(); ++i)
+    // As written: the muted too, grey, and the ramps' (decided 9 December 2026).
+    const auto written = song_.writtenTempo();
+    for (std::size_t i = 0; i < written.size(); ++i)
     {
-        points_.push_back({.tick = changes[i].tick,
-                           .value = valueOf(changes[i].tempo),
+        points_.push_back({.tick = written[i].change.tick,
+                           .value = valueOf(written[i].change.tempo),
                            .place = 0,
-                           .muted = false,
-                           .owned = inRamp(changes[i].tick),
+                           .muted = written[i].change.muted,
+                           .owned = written[i].ramp.has_value(),
                            .index = i});
     }
 }
@@ -252,16 +253,18 @@ bool ConductorLaneSource::apply(std::string title, const Edit& edit,
             refuse_(*why);
         return false;
     }
-    // Those moved or removed taken out first, so one moved onto another's old place stays.
+    // Those moved or removed taken out first, so one moved onto another's old place stays; a
+    // muted change stays muted as it's changed.
     std::vector<core::Tick> removed;
     std::vector<core::TempoChange> set;
     for (const auto index : edit.removed)
         removed.push_back(points_[index].tick);
     for (const auto& change : edit.changed)
     {
-        if (change.tick != points_[change.index].tick)
-            removed.push_back(points_[change.index].tick);
-        set.push_back({change.tick, tempoOf(limit(change.value))});
+        const auto& point = points_[change.index];
+        if (change.tick != point.tick)
+            removed.push_back(point.tick);
+        set.push_back({change.tick, tempoOf(limit(change.value)), point.muted});
     }
     for (const auto& [tick, value] : edit.added)
         set.push_back({tick, tempoOf(limit(value))});
@@ -269,13 +272,12 @@ bool ConductorLaneSource::apply(std::string title, const Edit& edit,
         std::move(title),
         [&](core::Song& song)
         {
-            song.updateTempo(
-                [&](core::TempoMap& tempo)
+            song.updateTempoChanges(
+                [&](std::vector<core::TempoChange>& changes)
                 {
-                    for (const auto tick : removed)
-                        tempo.remove(tick);
-                    for (const auto& change : set)
-                        tempo.set(change.tick, change.tempo);
+                    std::erase_if(changes, [&](const core::TempoChange& c)
+                                  { return std::ranges::find(removed, c.tick) != removed.end(); });
+                    changes.insert(changes.end(), set.begin(), set.end());
                 });
         },
         mergeKey);

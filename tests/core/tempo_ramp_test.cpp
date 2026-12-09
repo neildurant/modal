@@ -361,7 +361,7 @@ TEST_CASE("a song file's tempo ramps are checked")
           std::string::npos);
     CHECK(error("  tempo-ramp 1:1:0 len=1/4 from=120 to=60 shape=equalpower\n")
               .find("linear, curve or scurve") != std::string::npos);
-    CHECK(error("  tempo-ramp 1:1:0 len=1/4 from=120 to=60 muted\n").find("unknown tempo ramp") !=
+    CHECK(error("  tempo-ramp 1:1:0 len=1/4 from=120 to=60 quiet\n").find("unknown tempo ramp") !=
           std::string::npos);
     CHECK(error("  tempo-ramp 1:2:0 len=1/4 from=120 to=60\n"
                 "  tempo-ramp 1:1:0 len=1/4 from=120 to=60\n")
@@ -383,4 +383,119 @@ TEST_CASE("a MIDI file is written with the tempo as it plays")
     CHECK(changesOf(imported.song->tempo().changes()) ==
           changesAt({{0, 120}, {q, 90}, {2 * q, 60}}));
     CHECK(imported.song->tempoRamps().empty());
+}
+
+TEST_CASE("a muted tempo change is kept and shown as written, but not played")
+{
+    Fixture f;
+    const auto q = f.q;
+    auto& song = f.song;
+    const auto mute = [&](Tick tick, bool muted)
+    {
+        song.updateTempoChanges(
+            [&](std::vector<TempoChange>& changes)
+            {
+                for (auto& change : changes)
+                    if (change.tick == tick)
+                        change.muted = muted;
+            });
+    };
+    mute(2 * q, true);
+    CHECK(changesOf(song.tempo().changes()) == changesAt({{0, 120}, {8 * q, 140}}));
+    CHECK(song.sourceTempo().tempoAt(2 * q) == bpm(120));
+    REQUIRE(song.writtenTempo().size() == 3);
+    CHECK(song.writtenTempo()[1].change == TempoChange{2 * q, bpm(100), true});
+    CHECK_FALSE(song.writtenTempo()[1].ramp);
+
+    // Kept through an edit of the tempo as it plays, until one is set at its tick.
+    song.updateTempo([&](TempoMap& tempo) { tempo.set(4 * q, bpm(90)); });
+    CHECK(song.writtenTempo()[1].change == TempoChange{2 * q, bpm(100), true});
+    song.updateTempo([&](TempoMap& tempo) { tempo.set(2 * q, bpm(110)); });
+    CHECK(song.writtenTempo()[1].change == TempoChange{2 * q, bpm(110), false});
+
+    // Saved and read back muted.
+    mute(4 * q, true);
+    const auto text = writeSong(song);
+    CHECK(text.find("  tempo 2:1:0 90 muted\n") != std::string::npos);
+    const auto read = readSong(text, f.ppqn);
+    REQUIRE(read.error.empty());
+    REQUIRE(read.song);
+    CHECK(*read.song == song);
+    CHECK(std::ranges::equal(read.song->writtenTempo(), song.writtenTempo()));
+
+    // Unmuted, it plays again.
+    mute(4 * q, false);
+    CHECK(song.tempo().tempoAt(4 * q) == bpm(90));
+}
+
+TEST_CASE("a section's own tempo at its start can't be muted or deleted")
+{
+    Fixture f;
+    const auto q = f.q;
+    auto& song = f.song;
+    REQUIRE(song.splitSection(8 * q, "B"));
+    song.updateTempoChanges(
+        [&](std::vector<TempoChange>& changes)
+        {
+            for (auto& change : changes)
+                change.muted = true;
+            std::erase_if(changes, [&](const TempoChange& c) { return c.tick == 8 * q; });
+        });
+    CHECK(song.tempo().tempoAt(0) == bpm(120));
+    CHECK(song.tempo().tempoAt(8 * q) == bpm(140));
+    CHECK(song.sections()[1]->tempo().front() == TempoChange{0, bpm(140)});
+    CHECK(song.tempo().tempoAt(2 * q) == bpm(120)); // the one within, muted
+
+    // In a file, refused.
+    auto text = writeSong(song);
+    const auto at = text.find("  tempo 1:1:0 120\n");
+    REQUIRE(at != std::string::npos);
+    text.insert(at + std::string_view{"  tempo 1:1:0 120"}.size(), " muted");
+    CHECK(readSong(text, f.ppqn).error.find("can't be muted") != std::string::npos);
+}
+
+TEST_CASE("a muted tempo ramp is kept and shown, but plays and hides nothing")
+{
+    Fixture f;
+    const auto q = f.q;
+    auto& song = f.song;
+    auto ramp = tempoRamp(q, 2 * q, 120, 60);
+    ramp.muted = true;
+    REQUIRE(song.addTempoRamp(ramp).done());
+    CHECK(changesOf(song.tempo().changes()) == changesAt({{0, 120}, {2 * q, 100}, {8 * q, 140}}));
+    // Its changes as written, muted, with the change beneath it.
+    std::vector<std::pair<Tick, bool>> written;
+    for (const auto& w : song.writtenTempo())
+        written.emplace_back(w.change.tick, w.ramp.has_value());
+    CHECK(written ==
+          std::vector<std::pair<Tick, bool>>{
+              {0, false}, {q, true}, {2 * q, false}, {2 * q, true}, {3 * q, true}, {8 * q, false}});
+    CHECK(std::ranges::all_of(song.writtenTempo(), [](const WrittenTempo& w)
+                              { return !w.ramp || (w.change.muted && *w.ramp == 0); }));
+
+    const auto text = writeSong(song);
+    CHECK(text.find("  tempo-ramp 1:2:0 len=1/2 from=120 to=60 density=1 muted\n") !=
+          std::string::npos);
+    const auto read = readSong(text, f.ppqn);
+    REQUIRE(read.song);
+    CHECK(*read.song == song);
+
+    // Unmuted, it plays and hides the change beneath it again.
+    ramp.muted = false;
+    REQUIRE(song.replaceTempoRamp(0, ramp).done());
+    CHECK(song.tempo().tempoAt(2 * q) == bpm(90));
+}
+
+TEST_CASE("splitting and joining sections keep tempo changes muted")
+{
+    Fixture f;
+    const auto q = f.q;
+    auto& song = f.song;
+    song.updateTempoChanges([&](std::vector<TempoChange>& changes) { changes[1].muted = true; });
+    REQUIRE(song.splitSection(q, "B"));
+    CHECK(song.sections()[1]->tempo()[1] == TempoChange{q, bpm(100), true});
+    CHECK(song.tempo().tempoAt(2 * q) == bpm(120));
+    REQUIRE(song.joinSections(0));
+    CHECK(song.sections()[0]->tempo()[1] == TempoChange{2 * q, bpm(100), true});
+    CHECK(song.tempo().tempoAt(2 * q) == bpm(120));
 }

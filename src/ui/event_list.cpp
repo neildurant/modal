@@ -83,10 +83,11 @@ EventList::EventList(core::Song song, std::optional<core::TrackId> track)
         }
         add(RowKind::Meter, changes[i].tick, i, !conductor && !own);
     }
-    const auto tempo = song_.tempo().changes();
+    // As written, the muted and the ramps' too (decided 9 December 2026).
+    const auto tempo = song_.writtenTempo();
     for (std::size_t i = 0; i < tempo.size(); ++i)
     {
-        add(RowKind::Tempo, tempo[i].tick, i, !conductor);
+        add(RowKind::Tempo, tempo[i].change.tick, i, !conductor);
     }
     const auto labels = song_.labels();
     for (std::size_t i = 0; i < labels.size(); ++i)
@@ -131,7 +132,7 @@ RowText EventList::text(std::size_t row) const
         break;
     case RowKind::Tempo:
         set(Column::Event, "tempo");
-        set(Column::Data, core::bpmText(song_.tempo().changes()[r.index].tempo));
+        set(Column::Data, core::bpmText(song_.writtenTempo()[r.index].change.tempo));
         break;
     case RowKind::Label:
         set(Column::Event, "label");

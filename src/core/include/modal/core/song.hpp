@@ -182,6 +182,16 @@ TrackContent plainPart(EventList events, Tick length);
 
 // A section of the song, spanning every track. Everything in it is positioned from its start,
 // so moving or copying a section changes nothing inside it. Only the song changes sections.
+// A tempo change as written (see Section::writtenTempo and Song::writtenTempo), with the tempo
+// ramp that makes it, if one does.
+struct WrittenTempo
+{
+    TempoChange change;
+    std::optional<std::size_t> ramp;
+
+    friend bool operator==(const WrittenTempo&, const WrittenTempo&) = default;
+};
+
 class Section
 {
 public:
@@ -204,8 +214,12 @@ public:
     // The conductor's tempo ramps, in order of start, each ending before the section does.
     std::span<const TempoRamp> tempoRamps() const { return tempoRamps_; }
 
-    // The tempo changes as they play: those the ramps hide taken out, and theirs put in.
+    // The tempo changes as they play: those the ramps hide taken out, and theirs put in, the
+    // muted left out.
     std::vector<TempoChange> playedTempo() const;
+    // As they're written, to show and edit: the muted too, those an unmuted ramp hides taken
+    // out, and every ramp's put in, a muted ramp's muted, each with its ramp's index.
+    std::vector<WrittenTempo> writtenTempo() const;
 
     // The conductor's meter. The section is a whole number of its bars.
     const MeterMap& meter() const { return meter_; }
@@ -491,8 +505,11 @@ public:
     // The flattened timeline. The tempo as it plays, with the tempo ramps' changes in place of
     // those they hide; every change as written, one repeating the tempo before it too.
     const TempoMap& tempo() const { return tempo_; }
-    // The tempo changes beneath, including those the ramps hide.
+    // The tempo changes beneath, including those the ramps hide, but not the muted.
     const TempoMap& sourceTempo() const { return sourceTempo_; }
+    // The tempo changes as written, to show and edit: those muted too, and the ramps' (each
+    // with its index in tempoRamps()), but not those an unmuted ramp hides; in tick order.
+    std::span<const WrittenTempo> writtenTempo() const { return writtenTempo_; }
     // The tempo ramps, at ticks from the song's start, in order of start.
     std::span<const TempoRamp> tempoRamps() const { return tempoRamps_; }
     const MeterMap& meter() const { return meter_; } // the conductor's
@@ -567,6 +584,11 @@ public:
     // the last, which grows to the next bar line instead. Editing a track's meter gives it a
     // meter of its own in every section. Return false if there's no such track.
     void updateTempo(const std::function<void(TempoMap&)>& edit);
+    // Edits the tempo changes as written, the ramps' not among them, at ticks from the song's
+    // start, muted ones too, and their muting; muted changes are kept through updateTempo too.
+    // A change made at a tick another has replaces it. A section's own tempo at its start
+    // can't be deleted or muted: one taken away is put back, and one muted plays.
+    void updateTempoChanges(const std::function<void(std::vector<TempoChange>&)>& edit);
 
     // Tempo ramps (decided 8 December 2026), refused as controller ramps are: settings that
     // don't make sense, reaching the song's end or the next section, or touching or overlapping
@@ -728,6 +750,7 @@ private:
     // Flattened.
     TempoMap tempo_;       // as it plays
     TempoMap sourceTempo_; // beneath the ramps
+    std::vector<WrittenTempo> writtenTempo_;
     std::vector<TempoRamp> tempoRamps_;
     MeterMap meter_;
     std::vector<Label> labels_;

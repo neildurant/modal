@@ -6,7 +6,9 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 9 December 2026, after midnight, on Windows. **Where things stand:** milestone 12, tempo shaping. [Step 3b, tempo ramps in the lane](#tempo-ramps-in-the-lane-9-december-2026), is done, accepted on trial and pushed. Step 3c, muting tempo changes and ramps, was added after 3a's trial (decided 8 December 2026). **Next:** step 3c, muting tempo changes and ramps: propose its plan first; it's a trial step. **Checks:** see the 3b section. CI (Linux and Windows) and the Manual workflow passed on `831ee61`, 3a's push. **Pending:** the manual, at step 5.
+Updated 9 December 2026, early morning, on Windows. **Where things stand:** milestone 12, tempo shaping. [Step 3c, muting tempo](#muting-tempo-9-december-2026), is built and committed locally, not pushed: it awaits trial. CI (Linux and Windows) and the Manual workflow passed on `e745bac`, 3b's push. **Next:** the trial of 3c, then step 4, the `, a` Tempo group. **Checks:** `windows-msvc-debug` 1,568 passing and two skipped MIDI tests (1,570), then one more test, Visual `M` over a change and a ramp, passing on its own (1,571); whole-tree formatting passed. No local Clang or GCC build, WSL being paused. **Pending:** the manual, at step 5.
+
+Earlier the same morning: updated 9 December 2026, after midnight, on Windows. **Where things stand:** milestone 12, tempo shaping. [Step 3b, tempo ramps in the lane](#tempo-ramps-in-the-lane-9-december-2026), is done, accepted on trial and pushed. Step 3c, muting tempo changes and ramps, was added after 3a's trial (decided 8 December 2026). **Next:** step 3c, muting tempo changes and ramps: propose its plan first; it's a trial step. **Checks:** see the 3b section. CI (Linux and Windows) and the Manual workflow passed on `831ee61`, 3a's push. **Pending:** the manual, at step 5.
 
 Earlier the same night: updated 8 December 2026, night, on Windows. **Where things stand:** milestone 12, tempo shaping. [Step 3a, the tempo lane with plain tempo changes](#tempo-ramps-the-tempo-lane-8-december-2026), is done, accepted on trial the same night and pushed. Step 3 was split into 3a and 3b (tempo ramps in the lane). Every tempo change is now kept as written, a repeat too (decided 8 December 2026), replacing step 1's rule. **Next:** step 3b, tempo ramps in the lane: propose its plan first; it's a trial step. **Checks:** `windows-msvc-debug` 1,556 passing and two skipped MIDI tests (1,558); whole-tree formatting passed. No local Clang or GCC build, WSL being paused: CI checks Linux when pushed. **Pending:** the manual, at step 5.
 
@@ -44,6 +46,22 @@ The take-editing manual (below) was accepted on reading, 1 December 2026. Copy t
 7. Save, reopen: takes, choices, join rules and the baked track as they were. No figure changed; `[manual]` passed, `tools/build-manual.cmake` built both formats, and PDF page 43 was checked as rendered. No figure changed; `[manual]` passed, `tools/build-manual.cmake` built both formats, and PDF page 44 was checked as rendered, moving it in the inspector; then 3c, the docs and manual. Put as a take follows. Then 2d-3, the manual's section on joins after "Takes and the comp" in `tracks-recording.qmd`, with a figure. No search in the list (decided 2 December 2026), and marking items looked at is left until use shows a need. Untracked files in the working tree (`F_DAWN.modal`, `Song1.modal`, `Song2.modal`, `JoinPics/`) are the user's own and aren't to be committed. The manual's account of joins is pending until the inspector is done.
 
 **Local checks.** WSL was paused on 30 November 2026. Native Linux Clang Debug validation on 3 December 2026 covers the equivalent check for the work through Expand-region.
+
+### Muting tempo, 9 December 2026
+
+Step 3c of tempo shaping (plan agreed 9 December 2026, the held line following what plays; design.md, Tempo shaping, Muted tempo; decisions.md, Muting tempo). A trial step.
+
+**What changed.** Core: `TempoChange::muted` and `TempoRamp::muted`, saved as `muted` on `tempo` and `tempo-ramp` lines; a section's own tempo at its start muted in a file is refused. `Section::playedTempo` leaves the muted out, a muted ramp hiding nothing; `Section::writtenTempo` and `Song::writtenTempo` give the changes as written, with the muted and each ramp's changes and its index. `Song::updateTempoChanges` edits the written changes and their muting, putting back a section's own tempo taken away and unmuting it; `updateTempo` keeps a muted change unless it sets a tempo at its tick; splitting and joining keep the flag; `sourceTempo` leaves muted changes out. UI: the tempo lane's points and the conductor's list's tempo rows are the written tempo, so muted changes show grey or dimmed and marked; their edits go through `updateTempoChanges`, keeping muting. `M` in the tempo lane (`muteTempo`) and the conductor's list (`muteConductor`) mutes changes and ramps, refusing a section's own tempo and the list's meters and labels. A muted ramp has no ruler mark, the changes beneath it marked instead.
+
+**Tests.** `tempo_ramp_test.cpp`: a muted change kept, shown, not played, kept through `updateTempo` until set, saved and read; a section's own tempo can't be muted or deleted, and is refused muted in a file; a muted ramp playing and hiding nothing, saved and read; splitting and joining keeping muting. `tempo_lane_test.cpp`: `M` on a change, a section's start and a ramp in the lane, a muted change stepped staying muted; `M` in the conductor's list on a change, a section's start and a meter, a muted row stepped staying muted; Visual `M` over a change and a ramp. The tracks view's test of `M` in the conductor's list takes the new refusal. **Validation.** See the handoff. New renders: `sample-tempo-muted` and `sample-tempo-muted-light`.
+
+**To try.** A song with several sections, `gr`, `:lane tempo`, `gl`:
+1. Tab to a tempo change, `M`: its dot grey, the line carrying on at the tempo before; play to hear it gone. `M` again brings it back; `u` undoes.
+2. Ctrl-a on a muted change: its tempo changes, still muted.
+3. At a section's start, `M` is refused.
+4. In a tempo ramp, `M`: the ramp grey, the ruler's `→` mark gone, the changes beneath it playing. Visual over a change and a ramp, `M`: both.
+5. Save, reopen: muted as they were.
+6. `gc`: muted tempo rows dimmed and marked; `M` on a tempo row mutes it, on a meter or a section's own tempo refused.
 
 ### Tempo ramps in the lane, 9 December 2026
 

@@ -1472,7 +1472,7 @@ std::optional<std::string> EventListView::setConductor(std::size_t row, std::str
         return std::nullopt;
     case RowKind::Tempo:
     {
-        const auto current = song.tempo().changes()[r.index].tempo.bpm();
+        const auto current = song.writtenTempo()[r.index].change.tempo.bpm();
         double bpm = 0;
         auto number = text;
         int sign = 0;
@@ -1492,9 +1492,15 @@ std::optional<std::string> EventListView::setConductor(std::size_t row, std::str
         {
             return "A tempo must be from 1 to 1000 BPM, or a change such as +5";
         }
-        const auto tempo = core::Tempo::fromBpm(bpm);
-        edit("Set tempo to " + core::bpmText(tempo),
-             [&](core::Song& s) { s.updateTempo([&](core::TempoMap& t) { t.set(tick, tempo); }); });
+        // A muted change stays muted as it's changed.
+        const core::TempoChange change{tick, core::Tempo::fromBpm(bpm),
+                                       song.writtenTempo()[r.index].change.muted};
+        edit("Set tempo to " + core::bpmText(change.tempo),
+             [&](core::Song& s)
+             {
+                 s.updateTempoChanges([&](std::vector<core::TempoChange>& changes)
+                                      { changes.push_back(change); });
+             });
         return std::nullopt;
     }
     case RowKind::Meter:
@@ -1540,7 +1546,7 @@ std::optional<std::string> EventListView::stepConductor(std::size_t row, int ste
     {
         // In whole BPM, from the nearest.
         const auto bpm = std::clamp<long>(
-            std::lround(song.tempo().changes()[r.index].tempo.bpm()) + steps, 1, 1000);
+            std::lround(song.writtenTempo()[r.index].change.tempo.bpm()) + steps, 1, 1000);
         return setConductor(row, std::to_string(bpm));
     }
     if (r.kind == RowKind::Meter)
@@ -1612,7 +1618,12 @@ bool EventListView::deleteConductor(std::size_t from, std::size_t to)
                  }
                  else if (row.kind == RowKind::Tempo)
                  {
-                     s.updateTempo([&](core::TempoMap& t) { t.remove(row.tick); });
+                     s.updateTempoChanges(
+                         [&](std::vector<core::TempoChange>& changes)
+                         {
+                             std::erase_if(changes, [&](const core::TempoChange& c)
+                                           { return c.tick == row.tick; });
+                         });
                  }
                  else
                  {
@@ -1915,8 +1926,12 @@ Region EventListView::listRegion() const
         const auto text = isAdded ? added : list_.text(row);
         auto style = !isAdded && list_.rows()[row].dim ? kDimText : kPlainText;
         // Muted, dimmed and marked in the margin (decided 7 December 2026).
-        const bool muted = !isAdded && track && list_.rows()[row].kind == RowKind::Event &&
-                           song.events(*track)[list_.rows()[row].index].muted;
+        const auto& shownRow = list_.rows()[row];
+        const bool muted =
+            !isAdded &&
+            ((track && shownRow.kind == RowKind::Event &&
+              song.events(*track)[shownRow.index].muted) ||
+             (shownRow.kind == RowKind::Tempo && song.writtenTempo()[shownRow.index].change.muted));
         if (muted)
         {
             style.foreground = Role::Dim;
@@ -2124,9 +2139,7 @@ bool EventListView::muteEvents(std::string_view command)
     const bool unmuting = command == "note-unmute";
     if (!id)
     {
-        refuse("The conductor's changes can't be muted, as the song needs them",
-               MessageKind::Information);
-        return true;
+        return muteConductor(command);
     }
     const auto& song = document_.song();
     const auto& events = song.events(*id);
@@ -2211,15 +2224,90 @@ std::optional<std::size_t> EventListView::tempoRampOf(std::size_t row) const
     {
         return std::nullopt;
     }
-    const auto ramps = document_.song().tempoRamps();
-    for (std::size_t i = 0; i < ramps.size(); ++i)
+    return document_.song().writtenTempo()[list_.rows()[row].index].ramp;
+}
+
+bool EventListView::muteConductor(std::string_view command)
+{
+    // Tempo changes and ramps, as in the tempo lane (decided 9 December 2026): kept and shown,
+    // not played. The song needs its meters and labels, and each section its own tempo.
+    const auto& song = document_.song();
+    const auto written = song.writtenTempo();
+    const auto& rows = list_.rows();
+    const auto [first, last] = selectedRows().value_or(std::pair{row_, row_});
+    const auto sectionStart = [&](core::Tick tick)
     {
-        if (ramps[i].owns(list_.rows()[row].tick))
+        for (std::size_t s = 0; s < song.sections().size(); ++s)
+            if (song.sectionStart(s) == tick)
+                return true;
+        return false;
+    };
+    std::vector<core::Tick> ticks;
+    std::vector<std::size_t> rampsTaken;
+    std::vector<bool> wasMuted;
+    bool start = false;
+    for (auto r = first; r <= last && r < rows.size(); ++r)
+    {
+        if (rows[r].kind != RowKind::Tempo)
+            continue;
+        const auto& w = written[rows[r].index];
+        if (w.ramp)
+            rampsTaken.push_back(*w.ramp);
+        else if (sectionStart(w.change.tick))
+            start = true;
+        else
         {
-            return i;
+            ticks.push_back(w.change.tick);
+            wasMuted.push_back(w.change.muted);
         }
     }
-    return std::nullopt;
+    std::ranges::sort(rampsTaken);
+    rampsTaken.erase(std::ranges::unique(rampsTaken).begin(), rampsTaken.end());
+    if (ticks.empty() && rampsTaken.empty())
+    {
+        refuse(start ? "A section's own tempo at its start can't be muted, as the section needs "
+                       "a tempo there"
+                     : "Only tempo changes and tempo ramps can be muted: the song needs its "
+                       "meters and labels",
+               MessageKind::Information);
+        return true;
+    }
+    const auto ramps = song.tempoRamps();
+    const bool mute =
+        command == "note-mute-toggle"
+            ? !(std::ranges::all_of(wasMuted, [](bool m) { return m; }) &&
+                std::ranges::all_of(rampsTaken, [&](std::size_t r) { return ramps[r].muted; }))
+            : command != "note-unmute";
+    std::string what;
+    if (ticks.empty() && rampsTaken.size() == 1)
+        what = "the tempo ramp";
+    else
+    {
+        if (!ticks.empty())
+            what = std::to_string(ticks.size()) +
+                   (ticks.size() == 1 ? " tempo change" : " tempo changes");
+        if (!rampsTaken.empty())
+            what += (what.empty() ? "" : " and ") + std::to_string(rampsTaken.size()) +
+                    (rampsTaken.size() == 1 ? " tempo ramp" : " tempo ramps");
+    }
+    edit(std::string{mute ? "Mute " : "Unmute "} + what + " in the conductor",
+         [&](core::Song& s)
+         {
+             s.updateTempoChanges(
+                 [&](std::vector<core::TempoChange>& changes)
+                 {
+                     for (auto& change : changes)
+                         if (std::ranges::find(ticks, change.tick) != ticks.end())
+                             change.muted = mute;
+                 });
+             for (const auto r : rampsTaken)
+             {
+                 auto ramp = s.tempoRamps()[r];
+                 ramp.muted = mute;
+                 s.replaceTempoRamp(r, ramp);
+             }
+         });
+    return true;
 }
 
 bool EventListView::refuseTempoRampChange(std::size_t ramp)

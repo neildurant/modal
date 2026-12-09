@@ -83,6 +83,7 @@ struct TempoRamp
     Shape shape = Shape::Linear;
     int amount = 0;                // for a curve, from -ControllerRamp::kMaxAmount to it
     int density = kDefaultDensity; // tempo changes a quarter note, up to ControllerRamp's most
+    bool muted = false; // kept and shown but not played, nor hiding the changes beneath it
 
     Tick end() const { return start + length; }
 

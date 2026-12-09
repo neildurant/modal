@@ -537,6 +537,8 @@ private:
     bool muteNotes(std::string_view command);
     // The same in the lane: its events, a pedal by its whole region.
     bool muteLaneEvents(std::string_view command);
+    // In the tempo lane, the tempo changes and ramps it takes, as written.
+    bool muteTempo(std::string_view command);
     // A time a number of nudges on, or back if negative: at least a tick each way, however
     // short the nudge is at the tempo there.
     core::Tick nudged(core::Tick tick, int nudges) const;

@@ -169,6 +169,8 @@ private:
     // The tempo ramp a tempo row's change is made by, by its index in the song's, if one is.
     std::optional<std::size_t> tempoRampOf(std::size_t row) const;
     bool refuseTempoRampChange(std::size_t ramp);
+    // M in the conductor's list: its tempo changes and ramps, as written.
+    bool muteConductor(std::string_view command);
     // Mutes or unmutes the events selected or the one at the cursor; the toggle unmutes them
     // where they're all muted already.
     bool muteEvents(std::string_view command);

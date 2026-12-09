@@ -1174,16 +1174,20 @@ void addTempoSigns(std::vector<RowSign>& signs, const core::TempoMap& tempo,
                    const std::function<int(core::Tick)>& toX)
 {
     const auto bpm = [](core::Tempo t) { return std::to_string(std::lround(t.bpm())); };
+    // A muted ramp isn't played, so isn't marked, and the changes beneath it are.
     for (const auto& ramp : ramps)
     {
-        if (ramp.start >= from && ramp.start < to)
+        if (!ramp.muted && ramp.start >= from && ramp.start < to)
         {
             signs.push_back({toX(ramp.start), y, U'\u25B2', Role::EventSign,
                              decodeUtf8(bpm(ramp.from) + " \u2192 " + bpm(ramp.to))});
         }
     }
     const auto owned = [&](core::Tick tick)
-    { return std::ranges::any_of(ramps, [&](const auto& ramp) { return ramp.owns(tick); }); };
+    {
+        return std::ranges::any_of(ramps, [&](const auto& ramp)
+                                   { return !ramp.muted && ramp.owns(tick); });
+    };
     std::optional<core::Tempo> last;
     for (const auto& change : tempo.changes())
     {

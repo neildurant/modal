@@ -1444,8 +1444,7 @@ bool PianoRollView::muteNotes(std::string_view command)
     const auto& events = *eventRead;
     if (inLane_ && tempoLane())
     {
-        host_.refuse("A tempo change can't be muted: x deletes it", MessageKind::Information);
-        return true;
+        return muteTempo(command);
     }
     if (inLane_)
     {
@@ -1561,6 +1560,92 @@ bool PianoRollView::muteLaneEvents(std::string_view command)
                            auto ramp = song.ramps(id)[r];
                            ramp.muted = mute;
                            song.replaceRamp(id, r, ramp);
+                       }
+                   });
+    refresh();
+    return true;
+}
+
+bool PianoRollView::muteTempo(std::string_view command)
+{
+    // Muted as a track's events are, to try the music without them (decided 9 December 2026,
+    // after use): kept and shown grey, but not played; a ramp as a whole. A section's own tempo
+    // at its start plays, as the section needs one.
+    const auto& song = document_.song();
+    const auto written = song.writtenTempo();
+    std::vector<std::size_t> which;
+    if (laneSelecting())
+        which = laneTaken();
+    else if (const auto index = laneNote())
+        which.push_back(*index);
+    std::vector<std::size_t> rampsTaken;
+    for (const auto i : which)
+        if (written[i].ramp)
+            rampsTaken.push_back(*written[i].ramp);
+    if (!laneSelecting())
+        if (const auto ramp = currentRamp())
+            rampsTaken.push_back(*ramp);
+    std::erase_if(which, [&](std::size_t i) { return written[i].ramp.has_value(); });
+    const auto sectionStart = [&](core::Tick tick)
+    {
+        for (std::size_t s = 0; s < song.sections().size(); ++s)
+            if (song.sectionStart(s) == tick)
+                return true;
+        return false;
+    };
+    const auto starts =
+        std::erase_if(which, [&](std::size_t i) { return sectionStart(written[i].change.tick); });
+    std::ranges::sort(rampsTaken);
+    rampsTaken.erase(std::ranges::unique(rampsTaken).begin(), rampsTaken.end());
+    if (which.empty() && rampsTaken.empty())
+    {
+        host_.refuse(starts > 0 ? "A section's own tempo at its start can't be muted, as the "
+                                  "section needs a tempo there"
+                                : laneNothing(),
+                     MessageKind::Information);
+        return true;
+    }
+    const auto ramps = song.tempoRamps();
+    const bool mute =
+        command == "note-mute-toggle"
+            ? !(std::ranges::all_of(which,
+                                    [&](std::size_t i) { return written[i].change.muted; }) &&
+                std::ranges::all_of(rampsTaken, [&](std::size_t r) { return ramps[r].muted; }))
+            : command == "note-mute";
+    const auto counted = [](std::size_t n, std::string_view one, std::string_view many)
+    { return std::to_string(n) + " " + std::string{n == 1 ? one : many}; };
+    std::string what;
+    if (which.empty() && rampsTaken.size() == 1)
+        what = "the tempo ramp";
+    else if (which.size() == 1 && rampsTaken.empty())
+        what = "tempo " + ConductorLaneSource::bpmText(
+                              ConductorLaneSource::valueOf(written[which[0]].change.tempo));
+    else
+    {
+        if (!which.empty())
+            what = counted(which.size(), "tempo change", "tempo changes");
+        if (!rampsTaken.empty())
+            what += (what.empty() ? "" : " and ") +
+                    counted(rampsTaken.size(), "tempo ramp", "tempo ramps");
+    }
+    std::vector<core::Tick> ticks;
+    for (const auto i : which)
+        ticks.push_back(written[i].change.tick);
+    document_.edit(std::string{mute ? "Mute " : "Unmute "} + what, place(),
+                   [&](core::Song& s)
+                   {
+                       s.updateTempoChanges(
+                           [&](std::vector<core::TempoChange>& changes)
+                           {
+                               for (auto& change : changes)
+                                   if (std::ranges::find(ticks, change.tick) != ticks.end())
+                                       change.muted = mute;
+                           });
+                       for (const auto r : rampsTaken)
+                       {
+                           auto ramp = s.tempoRamps()[r];
+                           ramp.muted = mute;
+                           s.replaceTempoRamp(r, ramp);
                        }
                    });
     refresh();

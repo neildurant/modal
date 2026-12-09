@@ -223,10 +223,24 @@ std::string numbered(const std::string& name, int n)
     return name + " (" + std::to_string(n) + ")";
 }
 
+// The tempo a section's changes play at a tick, the muted passed over.
 Tempo tempoAt(std::span<const TempoChange> changes, Tick tick)
 {
-    const auto it = std::ranges::upper_bound(changes, tick, {}, &TempoChange::tick);
-    return std::prev(it)->tempo;
+    auto it = std::ranges::upper_bound(changes, tick, {}, &TempoChange::tick);
+    do
+    {
+        --it;
+    } while (it->muted && it != changes.begin());
+    return it->tempo;
+}
+
+// The ramps that play, hiding the tempo changes beneath them.
+std::vector<TempoRamp> unmutedRamps(std::span<const TempoRamp> ramps)
+{
+    std::vector<TempoRamp> result;
+    std::ranges::copy_if(ramps, std::back_inserter(result),
+                         [](const TempoRamp& ramp) { return !ramp.muted; });
+    return result;
 }
 
 // The tempo playing at a tick of a section, with its ramps.
@@ -381,7 +395,34 @@ void Section::addTempoRamp(TempoRamp ramp)
 
 std::vector<TempoChange> Section::playedTempo() const
 {
-    return withTempoRamps(tempo_, tempoRamps_, meter_.ppqn());
+    std::vector<TempoChange> unmuted;
+    std::ranges::copy_if(tempo_, std::back_inserter(unmuted),
+                         [](const TempoChange& change) { return !change.muted; });
+    return withTempoRamps(unmuted, unmutedRamps(tempoRamps_), meter_.ppqn());
+}
+
+std::vector<WrittenTempo> Section::writtenTempo() const
+{
+    const auto playing = unmutedRamps(tempoRamps_);
+    std::vector<WrittenTempo> result;
+    for (const auto& change : tempo_)
+    {
+        if (std::ranges::none_of(playing,
+                                 [&](const TempoRamp& ramp) { return ramp.owns(change.tick); }))
+        {
+            result.push_back({change, std::nullopt});
+        }
+    }
+    for (std::size_t r = 0; r < tempoRamps_.size(); ++r)
+    {
+        for (auto change : tempoRampChanges(tempoRamps_[r], meter_.ppqn()))
+        {
+            change.muted = tempoRamps_[r].muted;
+            result.push_back({change, r});
+        }
+    }
+    std::ranges::stable_sort(result, {}, [](const WrittenTempo& w) { return w.change.tick; });
+    return result;
 }
 
 void Section::addLabel(Label label)
@@ -871,7 +912,7 @@ std::optional<Song::Split> Song::splitSection(Tick tick, std::string name)
     {
         if (change.tick > at)
         {
-            second->tempo_.push_back({change.tick - at, change.tempo});
+            second->tempo_.push_back({change.tick - at, change.tempo, change.muted});
         }
     }
     first->tempoRamps_ = tempoRampsBetween(old.tempoRamps_, 0, at);
@@ -1220,7 +1261,7 @@ bool Song::joinSections(std::size_t index)
         if (change.tick > 0 || change.tempo != tempoAt(first.tempo_, at - 1) ||
             change.tempo != playedTempoAt(first, at - 1))
         {
-            joined->tempo_.push_back({at + change.tick, change.tempo});
+            joined->tempo_.push_back({at + change.tick, change.tempo, change.muted});
         }
     }
     for (auto ramp : second.tempoRamps_)
@@ -1755,7 +1796,7 @@ void Song::updateTempo(const std::function<void(TempoMap&)>& edit)
         const auto hidden = [&](Tick tick)
         {
             return std::ranges::any_of(old.tempoRamps_, [&](const TempoRamp& ramp)
-                                       { return ramp.owns(tick - start); });
+                                       { return !ramp.muted && ramp.owns(tick - start); });
         };
         // What the edit made of the tempo as it plays, outside the ramps' spans; beneath
         // them, the changes they hide, as they were.
@@ -1775,13 +1816,63 @@ void Song::updateTempo(const std::function<void(TempoMap&)>& edit)
             {
                 continue;
             }
-            // Kept beneath a ramp, to be heard again when it goes.
-            if (hidden(tick))
+            // Kept beneath a ramp, to be heard again when it goes; and muted, where the edit
+            // set no tempo, as it doesn't play.
+            if (hidden(tick) ||
+                (change.muted &&
+                 std::ranges::find(changes, change.tick, &TempoChange::tick) == changes.end()))
             {
                 changes.push_back(change);
             }
         }
         std::ranges::stable_sort(changes, {}, &TempoChange::tick);
+        section->tempo_ = std::move(changes);
+        replaceSection(i, std::move(section));
+    }
+    rebuildConductor();
+}
+
+void Song::updateTempoChanges(const std::function<void(std::vector<TempoChange>&)>& edit)
+{
+    std::vector<TempoChange> all;
+    for (std::size_t i = 0; i < sections_.size(); ++i)
+    {
+        for (auto change : sections_[i]->tempo_)
+        {
+            change.tick += starts_[i];
+            all.push_back(change);
+        }
+    }
+    edit(all);
+    // One at a tick, the last made there.
+    std::ranges::stable_sort(all, {}, &TempoChange::tick);
+    std::vector<TempoChange> kept;
+    for (const auto& change : all)
+    {
+        if (!kept.empty() && kept.back().tick == change.tick)
+            kept.back() = change;
+        else if (change.tick >= 0)
+            kept.push_back(change);
+    }
+    if (!kept.empty())
+    {
+        growTo(kept.back().tick + 1);
+    }
+    for (std::size_t i = 0; i < sections_.size(); ++i)
+    {
+        const Tick start = starts_[i];
+        const Tick next = i + 1 < sections_.size() ? starts_[i + 1] : end();
+        auto section = std::make_shared<Section>(*sections_[i]);
+        std::vector<TempoChange> changes;
+        for (const auto& change : kept)
+        {
+            if (change.tick >= start && change.tick < next)
+                changes.push_back({change.tick - start, change.tempo, change.muted});
+        }
+        // A section's own tempo at its start stays, and plays.
+        if (changes.empty() || changes.front().tick != 0)
+            changes.insert(changes.begin(), sections_[i]->tempo_.front());
+        changes.front().muted = false;
         section->tempo_ = std::move(changes);
         replaceSection(i, std::move(section));
     }
@@ -2416,6 +2507,7 @@ void Song::rebuildConductor()
     tempo_ = TempoMap{ppqn, sections_.front()->playedTempo().front().tempo};
     sourceTempo_ = TempoMap{ppqn, sections_.front()->tempo_.front().tempo};
     tempoRamps_.clear();
+    writtenTempo_.clear();
     meter_ = MeterMap{ppqn, sections_.front()->meter_.changes().front().signature};
     labels_.clear();
     marks_.clear();
@@ -2428,7 +2520,16 @@ void Song::rebuildConductor()
         // repeated value is kept (decided 8 December 2026): silent, but there to see and edit.
         for (const auto& change : section->tempo_)
         {
-            sourceTempo_.set(start + change.tick, change.tempo);
+            if (!change.muted)
+                sourceTempo_.set(start + change.tick, change.tempo);
+        }
+        const auto rampsBefore = tempoRamps_.size();
+        for (auto written : section->writtenTempo())
+        {
+            written.change.tick += start;
+            if (written.ramp)
+                *written.ramp += rampsBefore;
+            writtenTempo_.push_back(written);
         }
         for (const auto& change : section->playedTempo())
         {

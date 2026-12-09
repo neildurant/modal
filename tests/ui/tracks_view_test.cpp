@@ -965,10 +965,10 @@ TEST_CASE("the conductor has no mute or solo to toggle")
 {
     Tracking t;
     const auto before = t.document.song();
-    // In the conductor's event list M is for its events, which the song needs; , t m for the
-    // track it hasn't.
+    // In the conductor's event list M is for its tempo changes, not the section on the first
+    // row; , t m for the track it hasn't.
     t.type(U"gcM");
-    CHECK(t.ws.message() == "The conductor's changes can't be muted, as the song needs them");
+    CHECK(t.ws.message().starts_with("Only tempo changes and tempo ramps can be muted"));
     t.type(U",tm");
     CHECK(t.ws.message() == "Select a track to mute");
     t.type(U"S");

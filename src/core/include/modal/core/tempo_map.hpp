@@ -45,6 +45,9 @@ struct TempoChange
 {
     Tick tick;
     Tempo tempo;
+    // Kept and shown but not played (decided 9 December 2026), as a muted event is; never so
+    // in a TempoMap, which is the tempo as it plays, nor for a section's own tempo at its start.
+    bool muted = false;
 
     friend constexpr bool operator==(const TempoChange&, const TempoChange&) = default;
 };

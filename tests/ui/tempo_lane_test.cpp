@@ -274,14 +274,12 @@ TEST_CASE("a section's own tempo at its start can be changed in the tempo lane, 
     CHECK(t.tempo() == std::vector<std::pair<core::Tick, int>>{{0, 12000}, {8 * q, 11000}});
 }
 
-TEST_CASE("the tempo lane refuses M d y p and the transforms and says why")
+TEST_CASE("the tempo lane refuses d y p and the transforms and says why")
 {
     Tempo t;
     t.line(U"lane tempo");
     t.type(U"gggl");
     const auto tempo = t.tempo();
-    t.type(U"M");
-    CHECK(t.ws.message().starts_with("A tempo change can't be muted"));
     t.type(U"dd");
     CHECK(t.ws.message().starts_with("In the tempo lane, x deletes a tempo change"));
     t.type(U"p");
@@ -454,4 +452,105 @@ TEST_CASE("a tempo ramp over a selection, and Escape on a new one making none")
     CHECK(t.tempo() == before);
     CHECK(t.ws.message() == "No ramp made");
     CHECK_FALSE(t.document.canRedo());
+}
+
+TEST_CASE("M mutes a tempo change or ramp in the tempo lane: kept and shown, not played")
+{
+    Tempo t{MODAL_ANY_PPQN()};
+    const auto q = t.q();
+    const auto& song = [&]() -> const core::Song& { return t.document.song(); };
+    t.line(U"lane tempo");
+    t.type(U"gggl\t"); // 90 at bar 2
+    REQUIRE(t.view().time() == 4 * q);
+    t.type(U"M");
+    CHECK(song().tempo().tempoAt(4 * q) == core::Tempo::fromBpm(120));
+    CHECK(song().writtenTempo()[1].change ==
+          core::TempoChange{4 * q, core::Tempo::fromBpm(90), true});
+    CHECK(t.document.latestStep()->title == "Mute tempo 90");
+    // Changed, it stays muted.
+    t.press(Key::typed(U'a', kCtrl));
+    CHECK(song().writtenTempo()[1].change ==
+          core::TempoChange{4 * q, core::Tempo::fromBpm(91), true});
+    t.type(U"M");
+    CHECK(song().tempo().tempoAt(4 * q) == core::Tempo::fromBpm(91));
+
+    // A section's own tempo at its start can't be.
+    t.type(U"\t");
+    REQUIRE(t.view().time() == 8 * q);
+    t.type(U"M");
+    CHECK(t.ws.message().starts_with("A section's own tempo at its start can't be muted"));
+    CHECK_FALSE(song().writtenTempo()[2].change.muted);
+
+    // A ramp, as a whole: it plays nothing, and what it hid plays again.
+    t.type(U"gg5l,cr60\n");
+    t.keep();
+    REQUIRE(t.ramps().size() == 1);
+    t.type(U"M");
+    CHECK(t.ramps()[0].muted);
+    CHECK(t.document.latestStep()->title == "Mute the tempo ramp");
+    CHECK(song().tempo().tempoAt(8 * q - 1) == core::Tempo::fromBpm(91));
+    t.type(U"u");
+    CHECK_FALSE(t.ramps()[0].muted);
+}
+
+TEST_CASE("M mutes tempo changes and ramps in the conductor's list, not its meters or labels")
+{
+    Tempo t;
+    const auto q = t.q();
+    const auto& song = [&]() -> const core::Song& { return t.document.song(); };
+    t.type(U"gc");
+    // The list's rows as they are, rebuilt by each edit.
+    const auto rowAt = [&](RowKind kind, core::Tick tick)
+    {
+        const auto& rows = t.ws.eventList().list().rows();
+        return static_cast<std::size_t>(
+            std::ranges::find_if(rows, [&](const EventRow& row)
+                                 { return row.kind == kind && row.tick == tick; }) -
+            rows.begin());
+    };
+    const auto goTo = [&](std::size_t row)
+    {
+        t.type(U"gg");
+        for (std::size_t i = 0; i < row; ++i)
+            t.type(U"j");
+    };
+    goTo(rowAt(RowKind::Tempo, 4 * q));
+    t.type(U"M");
+    CHECK(song().tempo().tempoAt(4 * q) == core::Tempo::fromBpm(120));
+    CHECK(t.document.latestStep()->title == "Mute 1 tempo change in the conductor");
+    // Still a row, muted; stepped, it stays muted.
+    REQUIRE(rowAt(RowKind::Tempo, 4 * q) < t.ws.eventList().list().rows().size());
+    goTo(rowAt(RowKind::Tempo, 4 * q));
+    t.type(U"ll"); // the tempo's field
+    t.press(Key::typed(U'a', kCtrl));
+    CHECK(song().writtenTempo()[1].change ==
+          core::TempoChange{4 * q, core::Tempo::fromBpm(91), true});
+    goTo(rowAt(RowKind::Tempo, 8 * q));
+    t.type(U"M");
+    CHECK(t.ws.message().starts_with("A section's own tempo at its start can't be muted"));
+    goTo(rowAt(RowKind::Meter, 0));
+    t.type(U"M");
+    CHECK(t.ws.message().starts_with("Only tempo changes and tempo ramps can be muted"));
+    goTo(rowAt(RowKind::Tempo, 4 * q));
+    t.type(U"M");
+    CHECK(song().tempo().tempoAt(4 * q) == core::Tempo::fromBpm(91));
+}
+
+TEST_CASE("Visual M in the tempo lane mutes the changes and ramps it takes, together")
+{
+    Tempo t{MODAL_ANY_PPQN()};
+    const auto q = t.q();
+    auto song = t.document.song();
+    REQUIRE(song.addTempoRamp({.start = 5 * q,
+                               .length = 2 * q,
+                               .from = core::Tempo::fromBpm(100),
+                               .to = core::Tempo::fromBpm(60)})
+                .done());
+    t.document.edit("Ramp", {}, [&](core::Song& s) { s = song; });
+    t.line(U"lane tempo");
+    t.type(U"gggl4lv3lM"); // from 90 at bar 2 into the ramp
+    CHECK(t.ramps()[0].muted);
+    CHECK(t.document.song().writtenTempo()[1].change.muted);
+    CHECK(t.document.latestStep()->title == "Mute 1 tempo change and 1 tempo ramp");
+    CHECK(t.document.song().tempo().tempoAt(6 * q) == core::Tempo::fromBpm(120));
 }

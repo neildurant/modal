@@ -161,7 +161,7 @@ Inspection inspect(const EventList& list, std::size_t row)
     case RowKind::Tempo:
     {
         result.kind = "Tempo";
-        const auto tempo = song.tempo().changes()[r.index].tempo;
+        const auto tempo = song.writtenTempo()[r.index].change.tempo;
         add("Tempo", core::bpmText(tempo) + " BPM");
         add("Per quarter", millisText(tempo.microsPerQuarter));
         return result;

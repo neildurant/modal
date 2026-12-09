@@ -1491,6 +1491,16 @@ TEST_CASE("a sample of the tempo lane", "[.sample]")
     CHECK(window->saveFrame(base + "-tempo-ramp.bmp"));
     window->draw(view.frame(), *builtInTheme("light"));
     CHECK(window->saveFrame(base + "-tempo-ramp-light.bmp"));
+    // The ramp kept and muted, and the slowing to 96.5 muted: grey, the line as it plays.
+    view.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+    type(U"Mgg");
+    view.handle(Key::of(NamedKey::Tab), 0);
+    view.handle(Key::of(NamedKey::Tab), 0);
+    type(U"M");
+    window->draw(view.frame(), *builtInTheme("dark"));
+    CHECK(window->saveFrame(base + "-tempo-muted.bmp"));
+    window->draw(view.frame(), *builtInTheme("light"));
+    CHECK(window->saveFrame(base + "-tempo-muted-light.bmp"));
 }
 
 TEST_CASE("a sample of controller ramps", "[.sample]")

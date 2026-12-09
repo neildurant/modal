@@ -273,9 +273,9 @@ private:
         std::optional<std::string> colour;
         std::int64_t bars = 0;
         std::optional<MeterMap> meter;
-        bool meterClosed = false; // by a tempo, label or track line
-        std::vector<std::pair<Pending, Tempo>> tempo;
-        std::vector<std::pair<int, TempoRamp>> tempoRamps; // with their lines
+        bool meterClosed = false;                           // by a tempo, label or track line
+        std::vector<std::pair<Pending, TempoChange>> tempo; // muted, or not, as written
+        std::vector<std::pair<int, TempoRamp>> tempoRamps;  // with their lines
         std::vector<std::pair<Pending, std::string>> labels;
         std::vector<std::pair<int, Mark>> marks; // with their lines
         std::optional<Section> section;          // once the conductor's part is complete
@@ -1099,9 +1099,11 @@ bool Reader::readTempo(std::span<const Token> tokens)
     {
         return fail("tempo lines come before the section's tracks");
     }
-    if (tokens.size() != 3)
+    const bool muted = tokens.size() == 4 && !tokens[3].quoted && tokens[3].text == kMuted;
+    if (tokens.size() != 3 && !muted)
     {
-        return fail("a tempo line is a position and the BPM, as tempo 1:1:0 120");
+        return fail("a tempo line is a position and the BPM, as tempo 1:1:0 120, and muted "
+                    "if it is");
     }
     if (!section_->meter)
     {
@@ -1118,7 +1120,7 @@ bool Reader::readTempo(std::span<const Token> tokens)
     {
         return fail("a tempo should be from 1 to 1000 BPM");
     }
-    section_->tempo.push_back({{line_, *tick}, *tempo});
+    section_->tempo.push_back({{line_, *tick}, {*tick, *tempo, muted}});
     return true;
 }
 
@@ -1195,6 +1197,10 @@ bool Reader::readTempoRamp(std::span<const Token> tokens)
                             std::to_string(ControllerRamp::kMaxDensity));
             }
             ramp.density = static_cast<int>(*density);
+        }
+        else if (!value && name == kMuted)
+        {
+            ramp.muted = true;
         }
         else
         {
@@ -1929,13 +1935,18 @@ bool Reader::closeConductor()
     {
         return failAt(open.line, "the section has no tempo at 1:1:0");
     }
+    if (open.tempo.front().second.muted)
+    {
+        return failAt(open.tempo.front().first.line,
+                      "a section's own tempo at its start can't be muted, as it needs one");
+    }
 
     const Tick length = open.meter->barStart(open.bars + 1);
-    Section section{open.name, length, std::move(*open.meter), open.tempo.front().second};
+    Section section{open.name, length, std::move(*open.meter), open.tempo.front().second.tempo};
     section.setColour(std::move(open.colour));
     for (std::size_t i = 1; i < open.tempo.size(); ++i)
     {
-        const auto& [at, tempo] = open.tempo[i];
+        const auto& [at, change] = open.tempo[i];
         if (at.tick >= length)
         {
             return failAt(at.line, "the tempo change is past the end of the section");
@@ -1944,7 +1955,7 @@ bool Reader::closeConductor()
         {
             return failAt(at.line, "there's already a tempo change there");
         }
-        section.addTempo({at.tick, tempo});
+        section.addTempo(change);
     }
     std::ranges::stable_sort(open.tempoRamps, {}, [](const auto& r) { return r.second.start; });
     for (std::size_t i = 0; i < open.tempoRamps.size(); ++i)
@@ -2542,7 +2553,8 @@ std::string writeSong(const Song& song)
         }
         for (const auto& change : section->tempo())
         {
-            line(1, "tempo " + positionText(meter, change.tick) + " " + bpmText(change.tempo));
+            line(1, "tempo " + positionText(meter, change.tick) + " " + bpmText(change.tempo) +
+                        (change.muted ? " " + std::string{kMuted} : std::string{}));
         }
         for (const auto& ramp : section->tempoRamps())
         {
@@ -2560,6 +2572,10 @@ std::string writeSong(const Song& song)
             if (ramp.density != TempoRamp::kDefaultDensity)
             {
                 rampText += " density=" + std::to_string(ramp.density);
+            }
+            if (ramp.muted)
+            {
+                rampText += " " + std::string{kMuted};
             }
             line(1, rampText);
         }
