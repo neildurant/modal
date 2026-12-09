@@ -58,7 +58,8 @@ public:
     static constexpr std::size_t kDefaultPageSize = 2; // four bars
 
     static constexpr int kKeyColumns = 5; // the keyboard's note names, and a space
-    static constexpr int kRulerRows = 3;  // the sections and labels, marks, and bar numbers, above
+    static constexpr int kRulerRows = 3;  // the sections and labels, marks, and bar numbers, above,
+                                          // with the tempo strip's and take bands' as needed
     static constexpr int kLaneRows = 3;   // the lane, at its usual height
 
     // The document and the host outlive the view.
@@ -183,6 +184,8 @@ public:
     void addNewNote(Region& inspector, const core::Track& track) const;
     int noteRows() const; // the pitch rows fully in view
     int rulerRows() const;
+    int tempoRows() const;    // the tempo strip's, after the marks, none while it's hidden
+    int takeBandRows() const; // the take bands', below the bar numbers
     int takeRows() const;
     // The track's lane height, , c h, and the lane's height in pixels from it.
     core::LaneHeight laneSize() const;

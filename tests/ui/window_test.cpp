@@ -1503,6 +1503,72 @@ TEST_CASE("a sample of the tempo lane", "[.sample]")
     CHECK(window->saveFrame(base + "-tempo-muted-light.bmp"));
 }
 
+TEST_CASE("a sample of the tempo strip", "[.sample]")
+{
+    // The demo song's intro with a ritardando, a tempo, a baked accelerando with a mark in it,
+    // a slowing at its end, and a slight change in the verse.
+    auto window = offscreen(1200, 640);
+    const char* path = std::getenv("MODAL_SAMPLE_BMP");
+    std::string base = path != nullptr ? path : "sample.bmp";
+    base = base.substr(0, base.rfind('.'));
+    modal::core::Document document{demoSong()};
+    CommandRegistry registry;
+    Workspace view{registry, document};
+    registry.add(windowCommands());
+    view.setLineHandler([&](const std::string& line) { registry.runLine(line); });
+    view.resize(window->pixelWidth(), window->pixelHeight(), window->cellSize());
+    document.edit(
+        "Tempo", {},
+        [](modal::core::Song& song)
+        {
+            using modal::core::Tempo;
+            const auto q = song.ppqn().quarter();
+            const auto bar = 4 * q;
+            song.updateTempo(
+                [&](modal::core::TempoMap& tempo)
+                {
+                    tempo.set(2 * bar, Tempo::fromBpm(120));
+                    tempo.set(6 * bar, Tempo::fromBpm(110));
+                    tempo.set(39 * q, Tempo::fromBpm(122));
+                });
+            const auto ramp =
+                [&](modal::core::Tick start, modal::core::Tick length, double from, double to)
+            {
+                modal::core::TempoRamp r;
+                r.start = start;
+                r.length = length;
+                r.from = Tempo::fromBpm(from);
+                r.to = Tempo::fromBpm(to);
+                return r;
+            };
+            CHECK(song.addTempoRamp(ramp(bar, 3 * q, 120, 90)).done());
+            CHECK(song.addTempoRamp(ramp(3 * bar, 2 * bar - q, 120, 150)).done());
+            CHECK(song.convertTempoRamp(1));
+            CHECK(song.addTempoRamp(ramp(7 * bar + 2 * q, q * 3 / 2, 110, 80)).done());
+            song.setMark({'b', 4 * bar + 2 * q, std::nullopt, modal::core::Mark::kNoPitch});
+        });
+    const auto type = [&](std::u32string_view keys)
+    {
+        for (const char32_t key : keys)
+        {
+            view.handle(Key::typed(key), 0);
+        }
+    };
+    const auto save = [&](const std::string& name)
+    {
+        window->draw(view.frame(), *builtInTheme("darker"));
+        CHECK(window->saveFrame(base + "-tempo-strip-" + name + ".bmp"));
+        window->draw(view.frame(), *builtInTheme("light"));
+        CHECK(window->saveFrame(base + "-tempo-strip-" + name + "-light.bmp"));
+    };
+    type(U"ga");
+    save("arrange");
+    type(U"zizi");
+    save("arrange-zoomed");
+    type(U"gggr");
+    save("roll");
+}
+
 TEST_CASE("a sample of controller ramps", "[.sample]")
 {
     // A swell of the expression controller across bar 2, curved, its draft open in the

@@ -62,7 +62,7 @@ enum class Role : std::uint8_t
     TrackArm,
     TrackThru,
     ToggleText,
-    EventSign, // a sign in a ruler for something in the song: a program or tempo change
+    EventSign, // a sign in a ruler for something in the song: a program change, the tempo strip
     Field,     // the background of a field free text is typed into, such as a name, so it shows
                // as one even when empty
     // The status line's indicators (decided 12 November 2026): one that's off, its text, and

@@ -1888,10 +1888,23 @@ int PianoRollView::noteRows() const
 
 int PianoRollView::rulerRows() const
 {
+    return kRulerRows + tempoRows() + takeBandRows();
+}
+
+int PianoRollView::tempoRows() const
+{
+    // Small where the tempo's heard to change, and hidden otherwise.
+    if (layout_.main.height < (kRulerRows + 2) * cell_.height)
+        return 0;
+    return tempoChanges(document_.song().tempo()) ? 1 : 0;
+}
+
+int PianoRollView::takeBandRows() const
+{
     const auto track = trackId();
     if (!track || layout_.main.height < (kRulerRows + 2) * cell_.height)
     {
-        return kRulerRows;
+        return 0;
     }
     const bool hasTakes = std::ranges::any_of(document_.song().sections(),
                                               [&](const auto& section)
@@ -1900,7 +1913,7 @@ int PianoRollView::rulerRows() const
                                                   return part && core::hasComping(*part);
                                               });
     // The lanes cover the top of the notes rather than moving them (decided 28 November 2026).
-    return kRulerRows + (hasTakes ? 1 : 0);
+    return hasTakes ? 1 : 0;
 }
 
 int PianoRollView::takeRows() const
@@ -1909,7 +1922,7 @@ int PianoRollView::takeRows() const
     const auto expanded = host_.expandedTakeTracks();
     if (!track || (!host_.takeChoice() && std::ranges::find(expanded, *track) == expanded.end()))
         return 0;
-    const int below = layout_.main.height / cell_.height - kRulerRows - 1;
+    const int below = layout_.main.height / cell_.height - kRulerRows - tempoRows() - 1;
     return takeLaneDisplay(document_.song(), cursor(), host_.takeChoice()).rows(below / 2);
 }
 
@@ -5757,8 +5770,6 @@ void PianoRollView::addRuler(Region& ruler, const TimeScale& scale, const Page& 
                 signs.push_back({x, h, U'\0', Role::Dim, {}, true, decodeUtf8("(" + text + ")")});
         }
     }
-    addTempoSigns(signs, song.tempo(), song.tempoRamps(), p.start, p.end, h,
-                  [&](core::Tick tick) { return scale.toX(tick) + 2 * lineWidth; });
     // The track's meters, in whose bars the view counts: each change, and at the left the one
     // in force there, so every bar's meter shows without counting lines (decided 13 November
     // 2026); after the other signs at their place, being for the whole bar.
@@ -5787,7 +5798,16 @@ void PianoRollView::addRuler(Region& ruler, const TimeScale& scale, const Page& 
     }
     addRowSigns(ruler, std::move(signs), cell_);
 
-    // The third row: the bars, in the track's bars, numbered at their lines, every so many
+    // The tempo strip, while it shows, after the marks.
+    const int tempo = tempoRows();
+    if (tempo > 0)
+    {
+        addTempoStrip(
+            ruler, song.tempo(), p.start, p.end, 2 * h, tempo,
+            [&](core::Tick tick) { return scale.toX(tick); }, cell_);
+    }
+
+    // Then the bars, in the track's bars, numbered at their lines, every so many
     // bars from each section's first, as few as fit the widest number and a space into the
     // shortest bar in view.
     core::Tick shortest = p.end - p.start;
@@ -5817,13 +5837,14 @@ void PianoRollView::addRuler(Region& ruler, const TimeScale& scale, const Page& 
         }
         auto text = decodeUtf8(std::to_string(bar));
         next = x + static_cast<int>(text.size() + 1) * cell_.width;
-        ruler.text.push_back({x, 2 * h, std::move(text), {Role::Dim, Role::Background, kPlain}});
+        ruler.text.push_back(
+            {x, (2 + tempo) * h, std::move(text), {Role::Dim, Role::Background, kPlain}});
     }
 
     // The punch and loop ranges armed, along the ruler's foot.
     addRangeBrackets(
         ruler, host_.armedRanges(), p.start, p.end,
-        [&](core::Tick tick) { return scale.toX(tick); }, width, kRulerRows * h, cell_);
+        [&](core::Tick tick) { return scale.toX(tick); }, width, (kRulerRows + tempo) * h, cell_);
 }
 
 void PianoRollView::addRegions(Frame& frame) const
@@ -6470,9 +6491,10 @@ void PianoRollView::addRegions(Frame& frame) const
                  .under = {},
                  .over = {}};
     addRuler(ruler, scale, p);
-    if (selectedTrackId && rulerHeight > kRulerRows * h)
+    if (selectedTrackId && takeBandRows() > 0)
     {
-        addTakeBands(ruler, song, *selectedTrackId, scale, p.start, p.end, kRulerRows * h, cell_);
+        addTakeBands(ruler, song, *selectedTrackId, scale, p.start, p.end,
+                     (kRulerRows + tempoRows()) * h, cell_);
     }
     if (playhead_ && *playhead_ >= p.start && *playhead_ < p.end)
     {
@@ -6491,8 +6513,10 @@ void PianoRollView::addRegions(Frame& frame) const
     if (const auto* fold = activeFold(); fold && keyColumns >= 4)
     {
         keyRuler.text.push_back({0, h, U"Fold", {Role::Accent, Role::Background, kPlain}});
-        keyRuler.text.push_back(
-            {0, 2 * h, fold->section ? U"sec" : U"trk", {Role::Text, Role::Background, kPlain}});
+        keyRuler.text.push_back({0,
+                                 (2 + tempoRows()) * h,
+                                 fold->section ? U"sec" : U"trk",
+                                 {Role::Text, Role::Background, kPlain}});
     }
     frame.push_back(std::move(keyRuler));
     frame.push_back(std::move(ruler));
@@ -6514,7 +6538,7 @@ void PianoRollView::addRegions(Frame& frame) const
         frame.push_back(takeLanes(lanes, {main.x, notesTop, main.width, laneRows * h}, takeScale,
                                   cell_, false, edited));
     }
-    if ((rulerHeight > kRulerRows * h || takeRows() > 0) && notesHeight > 0)
+    if ((takeBandRows() > 0 || takeRows() > 0) && notesHeight > 0)
     {
         frame.push_back({.bounds = {main.x, notesTop + takeRows() * h, main.width, lineWidth},
                          .background = Role::BarLine,
@@ -6782,10 +6806,13 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
                                .top = d.top,
                                .floor = d.floor},
                       .base = base,
+                      .stemWidth = std::max(2 * d.lineWidth, 2),
                       .held = std::nullopt,
                       .lineRole = Role::Note,
                       .lineAlpha = kHeldLine,
-                      .marks = {}};
+                      .marks = {},
+                      .fill = std::nullopt,
+                      .stemGap = 0};
     std::vector<int> xs; // of the points on the page, for their dots' sizes
     for (std::size_t i = 0; i < points.size() && points[i].tick < d.page.end; ++i)
     {

@@ -76,10 +76,10 @@ void type(ArrangePage& page, std::u32string_view keys, int count = 0)
 }
 
 // The shapes in a role across a track's row, in the timeline region.
-std::vector<Shape> rowShapes(const Region& timeline, int track, Role role)
+std::vector<Shape> rowShapes(const ArrangePage& page, const Region& timeline, int track, Role role)
 {
     std::vector<Shape> shapes;
-    const int top = (ArrangePage::kRulerRows + track) * kCell.height;
+    const int top = (page.rulerRows() + track) * kCell.height;
     for (const auto& shape : timeline.under)
     {
         if (shape.role == role && shape.rect.y >= top && shape.rect.y < top + kCell.height)
@@ -217,7 +217,7 @@ TEST_CASE("bars are drawn as blocks as wide as they are long, shaded by density"
     std::vector<Shape> blocks;
     for (const auto& shape : timeline.under)
     {
-        const int top = ArrangePage::kRulerRows * kCell.height;
+        const int top = page.rulerRows() * kCell.height;
         if (isDensity(shape.role) && shape.rect.y >= top && shape.rect.y < top + kCell.height)
         {
             blocks.push_back(shape);
@@ -233,22 +233,21 @@ TEST_CASE("bars are drawn as blocks as wide as they are long, shaded by density"
     CHECK(blocks[9].rect.x == 161 + 17); // 17.5 pixels on, rounded down
 
     // The bass is silent in the intro: a thin line in each bar.
-    const auto bass = rowShapes(timeline, 1, Role::BeatLine);
+    const auto bass = rowShapes(page, timeline, 1, Role::BeatLine);
     REQUIRE(bass.size() >= 8);
     CHECK(bass[0].rect.height == 1);
     // Dim where it crosses the cursor's bar, the first, so as to show through the selection.
-    const auto crossing = rowShapes(timeline, 1, Role::Dim);
+    const auto crossing = rowShapes(page, timeline, 1, Role::Dim);
     REQUIRE(crossing.size() == 1);
     CHECK(crossing[0].rect == bass[0].rect);
 
     // The empty tracks have dots.
-    CHECK(rowShapes(timeline, 10, Role::Dim).size() >= 20);
+    CHECK(rowShapes(page, timeline, 10, Role::Dim).size() >= 20);
     CHECK(std::ranges::none_of(timeline.under,
-                               [](const Shape& shape)
+                               [&](const Shape& shape)
                                {
                                    return isDensity(shape.role) &&
-                                          shape.rect.y >=
-                                              (ArrangePage::kRulerRows + 10) * kCell.height;
+                                          shape.rect.y >= (page.rulerRows() + 10) * kCell.height;
                                }));
 }
 
@@ -258,7 +257,7 @@ TEST_CASE("labels are named in the ruler, with faint lines through it and every 
     Frame frame;
     page.addRegions(frame);
     const auto& timeline = frame[1];
-    const int tracksTop = ArrangePage::kRulerRows * kCell.height;
+    const int tracksTop = page.rulerRows() * kCell.height;
     std::vector<int> lines;
     for (const auto& shape : timeline.under)
     {
@@ -291,12 +290,12 @@ TEST_CASE("labels are named in the ruler, with faint lines through it and every 
         {
             CHECK(run.text.starts_with(U"Sounds change"));
         }
-        names += run.y == ArrangePage::kStripRow * kCell.height ? 1 : 0;
+        names += run.y == page.sectionRow() * kCell.height ? 1 : 0;
     }
     CHECK(names == 4);
 
     // The lines go on through the strip, over its blocks.
-    const int strip = ArrangePage::kStripRow * kCell.height;
+    const int strip = page.sectionRow() * kCell.height;
     const auto block = std::ranges::find_if(timeline.under, [&](const Shape& shape)
                                             { return shape.role == Role::Panel; });
     REQUIRE(block != timeline.under.end());
@@ -336,7 +335,7 @@ TEST_CASE("section names are cut short to their sections, or left out if there's
     // The intro, verse and bridge have room for fewer than three characters and an
     // ellipsis; the first chorus, twelve bars, has room for its whole name, and the second
     // for four characters; the outro starts too near the edge for any.
-    CHECK(rulerText(frame[1], ArrangePage::kStripRow) ==
+    CHECK(rulerText(frame[1], page.sectionRow()) ==
           std::vector<std::u32string>{U"Chorus", U"Chor…"});
 }
 
@@ -347,13 +346,13 @@ TEST_CASE("bars are numbered from bar 1 and each label, every so many bars")
     page.addRegions(frame);
     // The shortest bar, of 2/4, is ten pixels, and "53 " is thirty: every fourth bar, from
     // bar 1, the verse at 9, the chorus at 15 and the bridge at 28. Bar 27 would crowd 28.
-    CHECK(rulerText(frame[1], ArrangePage::kNumberRow) ==
+    CHECK(rulerText(frame[1], page.numberRow()) ==
           std::vector<std::u32string>{U"1", U"5", U"9", U"13", U"15", U"19", U"23", U"28", U"32"});
 
     type(page, U"-", 2); // a 2/4 bar is now 2.5 pixels: every sixteenth bar
     frame.clear();
     page.addRegions(frame);
-    CHECK(rulerText(frame[1], ArrangePage::kNumberRow) ==
+    CHECK(rulerText(frame[1], page.numberRow()) ==
           std::vector<std::u32string>{U"1", U"9", U"15", U"28", U"36", U"48"});
 }
 
@@ -363,13 +362,13 @@ TEST_CASE("a meter change too short for its name is shown by a tick, not hiding 
     Frame frame;
     page.addRegions(frame);
     // The single bar of 2/4 is ten pixels, too narrow for "2/4", so the bridge's 3/4 shows.
-    CHECK(rulerText(frame[1], ArrangePage::kMeterRow) ==
+    CHECK(rulerText(frame[1], page.meterRow()) ==
           std::vector<std::u32string>{U"4/4", U"7/8", U"4/4", U"3/4"});
     std::vector<int> ticks;
     for (const auto& shape : frame[1].under)
     {
-        if (shape.role == Role::Dim && shape.rect.y > ArrangePage::kMeterRow * kCell.height &&
-            shape.rect.y < (ArrangePage::kMeterRow + 1) * kCell.height)
+        if (shape.role == Role::Dim && shape.rect.y > page.meterRow() * kCell.height &&
+            shape.rect.y < (page.meterRow() + 1) * kCell.height)
         {
             ticks.push_back(shape.rect.x);
         }
@@ -380,7 +379,7 @@ TEST_CASE("a meter change too short for its name is shown by a tick, not hiding 
     type(page, U"G", 27);
     frame.clear();
     page.addRegions(frame);
-    const auto meters = rulerText(frame[1], ArrangePage::kMeterRow);
+    const auto meters = rulerText(frame[1], page.meterRow());
     CHECK(std::ranges::find(meters, U"2/4") != meters.end());
 }
 
@@ -389,7 +388,7 @@ TEST_CASE("an empty track's dots are on its bar lines")
     auto page = page96x22();
     Frame frame;
     page.addRegions(frame);
-    const auto dots = rowShapes(frame[1], 10, Role::Dim);
+    const auto dots = rowShapes(page, frame[1], 10, Role::Dim);
     REQUIRE(dots.size() >= 2);
     CHECK(dots[0].rect.x == 0);
     CHECK(dots[1].rect.x == 20);
@@ -409,7 +408,7 @@ TEST_CASE("the cursor boxes its bar on all four sides")
         }
     }
     // Bar 1 of the drums, from 0 to the end of the gap after it at 21.
-    const int y = ArrangePage::kRulerRows * kCell.height;
+    const int y = page.rulerRows() * kCell.height;
     CHECK(sides ==
           std::vector<Rect>{{0, y, 21, 2}, {0, y + 18, 21, 2}, {0, y, 1, 20}, {20, y, 1, 20}});
 }
@@ -432,7 +431,7 @@ TEST_CASE("a label's line through the ruler breaks only where text sits across i
     for (const auto& shape : frame[1].under)
     {
         if (shape.role == Role::Label && shape.rect.x == 10 &&
-            shape.rect.y < ArrangePage::kRulerRows * kCell.height)
+            shape.rect.y < page.rulerRows() * kCell.height)
         {
             rows.push_back(shape.rect.y / kCell.height);
         }
@@ -480,7 +479,7 @@ TEST_CASE("the play-from marker and marks have a row of their own, laid out not 
     CHECK(row(frame, ArrangePage::kSignRow * kCell.height) ==
           Runs{{10, U"▶"}, {20, U"b"}, {30, U"a"}, {42, U"c"}, {52, U"d"}});
     // The track's marks are dots in its row, at their times, each ringed in the background.
-    const int y = ArrangePage::kRulerRows * kCell.height;
+    const int y = page.rulerRows() * kCell.height;
     CHECK(row(frame, y).empty());
     std::vector<int> dots;
     std::size_t rings = 0;
@@ -497,7 +496,7 @@ TEST_CASE("the play-from marker and marks have a row of their own, laid out not 
     }
     CHECK(dots == std::vector<int>{43, 48}); // a pixel clear of the line
     CHECK(rings == 2);
-    for (const auto& number : rulerText(frame[1], ArrangePage::kNumberRow))
+    for (const auto& number : rulerText(frame[1], page.numberRow()))
     {
         CHECK(number != U"▶");
     }
@@ -560,7 +559,7 @@ TEST_CASE("narrow bars lose their gaps")
     type(page, U"-", 2); // two whole notes to a column: a bar of 4/4 is five pixels
     Frame frame;
     page.addRegions(frame);
-    const auto drums = rowShapes(frame[1], 0, Role::Density3);
+    const auto drums = rowShapes(page, frame[1], 0, Role::Density3);
     REQUIRE(drums.size() >= 2);
     CHECK(drums[0].rect.x == 0);
     CHECK(drums[0].rect.width == 5);
@@ -655,29 +654,57 @@ TEST_CASE("the track column's heading sits directly above the names, the strip a
         REQUIRE(run != frame[0].text.end());
         return run->y / kCell.height;
     };
-    CHECK(rowOf(U"Sections") == ArrangePage::kStripRow);
-    CHECK(rowOf(U"Trk Name") == ArrangePage::kNumberRow);
+    CHECK(rowOf(U"Sections") == page.sectionRow());
+    CHECK(rowOf(U"Trk Name") == page.numberRow());
     CHECK(rowOf(U"Trk Name") == rowOf(U"Sections") + 1);
-    CHECK(ArrangePage::kNumberRow + 1 == ArrangePage::kRulerRows);
-    CHECK(rowOf(decodeUtf8(demoSong().tracks()[0]->name)) == ArrangePage::kRulerRows);
+    CHECK(page.numberRow() + 1 == page.rulerRows());
+    CHECK(rowOf(decodeUtf8(demoSong().tracks()[0]->name)) == page.rulerRows());
 }
 
-TEST_CASE("the ruler marks where the tempo changes, not where it starts or stays the same")
+TEST_CASE(
+    "the tempo strip shows between the marks and the meters where the tempo's heard to change")
 {
+    // The tempo strip's shapes in a row, and any tempo signs left in the marks' row.
+    const auto strip = [](const Region& timeline, int row)
+    {
+        return std::ranges::count_if(timeline.under,
+                                     [&](const Shape& shape)
+                                     {
+                                         return shape.role == Role::EventSign &&
+                                                shape.rect.y >= row * kCell.height &&
+                                                shape.rect.y < (row + 1) * kCell.height;
+                                     });
+    };
+    const auto signs = [](const Region& timeline)
+    {
+        return std::ranges::count_if(timeline.text,
+                                     [](const TextRun& run)
+                                     {
+                                         return run.y == ArrangePage::kSignRow * kCell.height &&
+                                                run.style.foreground == Role::EventSign;
+                                     });
+    };
     auto page = page96x22(); // the demo song, to its slower bridge
     Frame frame;
     page.addRegions(frame);
-    std::vector<std::u32string> signs;
-    for (const auto& run : frame[1].text)
-    {
-        if (run.y == ArrangePage::kSignRow * kCell.height &&
-            run.style.foreground == Role::EventSign)
-        {
-            signs.push_back(run.text);
-        }
-    }
-    std::ranges::sort(signs, std::greater{}); // the sign and its number
-    CHECK(signs == std::vector<std::u32string>{U"▲", U"96"});
+    CHECK(page.tempoRows() == 1);
+    CHECK(strip(frame[1], ArrangePage::kTempoRow) > 0);
+    CHECK(signs(frame[1]) == 0);
+    CHECK(page.meterRow() == ArrangePage::kTempoRow + 1);
+    CHECK(rulerText(frame[1], page.meterRow()).front() == U"4/4");
+
+    // A song whose tempo stays the same has none, the rows below moving up.
+    auto song = demoSong();
+    song.updateTempo([](core::TempoMap& tempo) { tempo = core::TempoMap{tempo.ppqn()}; });
+    ArrangePage steady{song};
+    steady.resize({0, kCell.height, 96 * kCell.width, 22 * kCell.height}, kCell);
+    Frame steadyFrame;
+    steady.addRegions(steadyFrame);
+    CHECK(steady.tempoRows() == 0);
+    CHECK(steady.meterRow() == ArrangePage::kTempoRow);
+    CHECK(steady.rulerRows() == page.rulerRows() - 1);
+    CHECK(std::ranges::none_of(steadyFrame[1].under,
+                               [](const Shape& shape) { return shape.role == Role::EventSign; }));
 }
 
 TEST_CASE("the track rows are shaded across the names and bars, with no line between them")
@@ -688,7 +715,7 @@ TEST_CASE("the track rows are shaded across the names and bars, with no line bet
     REQUIRE(frame.size() == 2);
     const auto& headers = frame[0];
     const auto& timeline = frame[1];
-    const int top = ArrangePage::kRulerRows * kCell.height;
+    const int top = page.rulerRows() * kCell.height;
     const auto tracks = static_cast<int>(demoSong().tracks().size());
     for (const auto& run : headers.text)
     {
@@ -724,7 +751,7 @@ TEST_CASE("a quiet bar's line is brighter only where the selection or cursor's b
             if (shape.role == Role::Dim && shape.rect.height == thickness &&
                 shape.rect.width != thickness)
             {
-                rows.push_back(shape.rect.y / kCell.height - ArrangePage::kRulerRows);
+                rows.push_back(shape.rect.y / kCell.height - page.rulerRows());
             }
         }
         std::ranges::sort(rows);

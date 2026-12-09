@@ -93,6 +93,16 @@ struct Tempo
                     return true;
         return false;
     }
+    // Where the tempo strip's thin lines are, at its changes.
+    std::vector<int> stems() const
+    {
+        std::vector<int> found;
+        for (const auto& region : ws.frame())
+            for (const auto& shape : region.under)
+                if (shape.role == Role::EventSign && shape.alpha == 150)
+                    found.push_back(shape.rect.x);
+        return found;
+    }
     void press(const Key& key) { ws.handle(key, 0); }
     void enter() { press(Key::of(NamedKey::Enter)); }
     void line(std::u32string_view text)
@@ -412,14 +422,18 @@ TEST_CASE("a tempo ramp moves with Alt, keeps to its section, and is baked with 
     CHECK(t.ramps().size() == 1);
 }
 
-TEST_CASE("a tempo ramp shows as one sign in the ruler, and as its own in the conductor's list")
+TEST_CASE("a tempo ramp shows as a comb in the tempo strip, and as its own in the conductor's list")
 {
     Tempo t;
     t.line(U"lane tempo");
+    REQUIRE(t.stems().size() == 2); // 90 at bar 2, and B's 100
     t.type(U"gggl5l,cr60\n");
     t.keep();
-    CHECK(t.shows(U"90 \u2192 60"));
-    CHECK_FALSE(t.shows(U"89"));
+    // A line at each of its changes, thinned where they crowd.
+    const auto stems = t.stems();
+    CHECK(stems.size() > 5);
+    CHECK(std::ranges::adjacent_find(stems, [](int a, int b) { return b - a < 3; }) == stems.end());
+    CHECK_FALSE(t.shows(U"90 \u2192 60"));
 
     // In the conductor's list a change the ramp makes is its, refused as an edit.
     t.type(U"gc");
@@ -462,8 +476,10 @@ TEST_CASE("M mutes a tempo change or ramp in the tempo lane: kept and shown, not
     t.line(U"lane tempo");
     t.type(U"gggl\t"); // 90 at bar 2
     REQUIRE(t.view().time() == 4 * q);
+    REQUIRE(t.stems().size() == 2);
     t.type(U"M");
     CHECK(song().tempo().tempoAt(4 * q) == core::Tempo::fromBpm(120));
+    CHECK(t.stems().size() == 1); // not in the tempo strip, as it isn't heard
     CHECK(song().writtenTempo()[1].change ==
           core::TempoChange{4 * q, core::Tempo::fromBpm(90), true});
     CHECK(t.document.latestStep()->title == "Mute tempo 90");

@@ -20,10 +20,13 @@ LaneValues lane(std::vector<LaneMark> marks, std::optional<int> held = std::null
 {
     return {.area = {.width = 100, .lineWidth = 1, .low = 0, .high = 100, .top = 0, .floor = 100},
             .base = 100,
+            .stemWidth = 2,
             .held = held,
             .lineRole = Role::Note,
             .lineAlpha = 110,
-            .marks = std::move(marks)};
+            .marks = std::move(marks),
+            .fill = std::nullopt,
+            .stemGap = 0};
 }
 
 LaneMark mark(int x, int value)
@@ -127,4 +130,40 @@ TEST_CASE("a lane's dots shrink as their neighbours crowd closer")
     CHECK(laneDotSizes(std::vector{0, 20, 26, 28}, 1) == std::vector{8, 6, 4, 4});
     // In proportion to a thicker line.
     CHECK(laneDotSizes(std::vector{0, 100}, 2) == std::vector{12, 12});
+}
+
+TEST_CASE("a lane's fill shades beneath the held line down to its base")
+{
+    Region region;
+    auto values = lane({mark(20, 50)}, 10);
+    values.fill = LaneFill{.role = Role::EventSign, .alpha = 60};
+    addLaneValues(region, values);
+    // Beneath the line at 10 to 20, and beneath the line at 50 from there.
+    CHECK(has(region.under, {{0, 91, 20, 9}, Role::EventSign, 60}));
+    CHECK(has(region.under, {{20, 51, 80, 49}, Role::EventSign, 60}));
+    // A line at the base has nothing beneath it to fill.
+    Region low;
+    values.held = 0;
+    values.marks.clear();
+    addLaneValues(low, values);
+    CHECK(low.under.size() == 1);
+}
+
+TEST_CASE("a lane's stems crowding closer than its gap are thinned to an even comb")
+{
+    Region region;
+    auto values = lane({mark(10, 50), mark(11, 51), mark(12, 52), mark(13, 53), mark(14, 54),
+                        mark(15, 55), mark(16, 56)});
+    values.stemGap = 3;
+    addLaneValues(region, values);
+    std::vector<int> stems;
+    for (const auto& shape : region.under)
+    {
+        if (shape.rect.width == 2)
+            stems.push_back(shape.rect.x);
+    }
+    CHECK(stems == std::vector{10, 13, 16});
+    // The held line still steps at every mark, and every dot is drawn.
+    CHECK(has(region.under, {{11, 49, 1, 2}, Role::Note, 110}));
+    CHECK(region.over.size() == 7);
 }

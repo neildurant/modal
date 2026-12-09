@@ -270,9 +270,15 @@ core::Tick ArrangePage::columnTicks() const
     return std::max<core::Tick>(kZooms[zoom_].toTicks(song_.ppqn()), 1);
 }
 
+int ArrangePage::tempoRows() const
+{
+    // Small where the tempo's heard to change, and hidden otherwise.
+    return tempoChanges(song_.tempo()) ? 1 : 0;
+}
+
 int ArrangePage::trackRowsInView() const
 {
-    return std::max(main_.height / cell_.height - kRulerRows, 1);
+    return std::max(main_.height / cell_.height - rulerRows(), 1);
 }
 
 int ArrangePage::viewTracks() const
@@ -525,7 +531,7 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
     const int rows = (main_.height + cell_.height - 1) / cell_.height;
     const auto tracks = song_.tracks();
     const auto topTrack = topTrack_;
-    std::vector<int> lines{kRulerRows};
+    std::vector<int> lines{rulerRows()};
     for (auto i = topTrack; i < tracks.size() && lines.back() < rows; ++i)
         lines.push_back(std::min(lines.back() + 1 + takeRows(i), rows));
     const int shownTracks = static_cast<int>(lines.size() - 1);
@@ -538,8 +544,8 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
     // The track headers, in text cells.
     CellGrid headers{columns, rows};
     headers.write(1, 0, song_.title, {Role::Accent, Role::Background, kBold});
-    headers.write(0, kNumberRow, "Trk Name", kDim);
-    headers.write(0, kStripRow, "Sections",
+    headers.write(0, numberRow(), "Trk Name", kDim);
+    headers.write(0, sectionRow(), "Sections",
                   stripCursor_ ? Style{Role::CursorText, Role::Cursor, kBold} : kDim);
     // The track rows on a shade of their own, across the names, buttons and bars, which ties
     // each name to its bars, with no line between them, and so no look of a separate pane
@@ -627,7 +633,7 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
     const TimeScale scale{.start = leftTick_, .length = column, .x = 0, .width = cell_.width};
     const core::Tick right = leftTick_ + (timeline.bounds.width / cell_.width + 1) * column;
     const core::Tick shownEnd = std::min(right, end_);
-    const int tracksTop = kRulerRows * cell_.height;
+    const int tracksTop = rulerRows() * cell_.height;
     const int tracksBottom = trackLine(shownTracks) * cell_.height;
     timeline.under.push_back(
         {{0, tracksTop, timeline.bounds.width, tracksBottom - tracksTop}, Role::TrackRows, 255});
@@ -899,13 +905,13 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
         if (static_cast<int>(text.size()) * cell_.width <= room)
         {
             timeline.text.push_back(
-                {x + 2 * lineWidth, kMeterRow * cell_.height, decodeUtf8(text), kDim});
+                {x + 2 * lineWidth, meterRow() * cell_.height, decodeUtf8(text), kDim});
         }
         else
         {
             const int height = cell_.height / 3;
             timeline.under.push_back(
-                {{x, kMeterRow * cell_.height + height, lineWidth, height}, Role::Dim, 255});
+                {{x, meterRow() * cell_.height + height, lineWidth, height}, Role::Dim, 255});
         }
     }
     // Bar numbers, counted in sections: bar 1 and the bar of each section start and label
@@ -934,7 +940,7 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
     const auto [last, unique] = std::ranges::unique(sections);
     sections.erase(last, unique);
 
-    Captions numbers{timeline, kNumberRow * cell_.height, cell_};
+    Captions numbers{timeline, numberRow() * cell_.height, cell_};
     for (auto bar = reference.toBarBeatTick(leftTick_).bar;; ++bar)
     {
         const core::Tick start = reference.barStart(bar);
@@ -962,7 +968,7 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
     // as far as there's room, in the colour of the sections' lines; the cursor's section boxed when
     // the cursor is on the strip.
     {
-        const int y = kStripRow * cell_.height;
+        const int y = sectionRow() * cell_.height;
         const int stripInset = std::max(cell_.height / 10, 1);
         for (std::size_t i = 0; i < song_.sections().size(); ++i)
         {
@@ -1045,7 +1051,7 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
     // through text.
     for (const int x : labelLines)
     {
-        for (int row = 0; row < kRulerRows; ++row)
+        for (int row = 0; row < rulerRows(); ++row)
         {
             const int y = row * cell_.height;
             const bool covered =
@@ -1114,10 +1120,13 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
                        cell_);
         }
     }
-    addTempoSigns(signs, song_.tempo(), song_.tempoRamps(), leftTick_, shownEnd,
-                  kSignRow * cell_.height,
-                  [&](core::Tick tick) { return scale.toX(tick) + 2 * lineWidth; });
     addRowSigns(timeline, std::move(signs), cell_);
+    if (const int rows = tempoRows(); rows > 0)
+    {
+        addTempoStrip(
+            timeline, song_.tempo(), leftTick_, shownEnd, kTempoRow * cell_.height, rows,
+            [&](core::Tick tick) { return scale.toX(tick); }, cell_);
+    }
     // The playhead, a line through the ruler and the tracks.
     if (playhead_ && *playhead_ >= leftTick_ && *playhead_ < right)
     {

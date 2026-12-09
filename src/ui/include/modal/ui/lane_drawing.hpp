@@ -48,16 +48,28 @@ struct LaneMark
     int dotSize = 0;
 };
 
+// A shade beneath the held line, down to the base.
+struct LaneFill
+{
+    Role role = Role::Note;
+    std::uint8_t alpha = 255;
+};
+
 // A lane's values: a line at the value each holds until the next, as it sounds, through the
-// marks that step it; and each mark's stem and dot.
+// marks that step it, perhaps with a fill beneath it; and each mark's stem and dot. Stems
+// closer than stemGap to the last drawn are left out, so where marks crowd they thin to an
+// even comb.
 struct LaneValues
 {
     LaneArea area;
     int base = 0;            // where stems start: the lane's foot, or bend's middle
+    int stemWidth = 2;       // a dot is centred on its stem
     std::optional<int> held; // the value held from the left edge, if any
     Role lineRole = Role::Note;
     std::uint8_t lineAlpha = 255;
     std::vector<LaneMark> marks; // in time order, on the page
+    std::optional<LaneFill> fill;
+    int stemGap = 0;
 };
 
 // Draws the values: the held line, a hairline, and stems beneath the text; dots over it.

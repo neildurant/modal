@@ -7,6 +7,7 @@
 #include <modal/ui/event_edit.hpp>
 #include <modal/ui/event_register.hpp>
 #include <modal/ui/event_text.hpp>
+#include <modal/ui/lane_drawing.hpp>
 #include <modal/ui/lane_source.hpp>
 #include <modal/ui/track_fields.hpp>
 #include <modal/ui/view_parts.hpp>
@@ -16,6 +17,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -1169,38 +1171,6 @@ void addRowSigns(Region& region, std::vector<RowSign> signs, CellSize cell)
     }
 }
 
-void addTempoSigns(std::vector<RowSign>& signs, const core::TempoMap& tempo,
-                   std::span<const core::TempoRamp> ramps, core::Tick from, core::Tick to, int y,
-                   const std::function<int(core::Tick)>& toX)
-{
-    const auto bpm = [](core::Tempo t) { return std::to_string(std::lround(t.bpm())); };
-    // A muted ramp isn't played, so isn't marked, and the changes beneath it are.
-    for (const auto& ramp : ramps)
-    {
-        if (!ramp.muted && ramp.start >= from && ramp.start < to)
-        {
-            signs.push_back({toX(ramp.start), y, U'\u25B2', Role::EventSign,
-                             decodeUtf8(bpm(ramp.from) + " \u2192 " + bpm(ramp.to))});
-        }
-    }
-    const auto owned = [&](core::Tick tick)
-    {
-        return std::ranges::any_of(ramps, [&](const auto& ramp)
-                                   { return !ramp.muted && ramp.owns(tick); });
-    };
-    std::optional<core::Tempo> last;
-    for (const auto& change : tempo.changes())
-    {
-        if (last && change.tempo != *last && change.tick >= from && change.tick < to &&
-            !owned(change.tick))
-        {
-            signs.push_back({toX(change.tick), y, U'\u25B2', Role::EventSign,
-                             decodeUtf8(std::to_string(std::lround(change.tempo.bpm())))});
-        }
-        last = change.tempo;
-    }
-}
-
 void addMarkDot(Region& region, int x, int y, CellSize cell)
 {
     const int side = std::max(cell.height / 4, 3);
@@ -1209,6 +1179,73 @@ void addMarkDot(Region& region, int x, int y, CellSize cell)
     region.under.push_back(
         {{x, top - ring, side + 2 * ring, side + 2 * ring}, Role::Background, 255});
     region.under.push_back({{x + ring, top, side, side}, Role::Text, 255});
+}
+
+bool tempoChanges(const core::TempoMap& tempo)
+{
+    const auto changes = tempo.changes();
+    return std::ranges::adjacent_find(changes, std::not_equal_to{}, &core::TempoChange::tempo) !=
+           changes.end();
+}
+
+void addTempoStrip(Region& region, const core::TempoMap& tempo, core::Tick from, core::Tick to,
+                   int y, int rows, const std::function<int(core::Tick)>& toX, CellSize cell)
+{
+    // In hundredths of a BPM, as the tempo lane's values are.
+    const auto value = [](core::Tempo t) { return static_cast<int>(std::lround(t.bpm() * 100)); };
+    const auto changes = tempo.changes();
+    if (changes.empty())
+        return;
+    int low = value(changes.front().tempo);
+    int high = low;
+    for (const auto& change : changes)
+    {
+        low = std::min(low, value(change.tempo));
+        high = std::max(high, value(change.tempo));
+    }
+    constexpr int kLeast = 2000; // 20 BPM
+    if (high - low < kLeast)
+    {
+        const int middle = (low + high) / 2;
+        low = middle - kLeast / 2;
+        high = low + kLeast;
+    }
+    const int line = std::max(hairline(cell), 1);
+    const int base = y + rows * cell.height - line; // a hairline clear of the row below
+    LaneValues values{.area = {.width = toX(to),
+                               .lineWidth = line,
+                               .low = low,
+                               .high = high,
+                               .top = y + 2 * line,
+                               .floor = base - 2 * line},
+                      .base = base,
+                      .stemWidth = line,
+                      .held = std::nullopt,
+                      .lineRole = Role::EventSign,
+                      .lineAlpha = 255,
+                      .marks = {},
+                      .fill = LaneFill{.role = Role::EventSign, .alpha = 60},
+                      .stemGap = 3 * line};
+    for (std::size_t i = 0; i < changes.size() && changes[i].tick < to; ++i)
+    {
+        const auto& change = changes[i];
+        if (change.tick < from)
+        {
+            values.held = value(change.tempo);
+            continue;
+        }
+        if (i > 0 && change.tempo == changes[i - 1].tempo)
+            continue;
+        values.marks.push_back({.x = toX(change.tick),
+                                .value = value(change.tempo),
+                                .holds = true,
+                                .stem = i > 0,
+                                .role = Role::EventSign,
+                                .stemAlpha = 150,
+                                .dot = LaneDot::None,
+                                .dotSize = 0});
+    }
+    addLaneValues(region, values);
 }
 
 void addRangeBracket(Region& region, const RangeBracket& bracket, int bottom, CellSize cell)

@@ -2467,8 +2467,8 @@ TEST_CASE("A arms the cursor's track, its button saying A, and R while it's reco
     {
         const auto frame = p.ws.frame();
         const auto& page = p.ws.arrangement().page();
-        const int y = (ArrangePage::kRulerRows + static_cast<int>(page.track() - page.topTrack())) *
-                      kCell.height;
+        const int y =
+            (page.rulerRows() + static_cast<int>(page.track() - page.topTrack())) * kCell.height;
         const int from = (4 + ArrangePage::kNameColumns) * kCell.width;
         for (const auto& region : frame)
         {

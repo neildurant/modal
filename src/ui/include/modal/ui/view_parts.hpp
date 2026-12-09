@@ -225,15 +225,20 @@ void addRowSigns(Region& region, std::vector<RowSign> signs, CellSize cell);
 // over bars and notes of any shade (decided November 2026, after a letter boxed there blotted
 // out the bar under it). Its ring starts at x, so from where letters start, a pixel clear of
 // the line at the time.
-// Where the tempo changes in view, in a ruler's row of signs: a triangle and whole BPM, as the
-// exact value is in the status line and the event list. A section starting at the tempo already in
-// force isn't a change, and neither is the song's first, which every song has. A tempo ramp is
-// one sign at its start, from its first tempo to its last (100 → 80), in place of its changes.
-void addTempoSigns(std::vector<RowSign>& signs, const core::TempoMap& tempo,
-                   std::span<const core::TempoRamp> ramps, core::Tick from, core::Tick to, int y,
-                   const std::function<int(core::Tick)>& toX);
-
 void addMarkDot(Region& region, int x, int y, CellSize cell);
+
+// Whether a tempo, as it plays, changes anywhere: a change to the tempo already playing, such
+// as a section starting at it, isn't one, and neither is the first, which every song has.
+bool tempoChanges(const core::TempoMap& tempo);
+
+// The tempo strip (decided 9 December 2026): a ruler's small graph of the tempo as it plays,
+// rows high at y, from one tick to another, in the event-sign colour. A held line with a faint
+// fill beneath it, and a thin line at each change up to the graph line, so a change too slight
+// to move the line still shows; where they crowd, as in a ramp, they thin to a comb. Scaled
+// from the slowest tempo to the fastest, at least 20 BPM apart, so a tempo is at the same height
+// wherever the view is scrolled.
+void addTempoStrip(Region& region, const core::TempoMap& tempo, core::Tick from, core::Tick to,
+                   int y, int rows, const std::function<int(core::Tick)>& toX, CellSize cell);
 
 struct TimeScale;
 

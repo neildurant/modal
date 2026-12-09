@@ -556,20 +556,19 @@ TEST_CASE("a text sign goes after the signs at its place and their labels, or is
     Region spaced;
     addRowSigns(spaced,
                 {{0, 0, U'\0', Role::Dim, {}, true, U"3/4"},
-                 {0, 0, U'\u25B2', Role::EventSign, U"96"},
+                 {0, 0, U'◆', Role::EventSign, U"96"},
                  {10 * w, 0, U'k'}},
                 kCell);
-    CHECK(runs(spaced) ==
-          Runs{{0, U"\u25B2"}, {w, U"96"}, {3 * w + w / 2, U"3/4"}, {10 * w, U"k"}});
+    CHECK(runs(spaced) == Runs{{0, U"◆"}, {w, U"96"}, {3 * w + w / 2, U"3/4"}, {10 * w, U"k"}});
 
     // With no room before the next sign, a tick, and the next where it was.
     Region crowded;
     addRowSigns(crowded,
                 {{0, 0, U'\0', Role::Dim, {}, true, U"3/4"},
-                 {0, 0, U'\u25B2', Role::EventSign, U"96"},
+                 {0, 0, U'◆', Role::EventSign, U"96"},
                  {5 * w, 0, U'k'}},
                 kCell);
-    CHECK(runs(crowded) == Runs{{0, U"\u25B2"}, {w, U"96"}, {5 * w, U"k"}});
+    CHECK(runs(crowded) == Runs{{0, U"◆"}, {w, U"96"}, {5 * w, U"k"}});
     CHECK(std::ranges::any_of(crowded.under,
                               [](const Shape& shape) { return shape.role == Role::Dim; }));
 }
@@ -2103,39 +2102,65 @@ TEST_CASE("the ruler marks a track's own program changes, and not its setup")
     CHECK(std::ranges::count(shown, U"12", &TextRun::text) == 0);
 }
 
-TEST_CASE("the ruler marks where the tempo changes, as the arrangement's does")
+TEST_CASE("the piano roll's tempo strip shows after the marks where the tempo's heard to change")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
     Rolling r{ppqn};
-    const auto signs = [&]
+    const int h = kCell.height;
+    // The ruler's tempo strip, its tempo signs, and where its bar numbers are.
+    struct Ruler
     {
-        std::vector<std::u32string> found;
+        long strip = 0;
+        long signs = 0;
+        std::optional<int> numbers;
+    };
+    const auto ruler = [&]
+    {
+        Ruler found;
         const auto frame = r.ws.frame();
         for (const auto& region : frame)
         {
+            if (region.bounds.x == 0 || region.bounds.height != r.view().rulerRows() * h)
+                continue;
+            found.strip = std::ranges::count_if(region.under,
+                                                [&](const Shape& shape)
+                                                {
+                                                    return shape.role == Role::EventSign &&
+                                                           shape.rect.y >= 2 * h &&
+                                                           shape.rect.y < 3 * h;
+                                                });
             for (const auto& run : region.text)
             {
-                if (run.y == kCell.height && run.style.foreground == Role::EventSign)
-                {
-                    found.push_back(run.text);
-                }
+                found.signs += run.y == h && run.style.foreground == Role::EventSign ? 1 : 0;
+                if (run.text == U"1")
+                    found.numbers = run.y;
             }
         }
-        std::ranges::sort(found, std::greater{});
         return found;
     };
-    CHECK(signs().empty()); // its starting tempo isn't a change
-    r.document.edit("Slow down", {},
-                    [&](core::Song& song)
-                    {
-                        song.updateTempo([&](core::TempoMap& tempo)
-                                         { tempo.set(r.t.quarters(2), core::Tempo::fromBpm(96)); });
-                    });
-    // The verse keeps its own tempo at its start (decided 8 December 2026), marked where it's on
-    // the page.
-    const auto found = signs();
-    CHECK(std::ranges::count(found, U"96") == 1);
-    CHECK(r.document.song().tempo().tempoAt(r.t.bar(3)) == core::Tempo::fromBpm(120));
+    CHECK(r.view().tempoRows() == 0); // its starting tempo isn't a change
+    CHECK(ruler().strip == 0);
+    CHECK(ruler().numbers == 2 * h);
+    const auto setTempo = [&](double bpm)
+    {
+        r.document.edit("Tempo", {},
+                        [&](core::Song& song)
+                        {
+                            song.updateTempo(
+                                [&](core::TempoMap& tempo)
+                                { tempo.set(r.t.quarters(2), core::Tempo::fromBpm(bpm)); });
+                        });
+    };
+    setTempo(96);
+    CHECK(r.view().tempoRows() == 1);
+    const auto shown = ruler();
+    CHECK(shown.strip > 0);
+    CHECK(shown.signs == 0);
+    CHECK(shown.numbers == 3 * h);
+    // Set back to the tempo already playing, it's no change.
+    setTempo(120);
+    CHECK(r.view().tempoRows() == 0);
+    CHECK(ruler().numbers == 2 * h);
 }
 
 TEST_CASE("a quantised track's notes are marked where they'll be heard, unless far too close")

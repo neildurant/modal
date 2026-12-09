@@ -107,6 +107,7 @@ add_executable(modal_tests
     ui/lane_drawing_test.cpp
     ui/lane_source_test.cpp
     ui/tempo_lane_test.cpp
+    ui/tempo_strip_test.cpp
     ui/recent_songs_test.cpp
     ui/track_import_test.cpp
     ui/tracks_view_test.cpp

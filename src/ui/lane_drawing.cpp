@@ -11,16 +11,24 @@ namespace modal::ui
 void addLaneValues(Region& lane, const LaneValues& values)
 {
     const auto& area = values.area;
-    const int barWidth = std::max(2 * area.lineWidth, 2);
+    const int stemWidth = values.stemWidth;
     std::optional<int> held = values.held;
-    int heldX = 0; // where the value held was set
+    int heldX = 0;            // where the value held was set
+    std::optional<int> stemX; // the last stem's
     const auto hold = [&](int to)
     {
         if (held && to > heldX)
         {
-            lane.under.push_back({{heldX, area.y(*held), to - heldX, area.lineWidth},
-                                  values.lineRole,
-                                  values.lineAlpha});
+            const int y = area.y(*held);
+            if (values.fill && values.base > y + area.lineWidth)
+            {
+                lane.under.push_back(
+                    {{heldX, y + area.lineWidth, to - heldX, values.base - y - area.lineWidth},
+                     values.fill->role,
+                     values.fill->alpha});
+            }
+            lane.under.push_back(
+                {{heldX, y, to - heldX, area.lineWidth}, values.lineRole, values.lineAlpha});
         }
     };
     for (const auto& mark : values.marks)
@@ -41,15 +49,16 @@ void addLaneValues(Region& lane, const LaneValues& values)
             heldX = mark.x;
         }
         const int y = area.y(mark.value);
-        if (mark.stem)
+        if (mark.stem && (!stemX || mark.x >= *stemX + values.stemGap))
         {
-            lane.under.push_back({{mark.x, std::min(y, values.base), barWidth,
+            stemX = mark.x;
+            lane.under.push_back({{mark.x, std::min(y, values.base), stemWidth,
                                    std::max(std::abs(values.base - y), 1)},
                                   mark.role,
                                   mark.stemAlpha});
         }
-        const Rect box{mark.x + barWidth / 2 - mark.dotSize / 2, y - mark.dotSize / 2, mark.dotSize,
-                       mark.dotSize};
+        const Rect box{mark.x + stemWidth / 2 - mark.dotSize / 2, y - mark.dotSize / 2,
+                       mark.dotSize, mark.dotSize};
         if (mark.dot == LaneDot::Solid)
         {
             lane.over.push_back({box, mark.role, 255});

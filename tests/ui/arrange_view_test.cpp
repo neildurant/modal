@@ -1639,7 +1639,7 @@ TEST_CASE("a track's bars are tinted where it has a meter of its own, for whole 
 {
     Arranging a;
     const int h = kCell.height;
-    const int tracksTop = ArrangePage::kRulerRows * h;
+    const int tracksTop = a.page().rulerRows() * h;
     // The rows tinted, by their tops in the timeline.
     const auto tinted = [&]
     {
@@ -1768,7 +1768,7 @@ TEST_CASE("the arrangement shows Mute, Solo and Arm beside the track names")
             });
         REQUIRE(headers != frame.end());
         const int y =
-            (ArrangePage::kRulerRows + static_cast<int>(a.page().track() - a.page().topTrack())) *
+            (a.page().rulerRows() + static_cast<int>(a.page().track() - a.page().topTrack())) *
             kCell.height;
         const auto run =
             std::ranges::find_if(headers->text, [&](const TextRun& candidate)
