@@ -120,7 +120,7 @@ cursor's bar when nothing is selected. For example, `:thin cc1 per=16 step=2`
 thins modulation to events spaced at least a sixteenth of a quarter note
 apart and changed by at least two value steps. Use `bend`, `aftertouch` or
 `all` in place of `cc1` for the other continuous data. The leader route is
-`, x d`, followed by a range or object and the settings it asks for.
+`, c t` (**t**hin), followed by a range or object and the settings it asks for.
 
 Thin always keeps each gesture's first and last events and **every zero
 value**, even repeated zeros. A pitch bend value of zero is its centre;
@@ -181,7 +181,7 @@ for example `:ctl-limit bend -4096-4096`. Named settings are also accepted:
 
 The keyboard routes are `, c s` for scale, `, c l` for limit and `, c i`
 for invert, followed by a range or object; in Visual mode the selection
-already supplies it. The same tools are under `, x K`. For example,
+already supplies it. The same tools are under `, x c`. For example,
 `, c s ib` scales the cursor's bar. They ask which controller and then the
 amount or range, Enter taking the lane's own controller when the cursor is
 in a continuous controller lane. Elsewhere there is no default: choose the
@@ -211,7 +211,7 @@ values still contribute to the average, but stay where they were themselves.
 A narrow window containing only one event leaves that value unchanged.
 Ramps stay protected, as with the other shaping tools.
 
-The keyboard route is `, c m` (mean), or `, x K m`, followed by a target.
+The keyboard route is `, c m` (mean), or `, x c m`, followed by a target.
 It asks which stream, how much (50% by default), and the window (1/16).
 The active continuous lane is offered; elsewhere the default is `all`.
 Controller lane range transforms work on tracks containing only controller
@@ -238,7 +238,7 @@ they only restate a known held zero. It keeps every actual change back to
 zero. Streams remain independent, switches and controller actions are left
 alone, and ramp points remain protected.
 
-Use `, c u` (unique), or `, x K u`, followed by a target. It asks only which
+Use `, c d` (**d**edupe), or `, x c d`, followed by a target. It asks only which
 stream: the active continuous lane, or `all` elsewhere. Both cleanup tools
 undo the whole passage as one step.
 

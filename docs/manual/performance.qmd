@@ -28,7 +28,9 @@ Transforms use the editing language's targets. There are three useful routes:
 - `!` takes a range or object first, then offers a transform. For example,
   `!ib` chooses this bar before choosing how to change it.
 - `, x` chooses the transform first, then its target. It is useful when the
-  desired operation is already clear.
+  desired operation is already clear. Pitch and time transforms are at the
+  top of the menu, and the others in menus of their own: `, x v` for
+  **v**elocity, `, x c` for **c**ontrollers and `, x P` for **p**edalling.
 - A named `:` command takes the Visual selection, or otherwise the current
   bar. It can specify exact arguments and be found through the palette.
 

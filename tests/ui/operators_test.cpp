@@ -1288,6 +1288,32 @@ TEST_CASE("The transform key and a range open the transform menu at once, and it
     CHECK(o.notes()[1] == std::pair{core::Tick{0}, 40});
 }
 
+TEST_CASE("The transform menu has velocity, controllers and pedalling in menus of their own")
+{
+    Operating o{GENERATE(core::kPpqn, core::Ppqn{96})};
+    o.ws.setHints(true, 400);
+    const auto keys = [&]
+    {
+        std::vector<std::string> result;
+        if (const auto hints = o.ws.hints())
+            for (const auto& hint : *hints)
+                result.push_back(hint.keys);
+        std::ranges::sort(result);
+        return result;
+    };
+    o.type(U"gr!ib");
+    CHECK(keys() == std::vector<std::string>{"I", "P", "T", "c", "f", "h", "i", "m", "n", "q", "s",
+                                             "t", "v", "x", "y"});
+    o.type(U"v");
+    CHECK(o.ws.pending() == ",xv");
+    CHECK(keys() ==
+          std::vector<std::string>{"C", "E", "L", "M", "a", "b", "c", "e", "l", "p", "r", "v"});
+    o.press(NamedKey::Escape);
+    o.type(U"!ibc");
+    CHECK(keys() == std::vector<std::string>{"d", "i", "l", "m", "s", "t"});
+    o.press(NamedKey::Escape);
+}
+
 TEST_CASE("The transform menu's keys before a range are an operator, and on a selection act at "
           "once")
 {
@@ -1350,11 +1376,11 @@ TEST_CASE("Lifting and lowering velocities take their default at Enter, and limi
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
     Operating o{ppqn};
     o.ws.setLineHandler([&](const std::string& line) { o.registry.runLine(line); });
-    o.type(U"gr!!l");
+    o.type(U"gr!!vl");
     CHECK(o.ws.mode() == Mode::CommandLine);
     o.press(NamedKey::Enter); // 25%
     CHECK(o.velocities() == std::vector<int>{92, 104, 50, 100, 70});
-    o.type(U"u,xLib50");
+    o.type(U"u,xvLib50");
     o.press(NamedKey::Enter);
     CHECK(o.velocities() == std::vector<int>{41, 49, 50, 100, 70});
     CHECK(o.ws.message().empty());
@@ -1364,13 +1390,13 @@ TEST_CASE("Lifting and lowering velocities take their default at Enter, and limi
     o.press(NamedKey::Enter);
     CHECK(o.velocities() == std::vector<int>{60, 60, 50, 100, 70});
     // Four bars: 60 at the chord, 100 at the A2.
-    o.type(U"u4!!r60-100");
+    o.type(U"u4!!vr60-100");
     o.press(NamedKey::Enter);
     CHECK(o.velocities() == std::vector<int>{60, 60, 100, 100, 70});
     o.type(U"u:vel-limit 85-90");
     o.press(NamedKey::Enter);
     CHECK(o.velocities() == std::vector<int>{85, 90, 50, 100, 70});
-    o.type(U"u!!M90-85");
+    o.type(U"u!!vM90-85");
     o.press(NamedKey::Enter);
     CHECK(o.ws.message() ==
           "Not a range of velocities: 90-85; type the lowest and the highest, as 20-110");
@@ -1401,7 +1427,7 @@ TEST_CASE("Compressing velocities shows its settings together, and the chord too
     // Bar 1's chord: G1 at 80, E1 at 96; the A2 in bar 2 at 50 is outside a bar's window.
     // 50%, over a bar, towards the local average, all of them: shown at once, kept as one step.
     const auto version = o.document.version();
-    o.type(U"gr2!!c");
+    o.type(U"gr2!!vc");
     CHECK(o.ws.mode() == Mode::CommandLine);
     CHECK(o.velocities() == std::vector<int>{84, 92, 50, 100, 70});
     CHECK(o.document.version() == version);
@@ -1420,7 +1446,7 @@ TEST_CASE("Compressing velocities shows its settings together, and the chord too
         o.press(NamedKey::Enter);
     CHECK(o.ws.message() == "Compress takes window=, centre= and threshold=, not speed=");
     // Opened on what was kept last: the amount, window, centre and threshold set again.
-    o.type(U"2!!c");
+    o.type(U"2!!vc");
     o.type(U"50%");
     o.press(NamedKey::Tab);
     o.type(U"2bars"); // the A2 now in the chord's window
@@ -1431,10 +1457,10 @@ TEST_CASE("Compressing velocities shows its settings together, and the chord too
     CHECK(o.velocities()[2] > 50);
     o.type(U"u");
     // The top note up and the others down; then a slope from the bottom.
-    o.type(U"!!a");
+    o.type(U"!!va");
     o.press(NamedKey::Enter);
     CHECK(o.velocities() == std::vector<int>{90, 86, 50, 100, 70});
-    o.type(U"u,xbib");
+    o.type(U"u,xvbib");
     o.press(NamedKey::Enter);
     CHECK(o.velocities() == std::vector<int>{95, 70, 50, 100, 70});
 }
@@ -1460,7 +1486,7 @@ TEST_CASE("A transform's settings panel shows each change at once and remembers 
     const auto original = o.velocities();
     const auto version = o.document.version();
     // Bar 1's chord: G1 at 80, E1 at 96, compressed towards their average.
-    o.type(U"gr2!!c");
+    o.type(U"gr2!!vc");
     CHECK(shown(U"Compress the velocities · "));
     for (const auto heading : {U"Amount", U"Window", U"Centre", U"Only"})
         CHECK(shown(heading));
@@ -1497,7 +1523,7 @@ TEST_CASE("A transform's settings panel shows each change at once and remembers 
     CHECK(persisted == 0);
 
     // Kept as one undo step, its rules remembered.
-    o.type(U"2!!c");
+    o.type(U"2!!vc");
     for (int step = 0; step < 10; ++step)
         o.press(NamedKey::Up);
     keep();
@@ -1515,7 +1541,7 @@ TEST_CASE("A transform's settings panel shows each change at once and remembers 
     CHECK(o.velocities() == kept);
     o.type(U"u");
     // Opened again on what was kept.
-    o.type(U"2!!c");
+    o.type(U"2!!vc");
     CHECK(shown(U"100%"));
     CHECK(o.velocities() == kept);
     o.press(NamedKey::Escape);
@@ -2090,7 +2116,7 @@ TEST_CASE("Filter deletes the search's matches, split moves notes to a track, ne
     o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
     CHECK(o.notes().front().second == 33);
     // The pedals aren't thinned.
-    o.type(U"!!d");
+    o.type(U"!!ct");
     o.ws.handle(Key::of(NamedKey::Tab, kShift), 0); // back to Data, before the first question
     o.type(U"cc64");
     o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);

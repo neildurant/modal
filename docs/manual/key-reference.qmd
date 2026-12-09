@@ -123,8 +123,8 @@ after counts multiply.
 | Number then Enter in a lane | Set or insert a value |
 | `, c r`, `, c R` | Ramp the lane's controller; turn a ramp into events |
 | `, c s`, `, c l`, `, c i` | Scale, limit, invert controller values, then a range or object |
-| `, c m`, `, c u` | Smooth controller values, remove exact repeats, then a range or object |
-| `, x K s/l/i/m/u` | The same controller transforms from the transform menu |
+| `, c m`, `, c d`, `, c t` | Smooth controller values, remove exact repeats, thin dense data, then a range or object |
+| `, x c s/l/i/m/d/t` | The same controller transforms from the transform menu |
 | `, c x` or `, x x` in a continuous lane | Reverse a complete, known held-value contour, then a time target |
 | `, x m` | Remap controllers, notes or program-change events, then a target |
 | `=` `-` `+` `_` on a ramp | Move its end by a grid step / nudge |

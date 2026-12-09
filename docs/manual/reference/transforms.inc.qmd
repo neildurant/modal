@@ -54,7 +54,7 @@ Lift the velocities of the notes a range or object takes a percentage of the way
 
 **Syntax:** `` :vel-lift [PERCENT] ``.
 
-**Choose before a target:** `` , x l ``.
+**Choose before a target:** `` , x v l ``.
 
 **Default:** `` 25% ``.
 
@@ -64,7 +64,7 @@ Lower the velocities of the notes a range or object takes a percentage of the wa
 
 **Syntax:** `` :vel-lower [PERCENT] ``.
 
-**Choose before a target:** `` , x L ``.
+**Choose before a target:** `` , x v L ``.
 
 **Default:** `` 25% ``.
 
@@ -74,7 +74,7 @@ Keep the velocities of the notes a range or object takes between two values, ask
 
 **Syntax:** `` :vel-limit [LOW-HIGH] ``.
 
-**Choose before a target:** `` , x M ``.
+**Choose before a target:** `` , x v M ``.
 
 **Default:** no fixed default. **Examples of answers:** `` 20-110 ``.
 
@@ -84,7 +84,7 @@ A crescendo or diminuendo over the notes a range or object takes, by time: veloc
 
 **Syntax:** `` :vel-ramp [FROM-TO] ``.
 
-**Choose before a target:** `` , x r ``.
+**Choose before a target:** `` , x v r ``.
 
 **Default:** no fixed default. **Examples of answers:** `` 60-100, 80%-120% ``.
 
@@ -94,7 +94,7 @@ Compress the velocities of the notes a range or object takes, pulling each a per
 
 **Syntax:** `` :vel-compress [PERCENT] [window=1bar] [centre=local] [threshold=>N] ``.
 
-**Choose before a target:** `` , x c ``.
+**Choose before a target:** `` , x v c ``.
 
 | Parameter | Enter takes | Form or choices |
 | --- | --- | --- |
@@ -109,7 +109,7 @@ Expand the velocities of the notes a range or object takes, pushing each a perce
 
 **Syntax:** `` :vel-expand [PERCENT] [window=1bar] [centre=local] [threshold=>N] ``.
 
-**Choose before a target:** `` , x e ``.
+**Choose before a target:** `` , x v e ``.
 
 | Parameter | Enter takes | Form or choices |
 | --- | --- | --- |
@@ -124,7 +124,7 @@ Scale the phrase dynamics of the notes a range or object takes: the contour of t
 
 **Syntax:** `` :vel-phrase [PERCENT] [window=1bar] ``.
 
-**Choose before a target:** `` , x p ``.
+**Choose before a target:** `` , x v p ``.
 
 | Parameter | Enter takes | Form or choices |
 | --- | --- | --- |
@@ -137,7 +137,7 @@ Accent the top note of each chord a range or object takes, up by an amount and t
 
 **Syntax:** `` :chord-accent [AMOUNT] ``.
 
-**Choose before a target:** `` , x a ``.
+**Choose before a target:** `` , x v a ``.
 
 **Default:** `` 10 ``.
 
@@ -147,7 +147,7 @@ Balance each chord a range or object takes by pitch: a straight slope of velocit
 
 **Syntax:** `` :chord-balance [BOTTOM-TOP] ``.
 
-**Choose before a target:** `` , x b ``.
+**Choose before a target:** `` , x v b ``.
 
 **Default:** `` 70-95 ``.
 
@@ -157,7 +157,7 @@ Compress each chord a range or object takes, pulling its velocities a percentage
 
 **Syntax:** `` :chord-compress [PERCENT] ``.
 
-**Choose before a target:** `` , x C ``.
+**Choose before a target:** `` , x v C ``.
 
 **Default:** `` 50% ``.
 
@@ -167,7 +167,7 @@ Expand each chord a range or object takes, pushing its velocities a percentage f
 
 **Syntax:** `` :chord-expand [PERCENT] ``.
 
-**Choose before a target:** `` , x E ``.
+**Choose before a target:** `` , x v E ``.
 
 **Default:** `` 50% ``.
 
@@ -218,7 +218,7 @@ Scale continuous controller values by a percentage about their centre, an offset
 
 **Syntax:** `` :ctl-scale [ccN|bend|aftertouch] [by=80%|+10|20-100] ``.
 
-**Choose before a target:** `` , c s ``, `` , x K s ``.
+**Choose before a target:** `` , c s ``, `` , x c s ``.
 
 | Parameter | Enter takes | Form or choices |
 | --- | --- | --- |
@@ -231,7 +231,7 @@ Clip continuous controller values to a range, preserving resets; defaults to the
 
 **Syntax:** `` :ctl-limit [ccN|bend|aftertouch] [range=30-110] ``.
 
-**Choose before a target:** `` , c l ``, `` , x K l ``.
+**Choose before a target:** `` , c l ``, `` , x c l ``.
 
 | Parameter | Enter takes | Form or choices |
 | --- | --- | --- |
@@ -244,7 +244,7 @@ Invert continuous controller values: 127 less each, bend negated, pan and balanc
 
 **Syntax:** `` :ctl-invert [ccN|bend|aftertouch] ``.
 
-**Choose before a target:** `` , c i ``, `` , x K i ``.
+**Choose before a target:** `` , c i ``, `` , x c i ``.
 
 | Parameter | Enter takes | Form or choices |
 | --- | --- | --- |
@@ -256,7 +256,7 @@ Smooth existing continuous values towards their stream's mean in a centred music
 
 **Syntax:** `` :ctl-smooth [all|ccN|bend|aftertouch] [strength=50%] [window=1/16] ``.
 
-**Choose before a target:** `` , c m ``, `` , x K m ``.
+**Choose before a target:** `` , c m ``, `` , x c m ``.
 
 | Parameter | Enter takes | Form or choices |
 | --- | --- | --- |
@@ -270,7 +270,7 @@ Remove selected continuous values that exactly repeat the known held value, incl
 
 **Syntax:** `` :ctl-dedupe [all|ccN|bend|aftertouch] ``.
 
-**Choose before a target:** `` , c u ``, `` , x K u ``.
+**Choose before a target:** `` , c d ``, `` , x c d ``.
 
 | Parameter | Enter takes | Form or choices |
 | --- | --- | --- |
@@ -282,7 +282,7 @@ Thin out dense controller, pitch bend and aftertouch data in a range or object, 
 
 **Syntax:** `` :thin [all|ccN|bend|aftertouch] [per=16] [step=2] ``.
 
-**Choose before a target:** `` , x d ``.
+**Choose before a target:** `` , c t ``, `` , x c t ``.
 
 | Parameter | Enter takes | Form or choices |
 | --- | --- | --- |
