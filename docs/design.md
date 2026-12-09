@@ -1090,6 +1090,10 @@ Only unresolved design choices belong here, grouped by feature rather than imple
 **Recording**
 
 
+**Tempo shaping**
+
+- How the rulers mark tempo ramps and crowded tempo changes (raised after the muting trial, 9 December 2026). Each change's ▲ and BPM is pushed right to clear the one before, so a baked ramp's dozens of changes queue along the arrangement's ruler for many bars past where they are, pushing later marks with them, and a ramp's `100 → 80` takes about two bars at the usual zoom even when the ramp is shorter. Agreed so far: a ramp, baked or not, and any run of changes too close for a mark each, is marked as one, never pushing later marks along; the detail is the tempo lane's, the rulers only saying tempo changes there. Options raised: a span line with a ▲ at its start and an end mark, sloped up or down; a triangle with a flat bottom and a sloping top; or an up or down arrow with the ending tempo, and a time-range indicator showing the span. Whether the piano roll's ruler draws the same. To try in renders before choosing.
+
 **Controller lanes, drum maps and folding**
 
 - When ghost notes are added, decide whether folding can also show pitches used only by ghosts.
