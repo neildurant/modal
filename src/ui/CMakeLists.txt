@@ -54,6 +54,7 @@ add_library(modal_ui STATIC
     layout.cpp
     operators.cpp
     transform_specs.cpp
+    lane_drawing.cpp
     lane_source.cpp
     list_chooser.cpp
     prompt.cpp

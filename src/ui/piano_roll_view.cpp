@@ -10,6 +10,7 @@
 #include <modal/ui/event_edit.hpp>
 #include <modal/ui/event_register.hpp>
 #include <modal/ui/event_text.hpp>
+#include <modal/ui/lane_drawing.hpp>
 #include <modal/ui/musical_time.hpp>
 #include <modal/ui/piano_roll_view.hpp>
 #include <modal/ui/time_motions.hpp>
@@ -6768,86 +6769,36 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
     const auto search = host_.searchQuery();
     const auto source = laneSource();
     const auto points = source->points();
-    const int barWidth = std::max(2 * d.lineWidth, 2);
     const int base = d.shown.kind == core::Lane::Kind::PitchBend ? d.y(0) : d.height;
     const auto onEvent = laneNote();
     addRamps(d);
     // Where a join between takes changes the values, the line follows them as played, and a
     // value the join adds is a hollow dot, as it can't be edited (decided 1 December 2026).
     const auto* played = tempoLane() ? nullptr : performedEvents();
-    std::optional<int> held; // the value before, and where it was set
-    int heldX = 0;
-    const auto hold = [&](int to)
-    {
-        if (held && to > heldX)
-        {
-            d.lane.under.push_back(
-                {{heldX, d.y(*held), to - heldX, d.lineWidth}, Role::Note, kHeldLine});
-        }
-    };
-    const auto step = [&](int x, int value)
-    {
-        hold(x);
-        if (held)
-        {
-            const int a = d.y(*held);
-            const int b = d.y(value);
-            d.lane.under.push_back({{x, std::min(a, b), d.lineWidth, std::abs(a - b) + d.lineWidth},
-                                    Role::Note,
-                                    kHeldLine});
-        }
-        held = value;
-        heldX = x;
-    };
-    // A dot at each value: twice the size it was where its neighbours are far enough apart,
-    // as most hand-placed events are, but shrinking towards the smaller where they're closer,
-    // as in a recorded sweep, so the line's shape still shows (decided after trial, 1 December
-    // 2026).
-    const int smallDot = std::max(3 * d.lineWidth, 4);
-    const int largeDot = 2 * smallDot;
-    const auto dotSizes = [&](const std::vector<core::Tick>& ticks)
-    {
-        std::vector<int> sizes(ticks.size(), smallDot);
-        std::vector<std::pair<std::size_t, int>> shown; // index and x, of those on the page
-        for (std::size_t i = 0; i < ticks.size() && ticks[i] < d.page.end; ++i)
-        {
-            if (ticks[i] >= d.page.start)
-                shown.emplace_back(i, d.scale.toX(ticks[i]));
-        }
-        for (std::size_t j = 0; j < shown.size(); ++j)
-        {
-            int gap = largeDot;
-            if (j > 0)
-                gap = std::min(gap, shown[j].second - shown[j - 1].second);
-            if (j + 1 < shown.size())
-                gap = std::min(gap, shown[j + 1].second - shown[j].second);
-            sizes[shown[j].first] = std::clamp(gap, smallDot, largeDot);
-        }
-        return sizes;
-    };
-    std::vector<core::Tick> pointTicks;
-    for (const auto& point : points)
-        pointTicks.push_back(point.tick);
-    const auto dots = dotSizes(pointTicks);
+    LaneValues values{.area = {.width = d.width,
+                               .lineWidth = d.lineWidth,
+                               .low = d.low,
+                               .high = d.high,
+                               .top = d.top,
+                               .floor = d.floor},
+                      .base = base,
+                      .held = std::nullopt,
+                      .lineRole = Role::Note,
+                      .lineAlpha = kHeldLine,
+                      .marks = {}};
+    std::vector<int> xs; // of the points on the page, for their dots' sizes
     for (std::size_t i = 0; i < points.size() && points[i].tick < d.page.end; ++i)
     {
         const auto& point = points[i];
-        const int value = point.value;
         // A muted event in grey, and not in the value held, as it isn't heard (decided
         // 8 December 2026).
         const bool muted = point.muted;
         if (point.tick < d.page.start)
         {
-            if (!muted)
-                held = value;
+            if (!muted && played == nullptr)
+                values.held = point.value;
             continue;
         }
-        const int x = d.scale.toX(point.tick);
-        if (played == nullptr && !muted)
-        {
-            step(x, value);
-        }
-        const int y = d.y(value);
         const bool here = inLane_ && onEvent == point.index;
         const bool picked = std::ranges::binary_search(d.taken, point.index);
         const bool matched = search && source->matches(*search, point);
@@ -6859,71 +6810,67 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
                           : matched ? Role::Match
                           : owned   ? Role::Accent
                                     : Role::Note;
-        d.lane.under.push_back({{x, std::min(y, base), barWidth, std::max(std::abs(base - y), 1)},
-                                role,
-                                here    ? std::uint8_t{255}
-                                : muted ? kMutedNote
-                                        : kControllerBar});
         // A dot at its value, in the bar's colour at full strength, so even a small value's
         // event shows, and which is current (decided 15 November 2026, after use).
-        const int dot = dots[i];
-        d.lane.over.push_back({{x + barWidth / 2 - dot / 2, y - dot / 2, dot, dot}, role, 255});
+        values.marks.push_back({.x = d.scale.toX(point.tick),
+                                .value = point.value,
+                                .holds = played == nullptr && !muted,
+                                .stem = true,
+                                .role = role,
+                                .stemAlpha = here    ? std::uint8_t{255}
+                                             : muted ? kMutedNote
+                                                     : kControllerBar,
+                                .dot = LaneDot::Solid,
+                                .dotSize = 0});
+        xs.push_back(values.marks.back().x);
     }
+    const auto dots = laneDotSizes(xs, d.lineWidth);
+    for (std::size_t i = 0; i < dots.size(); ++i)
+        values.marks[i].dotSize = dots[i];
+    addLaneValues(d.lane, values);
     if (played != nullptr)
     {
-        held.reset();
-        // The track's own events, to tell those the join adds, and what it plays, with a dot's
-        // size for each the lane shows.
+        // The line through what plays, the points having drawn none, with a ring where the
+        // join adds a value: the track's own events tell those apart.
+        values.held.reset();
+        values.marks.clear();
+        xs.clear();
         const auto eventRead = targetEvents();
         const auto events = eventRead->all();
-        std::vector<core::Event> shownPlayed;
-        std::vector<core::Tick> playedTicks;
+        std::vector<std::size_t> ringAt; // each mark's place in xs
         for (const auto& event : played->all())
         {
-            if (d.shown.shows(event.data))
-            {
-                shownPlayed.push_back(event);
-                playedTicks.push_back(event.tick);
-            }
-        }
-        const auto rings = dotSizes(playedTicks);
-        for (std::size_t i = 0; i < shownPlayed.size(); ++i)
-        {
-            const auto& event = shownPlayed[i];
             if (event.tick >= d.page.end)
                 break;
-            if (event.muted)
+            if (!d.shown.shows(event.data))
                 continue;
             const int value = d.shown.value(event.data);
             if (event.tick < d.page.start)
             {
-                held = value;
+                if (!event.muted)
+                    values.held = value;
                 continue;
             }
-            const int x = d.scale.toX(event.tick);
-            step(x, value);
-            if (std::ranges::find(events, event) == events.end())
-            {
-                // A dot's size, cleared inside, so it reads as hollow (decided after trial,
-                // 1 December 2026).
-                const int ring = rings[i];
-                const Rect box{x + barWidth / 2 - ring / 2, d.y(value) - ring / 2, ring, ring};
-                const int t = std::max(d.lineWidth, 1);
-                d.lane.over.push_back(
-                    {{box.x + t, box.y + t, box.width - 2 * t, box.height - 2 * t},
-                     Role::Background,
-                     255});
-                for (const Rect side : {Rect{box.x, box.y, box.width, t},
-                                        Rect{box.x, box.y + box.height - t, box.width, t},
-                                        Rect{box.x, box.y, t, box.height},
-                                        Rect{box.x + box.width - t, box.y, t, box.height}})
-                {
-                    d.lane.over.push_back({side, Role::Note, 255});
-                }
-            }
+            // The rings' sizes are from every value the lane shows on the page, muted ones too.
+            xs.push_back(d.scale.toX(event.tick));
+            if (event.muted)
+                continue;
+            const bool own = std::ranges::find(events, event) != events.end();
+            values.marks.push_back({.x = xs.back(),
+                                    .value = value,
+                                    .holds = true,
+                                    .stem = false,
+                                    .role = Role::Note,
+                                    .stemAlpha = 255,
+                                    .dot = own ? LaneDot::None : LaneDot::Hollow,
+                                    .dotSize = 0});
+            ringAt.push_back(xs.size() - 1);
         }
+        const auto rings = laneDotSizes(xs, d.lineWidth);
+        for (std::size_t i = 0; i < values.marks.size(); ++i)
+            values.marks[i].dotSize = rings[ringAt[i]];
+        addLaneValues(d.lane, values);
     }
-    hold(d.width);
     if (isPedalLane())
     {
         // The line between up and down, in a pedal's values.
