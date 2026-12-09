@@ -416,7 +416,7 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — 3d-1: extract the lane's drawing of values (held line, stems, dots) with explicit inputs, brought forward in part from milestone 15; renders identical before and after. Internal. See [status.md](status.md#tempo-strip-the-lanes-drawing-9-december-2026).
             - [x] **Done** — 3d-2: the small strip in both rulers, the ▲ tempo marks gone; small where the tempo's heard to change, else hidden. Accepted on trial 9 December 2026. See [status.md](status.md#tempo-strip-the-small-strip-9-december-2026).
             - [x] **Done** — 3d-2b: the rulers' rows in one order in both views, from sections down to bar numbers, meters above the tempo; the arrangement's song title dropped (asked for on trial, 9 December 2026). Accepted on trial 9 December 2026. See [status.md](status.md#the-rulers-order-9-december-2026).
-            - [ ] **Doing** — 3d-2c: marks' letters on tiles in the rulers, chosen from renders (asked about on trial, 9 December 2026). Built, awaiting trial. See [status.md](status.md#marks-on-tiles-9-december-2026).
+            - [x] **Done** — 3d-2c: marks' letters on tiles in the rulers, chosen from renders (asked about on trial, 9 December 2026). Accepted on trial 9 December 2026. See [status.md](status.md#marks-on-tiles-9-december-2026).
             - [ ] **To do** — 3d-3: the large strip with values, `, a l` cycling each view's strip, the states saved with the song. Trial.
         - [ ] **To do** — Step 4: the `, a` Tempo group: `, a r` making or editing a ramp from any view with time, `, a R` baking. Trial.
         - [ ] **To do** — Step 5: grammar, README and the manual.
