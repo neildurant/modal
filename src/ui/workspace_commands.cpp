@@ -836,6 +836,13 @@ constexpr std::array kSharedCommands{
                 .usage = "[hidden|small|large]",
                 .where = onlyIn({Where::Tracks, Where::Strip, Where::PianoRoll, Where::Lane}),
                 .choices = {Choices::TempoStrip}},
+    CommandInfo{.name = "tempo-ramp",
+                .description = "Make a tempo ramp, an accelerando or ritardando, over the "
+                               "selection or this bar, or change the one here",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
+                .range = true,
+                .where = onlyIn({Where::Tracks, Where::Strip, Where::PianoRoll, Where::EventList,
+                                 Where::Lane})},
     atPrompt("command-line-run", "Run the command line"),
     atPrompt("command-line-cancel", "Close the command line"),
     atPrompt("command-line-backspace", "Delete the character before the cursor"),

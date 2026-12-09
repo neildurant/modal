@@ -460,9 +460,14 @@ nmap <leader>cPk transform-pedal-bake    "Bake the sustain into notes"
 " The Tempo group, , a (accelerando, a tempo): the song's tempo, from the arrangement or the
 " piano roll. , a l steps the view's tempo strip, the small graph of the tempo in the ruler,
 " through hidden, small and large, which has the tempos above its line where there's room.
+" , a r makes a tempo ramp, an accelerando or ritardando, over the selection, this bar or, on
+" the section strip, this section, or opens the one here; in the event list too.
 keysection "Tempo"
 ngroup <leader>a "Tempo"
 nmap <leader>al  tempo-strip       "The tempo strip: hidden, small, large"
+nmap <leader>ar  tempo-ramp        "Tempo ramp: make or change one"
+vgroup <leader>a "Tempo"
+vmap <leader>ar  tempo-ramp        "Tempo ramp over the selected time"
 
 " Deleting, yanking and putting: d and y take a range, up to a boundary its key names (d]b up
 " to the next bar line, d]s the next section, dG the end, dj this event and the next), or an

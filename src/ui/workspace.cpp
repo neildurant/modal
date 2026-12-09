@@ -2682,6 +2682,11 @@ std::optional<bool> Workspace::runShowCommand(std::string_view command, int coun
         openMetronomeSettings();
         return true;
     }
+    if (command == "tempo-ramp")
+    {
+        openTempoRamp();
+        return true;
+    }
     if (command == "default-note-settings")
     {
         openDefaultNoteSettings();

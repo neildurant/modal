@@ -1228,6 +1228,7 @@ private:
     friend class MetronomeDraft;
     friend class TransformDraft;
     friend class DefaultNoteDraft;
+    friend class TempoRampDraft;
     std::unique_ptr<SettingsDraft> settingsDraft_;
     InspectorEditor settingsEditor_;
     void openSettingsDraft(std::unique_ptr<SettingsDraft> draft, std::string_view first);
@@ -1260,6 +1261,14 @@ private:
     void openMetronomeSettings();
     // The piano roll's track's default note, its length and velocity, together (, n s).
     void openDefaultNoteSettings();
+    // , a r: the tempo ramp here, or a new one over the selection, the cursor's bar or the
+    // strip's section, in the settings panel, or the tempo lane's inspector.
+    void openTempoRamp();
+    // The tempo ramp the cursor's in, by its index; the time a new one takes without a
+    // selection; and the meter positions are read in at the cursor.
+    std::optional<std::size_t> tempoRampHere() const;
+    std::pair<core::Tick, core::Tick> tempoRampSpan() const;
+    const core::MeterMap& meterHere() const;
     bool quantizeHasPedals(const OperatorTarget& target, const Quantizing& how) const;
     bool applyQuantize(const OperatorTarget& target, const Quantizing& how);
     int settingsPanelRows() const;
