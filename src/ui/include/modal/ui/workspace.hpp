@@ -1264,6 +1264,8 @@ private:
     // , a r: the tempo ramp here, or a new one over the selection, the cursor's bar or the
     // strip's section, in the settings panel, or the tempo lane's inspector.
     void openTempoRamp();
+    // , a R: makes the tempo ramp here ordinary tempo changes.
+    void bakeTempoRamp();
     // The tempo ramp the cursor's in, by its index; the time a new one takes without a
     // selection; and the meter positions are read in at the cursor.
     std::optional<std::size_t> tempoRampHere() const;

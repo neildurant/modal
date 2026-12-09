@@ -2314,7 +2314,7 @@ bool EventListView::refuseTempoRampChange(std::size_t ramp)
 {
     refuse("That's a change of the tempo ramp at " +
                positionText(list_.meter(), document_.song().tempoRamps()[ramp].start) +
-               ": change the ramp in the tempo lane, where , c R bakes it",
+               ": , a r changes the ramp, and , a R bakes it",
            MessageKind::Information);
     return true;
 }

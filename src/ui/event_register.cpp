@@ -216,7 +216,8 @@ std::string rampCutText(const core::Song& song, const RampCut& cut)
     if (!cut.track)
     {
         return "That would cut the tempo ramp at " +
-               positionText(song.meter(), song.tempoRamps()[cut.index].start) + ": move it first";
+               positionText(song.meter(), song.tempoRamps()[cut.index].start) +
+               ": move it in the tempo lane, or , a R bakes it";
     }
     const auto& ramp = song.ramps(*cut.track)[cut.index];
     const auto* track = song.track(*cut.track);

@@ -1247,6 +1247,35 @@ TEST_CASE("a sample of the default note settings panel", "[.sample]")
     CHECK(window->saveFrame(base + "-default-note.bmp"));
 }
 
+TEST_CASE("a sample of the tempo ramp settings panel", "[.sample]")
+{
+    // A ritardando over two bars of the demo song's arrangement, its curve's amount being set,
+    // the tempo strip showing it.
+    auto window = offscreen(1200, 640);
+    const char* path = std::getenv("MODAL_SAMPLE_BMP");
+    std::string base = path != nullptr ? path : "sample.bmp";
+    base = base.substr(0, base.rfind('.'));
+
+    modal::core::Document document{demoSong()};
+    CommandRegistry registry;
+    Workspace view{registry, document};
+    view.resize(window->pixelWidth(), window->pixelHeight(), window->cellSize());
+    view.show(ViewKind::Arrangement);
+    for (const char32_t key : std::u32string_view{U"zizillvl,ar70"})
+        view.handle(Key::typed(key), 0);
+    view.handle(Key::of(NamedKey::Enter), 0);
+    view.handle(Key::of(NamedKey::Tab), 0);
+    view.handle(Key::of(NamedKey::Down), 0); // Curve
+    view.handle(Key::of(NamedKey::Tab), 0);
+    for (int i = 0; i < 8; ++i)
+        view.handle(Key::of(NamedKey::Up), 0);
+    for (const auto* theme : {"darker", "light"})
+    {
+        window->draw(view.frame(), *builtInTheme(theme));
+        CHECK(window->saveFrame(base + "-tempo-ramp-panel-" + theme + ".bmp"));
+    }
+}
+
 TEST_CASE("a sample of the metronome settings panel", "[.sample]")
 {
     // Over the arrangement, wide in darker with the downbeat's velocity being edited, the

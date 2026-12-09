@@ -2,7 +2,7 @@
 
 // The Tempo group's ramps (decided 9 December 2026): , a r makes or changes a tempo ramp from any
 // view with time, its settings in the settings panel, or in the tempo lane itself the lane's
-// inspector.
+// inspector; , a R bakes one.
 
 #include <modal/ui/event_text.hpp>
 #include <modal/ui/lane_source.hpp>
@@ -225,6 +225,30 @@ void Workspace::openTempoRamp()
     }
     // On To, as it starts at the tempo there, and where it goes is what's set.
     openSettingsDraft(std::make_unique<TempoRampDraft>(*this, std::nullopt, ramp, meter), "To");
+}
+
+void Workspace::bakeTempoRamp()
+{
+    const auto here = tempoRampHere();
+    if (!here)
+    {
+        refuse(keysOf("tempo-ramp-bake") +
+                   " bakes a tempo ramp into tempo changes: put the cursor in one first",
+               MessageKind::Information);
+        return;
+    }
+    // Where it was, as the arrangement's bar can hold more than one.
+    const auto at = positionText(meterHere(), document_.song().tempoRamps()[*here].start);
+    document_.edit("Bake the tempo ramp", view().place(),
+                   [&](core::Song& song) { song.convertTempoRamp(*here); });
+    if (auto why = document_.takeRefusal())
+    {
+        refuse(std::move(*why), MessageKind::Warning);
+        return;
+    }
+    refresh();
+    setMessage("The tempo ramp at " + at + " is tempo changes now, to edit one by one",
+               MessageKind::Information);
 }
 
 } // namespace modal::ui

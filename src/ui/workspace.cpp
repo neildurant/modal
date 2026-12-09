@@ -2687,6 +2687,11 @@ std::optional<bool> Workspace::runShowCommand(std::string_view command, int coun
         openTempoRamp();
         return true;
     }
+    if (command == "tempo-ramp-bake")
+    {
+        bakeTempoRamp();
+        return true;
+    }
     if (command == "default-note-settings")
     {
         openDefaultNoteSettings();

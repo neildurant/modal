@@ -843,6 +843,11 @@ constexpr std::array kSharedCommands{
                 .range = true,
                 .where = onlyIn({Where::Tracks, Where::Strip, Where::PianoRoll, Where::EventList,
                                  Where::Lane})},
+    CommandInfo{.name = "tempo-ramp-bake",
+                .description = "Make the tempo ramp here ordinary tempo changes, to edit one by "
+                               "one",
+                .where = onlyIn({Where::Tracks, Where::Strip, Where::PianoRoll, Where::EventList,
+                                 Where::Lane})},
     atPrompt("command-line-run", "Run the command line"),
     atPrompt("command-line-cancel", "Close the command line"),
     atPrompt("command-line-backspace", "Delete the character before the cursor"),
