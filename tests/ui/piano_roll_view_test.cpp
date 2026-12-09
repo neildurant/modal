@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -2110,8 +2111,8 @@ TEST_CASE("the piano roll's tempo strip shows after the marks where the tempo's 
     // The ruler's tempo strip, its tempo signs, and where its bar numbers are.
     struct Ruler
     {
-        long strip = 0;
-        long signs = 0;
+        std::ptrdiff_t strip = 0;
+        std::ptrdiff_t signs = 0;
         std::optional<int> numbers;
     };
     const auto ruler = [&]
