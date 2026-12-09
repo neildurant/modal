@@ -261,7 +261,8 @@ TEST_CASE("a tempo ramp in the lane's values and back keeps the tempos it had", 
                                .to = core::Tempo::fromBpm(60),
                                .shape = core::TempoRamp::Shape::Curve,
                                .amount = 30,
-                               .density = 4};
+                               .density = 4,
+                               .muted = true};
     const auto shown = ui::ConductorLaneSource::laneRamp(ramp);
     CHECK(shown.lane.kind == core::Lane::Kind::Tempo);
     CHECK(shown.start == ramp.start);
@@ -271,6 +272,7 @@ TEST_CASE("a tempo ramp in the lane's values and back keeps the tempos it had", 
     CHECK(shown.shape == ramp.shape);
     CHECK(shown.amount == 30);
     CHECK(shown.density == 4);
+    CHECK(shown.muted);
 
     // Moved, it keeps its exact tempos; a value changed is the tempo typed.
     auto moved = shown;
@@ -279,6 +281,7 @@ TEST_CASE("a tempo ramp in the lane's values and back keeps the tempos it had", 
     CHECK(back.from == ramp.from);
     CHECK(back.to == ramp.to);
     CHECK(back.start == 2 * ppqn.quarter());
+    CHECK(back.muted);
     moved.to = 9650;
     back = ui::ConductorLaneSource::tempoRamp(moved, &ramp);
     CHECK(back.to == core::Tempo::fromBpm(96.5));

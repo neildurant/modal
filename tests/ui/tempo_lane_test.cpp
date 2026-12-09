@@ -505,7 +505,18 @@ TEST_CASE("M mutes a tempo change or ramp in the tempo lane: kept and shown, not
     CHECK(t.ramps()[0].muted);
     CHECK(t.document.latestStep()->title == "Mute the tempo ramp");
     CHECK(song().tempo().tempoAt(8 * q - 1) == core::Tempo::fromBpm(91));
+    // Moved or changed, it stays muted.
+    t.press(Key::typed(U'h', kAlt));
+    CHECK(t.ramps()[0].start == 3 * q);
+    CHECK(t.ramps()[0].muted);
     t.type(U"u");
+    t.type(U"e");
+    t.goTo("To");
+    t.type(U"70\n");
+    t.keep();
+    CHECK(t.ramps()[0].to == core::Tempo::fromBpm(70));
+    CHECK(t.ramps()[0].muted);
+    t.type(U"uu");
     CHECK_FALSE(t.ramps()[0].muted);
 }
 

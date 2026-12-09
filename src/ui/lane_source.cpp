@@ -162,6 +162,7 @@ core::ControllerRamp ConductorLaneSource::laneRamp(const core::TempoRamp& ramp)
     result.shape = ramp.shape;
     result.amount = ramp.amount;
     result.density = ramp.density;
+    result.muted = ramp.muted;
     return result;
 }
 
@@ -178,6 +179,7 @@ core::TempoRamp ConductorLaneSource::tempoRamp(const core::ControllerRamp& ramp,
     result.shape = ramp.shape;
     result.amount = ramp.amount;
     result.density = ramp.density;
+    result.muted = ramp.muted;
     return result;
 }
 
