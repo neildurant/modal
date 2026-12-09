@@ -406,7 +406,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 1: `moveLabel` in the core, ranges following; `, l v` and `:label-move`, with the list. Accepted on trial 8 December 2026, with the list's positions lined up after it.
     - [x] **Done** — Step 2: grammar, README and the manual. Accepted on review 8 December 2026.
 - [ ] **Doing** — Tempo shaping, after Sequencer Plus Gold's tempo transforms (compared 15 November 2026; plan agreed 8 December 2026, the tempo lane brought forward from milestone 15). See [design.md](design.md#views) (Tempo shaping) and [decisions.md](decisions.md#tempo-shaping-8-december-2026).
-    - [ ] **Doing** — Editable tempo ramps for accelerando and ritardando, edited in a tempo lane.
+    - [x] **Done** — Editable tempo ramps for accelerando and ritardando, edited in a tempo lane.
         - [x] **Done** — Step 1: the tempo ramp in the core: the conductor's, per section, saved with the song, holding its end tempo, hiding the tempo changes in its span, played, chased, exported and baked; a tempo edit while playing taking effect from the playhead. Tests. Internal. See [status.md](status.md#tempo-ramps-core-8-december-2026).
         - [x] **Done** — Step 2: the lane reading and writing through a source, the track's events or the conductor's tempo, with no change in behaviour, checked with renders before and after. Internal; a slice of milestone 15's lane extraction. See [status.md](status.md#tempo-ramps-the-lanes-source-8-december-2026).
         - [x] **Done** — Step 3a: the tempo lane with plain tempo changes: Tempo second in `, c c` and in `]c` / `[c`, a 0–200 BPM scale growing as needed, tempo changes edited with the lane's keys in BPM, decimals allowed; tempo changes kept as written, a repeat too. Accepted on trial 8 December 2026. See [status.md](status.md#tempo-ramps-the-tempo-lane-8-december-2026).
@@ -422,8 +422,8 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — 4a: a ramp's field rules shared by the lane and the settings panel. Internal.
             - [x] **Done** — 4b: `, a r` making or changing a ramp in the settings panel.
             - [x] **Done** — 4c: `, a R` baking the ramp here, and refusals naming both keys.
-            - [ ] **Doing** — 4d: editable ramps in the accent colour in the tempo strip, and `, a r` with a selection inside a ramp opening it (asked for after trial, 9 December 2026). Built; trial pending.
-        - [ ] **Doing** — Step 5: grammar, README and the manual, with its figures redrawn. Written; review pending.
+            - [x] **Done** — 4d: editable ramps in the accent colour in the tempo strip, and `, a r` with a selection inside a ramp opening it (asked for after trial, 9 December 2026). Accepted on trial 9 December 2026.
+        - [x] **Done** — Step 5: grammar, README and the manual, with its figures redrawn. Accepted on review 9 December 2026.
     - [ ] **To do** — Scale and shift the tempo map over a range, and thin or remove repeated tempo changes, in the `, a` group. Plan once the ramps are tried.
 
 ## 13. Composition tools
