@@ -5711,8 +5711,14 @@ void PianoRollView::addRuler(Region& ruler, const TimeScale& scale, const Page& 
                       { return std::pair{a->tick, height(a)} < std::pair{b->tick, height(b)}; });
     for (const auto* mark : marks)
     {
-        signs.push_back(
-            {scale.toX(mark->tick) + 2 * lineWidth, h, static_cast<char32_t>(mark->letter)});
+        signs.push_back({scale.toX(mark->tick) + 2 * lineWidth,
+                         h,
+                         static_cast<char32_t>(mark->letter),
+                         Role::Text,
+                         {},
+                         true,
+                         {},
+                         true});
     }
     // The track's own program changes, each with its number, since they explain why a passage
     // sounds different. Its setup isn't an event in the song, so has no place here. As played:

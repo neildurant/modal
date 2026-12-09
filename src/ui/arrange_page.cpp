@@ -1114,7 +1114,14 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
     for (const auto& [row, mark] : marks)
     {
         const int x = scale.toX(mark->tick) + 2 * lineWidth;
-        signs.push_back({x, kSignRow * cell_.height, static_cast<char32_t>(mark->letter)});
+        signs.push_back({x,
+                         kSignRow * cell_.height,
+                         static_cast<char32_t>(mark->letter),
+                         Role::Text,
+                         {},
+                         true,
+                         {},
+                         true});
         if (row > topTrack && row <= tracks.size() &&
             row <= topTrack + static_cast<std::size_t>(shownTracks))
         {

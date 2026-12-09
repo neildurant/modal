@@ -475,10 +475,27 @@ TEST_CASE("the play-from marker and marks have a row of their own, laid out not 
     Frame frame;
     page.addRegions(frame, half);
     // The label's name doesn't give way to the play-from marker, which is a row down, where
-    // the marks go after it, each a character on from the one before; the track's too.
+    // the marks go after it, each a tile on from the one before; the track's too.
     CHECK(row(frame, ArrangePage::kLabelRow * kCell.height) == Runs{{12, U"Middle"}});
-    CHECK(row(frame, ArrangePage::kSignRow * kCell.height) ==
-          Runs{{10, U"▶"}, {20, U"b"}, {30, U"a"}, {42, U"c"}, {52, U"d"}});
+    const int signs = ArrangePage::kSignRow * kCell.height;
+    CHECK(row(frame, signs) == Runs{{10, U"▶"}, {21, U"b"}, {34, U"a"}, {47, U"c"}, {60, U"d"}});
+    // Each letter on a tile of the text's colour, a pixel wider either side, a pixel apart.
+    std::vector<Rect> tiles;
+    for (const auto& shape : frame[1].under)
+    {
+        if (shape.role == Role::Text && shape.rect.y > signs && shape.rect.y < signs + kCell.height)
+            tiles.push_back(shape.rect);
+    }
+    CHECK(tiles == std::vector<Rect>{{20, signs + 1, 12, 18},
+                                     {33, signs + 1, 12, 18},
+                                     {46, signs + 1, 12, 18},
+                                     {59, signs + 1, 12, 18}});
+    CHECK(std::ranges::all_of(frame[1].text,
+                              [&](const TextRun& run)
+                              {
+                                  return run.y != signs || run.text == U"▶" ||
+                                         run.style.foreground == Role::Background;
+                              }));
     // The track's marks are dots in its row, at their times, each ringed in the background.
     const int y = page.rulerRows() * kCell.height;
     CHECK(row(frame, y).empty());

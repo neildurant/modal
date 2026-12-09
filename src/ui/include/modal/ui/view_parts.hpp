@@ -212,6 +212,10 @@ struct RowSign
     // Drawn in place of the character, as a meter is, after the other signs at its place, as
     // it's for a whole bar: whole if there's room before the next sign, or else a tick.
     std::u32string text = {};
+    // On a tile of its colour, the character in the background's, as a mark's letter is
+    // (decided 9 December 2026): a hairline wider than the character either side, and a
+    // hairline more before the next sign, so tiles side by side stay apart.
+    bool tile = false;
 };
 
 // Signs, each in a box of the background, so a line through the row doesn't run through it.

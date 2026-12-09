@@ -1150,6 +1150,22 @@ void addRowSigns(Region& region, std::vector<RowSign> signs, CellSize cell)
             }
             continue;
         }
+        if (signs[i].tile)
+        {
+            const int line = std::max(hairline(cell), 1);
+            region.under.push_back(
+                {{x, signs[i].y, cell.width + 3 * line, cell.height}, Role::Background, 255});
+            region.under.push_back(
+                {{x, signs[i].y + line, cell.width + 2 * line, cell.height - 2 * line},
+                 signs[i].role,
+                 255});
+            region.text.push_back({x + line,
+                                   signs[i].y,
+                                   std::u32string(1, signs[i].character),
+                                   {Role::Background, Role::Background, kPlain}});
+            right = x + cell.width + 3 * line;
+            continue;
+        }
         right = x + cell.width;
         if (const auto& label = signs[i].label; !label.empty())
         {
