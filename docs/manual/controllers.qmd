@@ -6,16 +6,17 @@ and pedals. The controller lane makes those messages visible against the
 notes they affect.
 
 There is one displayed lane at a time in this edition. It can show note
-velocity, a controller, pitch bend or channel aftertouch. The lane choice
+velocity, a controller, pitch bend, channel aftertouch or the song's tempo,
+which has a chapter of its own (@sec-tempo). The lane choice
 belongs to each track and is saved in the song.
 
 ## Choosing a lane and choosing its focus
 
-`, c c` opens the lane chooser. The list includes Velocity, recently chosen
-lanes, controllers present on the track and useful common choices. A name
-or number narrows the list. `:lane cc74`, `:lane bend`, `:lane pressure`
-and `:lane velocity` choose directly. `[c` and `]c` move between controllers
-the track already contains.
+`, c c` opens the lane chooser. The list includes Velocity, Tempo, recently
+chosen lanes, controllers present on the track and useful common choices. A name
+or number narrows the list. `:lane cc74`, `:lane bend`, `:lane pressure`,
+`:lane tempo` and `:lane velocity` choose directly. `[c` and `]c` move between
+Velocity, Tempo and the controllers the track already contains.
 
 Three rows are enough to see a shape, but not always to set values
 precisely. `, c h`, remembered as “height”, makes the lane taller: a quarter
@@ -568,7 +569,7 @@ the displayed lane. Type part of the event name to narrow the list, use Up
 or Down to move and press Enter to choose. For example, choose **Control
 change**, enter `7` for channel volume and `100` for its value. The last
 Enter inserts the event in one undo step. Escape cancels the insertion from
-the list or any field. Tempo goes on the conductor. Use the note-entry keys
+the list or any field. Tempo goes on the conductor (@sec-tempo). Use the note-entry keys
 to give a note its pitch, velocity and duration.
 
 For direct entry, type a whole event such as `:event-insert cc 7 100`,

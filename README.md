@@ -168,6 +168,8 @@ Whole-track paste initially requires the same PPQN and section names/order/lengt
 | `, T Space` | Rewind on or off: whether the play-from marker stays put when playback stops, so Space plays the same again, or moves to where it stopped, so Space carries on |
 | `Ctrl-.` | Panic: stop, and All Notes Off and Reset All Controllers on every channel |
 | `R` | Record onto the armed tracks (`A` arms one) from the play-from marker, after a count-in; Space stops. `, r m` switches between replace and overdub |
+| `, a r`, `, a R` | Make a tempo ramp, an accelerando or ritardando, over the selection, the bar or the strip's section, or change the one there, in the settings panel, Space playing the song with it; bake it into ordinary tempo changes |
+| `, a l` | The tempo strip, the ruler's graph of the tempo: hidden, small or large, the arrangement's and the piano roll's apart; a ramp is in the accent colour until it's baked |
 | `, m s`, `:metronome` | The Metronome settings, over the view: the click's port, channel, notes, velocities and length, with a Test button for each click, and what comes before playback and recording in bars or beats, Space playing the song with them until kept; fields marked `▾` open a list with Enter; `, m m` and `, m c` cycle the metronome and count-in |
 | `ga`, `ge`, Backspace | The arrangement, the event list, and back to the view before |
 | `,` | The leader key, for commands used now and then: after any keys that start longer ones, or an operator, a pause shows a menu of what can follow |

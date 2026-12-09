@@ -308,8 +308,10 @@ A ramp (@sec-controller-ramps) is muted as a whole too, as its points are
 made from it. That's so whether you press `M` in the lane or on one of its
 points in the event list. Turning it into events with `, c R` keeps them
 muted. The event list mutes each row on its own, so mute a pedal's press
-and lift together there. The conductor's tempo and meter changes can't be
-muted: the song needs them to keep time.
+and lift together there. Tempo changes and tempo ramps can be muted too, in
+the tempo lane or the conductor's list (@sec-tempo-lane), but not meter
+changes or a section's own tempo at its start, which the song needs to keep
+time.
 
 ### Muted bars in the arrangement
 

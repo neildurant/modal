@@ -61,6 +61,7 @@ and Typst packages that are not bundled with the pinned Quarto release.
   song structure, track setup, transport and recording.
 - `performance.qmd` and `controllers.qmd` explain transforms, playback settings,
   lanes and pedalling.
+- `tempo.qmd` explains the tempo strip, tempo ramps and the tempo lane.
 - `efficient-work.qmd`, `customisation.qmd` and `files.qmd` cover search, memory,
   preferences and file exchange.
 - The reference chapters collect compact key tables and include generated

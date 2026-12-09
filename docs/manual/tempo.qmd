@@ -1,0 +1,161 @@
+# Shaping the tempo {#sec-tempo}
+
+Players rarely keep one speed from beginning to end. A phrase broadens as it
+closes, a transition pushes forward, a new section settles a little slower
+than the last. In a sequencer these are changes to the song's **tempo**, the
+number of quarter-note beats in a minute (BPM). Changing it alters when
+everything is heard without moving a note: a note on beat three stays on
+beat three, and beat three arrives later.
+
+The tempo belongs to the conductor rather than to any track, so every part
+slows down together. Each section has a tempo of its own at its start, and
+keeps it wherever the section is moved. Between section starts there can be
+as many other tempo changes as the music needs.
+
+## Seeing the tempo: the tempo strip {#sec-tempo-strip}
+
+The **tempo strip** is a small graph of the tempo in the ruler, just above
+the bar numbers, in the arrangement and the piano roll. The line is higher
+where the music is faster. A thin upright line marks each change, so even a
+change too slight to move the graph can be seen.
+
+A song that stays at one tempo has nothing to draw, so the strip is hidden
+until the tempo first changes. `, a l` steps it through hidden, small and
+large. The large strip is three rows high and writes the tempo above each
+stretch long enough to hold the number. The arrangement and the piano roll
+each remember their own choice, saved with the song. The strip is for
+reading; the sections below cover changing what it shows.
+
+## A ritardando is one gesture {#sec-tempo-ramps}
+
+A **ritardando** is a gradual slowing, and an **accelerando** a gradual
+quickening. Written as MIDI, either is a run of small tempo changes. If you
+then wanted the slowing to go a little further, or to begin more gently, you
+would have to rewrite every one of them.
+
+A **tempo ramp** keeps the gesture whole, as a controller ramp does for a
+swell (@sec-controller-ramps). It remembers where it starts and ends, the
+tempos at either end and the shape between them, and makes the tempo changes
+from those. You can open it again at any time and change your mind.
+
+`, a r` makes one. The `, a` group is Tempo, which you can remember by
+**a**ccelerando or **a** tempo, and `r` is for **r**amp. It works in the
+arrangement, the piano roll and the event list, and what it covers depends on
+where you are:
+
+| Where you press `, a r` | What the new ramp covers |
+| --- | --- |
+| With a Visual selection | The selected time |
+| Arrangement, piano roll or event list | The cursor's bar |
+| Section strip | The whole section |
+
+Take the example song, which plays at 100 BPM. To let its first section,
+Phrase, relax as it ends, select bars 3 and 4 in the arrangement (`3G`, then
+`v` and Right or `l`) and press `, a r`. The settings panel opens on To,
+because the ramp already starts at the tempo in effect there, and where it is
+going is the question. Type `70` and press Enter. The tempo strip shows the
+slowing at once.
+
+![Phrase slowing from 100 to 70 BPM over bars 3 and 4. The tempo strip shows the ramp, and Answer returning to 100 at bar 5.](images/tempo-ramp.png){#fig-tempo-ramp fig-alt="The arrangement of Melody and Bass with bars 3 and 4 selected. Above the bar numbers the tempo strip is level, falls in a curve across bars 3 and 4 in the accent colour, and steps back up at bar 5. The settings panel along the bottom is titled New tempo ramp, with From 100, To 70, Shape Curve, Amount 40 and Density 8 a quarter, and Keep and Cancel buttons."}
+
+| Field | Meaning |
+| --- | --- |
+| From, To | The tempos at either end, from 1 to 1000 BPM, with decimals such as `96.5` if you need them; Up and Down step by 1 BPM |
+| Shape | Linear, Curve or S-curve |
+| Amount | For a curve, how strongly it bends, from -100 to +100 |
+| Density | How many tempo changes it makes in a quarter note, from 1 to 96 |
+
+Linear slows by the same amount in each beat. A Curve with a positive Amount
+holds the tempo at first and saves most of the slowing for the end, as a
+player might over a final cadence; a negative Amount slows early and then
+settles. An S-curve eases in and out, so neither end draws attention to
+itself. The usual Density of 8 sounds smooth, and seldom needs changing.
+
+Space plays the song with the ramp while the panel is open, and each change
+you make is heard as it plays. Ctrl-Enter keeps the ramp as one undo step.
+Escape cancels it, leaving the song as it was.
+
+### What happens after a ramp
+
+When a ramp ends, its final tempo holds until something changes it. In the
+example, that something is the next section. Answer has its own tempo of 100
+at its start, so the music returns to speed at bar 5 without any further
+work: the marking a score would call *a tempo*.
+
+Within a section, add a tempo change where the original speed should resume
+(@sec-tempo-lane), or make a second ramp there to return gradually.
+
+A ramp keeps to one section, and two ramps can't overlap or touch. `, a r` on
+a selection that breaks either rule is refused, and the message says which.
+To slow across a section boundary, use a ramp on each side of it.
+
+### Changing a ramp
+
+Put the cursor in a ramp and press `, a r` again to open it. In the
+arrangement the cursor is a whole bar, so any bar the ramp reaches will do;
+if a bar holds more than one ramp, the first opens. On the section strip it
+is the first ramp in the section. A selection lying entirely inside a ramp
+opens that ramp too.
+
+The panel changes a ramp's tempos and shape. To move it or change its length,
+use the tempo lane.
+
+## Editing in the tempo lane {#sec-tempo-lane}
+
+The piano roll's lane, which shows velocities and controllers
+(@sec-controllers), can show the tempo as well. Choose Tempo with `, c c`, or
+type `:lane tempo`, then go into the lane with `gl`. It is the same song-wide
+tempo whichever track's piano roll you are in.
+
+Here single tempo changes can be edited as controller events are:
+
+| In the tempo lane | Meaning |
+| --- | --- |
+| Tab / Shift-Tab | The next / previous tempo change |
+| A number, then Enter | Set the tempo at the cursor, adding a change if there is none: `96.5` Enter |
+| Enter | Ask for a tempo, or a change to it such as `+10` |
+| Ctrl-A / Ctrl-X | Step the tempo by 1 BPM |
+| `o` | Add a change at the tempo already in effect, ready to set |
+| Alt-Left / Alt-Right, or `Alt-h` / `Alt-l` | Move a change by a grid step |
+| `x` | Delete a change |
+| `M` | Mute or unmute a change or a ramp |
+
+A section's own tempo at its start can be set but not moved, deleted or
+muted, since the section needs a tempo to begin with.
+
+`, a r` in this lane opens the ramp in the inspector at the top of the window
+instead of the settings panel, adding Start and End to the fields. `, c r`,
+the key that ramps any controller, makes a tempo ramp here as well. With the
+cursor in a ramp, `e` or Enter opens it, Alt-Left and Alt-Right move it, `=`
+and `-` move its end, and `x` deletes it.
+
+The operators `d` and `y`, putting with `p`, and the transforms don't work on
+tempo, and say so if you try them.
+
+The conductor's event list (`gc`) shows the same changes as rows, for reading
+or setting exact values. Those a ramp makes are in the accent colour, and are
+changed through the ramp rather than one by one.
+
+### Trying the music without a change
+
+`M` mutes a tempo change or a whole ramp, here or in the conductor's list. It
+stays in the song, drawn grey, but the music plays as though it weren't
+there. Muting a ritardando and unmuting it again is a quick way to hear
+whether the passage is better for it.
+
+A ramp also **hides** any tempo changes already in its span, without deleting
+them. If you mute, move or delete the ramp, they play again.
+
+## Baking a ramp into tempo changes {#sec-tempo-baking}
+
+`, a R` **bakes** the ramp at the cursor: the tempo changes it was making
+become ordinary ones, and the ramp itself is gone. The music sounds exactly
+the same. Bake a ramp when you want to adjust its individual changes by hand;
+there is no need to bake one for playback or for exporting MIDI, which write
+its changes as they are. In the tempo lane, `, c R` does the same.
+
+A baked ramp can't be opened as a ramp again, except by undoing the bake. The
+tempo strip shows which kind you are looking at: a ramp that is still a ramp
+is drawn in the accent colour, and a baked one in the strip's ordinary
+colour. If `, a r` offers a **New tempo ramp** where you expected to reopen an
+old one, the old one has been baked.

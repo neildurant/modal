@@ -169,7 +169,7 @@ when the intended divisions are settled.
 
 ## Meter counts time; rebarring does not move notes
 
-The **conductor** supplies the song's tempo and reference meter. A track
+The **conductor** supplies the song's tempo (@sec-tempo) and reference meter. A track
 normally follows that meter, but can have a meter of its own in a section.
 The same elapsed musical time might therefore be three bars on one track
 and four on another. Arrangement columns represent time, not a promise

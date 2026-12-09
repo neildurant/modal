@@ -128,6 +128,9 @@ after counts multiply.
 | `, c x` or `, x x` in a continuous lane | Reverse a complete, known held-value contour, then a time target |
 | `, x m` | Remap controllers, notes or program-change events, then a target |
 | `=` `-` `+` `_` on a ramp | Move its end by a grid step / nudge |
+| `, a r` | Make a tempo ramp over the selection, bar or section, or change the one here |
+| `, a R` | Bake the tempo ramp here into tempo changes |
+| `, a l` | Tempo strip hidden, small, large |
 
 ## In an open inspector
 
@@ -150,7 +153,7 @@ after counts multiply.
 | `, t o`, Alt-Up / Alt-Down | Reorder tracks, move immediately |
 | `M`, `S`, `A` | Mute, solo, arm the current track; in the piano roll and event list `M` mutes a note (below) |
 | `, t m`, `, t s` | Mute, solo the current track, or the tracks selected, from any view |
-| `M` in the piano roll, lane or event list | Mute or unmute the current note or event, a pedal's region, a ramp |
+| `M` in the piano roll, lane or event list | Mute or unmute the current note or event, a pedal's region, a ramp, a tempo change |
 | Visual `M` | Mute the notes, events, bars or tracks selected, or unmute them where all are muted |
 | `:mute`, `:unmute` | Mute or unmute, in the piano roll or event list |
 | `, t c`, `, t q`, `, t f` | Chase notes, playback quantise, freeze |

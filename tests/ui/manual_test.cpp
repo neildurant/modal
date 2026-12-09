@@ -87,6 +87,14 @@ struct Manual
         type(U"110");
     }
 
+    // The tempo chapter's ritardando: Phrase slowing to 70 over its last two bars, its panel
+    // open.
+    void ritardando()
+    {
+        type(U"gagg3Gvl,ar70");
+        press(NamedKey::Enter);
+    }
+
     // The takes chapter's join: a copy of the melody's take with bar 2 a minor third higher,
     // the original kept for bar 1, its G4 there held into bar 2, where the copy starts on a G4.
     // Ends in the comp's piano roll with the join inspector open.
@@ -240,6 +248,28 @@ TEST_CASE("the manual's tutorial song and worked edits agree", "[manual]")
         m.press(NamedKey::Escape);
         CHECK(m.document.song().ramps(melody).empty());
         CHECK(m.document.song().events(melody) == original.events(melody));
+    }
+
+    SECTION("a ritardando over Phrase's last bars, Answer returning to its own tempo")
+    {
+        const auto bar = ppqn.whole();
+        m.ritardando();
+        m.press(NamedKey::Enter, kCtrl);
+        const auto& song = m.document.song();
+        REQUIRE(song.tempoRamps().size() == 1);
+        CHECK(song.tempoRamps()[0].start == 2 * bar);
+        CHECK(song.tempo().tempoAt(2 * bar) == core::Tempo::fromBpm(100));
+        CHECK(song.tempo().tempoAt(4 * bar - 1) == core::Tempo::fromBpm(70));
+        CHECK(song.tempo().tempoAt(4 * bar) == core::Tempo::fromBpm(100));
+        // Opened again from either bar, and baked, the tempo as it was.
+        m.type(U"3G,ar");
+        CHECK(m.document.hasPreview());
+        m.press(NamedKey::Escape);
+        m.type(U",aR");
+        CHECK(m.document.song().tempoRamps().empty());
+        CHECK(m.document.song().tempo().tempoAt(4 * bar - 1) == core::Tempo::fromBpm(70));
+        m.type(U"uu");
+        CHECK(m.document.song() == original);
     }
 }
 
@@ -415,7 +445,7 @@ TEST_CASE("render the manual's worked examples offscreen", "[.manual-images]")
     guide("arrangement-guide",
           {{viewWidth, cell.height / 2, U"1 Track / position"},
            {viewWidth - 8 * cell.width, 3 * cell.height, U"2 Inspector"},
-           {2 * viewWidth / 3, 8 * cell.height, U"3 Section strip"},
+           {2 * viewWidth / 3, 5 * cell.height, U"3 Section strip"},
            {viewWidth / 2, 11 * cell.height, U"4 Track rows"},
            {viewWidth - 3 * cell.width, height - 3 * cell.height / 2, U"5 Message row"},
            {viewWidth - 3 * cell.width, height - cell.height / 2, U"6 Status line"}});
@@ -449,6 +479,22 @@ TEST_CASE("render the manual's worked examples offscreen", "[.manual-images]")
     j.join();
     window->draw(j.ws.frame(), theme);
     CHECK(window->saveFrame(utf8Text(directory / "takes-join.bmp")));
+
+    // The ritardando, in a song of its own, as a curve that saves most of its slowing for the
+    // end.
+    Manual tempo{modal::core::kPpqn};
+    player.update(tempo.document.song());
+    tempo.ws.setPlayer(&player);
+    tempo.ws.resize(width, height, cell);
+    tempo.type(U"zi");
+    tempo.ritardando();
+    tempo.press(NamedKey::Tab);
+    tempo.press(NamedKey::Down);
+    tempo.press(NamedKey::Tab);
+    tempo.type(U"40");
+    tempo.press(NamedKey::Enter);
+    window->draw(tempo.ws.frame(), theme);
+    CHECK(window->saveFrame(utf8Text(directory / "tempo-ramp.bmp")));
 
     // Muting, in a song of its own: the melody's E4 in bar 2 muted in the piano roll, so its bar
     // is partly muted, and bars 3 and 4 of both tracks muted with a Ctrl-v box in the arrangement,

@@ -254,7 +254,8 @@ Numeric steps and relative entries such as `+10`
 allow an adjustment without retyping the full value.
 
 The conductor's dim rows provide landmarks among a track's events. Tempo
-and meter are edited in the conductor's own list (`gc`), rather than by
+and meter are edited in the conductor's own list (`gc`), and tempo in the
+piano roll's tempo lane too (@sec-tempo-lane), rather than by
 altering those contextual rows on a note track. The list and piano roll
 are complementary views of the same stored performance.
 

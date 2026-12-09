@@ -26,6 +26,7 @@ book:
     - tracks-recording.qmd
     - performance.qmd
     - controllers.qmd
+    - tempo.qmd
     - efficient-work.qmd
     - customisation.qmd
     - files.qmd

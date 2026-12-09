@@ -51,7 +51,8 @@ describes a note, and a controller lane sits underneath the notes.
 ![The piano roll keeps the same surrounding bars and adds a time ruler,
 notes and a controller lane.](images/piano-roll-guide.png){#fig-piano-roll fig-alt="An annotated piano roll: 1 and 2 mark the track bar and note inspector; 7 marks the time ruler; 8 the notes on the time-and-pitch grid; 9 the velocity lane; and 5 and 6 the message row and status line."}
 
-7. **Time ruler:** sections, bar numbers and other signs locating the music in time.
+7. **Time ruler:** sections, bar numbers and other signs locating the music in time,
+   with a small graph of the tempo where it changes (@sec-tempo-strip).
 8. **Notes:** their pitches vertically and their starts and lengths horizontally.
 9. **Controller lane:** initially the notes' velocities; it can also show
    controllers, pitch bend and aftertouch.
