@@ -147,6 +147,41 @@ std::pair<int, int> ConductorLaneSource::scale() const
 
 std::string ConductorLaneSource::text(int value) const
 {
+    return bpmText(value);
+}
+
+core::ControllerRamp ConductorLaneSource::laneRamp(const core::TempoRamp& ramp)
+{
+    core::ControllerRamp result;
+    result.lane.kind = core::Lane::Kind::Tempo;
+    result.start = ramp.start;
+    result.length = ramp.length;
+    result.from = valueOf(ramp.from);
+    result.to = valueOf(ramp.to);
+    result.shape = ramp.shape;
+    result.amount = ramp.amount;
+    result.density = ramp.density;
+    return result;
+}
+
+core::TempoRamp ConductorLaneSource::tempoRamp(const core::ControllerRamp& ramp,
+                                               const core::TempoRamp* before)
+{
+    const auto tempo = [&](int value, core::Tempo was)
+    { return before != nullptr && valueOf(was) == value ? was : tempoOf(value); };
+    core::TempoRamp result;
+    result.start = ramp.start;
+    result.length = ramp.length;
+    result.from = tempo(ramp.from, before != nullptr ? before->from : core::Tempo{});
+    result.to = tempo(ramp.to, before != nullptr ? before->to : core::Tempo{});
+    result.shape = ramp.shape;
+    result.amount = ramp.amount;
+    result.density = ramp.density;
+    return result;
+}
+
+std::string ConductorLaneSource::bpmText(int value)
+{
     // 120, 96.5, 96.25: the hundredths only where there are any.
     auto result = std::to_string(value / kUnit);
     if (const int hundredths = value % kUnit; hundredths != 0)

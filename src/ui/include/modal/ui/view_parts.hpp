@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -226,9 +227,11 @@ void addRowSigns(Region& region, std::vector<RowSign> signs, CellSize cell);
 // the line at the time.
 // Where the tempo changes in view, in a ruler's row of signs: a triangle and whole BPM, as the
 // exact value is in the status line and the event list. A section starting at the tempo already in
-// force isn't a change, and neither is the song's first, which every song has.
-void addTempoSigns(std::vector<RowSign>& signs, const core::TempoMap& tempo, core::Tick from,
-                   core::Tick to, int y, const std::function<int(core::Tick)>& toX);
+// force isn't a change, and neither is the song's first, which every song has. A tempo ramp is
+// one sign at its start, from its first tempo to its last (100 → 80), in place of its changes.
+void addTempoSigns(std::vector<RowSign>& signs, const core::TempoMap& tempo,
+                   std::span<const core::TempoRamp> ramps, core::Tick from, core::Tick to, int y,
+                   const std::function<int(core::Tick)>& toX);
 
 void addMarkDot(Region& region, int x, int y, CellSize cell);
 
@@ -363,8 +366,14 @@ inline constexpr std::array<std::pair<core::ControllerRamp::Shape, std::string_v
     }};
 std::string shapeName(core::ControllerRamp::Shape shape);
 
+// The shapes a ramp on a lane can have: all of them, but equal power for a tempo ramp, being
+// for crossfades.
+std::span<const std::pair<core::ControllerRamp::Shape, std::string_view>>
+rampShapes(const core::Lane& lane);
+
 // A ramp in the inspector: its span, its values, its shape, the curve's amount and how dense
-// its points are, as the piano roll's lane edits them and the event list shows them.
+// its points are, as the piano roll's lane edits them and the event list shows them; a tempo
+// ramp's From and To in BPM, as the tempo lane has them.
 Inspection rampInspection(const core::ControllerRamp& ramp, const core::MeterMap& meter);
 
 // Why shortening a section by some bars (a negative count) would be refused for a ramp it

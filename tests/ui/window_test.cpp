@@ -1480,6 +1480,17 @@ TEST_CASE("a sample of the tempo lane", "[.sample]")
     CHECK(window->saveFrame(base + "-tempo.bmp"));
     window->draw(view.frame(), *builtInTheme("light"));
     CHECK(window->saveFrame(base + "-tempo-light.bmp"));
+    // A ritardando over bar 4, open in the inspector.
+    type(U"12l,cr");
+    for (const char32_t key : std::u32string_view{U"70"})
+    {
+        view.handle(Key::typed(key), 0);
+    }
+    view.handle(Key::of(NamedKey::Enter), 0);
+    window->draw(view.frame(), *builtInTheme("dark"));
+    CHECK(window->saveFrame(base + "-tempo-ramp.bmp"));
+    window->draw(view.frame(), *builtInTheme("light"));
+    CHECK(window->saveFrame(base + "-tempo-ramp-light.bmp"));
 }
 
 TEST_CASE("a sample of controller ramps", "[.sample]")

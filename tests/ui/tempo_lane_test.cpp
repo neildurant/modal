@@ -11,6 +11,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -62,11 +63,35 @@ struct Tempo
         line(U"grid 1/4"); // a grid step a beat
     }
 
-    // Keys typed, \t for Tab.
+    // Keys typed, \t for Tab, \n for Enter and \x1b for Escape.
     void type(std::u32string_view keys)
     {
         for (const char32_t key : keys)
-            ws.handle(key == U'\t' ? Key::of(NamedKey::Tab) : Key::typed(key), 0);
+        {
+            ws.handle(key == U'\t'     ? Key::of(NamedKey::Tab)
+                      : key == U'\n'   ? Key::of(NamedKey::Enter)
+                      : key == U'\x1b' ? Key::of(NamedKey::Escape)
+                                       : Key::typed(key),
+                      0);
+        }
+    }
+    // Ctrl-Enter, keeping what the inspector's changed.
+    void keep() { press(Key::of(NamedKey::Enter, kCtrl)); }
+    void goTo(std::string_view heading)
+    {
+        for (int i = 0; i < 10 && view().inspectorEditor().heading() != heading; ++i)
+            type(U"\t");
+        REQUIRE(view().inspectorEditor().heading() == heading);
+    }
+    std::span<const core::TempoRamp> ramps() const { return document.song().tempoRamps(); }
+    // Whether a run of the frame's text is this.
+    bool shows(std::u32string_view text) const
+    {
+        for (const auto& region : ws.frame())
+            for (const auto& run : region.text)
+                if (run.text == text)
+                    return true;
+        return false;
     }
     void press(const Key& key) { ws.handle(key, 0); }
     void enter() { press(Key::of(NamedKey::Enter)); }
@@ -261,8 +286,6 @@ TEST_CASE("the tempo lane refuses M d y p and the transforms and says why")
     CHECK(t.ws.message().starts_with("In the tempo lane, x deletes a tempo change"));
     t.type(U"p");
     CHECK(t.ws.message().starts_with("p puts a track's events"));
-    t.type(U",cr");
-    CHECK(t.ws.message().starts_with("Tempo ramps can't be made"));
     t.type(U"v\ty");
     CHECK(t.ws.message().starts_with("In the tempo lane, x deletes a tempo change"));
     CHECK(t.tempo() == tempo);
@@ -285,8 +308,150 @@ TEST_CASE("a tempo ramp's changes in the tempo lane are its own, and edits insid
     REQUIRE(t.view().time() == 5 * q);
     const auto tempo = t.tempo();
     t.press(Key::typed(U'a', kCtrl));
-    CHECK(t.ws.message().starts_with("That tempo change is a ramp's"));
-    t.type(U"x");
-    CHECK(t.ws.message().starts_with("That tempo change is a ramp's"));
+    CHECK(t.ws.message().starts_with("That's a tempo ramp's: e or Enter changes the ramp"));
+    t.type(U"o");
+    CHECK(t.ws.message().starts_with("That's a tempo ramp's"));
     CHECK(t.tempo() == tempo);
+    CHECK(t.inspectorHas(U"Tempo ramp"));
+    CHECK(t.inspectorHas(U"100"));
+    CHECK(t.inspectorHas(U"60"));
+
+    // x deletes the ramp, without the register, the tempo changes it hid playing again.
+    t.type(U"x");
+    CHECK(t.ramps().empty());
+    CHECK(t.ws.message() == "Deleted the tempo ramp: the tempo changes it hid play again");
+    CHECK(t.document.latestStep()->title == "Delete the tempo ramp");
+    t.type(U"u");
+    CHECK(t.ramps().size() == 1);
+    CHECK(t.tempo() == tempo);
+}
+
+TEST_CASE("making a tempo ramp with , c r takes the cursor's bar and opens on To in BPM")
+{
+    Tempo t{MODAL_ANY_PPQN()};
+    const auto q = t.q();
+    const auto before = t.tempo();
+    t.line(U"lane tempo");
+    t.type(U"gggl5l"); // in bar 2, at 90 BPM
+    t.type(U",cr");
+    REQUIRE(t.ramps().size() == 1);
+    CHECK(t.ramps()[0].start == 4 * q);
+    CHECK(t.ramps()[0].end() == 8 * q - 1);
+    CHECK(t.ramps()[0].from == core::Tempo::fromBpm(90));
+    CHECK(t.ramps()[0].to == core::Tempo::fromBpm(90));
+    CHECK(t.ramps()[0].density == core::TempoRamp::kDefaultDensity);
+    CHECK(t.view().draftingRamp());
+    CHECK(t.view().inspectorEditor().heading() == "To");
+    CHECK(t.inspectorHas(U"Tempo ramp"));
+
+    t.type(U"60.5\n");
+    CHECK(t.ramps()[0].to == core::Tempo::fromBpm(60.5)); // at once, to hear
+    t.keep();
+    CHECK_FALSE(t.view().draftingRamp());
+    CHECK(t.ws.message() == "Made the ramp");
+    const auto& tempo = t.document.song().tempo();
+    CHECK(tempo.tempoAt(4 * q) == core::Tempo::fromBpm(90));
+    CHECK(tempo.tempoAt(8 * q - 1) == core::Tempo::fromBpm(60.5));
+    CHECK(tempo.tempoAt(8 * q) == core::Tempo::fromBpm(100)); // B's own
+    CHECK(t.tempo().size() > before.size());
+
+    // One undo takes it all back.
+    t.type(U"u");
+    CHECK(t.ramps().empty());
+    CHECK(t.tempo() == before);
+}
+
+TEST_CASE("a tempo ramp's fields take BPM with decimals, and its shapes leave out equal power")
+{
+    using Shape = core::ControllerRamp::Shape;
+    Tempo t;
+    t.line(U"lane tempo");
+    t.type(U"gggl5l,cr");
+    t.goTo("From");
+    t.type(U"1001\t");
+    CHECK(t.ws.message() == "A tempo goes from 1 to 1000 BPM");
+    t.press(Key::typed(U'u', kCtrl)); // cleared, to put right
+    t.type(U"+10.25\t");
+    CHECK(t.ramps()[0].from == core::Tempo::fromBpm(100.25));
+    REQUIRE(t.view().inspectorEditor().heading() == "To");
+    t.press(Key::of(NamedKey::Up));
+    CHECK(t.ramps()[0].to == core::Tempo::fromBpm(91)); // by 1 BPM
+    t.goTo("Shape");
+    t.press(Key::of(NamedKey::Up)); // round from the first to the last, S-curve
+    CHECK(t.ramps()[0].shape == Shape::SCurve);
+    t.press(Key::of(NamedKey::Down));
+    CHECK(t.ramps()[0].shape == Shape::Linear);
+    t.keep();
+    CHECK(t.ramps()[0].from == core::Tempo::fromBpm(100.25));
+}
+
+TEST_CASE("a tempo ramp moves with Alt, keeps to its section, and is baked with , c R")
+{
+    Tempo t{MODAL_ANY_PPQN()};
+    const auto q = t.q();
+    t.line(U"lane tempo");
+    t.type(U"gggl,cr60\n");
+    t.keep();
+    REQUIRE(t.ramps().size() == 1);
+    t.press(Key::typed(U'l', kAlt));
+    CHECK(t.ramps()[0].start == q);
+    CHECK(t.document.latestStep()->title == "Move the tempo ramp");
+    t.press(Key::typed(U'l', kAlt));
+    t.press(Key::typed(U'l', kAlt));
+    t.press(Key::typed(U'l', kAlt));
+    t.press(Key::typed(U'l', kAlt)); // into B
+    CHECK(t.ws.message() == "A ramp keeps to its section");
+    CHECK(t.ramps()[0].start == 4 * q);
+
+    // Baked, its changes are ordinary ones, played as before.
+    const auto played = t.tempo();
+    t.type(U",cR");
+    CHECK(t.ramps().empty());
+    CHECK(t.tempo() == played);
+    CHECK(t.ws.message() == "The ramp is tempo changes now, to edit one by one");
+    CHECK(t.document.latestStep()->title == "Bake the tempo ramp");
+    t.type(U"u");
+    CHECK(t.ramps().size() == 1);
+}
+
+TEST_CASE("a tempo ramp shows as one sign in the ruler, and as its own in the conductor's list")
+{
+    Tempo t;
+    t.line(U"lane tempo");
+    t.type(U"gggl5l,cr60\n");
+    t.keep();
+    CHECK(t.shows(U"90 \u2192 60"));
+    CHECK_FALSE(t.shows(U"89"));
+
+    // In the conductor's list a change the ramp makes is its, refused as an edit.
+    t.type(U"gc");
+    const auto& rows = t.ws.eventList().list().rows();
+    const auto at =
+        std::ranges::find_if(rows, [&](const EventRow& row)
+                             { return row.kind == RowKind::Tempo && row.tick == 5 * t.q(); });
+    REQUIRE(at != rows.end());
+    t.type(U"gg");
+    for (auto i = rows.begin(); i != at; ++i)
+        t.type(U"j");
+    CHECK(t.inspectorHas(U"Tempo ramp"));
+    t.type(U"x");
+    CHECK(t.ws.message().starts_with("That's a change of the tempo ramp at 2:1:000"));
+    CHECK(t.ramps().size() == 1);
+}
+
+TEST_CASE("a tempo ramp over a selection, and Escape on a new one making none")
+{
+    Tempo t{MODAL_ANY_PPQN()};
+    const auto q = t.q();
+    const auto before = t.tempo();
+    t.line(U"lane tempo");
+    t.type(U"gggllv2l,cr");
+    REQUIRE(t.ramps().size() == 1);
+    CHECK(t.ramps()[0].start == q);
+    CHECK(t.ramps()[0].end() == 3 * q);
+    t.type(U"\x1b");
+    CHECK(t.ramps().empty());
+    CHECK(t.tempo() == before);
+    CHECK(t.ws.message() == "No ramp made");
+    CHECK_FALSE(t.document.canRedo());
 }

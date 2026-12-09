@@ -75,6 +75,8 @@ public:
         // On a ramp's point, where to change it, as the piano roll's lane says on a ramp.
         if (!typing() && !host_.selection() && rampOf(row_))
             return "A ramp's point: change the ramp in the piano roll's lane";
+        if (!typing() && !host_.selection() && tempoRampOf(row_))
+            return "A tempo ramp's change: change the ramp in the tempo lane";
         if (!typing())
             return std::nullopt;
         return "Enter sets it, Tab goes on, Escape leaves it; Up and Down step it";
@@ -164,6 +166,9 @@ private:
     // edit that point one by one, saying where its ramp is changed.
     std::optional<std::size_t> rampOf(std::size_t row) const;
     bool refuseRampPoint(std::size_t ramp);
+    // The tempo ramp a tempo row's change is made by, by its index in the song's, if one is.
+    std::optional<std::size_t> tempoRampOf(std::size_t row) const;
+    bool refuseTempoRampChange(std::size_t ramp);
     // Mutes or unmutes the events selected or the one at the cursor; the toggle unmutes them
     // where they're all muted already.
     bool muteEvents(std::string_view command);

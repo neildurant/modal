@@ -1114,7 +1114,8 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
                        cell_);
         }
     }
-    addTempoSigns(signs, song_.tempo(), leftTick_, shownEnd, kSignRow * cell_.height,
+    addTempoSigns(signs, song_.tempo(), song_.tempoRamps(), leftTick_, shownEnd,
+                  kSignRow * cell_.height,
                   [&](core::Tick tick) { return scale.toX(tick) + 2 * lineWidth; });
     addRowSigns(timeline, std::move(signs), cell_);
     // The playhead, a line through the ruler and the tracks.

@@ -11,6 +11,7 @@
 #include <modal/ui/event_list_view.hpp>
 #include <modal/ui/event_register.hpp>
 #include <modal/ui/inspector.hpp>
+#include <modal/ui/lane_source.hpp>
 #include <modal/ui/musical_time.hpp>
 #include <modal/ui/time_motions.hpp>
 #include <modal/ui/view_parts.hpp>
@@ -512,6 +513,10 @@ std::optional<bool> EventListView::run(std::string_view command, int count)
         if (const auto ramp = rampOf(row_))
         {
             return refuseRampPoint(*ramp);
+        }
+        if (const auto ramp = tempoRampOf(row_))
+        {
+            return refuseTempoRampChange(*ramp);
         }
     }
 
@@ -1564,16 +1569,25 @@ bool EventListView::deleteConductor(std::size_t from, std::size_t to)
     { return std::ranges::find(starts, tick) != starts.end(); };
     std::vector<EventRow> doomed;
     bool kept = false;
+    std::optional<std::size_t> ramp; // a tempo ramp's changes stay, made by it
     for (auto r = from; r <= to; ++r)
     {
         const auto& row = list_.rows()[r];
         const bool fixed = row.kind == RowKind::Section || row.kind == RowKind::End ||
                            (row.kind != RowKind::Label && atStart(row.tick));
         kept = kept || (fixed && row.kind != RowKind::End);
-        if (!fixed)
+        if (const auto owner = fixed ? std::nullopt : tempoRampOf(r))
+        {
+            ramp = ramp ? ramp : owner;
+        }
+        else if (!fixed)
         {
             doomed.push_back(row);
         }
+    }
+    if (doomed.empty() && ramp)
+    {
+        return refuseTempoRampChange(*ramp);
     }
     if (doomed.empty())
     {
@@ -1907,8 +1921,9 @@ Region EventListView::listRegion() const
         {
             style.foreground = Role::Dim;
         }
-        // A ramp's points in the accent colour, as the lane draws them.
-        const bool rampPoint = !isAdded && rampOf(row).has_value();
+        // A ramp's points in the accent colour, as the lane draws them, a tempo ramp's
+        // changes too.
+        const bool rampPoint = !isAdded && (rampOf(row).has_value() || tempoRampOf(row));
         if (rampPoint)
         {
             style.foreground = Role::Accent;
@@ -2190,6 +2205,32 @@ bool EventListView::muteEvents(std::string_view command)
     return true;
 }
 
+std::optional<std::size_t> EventListView::tempoRampOf(std::size_t row) const
+{
+    if (row >= list_.rows().size() || list_.rows()[row].kind != RowKind::Tempo)
+    {
+        return std::nullopt;
+    }
+    const auto ramps = document_.song().tempoRamps();
+    for (std::size_t i = 0; i < ramps.size(); ++i)
+    {
+        if (ramps[i].owns(list_.rows()[row].tick))
+        {
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
+bool EventListView::refuseTempoRampChange(std::size_t ramp)
+{
+    refuse("That's a change of the tempo ramp at " +
+               positionText(list_.meter(), document_.song().tempoRamps()[ramp].start) +
+               ": change the ramp in the tempo lane, where , c R bakes it",
+           MessageKind::Information);
+    return true;
+}
+
 bool EventListView::refuseRampPoint(std::size_t ramp)
 {
     const auto& shown = document_.song().ramps(*list_.track())[ramp];
@@ -2206,6 +2247,11 @@ Inspection EventListView::inspection() const
     if (const auto ramp = rampOf(row_))
     {
         return rampInspection(document_.song().ramps(*list_.track())[*ramp], list_.meter());
+    }
+    if (const auto ramp = tempoRampOf(row_))
+    {
+        return rampInspection(ConductorLaneSource::laneRamp(document_.song().tempoRamps()[*ramp]),
+                              list_.meter());
     }
     auto result = inspect(list_, row_);
     if (list_.track() && list_.rows()[row_].kind == RowKind::Event)

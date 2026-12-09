@@ -251,3 +251,36 @@ TEST_CASE("the conductor's lane source edits the song's tempo, refusing a sectio
     CHECK(changes[1] == core::TempoChange{2 * q, core::Tempo::fromBpm(100)});
     CHECK(changes[2] == core::TempoChange{6 * q, core::Tempo::fromBpm(80.5)});
 }
+
+TEST_CASE("a tempo ramp in the lane's values and back keeps the tempos it had", "[lane]")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const core::TempoRamp ramp{.start = ppqn.quarter(),
+                               .length = 4 * ppqn.quarter(),
+                               .from = core::Tempo{612'345}, // 97.98... BPM
+                               .to = core::Tempo::fromBpm(60),
+                               .shape = core::TempoRamp::Shape::Curve,
+                               .amount = 30,
+                               .density = 4};
+    const auto shown = ui::ConductorLaneSource::laneRamp(ramp);
+    CHECK(shown.lane.kind == core::Lane::Kind::Tempo);
+    CHECK(shown.start == ramp.start);
+    CHECK(shown.length == ramp.length);
+    CHECK(shown.from == 9798);
+    CHECK(shown.to == 6000);
+    CHECK(shown.shape == ramp.shape);
+    CHECK(shown.amount == 30);
+    CHECK(shown.density == 4);
+
+    // Moved, it keeps its exact tempos; a value changed is the tempo typed.
+    auto moved = shown;
+    moved.start += ppqn.quarter();
+    auto back = ui::ConductorLaneSource::tempoRamp(moved, &ramp);
+    CHECK(back.from == ramp.from);
+    CHECK(back.to == ramp.to);
+    CHECK(back.start == 2 * ppqn.quarter());
+    moved.to = 9650;
+    back = ui::ConductorLaneSource::tempoRamp(moved, &ramp);
+    CHECK(back.to == core::Tempo::fromBpm(96.5));
+    CHECK(ui::ConductorLaneSource::tempoRamp(shown).from == core::Tempo::fromBpm(97.98));
+}

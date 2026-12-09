@@ -134,9 +134,16 @@ public:
     bool matches(const core::EventQuery& query, const Point& point) const override;
     bool apply(std::string title, const Edit& edit, std::string_view mergeKey) const override;
 
-    // A tempo as the lane's value, and back.
+    // A tempo as the lane's value, and back; and a value as shown.
     static int valueOf(core::Tempo tempo);
     static core::Tempo tempoOf(int value);
+    static std::string bpmText(int value);
+    // A tempo ramp as the lane's ramps are, From and To in its values, on the tempo's lane; and
+    // back, keeping a tempo the ramp had where its value is unchanged, so a tempo between two
+    // hundredths isn't rounded by moving the ramp.
+    static core::ControllerRamp laneRamp(const core::TempoRamp& ramp);
+    static core::TempoRamp tempoRamp(const core::ControllerRamp& ramp,
+                                     const core::TempoRamp* before = nullptr);
 
 private:
     // Why an edit can't be made, or nothing if it can.

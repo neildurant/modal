@@ -7,6 +7,7 @@
 #include <modal/ui/event_edit.hpp>
 #include <modal/ui/event_register.hpp>
 #include <modal/ui/event_text.hpp>
+#include <modal/ui/lane_source.hpp>
 #include <modal/ui/track_fields.hpp>
 #include <modal/ui/view_parts.hpp>
 
@@ -1168,13 +1169,26 @@ void addRowSigns(Region& region, std::vector<RowSign> signs, CellSize cell)
     }
 }
 
-void addTempoSigns(std::vector<RowSign>& signs, const core::TempoMap& tempo, core::Tick from,
-                   core::Tick to, int y, const std::function<int(core::Tick)>& toX)
+void addTempoSigns(std::vector<RowSign>& signs, const core::TempoMap& tempo,
+                   std::span<const core::TempoRamp> ramps, core::Tick from, core::Tick to, int y,
+                   const std::function<int(core::Tick)>& toX)
 {
+    const auto bpm = [](core::Tempo t) { return std::to_string(std::lround(t.bpm())); };
+    for (const auto& ramp : ramps)
+    {
+        if (ramp.start >= from && ramp.start < to)
+        {
+            signs.push_back({toX(ramp.start), y, U'\u25B2', Role::EventSign,
+                             decodeUtf8(bpm(ramp.from) + " \u2192 " + bpm(ramp.to))});
+        }
+    }
+    const auto owned = [&](core::Tick tick)
+    { return std::ranges::any_of(ramps, [&](const auto& ramp) { return ramp.owns(tick); }); };
     std::optional<core::Tempo> last;
     for (const auto& change : tempo.changes())
     {
-        if (last && change.tempo != *last && change.tick >= from && change.tick < to)
+        if (last && change.tempo != *last && change.tick >= from && change.tick < to &&
+            !owned(change.tick))
         {
             signs.push_back({toX(change.tick), y, U'\u25B2', Role::EventSign,
                              decodeUtf8(std::to_string(std::lround(change.tempo.bpm())))});
@@ -1611,13 +1625,20 @@ Inspection rampInspection(const core::ControllerRamp& ramp, const core::MeterMap
                                  .editable = editable,
                                  .editText = std::move(editText)});
     };
+    const bool tempo = ramp.lane.kind == core::Lane::Kind::Tempo;
+    if (tempo)
+    {
+        result.kind = "Tempo ramp";
+    }
+    const auto value = [&](int v)
+    { return tempo ? ConductorLaneSource::bpmText(v) : std::to_string(v); };
     add("Start", positionText(meter, ramp.start));
     add("End", positionText(meter, ramp.end()));
-    add("From", std::to_string(ramp.from));
-    add("To", std::to_string(ramp.to));
+    add("From", value(ramp.from));
+    add("To", value(ramp.to));
     add("Shape", shapeName(ramp.shape));
     auto& shape = result.fields.back();
-    for (const auto& [each, name] : kRampShapes)
+    for (const auto& [each, name] : rampShapes(ramp.lane))
     {
         shape.choices.emplace_back(name);
     }
@@ -1633,8 +1654,18 @@ Inspection rampInspection(const core::ControllerRamp& ramp, const core::MeterMap
         add("Amount", "-", {}, false);
     }
     add("Density", std::to_string(ramp.density) + " a quarter", std::to_string(ramp.density));
-    result.fields.push_back({"Controller", laneTitle(ramp.lane)});
+    if (!tempo)
+    {
+        result.fields.push_back({"Controller", laneTitle(ramp.lane)});
+    }
     return result;
+}
+
+std::span<const std::pair<core::ControllerRamp::Shape, std::string_view>>
+rampShapes(const core::Lane& lane)
+{
+    const std::span all{kRampShapes};
+    return lane.kind == core::Lane::Kind::Tempo ? all.first(3) : all;
 }
 
 std::optional<std::string> shorteningCuts(const core::Song& song, std::size_t section,

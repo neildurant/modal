@@ -446,6 +446,19 @@ std::span<const core::ControllerRamp> PianoRollView::shownRamps() const
     return document_.song().ramps(*trackId());
 }
 
+std::vector<core::ControllerRamp> PianoRollView::laneRamps() const
+{
+    if (tempoLane())
+    {
+        std::vector<core::ControllerRamp> ramps;
+        for (const auto& ramp : document_.song().tempoRamps())
+            ramps.push_back(ConductorLaneSource::laneRamp(ramp));
+        return ramps;
+    }
+    const auto shown = shownRamps();
+    return {shown.begin(), shown.end()};
+}
+
 std::optional<std::uint32_t> PianoRollView::cursorTake() const
 {
     const auto take = editedTake();
@@ -4023,12 +4036,6 @@ std::optional<bool> PianoRollView::run(std::string_view command, int count)
     {
         return runNotes(command, count);
     }
-    if ((command == "lane-ramp" || command == "lane-ramp-convert") && tempoLane())
-    {
-        host_.refuse("Tempo ramps can't be made or baked in the lane yet",
-                     MessageKind::Information);
-        return true;
-    }
     if (command == "lane-ramp")
     {
         return makeRamp();
@@ -4069,8 +4076,10 @@ std::optional<bool> PianoRollView::run(std::string_view command, int count)
                 return runNotes(command, count);
             }
             zeroTyped_ = false;
-            host_.refuse("That's a ramp's: e or Enter changes the ramp, , c R makes it events "
-                         "to edit one by one",
+            host_.refuse(tempoLane() ? "That's a tempo ramp's: e or Enter changes the ramp, , c R "
+                                       "bakes it into tempo changes to edit one by one"
+                                     : "That's a ramp's: e or Enter changes the ramp, , c R makes "
+                                       "it events to edit one by one",
                          MessageKind::Information);
             return true;
         }
@@ -5420,7 +5429,7 @@ Inspection PianoRollView::inspection() const
     }
     if (const auto ramp = currentRamp())
     {
-        return rampInspection(shownRamps()[*ramp]);
+        return rampInspection(laneRamps()[*ramp]);
     }
     if (inLane_ && !velocityLane())
     {
@@ -5662,7 +5671,7 @@ void PianoRollView::addRuler(Region& ruler, const TimeScale& scale, const Page& 
                 signs.push_back({x, h, U'\0', Role::Dim, {}, true, decodeUtf8("(" + text + ")")});
         }
     }
-    addTempoSigns(signs, song.tempo(), p.start, p.end, h,
+    addTempoSigns(signs, song.tempo(), song.tempoRamps(), p.start, p.end, h,
                   [&](core::Tick tick) { return scale.toX(tick) + 2 * lineWidth; });
     // The track's meters, in whose bars the view counts: each change, and at the left the one
     // in force there, so every bar's meter shows without counting lines (decided 13 November
@@ -7280,7 +7289,7 @@ std::optional<std::size_t> PianoRollView::currentRamp() const
         return std::nullopt;
     }
     const auto shown = lane();
-    const auto ramps = shownRamps();
+    const auto ramps = laneRamps();
     for (std::size_t i = 0; i < ramps.size(); ++i)
     {
         if (sameStream(ramps[i].lane, shown) && ramps[i].start <= time_ && time_ <= ramps[i].end())
@@ -7298,6 +7307,13 @@ std::optional<core::ControllerRamp> PianoRollView::draftRamp() const
         return std::nullopt;
     }
     const auto& song = document_.song();
+    if (rampDraft_->lane.kind == core::Lane::Kind::Tempo)
+    {
+        const auto tempoRamps = song.tempoRamps();
+        return rampDraft_->index < tempoRamps.size()
+                   ? std::optional{ConductorLaneSource::laneRamp(tempoRamps[rampDraft_->index])}
+                   : std::nullopt;
+    }
     if (!song.track(rampDraft_->track))
     {
         return std::nullopt;
@@ -7314,9 +7330,7 @@ Inspection PianoRollView::rampInspection(const core::ControllerRamp& ramp) const
 
 bool PianoRollView::rampTaken() const
 {
-    // A tempo ramp's changes are refused by the conductor's source, saying so, until tempo
-    // ramps are edited in the lane.
-    if (!laneSelecting() || tempoLane())
+    if (!laneSelecting())
     {
         return false;
     }
@@ -7332,8 +7346,9 @@ std::string PianoRollView::rampRefusal(const core::Song::RampEdit& edit,
     switch (edit.refusal)
     {
     case Refusal::Invalid:
-        return "A ramp needs a length, values in the lane's range, an amount from -100 to 100 "
-               "and a density from 1 to " +
+        return std::string{"A ramp needs a length, "} +
+               (tempoLane() ? "tempos from 1 to 1000 BPM" : "values in the lane's range") +
+               ", an amount from -100 to 100 and a density from 1 to " +
                std::to_string(core::ControllerRamp::kMaxDensity);
     case Refusal::PastEnd:
         return "A ramp ends before the song does";
@@ -7342,8 +7357,11 @@ std::string PianoRollView::rampRefusal(const core::Song::RampEdit& edit,
     case Refusal::Collides:
     {
         const auto ramps = song.ramps(*trackId());
-        return "That would touch or overlap the ramp at " +
-               positionText(meter(), edit.index < ramps.size() ? ramps[edit.index].start : 0);
+        const auto tempoRamps = song.tempoRamps();
+        const auto at = tempoLane()
+                            ? (edit.index < tempoRamps.size() ? tempoRamps[edit.index].start : 0)
+                            : (edit.index < ramps.size() ? ramps[edit.index].start : 0);
+        return "That would touch or overlap the ramp at " + positionText(meter(), at);
     }
     case Refusal::NoTrack:
     case Refusal::NoRamp:
@@ -7360,14 +7378,15 @@ bool PianoRollView::makeRamp()
     {
         return false;
     }
-    if (const auto take = editedTake())
+    const bool tempo = tempoLane();
+    if (const auto take = tempo ? std::nullopt : editedTake())
     {
         host_.refuse("Ramps belong to the part, not a take: make them on the comp",
                      MessageKind::Information);
         return true;
     }
     const auto shown = lane();
-    if (velocityLane() || isSwitchLane() || !core::rampable(shown))
+    if (!tempo && (velocityLane() || isSwitchLane() || !core::rampable(shown)))
     {
         host_.refuse(", c r ramps a continuous controller, pitch bend or aftertouch: , c c chooses "
                      "one",
@@ -7403,13 +7422,17 @@ bool PianoRollView::makeRamp()
                               .length = end - start,
                               .from = heldValue(start),
                               .to = heldValue(end)};
-    if (const auto refusal = host_.eventEditRefusal(*id))
+    if (tempo)
+    {
+        ramp.density = core::TempoRamp::kDefaultDensity; // fewer than a controller's
+    }
+    if (const auto refusal = tempo ? std::nullopt : host_.eventEditRefusal(*id))
     {
         host_.refuse(*refusal);
         return true;
     }
     auto song = document_.song();
-    const auto made = song.addRamp(*id, ramp);
+    const auto made = changeRamp(song, *id, RampOp::Add, 0, ramp);
     if (!made.done())
     {
         host_.refuse(rampRefusal(made, song), MessageKind::Warning);
@@ -7417,8 +7440,8 @@ bool PianoRollView::makeRamp()
     }
     // Made inside the panel's group, so cancelling it makes no ramp.
     document_.beginGroup({}, place());
-    if (!document_.edit("Ramp " + laneLabel() + " in " + trackName(), place(),
-                        [&](core::Song& s) { s.addRamp(*id, ramp); }))
+    if (!document_.edit(tempo ? "Make a tempo ramp" : "Ramp " + laneLabel() + " in " + trackName(),
+                        place(), [&](core::Song& s) { changeRamp(s, *id, RampOp::Add, 0, ramp); }))
     {
         document_.cancelGroup();
         if (auto why = document_.takeRefusal())
@@ -7438,7 +7461,7 @@ bool PianoRollView::makeRamp()
 bool PianoRollView::openRamp(std::size_t index, bool created)
 {
     const auto id = *trackId();
-    const auto ramps = shownRamps();
+    const auto ramps = laneRamps();
     if (index >= ramps.size())
     {
         if (created)
@@ -7448,9 +7471,11 @@ bool PianoRollView::openRamp(std::size_t index, bool created)
         return false;
     }
     rampDraft_ = RampDraft{id, index, created, ramps[index].lane};
-    // A new ramp opens on From, the first of its values (asked for 17 November 2026).
-    if (!editor_.openPanel(inspection(), document_, place(), created ? "From" : std::string_view{},
-                           created))
+    // A new ramp opens on From, the first of its values (asked for 17 November 2026); a new
+    // tempo ramp on To, as it starts at the tempo there and where it goes is what's set
+    // (decided 8 December 2026).
+    const std::string_view first = !created ? std::string_view{} : tempoLane() ? "To" : "From";
+    if (!editor_.openPanel(inspection(), document_, place(), first, created))
     {
         rampDraft_.reset();
         return false;
@@ -7508,6 +7533,19 @@ std::optional<std::string> PianoRollView::setRampField(const std::string& headin
         ramp->start = start;
         ramp->length = end - start;
     }
+    else if ((heading == "From" || heading == "To") && ramp->lane.kind == core::Lane::Kind::Tempo)
+    {
+        // In BPM, decimals allowed, as the tempo lane's values are.
+        auto& value = heading == "From" ? ramp->from : ramp->to;
+        const auto source = laneSource();
+        const auto change = valueChange(text, source->lowest(), source->highest(), source->unit());
+        const auto changed = change ? std::optional{(*change)(value)} : std::nullopt;
+        if (!changed || *changed < source->lowest() || *changed > source->highest())
+        {
+            return std::string{"A tempo goes from 1 to 1000 BPM"};
+        }
+        value = *changed;
+    }
     else if (heading == "From" || heading == "To")
     {
         const auto value = number(heading == "From" ? ramp->from : ramp->to, ramp->lane.lowest(),
@@ -7520,11 +7558,14 @@ std::optional<std::string> PianoRollView::setRampField(const std::string& headin
     }
     else if (heading == "Shape")
     {
-        const auto it = std::ranges::find_if(kRampShapes,
-                                             [&](const auto& each) { return each.second == text; });
-        if (it == kRampShapes.end())
+        const auto shapes = rampShapes(ramp->lane);
+        const auto it =
+            std::ranges::find_if(shapes, [&](const auto& each) { return each.second == text; });
+        if (it == shapes.end())
         {
-            return std::string{"A shape is linear, curve, S-curve or equal power"};
+            return std::string{ramp->lane.kind == core::Lane::Kind::Tempo
+                                   ? "A tempo ramp's shape is linear, curve or S-curve"
+                                   : "A shape is linear, curve, S-curve or equal power"};
         }
         ramp->shape = it->first;
     }
@@ -7576,19 +7617,20 @@ std::optional<std::string> PianoRollView::stepRampField(const std::string& headi
     }
     else if (heading == "From" || heading == "To")
     {
-        // By 1, or pitch bend's by 64, within the lane's range.
+        // By 1, pitch bend's by 64 and a tempo by 1 BPM, within the lane's range.
         auto& value = heading == "From" ? ramp->from : ramp->to;
-        const int unit = ramp->lane.kind == core::Lane::Kind::PitchBend ? 64 : 1;
-        value = std::clamp(value + steps * unit, ramp->lane.lowest(), ramp->lane.highest());
+        const auto source = laneSource();
+        const int unit = ramp->lane.kind == core::Lane::Kind::PitchBend ? 64 : source->unit();
+        value = std::clamp(value + steps * unit, source->lowest(), source->highest());
     }
     else if (heading == "Shape")
     {
-        const auto at =
-            std::ranges::find(kRampShapes, ramp->shape,
-                              &std::pair<core::ControllerRamp::Shape, std::string_view>::first);
-        const auto size = static_cast<int>(kRampShapes.size());
-        const auto next = (((at - kRampShapes.begin()) + steps) % size + size) % size;
-        ramp->shape = kRampShapes[static_cast<std::size_t>(next)].first;
+        const auto shapes = rampShapes(ramp->lane);
+        const auto at = std::ranges::find(
+            shapes, ramp->shape, &std::pair<core::ControllerRamp::Shape, std::string_view>::first);
+        const auto size = static_cast<int>(shapes.size());
+        const auto next = (((at - shapes.begin()) + steps) % size + size) % size;
+        ramp->shape = shapes[static_cast<std::size_t>(next)].first;
     }
     else if (heading == "Amount")
     {
@@ -7611,21 +7653,22 @@ std::optional<std::string> PianoRollView::applyRamp(const core::ControllerRamp& 
     // Each change made at once, to see and hear, the panel's group making them one undo
     // step.
     const auto id = rampDraft_->track;
+    const bool tempo = ramp.lane.kind == core::Lane::Kind::Tempo;
     auto song = document_.song();
-    const auto changed = song.replaceRamp(id, rampDraft_->index, ramp);
+    const auto changed = changeRamp(song, id, RampOp::Replace, rampDraft_->index, ramp);
     if (!changed.done())
     {
         return rampRefusal(changed, song);
     }
-    if (const auto refusal = host_.eventEditRefusal(id))
+    if (const auto refusal = tempo ? std::nullopt : host_.eventEditRefusal(id))
     {
         return *refusal;
     }
-    const auto title = rampDraft_->created
-                           ? "Ramp " + toString(ramp.lane) + " in " + trackName()
-                           : "Change the " + toString(ramp.lane) + " ramp in " + trackName();
-    document_.edit(title, place(),
-                   [&](core::Song& s) { s.replaceRamp(id, rampDraft_->index, ramp); });
+    const auto title = !rampDraft_->created ? "Change " + rampName(ramp.lane)
+                       : tempo              ? std::string{"Make a tempo ramp"}
+                                            : "Ramp " + toString(ramp.lane) + " in " + trackName();
+    document_.edit(title, place(), [&](core::Song& s)
+                   { changeRamp(s, id, RampOp::Replace, rampDraft_->index, ramp); });
     if (auto why = document_.takeRefusal())
     {
         return why;
@@ -7832,7 +7875,9 @@ void PianoRollView::rampFinished(bool kept)
     }
     host_.setMessage(draft.created ? "No ramp made" : "The ramp is as it was",
                      MessageKind::Information);
-    if (!playhead_ || !document_.song().track(draft.track))
+    // A tempo needs nothing sent: the song's tempo is played from the playhead as it is.
+    if (!playhead_ || !document_.song().track(draft.track) ||
+        draft.lane.kind == core::Lane::Kind::Tempo)
     {
         return;
     }
@@ -7868,6 +7913,17 @@ void PianoRollView::rampFinished(bool kept)
 bool PianoRollView::deleteRamp(std::size_t index)
 {
     const auto id = *trackId();
+    if (tempoLane())
+    {
+        // Without the register, which holds a track's events, as a tempo change's x is.
+        const auto ramp = laneRamps()[index];
+        document_.edit("Delete " + rampName(ramp.lane), place(),
+                       [&](core::Song& s) { changeRamp(s, id, RampOp::Remove, index, ramp); });
+        refresh();
+        host_.setMessage("Deleted the tempo ramp: the tempo changes it hid play again",
+                         MessageKind::Information);
+        return true;
+    }
     if (const auto refusal = host_.eventEditRefusal(id))
     {
         host_.refuse(*refusal);
@@ -7891,12 +7947,13 @@ bool PianoRollView::deleteRamp(std::size_t index)
 bool PianoRollView::retimeRamp(std::size_t index, std::string_view command, int n)
 {
     const auto id = *trackId();
-    if (const auto refusal = host_.eventEditRefusal(id))
+    const bool tempo = tempoLane();
+    if (const auto refusal = tempo ? std::nullopt : host_.eventEditRefusal(id))
     {
         host_.refuse(*refusal);
         return true;
     }
-    const auto old = shownRamps()[index];
+    const auto old = laneRamps()[index];
     auto ramp = old;
     const bool fine = command.ends_with("-fine");
     const bool moving = command.starts_with("lane-event-");
@@ -7928,20 +7985,65 @@ bool PianoRollView::retimeRamp(std::size_t index, std::string_view command, int 
         return true;
     }
     auto song = document_.song();
-    const auto changed = song.replaceRamp(id, index, ramp);
+    const auto changed = changeRamp(song, id, RampOp::Replace, index, ramp);
     if (!changed.done())
     {
         host_.refuse(rampRefusal(changed, song), MessageKind::Warning);
         return true;
     }
-    document_.edit((moving ? "Move the " : "Resize the ") + toString(ramp.lane) + " ramp in " +
-                       trackName(),
-                   place(), [&](core::Song& s) { s.replaceRamp(id, index, ramp); },
-                   "ramp timing " + std::to_string(id.value) + " " + toString(ramp.lane));
+    document_.edit((moving ? "Move " : "Resize ") + rampName(ramp.lane), place(),
+                   [&](core::Song& s) { changeRamp(s, id, RampOp::Replace, index, ramp); },
+                   tempo ? std::string{"ramp timing tempo"}
+                         : "ramp timing " + std::to_string(id.value) + " " + toString(ramp.lane));
     // The cursor goes with a moved ramp, and stays in a resized one.
     moveTo(moving ? time_ + (ramp.start - old.start) : std::clamp(time_, ramp.start, ramp.end()));
     refresh();
     return true;
+}
+
+core::Song::RampEdit PianoRollView::changeRamp(core::Song& song, core::TrackId id, RampOp op,
+                                               std::size_t index,
+                                               const core::ControllerRamp& ramp) const
+{
+    using Edit = core::Song::RampEdit;
+    using Refusal = core::Song::RampRefusal;
+    if (ramp.lane.kind == core::Lane::Kind::Tempo)
+    {
+        const auto ramps = song.tempoRamps();
+        const auto was =
+            op != RampOp::Add && index < ramps.size() ? std::optional{ramps[index]} : std::nullopt;
+        const auto tempo = ConductorLaneSource::tempoRamp(ramp, was ? &*was : nullptr);
+        switch (op)
+        {
+        case RampOp::Add:
+            return song.addTempoRamp(tempo);
+        case RampOp::Replace:
+            return song.replaceTempoRamp(index, tempo);
+        case RampOp::Remove:
+            return song.removeTempoRamp(index) ? Edit{} : Edit{Refusal::NoRamp};
+        case RampOp::Convert:
+            return song.convertTempoRamp(index) ? Edit{} : Edit{Refusal::NoRamp};
+        }
+    }
+    switch (op)
+    {
+    case RampOp::Add:
+        return song.addRamp(id, ramp);
+    case RampOp::Replace:
+        return song.replaceRamp(id, index, ramp);
+    case RampOp::Remove:
+        return song.removeRamp(id, index) ? Edit{} : Edit{Refusal::NoRamp};
+    case RampOp::Convert:
+        return song.convertRamp(id, index) ? Edit{} : Edit{Refusal::NoRamp};
+    }
+    return Edit{Refusal::NoRamp};
+}
+
+std::string PianoRollView::rampName(const core::Lane& lane) const
+{
+    if (lane.kind == core::Lane::Kind::Tempo)
+        return "the tempo ramp";
+    return "the " + core::toString(lane) + " ramp in " + trackName();
 }
 
 bool PianoRollView::convertRamp()
@@ -7949,11 +8051,24 @@ bool PianoRollView::convertRamp()
     const auto ramp = currentRamp();
     if (!ramp)
     {
-        host_.refuse(", c R makes a ramp events: the lane's cursor goes into one first",
+        host_.refuse(tempoLane()
+                         ? ", c R bakes a tempo ramp into tempo changes: the lane's cursor goes "
+                           "into one first"
+                         : ", c R makes a ramp events: the lane's cursor goes into one first",
                      MessageKind::Information);
         return true;
     }
     const auto id = *trackId();
+    if (tempoLane())
+    {
+        const auto shown = laneRamps()[*ramp];
+        document_.edit("Bake " + rampName(shown.lane), place(),
+                       [&](core::Song& s) { changeRamp(s, id, RampOp::Convert, *ramp, shown); });
+        refresh();
+        host_.setMessage("The ramp is tempo changes now, to edit one by one",
+                         MessageKind::Information);
+        return true;
+    }
     if (const auto refusal = host_.eventEditRefusal(id))
     {
         host_.refuse(*refusal);
@@ -7970,7 +8085,7 @@ void PianoRollView::addRamps(const LaneDrawing& d) const
 {
     // Each ramp of the lane's controller: a light tint across its span, its ends marked, and
     // its curve, its points being drawn as the lane's events are (decided 17 November 2026).
-    const auto ramps = shownRamps();
+    const auto ramps = laneRamps();
     const auto current = rampDraft_ ? std::optional{rampDraft_->index} : currentRamp();
     const int cap = std::max(2 * d.lineWidth, 2);
     const int dot = std::max(d.lineWidth, 2);

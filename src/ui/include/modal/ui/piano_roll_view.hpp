@@ -245,9 +245,10 @@ public:
     // add, so it shows what you'd get.
     std::pair<core::Tick, core::Tick> cursorSpan() const;
 
-    // Controller ramps in the lane (designed 17 November 2026). The ramp of the lane's
-    // controller the cursor is in, from its start to its end, by its index in the track's
-    // ramps; and whether a ramp's draft is open in the inspector.
+    // Controller ramps in the lane (designed 17 November 2026), and in the tempo lane the
+    // song's tempo ramps (8 December 2026). The ramp of the lane's stream the cursor is in, from
+    // its start to its end, by its index in laneRamps(); and whether a ramp's draft is open in
+    // the inspector.
     std::optional<std::size_t> currentRamp() const;
     // What the inspector shows: the current note, the lane's event or ramp, or an open draft.
     Inspection inspection() const;
@@ -275,6 +276,9 @@ private:
     std::optional<core::TrackId> trackId() const;
     // The track's ramps, as shown: none on a take, as they belong to the part.
     std::span<const core::ControllerRamp> shownRamps() const;
+    // The ramps the lane draws and edits: the track's as shown, or in the tempo lane the song's
+    // tempo ramps, From and To in the lane's values.
+    std::vector<core::ControllerRamp> laneRamps() const;
     // Where the track's events a query matches are, in order: a note at its time and pitch,
     // and others at their time and the cursor's pitch, which going to one keeps.
     std::vector<std::pair<core::Tick, std::uint8_t>>
@@ -471,10 +475,22 @@ private:
     struct RampDraft
     {
         core::TrackId track;
-        std::size_t index; // in the track's ramps
+        std::size_t index; // in the track's ramps, or the song's tempo ramps
         bool created;      // made by , c r, so cancelling it makes none
         core::Lane lane;
     };
+    // A change to a ramp in a song, the track's or the tempo's as the ramp's lane says.
+    enum class RampOp : std::uint8_t
+    {
+        Add,
+        Replace,
+        Remove,
+        Convert,
+    };
+    core::Song::RampEdit changeRamp(core::Song& song, core::TrackId id, RampOp op,
+                                    std::size_t index, const core::ControllerRamp& ramp) const;
+    // A ramp as titles name it: "the cc1 ramp in Piano", or "the tempo ramp".
+    std::string rampName(const core::Lane& lane) const;
     std::optional<core::ControllerRamp> draftRamp() const;
     Inspection rampInspection(const core::ControllerRamp& ramp) const;
     // Whether a lane selection takes a ramp's events, which can't be changed one by one.
