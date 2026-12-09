@@ -263,7 +263,7 @@ TEST_CASE("labels are named in the ruler, with faint lines through it and every 
     {
         if (shape.role == Role::Label && shape.rect.y < tracksTop)
         {
-            if (shape.rect.y == 0)
+            if (shape.rect.y == ArrangePage::kLabelRow * kCell.height)
             {
                 lines.push_back(shape.rect.x);
             }
@@ -281,21 +281,21 @@ TEST_CASE("labels are named in the ruler, with faint lines through it and every 
     // the bridge 50 after that; the second chorus is out of view.
     CHECK(lines == std::vector<int>{0, 160, 265, 515});
 
-    // The sections are named on the strip, not in the ruler's top row, where only labels
-    // are: the demo song has the one.
+    // The sections are named on the strip, not in the labels' row, where only labels are: the
+    // demo song has the one.
     int names = 0;
     for (const auto& run : timeline.text)
     {
-        if (run.y == 0 && run.style.foreground == Role::Label)
+        if (run.y == ArrangePage::kLabelRow * kCell.height && run.style.foreground == Role::Label)
         {
             CHECK(run.text.starts_with(U"Sounds change"));
         }
-        names += run.y == page.sectionRow() * kCell.height ? 1 : 0;
+        names += run.y == ArrangePage::kSectionRow * kCell.height ? 1 : 0;
     }
     CHECK(names == 4);
 
     // The lines go on through the strip, over its blocks.
-    const int strip = page.sectionRow() * kCell.height;
+    const int strip = ArrangePage::kSectionRow * kCell.height;
     const auto block = std::ranges::find_if(timeline.under, [&](const Shape& shape)
                                             { return shape.role == Role::Panel; });
     REQUIRE(block != timeline.under.end());
@@ -335,7 +335,7 @@ TEST_CASE("section names are cut short to their sections, or left out if there's
     // The intro, verse and bridge have room for fewer than three characters and an
     // ellipsis; the first chorus, twelve bars, has room for its whole name, and the second
     // for four characters; the outro starts too near the edge for any.
-    CHECK(rulerText(frame[1], page.sectionRow()) ==
+    CHECK(rulerText(frame[1], ArrangePage::kSectionRow) ==
           std::vector<std::u32string>{U"Chorus", U"Chor…"});
 }
 
@@ -362,13 +362,13 @@ TEST_CASE("a meter change too short for its name is shown by a tick, not hiding 
     Frame frame;
     page.addRegions(frame);
     // The single bar of 2/4 is ten pixels, too narrow for "2/4", so the bridge's 3/4 shows.
-    CHECK(rulerText(frame[1], page.meterRow()) ==
+    CHECK(rulerText(frame[1], ArrangePage::kMeterRow) ==
           std::vector<std::u32string>{U"4/4", U"7/8", U"4/4", U"3/4"});
     std::vector<int> ticks;
     for (const auto& shape : frame[1].under)
     {
-        if (shape.role == Role::Dim && shape.rect.y > page.meterRow() * kCell.height &&
-            shape.rect.y < (page.meterRow() + 1) * kCell.height)
+        if (shape.role == Role::Dim && shape.rect.y > ArrangePage::kMeterRow * kCell.height &&
+            shape.rect.y < (ArrangePage::kMeterRow + 1) * kCell.height)
         {
             ticks.push_back(shape.rect.x);
         }
@@ -379,7 +379,7 @@ TEST_CASE("a meter change too short for its name is shown by a tick, not hiding 
     type(page, U"G", 27);
     frame.clear();
     page.addRegions(frame);
-    const auto meters = rulerText(frame[1], page.meterRow());
+    const auto meters = rulerText(frame[1], ArrangePage::kMeterRow);
     CHECK(std::ranges::find(meters, U"2/4") != meters.end());
 }
 
@@ -436,8 +436,9 @@ TEST_CASE("a label's line through the ruler breaks only where text sits across i
             rows.push_back(shape.rect.y / kCell.height);
         }
     }
-    // Beside its name and through the empty row below, but not through "4/4" or "1".
-    CHECK(rows == std::vector<int>{0, ArrangePage::kSignRow});
+    // Beside its name and through the empty row below, but not through the section's name,
+    // "4/4" or "1".
+    CHECK(rows == std::vector<int>{ArrangePage::kLabelRow, ArrangePage::kSignRow});
 }
 
 TEST_CASE("the play-from marker and marks have a row of their own, laid out not to overlap")
@@ -475,7 +476,7 @@ TEST_CASE("the play-from marker and marks have a row of their own, laid out not 
     page.addRegions(frame, half);
     // The label's name doesn't give way to the play-from marker, which is a row down, where
     // the marks go after it, each a character on from the one before; the track's too.
-    CHECK(row(frame, 0) == Runs{{12, U"Middle"}});
+    CHECK(row(frame, ArrangePage::kLabelRow * kCell.height) == Runs{{12, U"Middle"}});
     CHECK(row(frame, ArrangePage::kSignRow * kCell.height) ==
           Runs{{10, U"▶"}, {20, U"b"}, {30, U"a"}, {42, U"c"}, {52, U"d"}});
     // The track's marks are dots in its row, at their times, each ringed in the background.
@@ -535,7 +536,7 @@ TEST_CASE("a label at a section's start is named in the labels' row")
     page.resize({0, kCell.height, 92 * kCell.width, 22 * kCell.height}, kCell);
     Frame frame;
     page.addRegions(frame);
-    CHECK(rulerText(frame[1], 0) == std::vector<std::u32string>{U"Top"});
+    CHECK(rulerText(frame[1], ArrangePage::kLabelRow) == std::vector<std::u32string>{U"Top"});
 }
 
 TEST_CASE("the view glides under the playhead, which stays a third of the way across")
@@ -641,28 +642,33 @@ TEST_CASE("scrolling by bars keeps the cursor exactly where it is on screen")
     CHECK(page.leftTick() == 86 * core::kPpqn.quarter());
 }
 
-TEST_CASE("the track column's heading sits directly above the names, the strip above the numbers")
+TEST_CASE("the track column's heading sits directly above the names, Sections beside the strip")
 {
     auto page = page96x22();
     Frame frame;
     page.addRegions(frame);
+    const auto find = [&](std::u32string_view text)
+    {
+        return std::ranges::find_if(frame[0].text, [&](const TextRun& candidate)
+                                    { return candidate.text.find(text) != candidate.text.npos; });
+    };
     const auto rowOf = [&](std::u32string_view text)
     {
-        const auto run =
-            std::ranges::find_if(frame[0].text, [&](const TextRun& candidate)
-                                 { return candidate.text.find(text) != candidate.text.npos; });
+        const auto run = find(text);
         REQUIRE(run != frame[0].text.end());
         return run->y / kCell.height;
     };
-    CHECK(rowOf(U"Sections") == page.sectionRow());
+    // The strip at the top, the largest division; bar numbers at the foot, above the bars.
+    CHECK(rowOf(U"Sections") == ArrangePage::kSectionRow);
+    CHECK(ArrangePage::kSectionRow == 0);
     CHECK(rowOf(U"Trk Name") == page.numberRow());
-    CHECK(rowOf(U"Trk Name") == rowOf(U"Sections") + 1);
     CHECK(page.numberRow() + 1 == page.rulerRows());
     CHECK(rowOf(decodeUtf8(demoSong().tracks()[0]->name)) == page.rulerRows());
+    // No title, which the window's title bar and the song tabline show.
+    CHECK(find(decodeUtf8(demoSong().title)) == frame[0].text.end());
 }
 
-TEST_CASE(
-    "the tempo strip shows between the marks and the meters where the tempo's heard to change")
+TEST_CASE("the tempo strip shows between the meters and the bar numbers where the tempo changes")
 {
     // The tempo strip's shapes in a row, and any tempo signs left in the marks' row.
     const auto strip = [](const Region& timeline, int row)
@@ -690,10 +696,11 @@ TEST_CASE(
     CHECK(page.tempoRows() == 1);
     CHECK(strip(frame[1], ArrangePage::kTempoRow) > 0);
     CHECK(signs(frame[1]) == 0);
-    CHECK(page.meterRow() == ArrangePage::kTempoRow + 1);
-    CHECK(rulerText(frame[1], page.meterRow()).front() == U"4/4");
+    CHECK(ArrangePage::kMeterRow + 1 == ArrangePage::kTempoRow);
+    CHECK(rulerText(frame[1], ArrangePage::kMeterRow).front() == U"4/4");
+    CHECK(page.numberRow() == ArrangePage::kTempoRow + 1);
 
-    // A song whose tempo stays the same has none, the rows below moving up.
+    // A song whose tempo stays the same has none, the bar numbers moving up.
     auto song = demoSong();
     song.updateTempo([](core::TempoMap& tempo) { tempo = core::TempoMap{tempo.ppqn()}; });
     ArrangePage steady{song};
@@ -701,7 +708,7 @@ TEST_CASE(
     Frame steadyFrame;
     steady.addRegions(steadyFrame);
     CHECK(steady.tempoRows() == 0);
-    CHECK(steady.meterRow() == ArrangePage::kTempoRow);
+    CHECK(steady.numberRow() == ArrangePage::kTempoRow);
     CHECK(steady.rulerRows() == page.rulerRows() - 1);
     CHECK(std::ranges::none_of(steadyFrame[1].under,
                                [](const Shape& shape) { return shape.role == Role::EventSign; }));

@@ -84,9 +84,10 @@ Where a song has a title, Modal shows it first and the file after it:
   the file (with `~` for your home folder), whether it is modified and the
   song's length, such as `"Morning" · ~/Songs/morning-v3.modal · modified ·
   24 bars, 0:48`;
+- the song tabline, at the top of the window when several songs are open,
+  names each song by its title;
 - the open-songs and recent-songs lists give the title a column of its own
-  before the filename;
-- the arrangement shows it at the top left of the track headers.
+  before the filename.
 
 An imported MIDI file takes its title from the name of its first track, when
 that track is a conductor track holding the tempo and meter, and `:export`

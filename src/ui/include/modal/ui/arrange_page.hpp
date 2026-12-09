@@ -33,15 +33,17 @@ struct TakeChoice;
 class ArrangePage
 {
 public:
-    // The rows above the tracks: labels' names, the play-from marker and the conductor's marks,
-    // the tempo strip while it shows, the conductor's meters, the section strip, and bar
-    // numbers, directly above the bars they number and beside the track column's heading.
-    static constexpr int kSignRow = 1;
-    static constexpr int kTempoRow = 2;
+    // The rows above the tracks, from the song's largest divisions to its smallest: the
+    // section strip, labels' names, the play-from marker and the conductor's marks, the
+    // conductor's meters, the tempo strip while it shows, and bar numbers, directly above the
+    // bars they number and beside the track column's heading.
+    static constexpr int kSectionRow = 0;
+    static constexpr int kLabelRow = 1;
+    static constexpr int kSignRow = 2;
+    static constexpr int kMeterRow = 3;
+    static constexpr int kTempoRow = 4;
     int tempoRows() const; // the tempo strip's, none while it's hidden
     int rulerRows() const { return 5 + tempoRows(); }
-    int meterRow() const { return 2 + tempoRows(); }
-    int sectionRow() const { return 3 + tempoRows(); }
     int numberRow() const { return 4 + tempoRows(); }
     // The track column: the track's number, its name, its buttons, then a line, as wide as
     // they need. The name's width and the buttons are settings rather than fixed, so they can

@@ -543,10 +543,10 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
 
     // The track headers, in text cells.
     CellGrid headers{columns, rows};
-    headers.write(1, 0, song_.title, {Role::Accent, Role::Background, kBold});
-    headers.write(0, numberRow(), "Trk Name", kDim);
-    headers.write(0, sectionRow(), "Sections",
+    // No title: the window's title bar and the song tabline show it (decided 9 December 2026).
+    headers.write(0, kSectionRow, "Sections",
                   stripCursor_ ? Style{Role::CursorText, Role::Cursor, kBold} : kDim);
+    headers.write(0, numberRow(), "Trk Name", kDim);
     // The track rows on a shade of their own, across the names, buttons and bars, which ties
     // each name to its bars, with no line between them, and so no look of a separate pane
     // (decided 13 November 2026, after use).
@@ -825,8 +825,8 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
                      trackLine(line) * cell_.height, cell_);
     }
 
-    // The ruler: labels by name, the conductor's meters, the section strip, and its bars,
-    // numbered where there's room for the numbers.
+    // The ruler (its rows in ArrangePage): the section strip, labels by name, marks, the
+    // conductor's meters, the tempo strip, and its bars, numbered where there's room.
     // Section starts and labels: faint lines under the text and bars, so as not to distract,
     // through the ruler and across the tracks. Labels are named up to the next line, cut
     // short with an ellipsis or left out if there's no room; sections are named on the strip.
@@ -883,8 +883,10 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
             name.resize(static_cast<std::size_t>(room - 1));
             name += U'\u2026';
         }
-        timeline.text.push_back(
-            {textX, 0, std::move(name), {Role::Label, Role::Background, kPlain}});
+        timeline.text.push_back({textX,
+                                 kLabelRow * cell_.height,
+                                 std::move(name),
+                                 {Role::Label, Role::Background, kPlain}});
     }
     // The conductor's meter changes, each named if the name fits before the next
     // change, or else shown by a tick, so a short change, such as a single bar, never hides
@@ -905,13 +907,13 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
         if (static_cast<int>(text.size()) * cell_.width <= room)
         {
             timeline.text.push_back(
-                {x + 2 * lineWidth, meterRow() * cell_.height, decodeUtf8(text), kDim});
+                {x + 2 * lineWidth, kMeterRow * cell_.height, decodeUtf8(text), kDim});
         }
         else
         {
             const int height = cell_.height / 3;
             timeline.under.push_back(
-                {{x, meterRow() * cell_.height + height, lineWidth, height}, Role::Dim, 255});
+                {{x, kMeterRow * cell_.height + height, lineWidth, height}, Role::Dim, 255});
         }
     }
     // Bar numbers, counted in sections: bar 1 and the bar of each section start and label
@@ -968,7 +970,7 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
     // as far as there's room, in the colour of the sections' lines; the cursor's section boxed when
     // the cursor is on the strip.
     {
-        const int y = sectionRow() * cell_.height;
+        const int y = kSectionRow * cell_.height;
         const int stripInset = std::max(cell_.height / 10, 1);
         for (std::size_t i = 0; i < song_.sections().size(); ++i)
         {
