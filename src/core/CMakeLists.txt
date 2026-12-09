@@ -35,6 +35,7 @@ add_library(modal_core STATIC
     song.cpp
     takes.cpp
     tempo_map.cpp
+    tempo_shaping.cpp
     thru.cpp
     track.cpp
     transforms.cpp
