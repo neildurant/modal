@@ -418,10 +418,10 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — 3d-2b: the rulers' rows in one order in both views, from sections down to bar numbers, meters above the tempo; the arrangement's song title dropped (asked for on trial, 9 December 2026). Accepted on trial 9 December 2026. See [status.md](status.md#the-rulers-order-9-december-2026).
             - [x] **Done** — 3d-2c: marks' letters on tiles in the rulers, chosen from renders (asked about on trial, 9 December 2026). Accepted on trial 9 December 2026. See [status.md](status.md#marks-on-tiles-9-december-2026).
             - [x] **Done** — 3d-3: the large strip with values, `, a l` cycling each view's strip, the states saved with the song. Accepted on trial 9 December 2026. See [status.md](status.md#tempo-strip-large-the-key-and-saving-9-december-2026).
-        - [ ] **Doing** — Step 4: the rest of the `, a` Tempo group, from any view with time (plan agreed 9 December 2026). See [status.md](status.md#tempo-ramps-from-any-view-9-december-2026).
+        - [x] **Done** — Step 4: the rest of the `, a` Tempo group, from any view with time (plan agreed 9 December 2026). Accepted on trial 9 December 2026. See [status.md](status.md#tempo-ramps-from-any-view-9-december-2026).
             - [x] **Done** — 4a: a ramp's field rules shared by the lane and the settings panel. Internal.
-            - [ ] **Doing** — 4b: `, a r` making or changing a ramp in the settings panel. Built; trial pending.
-            - [ ] **Doing** — 4c: `, a R` baking the ramp here, and refusals naming both keys. Built; trial pending.
+            - [x] **Done** — 4b: `, a r` making or changing a ramp in the settings panel.
+            - [x] **Done** — 4c: `, a R` baking the ramp here, and refusals naming both keys.
         - [ ] **To do** — Step 5: grammar, README and the manual.
     - [ ] **To do** — Scale and shift the tempo map over a range, and thin or remove repeated tempo changes, in the `, a` group. Plan once the ramps are tried.
 
