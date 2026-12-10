@@ -1118,6 +1118,8 @@ The chord/key track's design, agreed before building it. See [design.md](design.
 
 **What's a pitched track.** One without a drum map. Channel 10 was considered as a sign of drums and refused: it's a convention, not a rule, and would make tracks behave differently for no visible reason. A flag on each track was considered too, and isn't worth a setting for deciding only whether to ask. A drum track without a map can stop the question being asked; the status line saying the harmony was left, and `, h t`, cover that.
 
+**Deleting a chord before a key.** Where both are at one place, `, h d` takes the chord first, as chords change far more often than keys, rather than asking each time.
+
 **Chords as notes, not names.** Musicians' names for chords differ, and the same name can mean different notes: `Csus` is sus4 to many, and 7sus4, with or without its fifth, to others. Names wanted for band notes also include some with no standard equivalent (`C34`, `C58`) and some describing the voicing (`C8`). So a chord is kept as its notes, with names a table over them, and the song file has a spelling of its own. The user's own names come straight after the chord/key track, to settle that side of it while it's fresh. Until then D G C is still named `Gsus4/D`: naming it `D7sus4` was considered, and refused as that name implies the fifth.
 
 ## Tempo shaping (8 December 2026)
