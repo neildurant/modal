@@ -196,7 +196,7 @@ SPG-style transforms are first-class operators: each applies to any motion, obje
 
 **One definition each (November 2026, after a code review).** Each transform is one entry in a table (`src/ui/transform_specs.cpp`): its command's name, aliases, usage and description, how it asks (for nothing, one thing, its settings in turn, or a key and the rest), its question, examples and default, its settings, and the function that does it. Its command is made from the table, in every view; a test checks that each takes the defaults it offers, and another that no two commands share a name or an alias. Adding one is an entry, its function, and its key in the modalrc.
 
-**Keys and scales (decided November 2026).** Few songs keep one key throughout, so a transform needing a key (transpose in key, inverting in the scale) asks for it each time, rather than the song having a single key and scale: "Key for 12 notes in Piano (D dorian): ", the last used filled in, so Enter takes it again. The keys suggested for the notes, or else the tonics, show above the line as it asks, narrowing as it's typed (a scale's name typed first finding the suggested keys with it), with the scales after the tonic, Up and Down moving in them (decided 7 December 2026; until then they went through the keys used lately, a history of their own, as `/`'s), and Tab completes, and naming the key in the command (`:transpose-key +2 key=Eb lydian`) asks nothing; `.` repeats with the same key. Marked key changes and a song-wide default key come later, and a MIDI file's key signatures with them.
+**Keys and scales (decided November 2026).** Few songs keep one key throughout, so a transform needing a key (transpose in key, inverting in the scale) asks for it each time, rather than the song having a single key and scale: "Key for 12 notes in Piano (D dorian): ", the last used filled in, so Enter takes it again. The keys suggested for the notes, or else the tonics, show above the line as it asks, narrowing as it's typed (a scale's name typed first finding the suggested keys with it), with the scales after the tonic, Up and Down moving in them (decided 7 December 2026; until then they went through the keys used lately, a history of their own, as `/`'s), and Tab completes, and naming the key in the command (`:transpose-key +2 key=Eb lydian`) asks nothing; `.` repeats with the same key. The song's own keys, and a MIDI file's key signatures, come with [Keys and chords](#keys-and-chords).
 
 - **The scales built in:** major (ionian) and minor (natural, aeolian), harmonic and melodic minor, dorian, phrygian, lydian, mixolydian and locrian, major and minor pentatonic, blues, whole tone, and the two diminished scales. Others are defined in the modalrc by their degrees, as `scale hijaz 1 b2 3 4 5 b6 b7`.
 - **Scales of any size:** a degree is a step of the scale, five to the octave in a pentatonic one.
@@ -286,6 +286,34 @@ As decided and built (November 2026), in the transform menu's `, x P` group, eac
 **Adjusting by ear (design agreed November 2026, now [unscheduled](schedule.md#someday-maybe--unscheduled)).** The proposed interaction uses loop playback. How to invoke it, the palette prefix for transform presets and which parameter to step in transforms with several settings remain open.
 
 Any velocity transform, and the pedal offset, can run interactively: run the command on a selection and the selection loops; `k` / `j` change the amount (compression 50% → 60%), applied live as it plays, with the amount and step shown in the status line; `Enter` accepts and `Esc` cancels, restoring the original. The whole adjustment is one undo step.
+
+## Keys and chords
+
+Agreed 10 December 2026, not yet built; [schedule.md](schedule.md) has the steps and [decisions.md](decisions.md#keys-and-chords-10-december-2026) the reasons. The song's harmony, its keys and chord symbols, is written along its timeline for the composition tools to read. It makes no sound and holds no voicings.
+
+- **Where it is.** The conductor's, stored in each section from the section's start, as tempo and meter are, so it moves and is copied with its section. There's one harmony for the song, not one for each track.
+- **Keys.** Each section has its own key at its start, or none; a key change within it lasts to the next or the section's end. A key is never inherited from the section before, so a section moved elsewhere keeps its own, and one with none has none wherever it is. Setting a key also fills the sections after it that have no key, up to the first with one, each keeping its own copy. A section that has a key is changed only by setting one in it, or over a selection taking it in. A section made by splitting or inserting starts with the key in effect there. The song keeps the steps of any scale it uses that isn't built in, so it reads the same where the modalrc doesn't define it.
+- **Chords.** A symbol at a position (`Em9`, `G/B`), lasting to the next chord, an explicit no chord (`N.C.`) or the section's end.
+- **What a chord is.** A root, the notes above it and a bass note, rather than text or one of a fixed list of qualities, so chords without a standard name can be kept. One table of names serves for showing a chord, reading one typed and naming notes, so that names can later be the user's own. Standard names are shown as now (`FMaj7`, `Bm7b5`), and common variants are read (`Fmaj7`, `FM7`, `F△7`, `Bø`). The song file has a fixed spelling whatever names are shown, with the notes written as degrees where there's no standard name.
+- **Showing it.** A harmony strip in the arrangement's and piano roll's rulers, as the tempo strip is, with the keys and chords as text, hidden until the song has some. A key is written only where it changes. Keys and chords are also rows in the conductor's event list.
+- **The Harmony group, `, h`,** from any view with time: `, h k` sets the key here, asked for as a transform's key is, with its suggestions; `, h c` sets the chord; `, h d` deletes what's here; `, h f` finds the chords in the selected notes and writes them as symbols to correct; `, h t` transposes the harmony alone.
+- **Transposing.** A transpose by semitones asks whether to move the keys and chords too (`Move the key and chords too (C major to D major)? y/n`) where there are some in its range and it takes in every pitched track with notes there. A pitched track is one without a drum map; the channel isn't considered. It doesn't ask where another pitched track stays as it is, for whole octaves, for transposing in a key, or for `Alt-k` / `Alt-j`, all of which leave the harmony alone. Where a transpose by semitones, other than by octaves, leaves harmony in its range unmoved without asking, the status line says so and names `, h t`; `Alt-k` / `Alt-j` don't. `harmony=yes` or `harmony=no` in the command asks nothing, and `.` repeats the answer. Transposing part of a section changes its key at the range's start and returns to it at the end.
+- **Other tools.** A transform needing a key still asks, with the song's key there filled in. Notes and chords are spelled to suit the key: D# in E major, Eb in Bb major.
+- **MIDI files.** Key signatures are imported and exported. The format has only major and minor, so another scale is exported as the signature with the same sharps or flats, where it has one. Chords stay in the song file.
+
+**Your own chord names** (to follow the chord/key track). Names defined by their notes from the bottom up, for showing, reading and finding chords. A name of the user's own matches the notes exactly and is tried before the standard names, which ignore octaves and doublings. Names wanted, as its test cases:
+
+| Name | Notes | Degrees |
+|---|---|---|
+| `C8` | C E G C | 1 3 5 8 |
+| `C8/E` | E G C E | the 8 being the octave of the bottom note, whichever it is |
+| `Csus` | C F Bb | 1 4 b7, with no fifth, as distinct from `C7sus4` |
+| `C34`, `Cm34` | C E F, C Eb F | 1 3 4, 1 b3 4 |
+| `C3`, `Cm3`, `C4`, `C5` | two notes | 1 3, 1 b3, 1 4, 1 5 |
+| `C58` | C G C | 1 5 8 |
+| `C458` or `C8sus4` | C F G C | 1 4 5 8, two names for the same notes, the first shown |
+
+C G C E isn't a `C8`, as the octave isn't at the top.
 
 ## Views
 
@@ -433,7 +461,6 @@ From the top: the inspector (the current note's details, or the cursor's positio
 - **The tempo strip (decided 9 December 2026, from renders after the muting trial).** The arrangement's and the piano roll's rulers show the tempo as a small graph in a row of its own, in place of a ▲ and BPM at each tempo change, which queued along the ruler where changes crowded, as in a baked ramp, and shared a row with marks and meters. It's below the meters and above the bar numbers: in the arrangement below the meters' row, and in the piano roll below the row of marks and meters, and left out of a window too short for it, as the take bands are. It draws the tempo as it plays, in the `event-sign` colour: a held line with a faint fill beneath it, and a thin line at each change of tempo from the strip's foot up to the graph line and no higher, so a change too slight to move the line still shows. Where change lines crowd, as in a ramp, they're thinned to stay a few hairlines apart, making a comb. A tempo ramp that plays is in the accent colour over its span, as in the tempo lane, so one that can still be opened is told from one baked into tempo changes (decided 9 December 2026, after use). Its scale runs from the song's slowest tempo to its fastest, at least 20 BPM apart, so a tempo is drawn at the same height wherever the view is scrolled. It has three states: hidden, small (one row) and large (three rows). Large keeps its top row clear of the graph for values: each stretch of held tempo has its BPM just above its line, with a decimal where it has one (`96.5`), shown only where the stretch is wide enough to hold the number with a gap. So a ramp or a crowded run gets no values, values appear as zooming in widens their stretches, and two never overlap. The small strip has no values. In a view too short for three rows, a large strip is drawn small. The strip is for seeing, not editing: it has no dots and no cursor, and tempo is edited in the piano roll's tempo lane. `, a l` cycles the strip of the view it's pressed in through hidden, small and large; the arrangement and the piano roll each have their own, kept with the song, so it can be hidden in one and shown in the other. Changing it is an undo step, steps one after another undoing as one, as the lane's height does; `:tempo-strip hidden`, `small` or `large` sets it, and elsewhere it's refused, saying where the strip is. Until one is chosen, a view's strip is small in a song whose tempo changes somewhere it's heard (not a section starting at the tempo already playing, a silent repeat or a muted change) and hidden otherwise. Muted tempo changes and ramps are left out, as they aren't played.
 - **A ramp in the conductor's list.** In the conductor's event list a ramp's tempo changes are marked in the accent colour, as a controller ramp's points are, the inspector showing the ramp; editing or deleting one there is refused, saying to change the ramp in the tempo lane.
 - **Saving and playing.** A `tempo-ramp` line in the conductor's part of its section (`tempo-ramp 5:1:000 len=2/1 from=100 to=80 shape=curve amount=30 density=8`, defaults left out), the tempo changes it hides written beneath it as ordinary `tempo` lines; a muted change or ramp ends its line with `muted` (`tempo 3:1:000 96 muted`). Playback, chasing and MIDI export use the tempo changes it makes. A tempo edit made while playing takes effect from the playhead. The tempo strips' states, once chosen, are among the song's settings (`tempo-strip arrange=large roll=hidden`), a view whose strip hasn't been chosen left out.
-- **Later.** The chord/key track (milestone 13) might show in the same lane area when it comes.
 
 **Switch controllers.** Controllers that are really on or off (sustain, sostenuto, soft, legato and portamento switches; the set is configurable) are regions, not curves: the lane draws pedal-down spans as solid bars, like notes, just under the note area, and they're edited like notes, with `Tab` / `Shift-Tab` to the next / previous region, `o` to put the pedal down at the cursor (for the default length, or up to the next region), `=` / `-` to lengthen and shorten by a grid step, `Alt-h` / `Alt-l` to move earlier and later, and `x` to delete. Down and up are the only states, so there's no dragging values. Recorded and imported values of 64 and above are down, below 64 up; half-pedal values are kept, and shown in a lighter shade, but edits treat a region as one unit. The pedalling tools are in MIDI transforms. Further ideas, not agreed, are in Feature notes (Pedals and switch controllers: ideas).
 
@@ -1068,7 +1095,7 @@ These notes preserve feature descriptions. Their scheduled or someday maybe stat
 - **Track loops:** as in SPG, a track can loop (shown by an `L` at its end); a starting point to build on.
 
 **Harmony and arranging**
-- **Chord track:** a chord-progression lane used by step entry, transpose-in-key and reharmonisation.
+- **Chord track:** see [Keys and chords](#keys-and-chords); step entry and reharmonisation could use it.
 - **Arranging checks:** optional warnings for out-of-range notes per instrument, out-of-key notes, overlapping same-pitch notes, parallel fifths.
 - **MusicXML export:** to Dorico, keeping keys and per-staff meters.
 
@@ -1099,6 +1126,13 @@ Only unresolved design choices belong here, grouped by feature rather than imple
 **Songs, copying and histories**
 
 - Song-format compatibility between versions; the format remains experimental until this policy is agreed. It should cover versions of behaviour as well as syntax, such as the default rules at joins (`join-rules`, decided 2 December 2026): what an older Modal does with a later version, and whether a newer one keeps old rules for old songs or offers to update them.
+
+**Keys and chords**
+
+- The harmony strip's look, to be chosen from renders: keys and chords in one row or two, and what shows where chords crowd.
+- What `, h d` deletes where a key and a chord are at the same place.
+- How finding chords divides the time (by beat, by bar or where the notes change) and treats passing notes.
+- How the modalrc defines a chord name, perhaps `chord sus 1 4 b7` as `scale` defines a scale.
 
 **Step entry**
 

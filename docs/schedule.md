@@ -433,7 +433,16 @@ Deliver in this order, building on linear recording:
 
 ## 13. Composition tools
 
-- [ ] **To do** — Chord/key track, including changes over time, first, as the tools after it read the key and chords (moved here 24 November 2026).
+- [ ] **Doing** — Chord/key track, including changes over time, first, as the tools after it read the key and chords (moved here 24 November 2026; design and steps agreed 10 December 2026). See [design.md](design.md#keys-and-chords) and [decisions.md](decisions.md#keys-and-chords-10-december-2026).
+    - [ ] **Doing** — Step 1: keys in the core: each section's own or none, filling later sections without one, kept through section edits, saved with the song, key signatures in MIDI files. Tests. Internal.
+    - [ ] **To do** — Step 2: the harmony strip with keys, its look chosen from renders with chords in them; `, h k` and `, h d`; keys in the conductor's list. Trial.
+    - [ ] **To do** — Step 3: the song's key filled in where a transform asks for one, and notes and chords spelled to suit the key. Trial.
+    - [ ] **To do** — Step 4: chords in the core: a chord as its notes, one table for showing, reading and naming, saved with the song. Tests. Internal.
+    - [ ] **To do** — Step 5: chords in the strip and the conductor's list, `, h c`, and `, h d` for them. Trial.
+    - [ ] **To do** — Step 6: transposing the harmony: `, h t`, and the question when transposing notes. Trial.
+    - [ ] **To do** — Step 7: `, h f`, finding chords in the selected notes. Trial.
+    - [ ] **To do** — Step 8: grammar, README and the manual, with a figure of the strip. Review.
+- [ ] **To do** — Your own chord names, defined by their notes, for showing, reading and finding chords (asked for and placed here 10 December 2026). See [design.md](design.md#keys-and-chords).
 - [ ] **To do** — Text phrase entry: type a phrase in a compact, ABC-like syntax at the command line or in a prompt, e.g. `c4 d e f | g2 g`, and have it inserted at the cursor in the current grid and key.
 - [ ] **To do** — Chords by name: type Em9 or G/B to insert a voicing at the cursor, with the voicing style configurable (close, open, drop-2).
 - [ ] **To do** — Voicing transforms: invert a chord up or down, drop-2, drop-3, spread or close the voicing, and move the top voice. These are bread and butter for a keyboard player, and they compose naturally with `ic` and `.`.
