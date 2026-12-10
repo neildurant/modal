@@ -428,7 +428,7 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — Step 0: the transform menu's groups: `, x v` velocity, `, x c` controllers, with `d` dedupe and `t` thin there and in `, c`. Accepted on trial 10 December 2026.
         - [x] **Done** — Step 1: scaling and shifting, thinning and removing repeats in the core, with tests. Internal.
         - [x] **Done** — Step 2: `, a s`, scale or shift, in the settings panel. Accepted on trial 10 December 2026.
-        - [ ] **Doing** — Step 3: `, a t` thin and `, a d` dedupe.
+        - [ ] **Doing** — Step 3: `, a t` thin and `, a d` dedupe. Built; trial pending.
         - [ ] **To do** — Step 4: grammar, README and the manual's tempo chapter.
 
 ## 13. Composition tools

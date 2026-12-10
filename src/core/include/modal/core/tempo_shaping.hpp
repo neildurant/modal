@@ -71,6 +71,9 @@ TempoScaleResult scaleTempo(Song& song, Tick from, Tick to, TempoScale scale);
 // Thinning and removing repeats leave ramps, muted changes, those a ramp hides and each
 // section's own tempo at its start alone. They return how many changes they removed.
 
+// How many tempo changes play in a range, the ramps' left out and the sections' own counted.
+std::size_t plainTempoChanges(const Song& song, Tick from, Tick to);
+
 // Thins runs of tempo changes, a run ending at a gap longer than runGap, a ramp or a section's
 // start: the first and last of each kept, and others at least spacing after the last kept and
 // step BPM or more from it.

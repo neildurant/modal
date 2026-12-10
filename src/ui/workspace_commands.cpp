@@ -856,6 +856,22 @@ constexpr std::array kSharedCommands{
                 .range = true,
                 .where = onlyIn({Where::Tracks, Where::Strip, Where::PianoRoll, Where::EventList,
                                  Where::Lane})},
+    CommandInfo{.name = "tempo-thin",
+                .description = "Thin out crowded tempo changes over the selection or this bar, "
+                               "keeping at most so many a quarter note (4) and changes of so "
+                               "many BPM (1), the first and last of each run kept; not ramps",
+                .usage = "[per=4] [step=1]",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
+                .range = true,
+                .where = onlyIn({Where::Tracks, Where::Strip, Where::PianoRoll, Where::EventList,
+                                 Where::Lane})},
+    CommandInfo{.name = "tempo-dedupe",
+                .description = "Remove tempo changes over the selection or this bar that repeat "
+                               "the tempo already in effect",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
+                .range = true,
+                .where = onlyIn({Where::Tracks, Where::Strip, Where::PianoRoll, Where::EventList,
+                                 Where::Lane})},
     atPrompt("command-line-run", "Run the command line"),
     atPrompt("command-line-cancel", "Close the command line"),
     atPrompt("command-line-backspace", "Delete the character before the cursor"),

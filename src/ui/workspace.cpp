@@ -143,6 +143,12 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                         return {sayWhereFor(name)};
                     return scaleTempo(call.arguments);
                 }
+                if (name == "tempo-thin" || name == "tempo-dedupe")
+                {
+                    if (!offered(name))
+                        return {sayWhereFor(name)};
+                    return name == "tempo-thin" ? thinTempo(call.arguments) : dedupeTempo();
+                }
                 if (name == "selection-grow" || name == "selection-shrink")
                 {
                     if (!offered(name))

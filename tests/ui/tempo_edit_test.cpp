@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Scaling and shifting the tempo, from any view with time.
+// Scaling, shifting and thinning the tempo, and removing repeats, from any view with time.
 
 #include "support/fake_clock.hpp"
 #include "support/playback.hpp"
@@ -8,6 +8,7 @@
 
 #include <modal/core/document.hpp>
 #include <modal/core/player.hpp>
+#include <modal/core/tempo_shaping.hpp>
 #include <modal/ui/lane_source.hpp>
 #include <modal/ui/window_commands.hpp>
 #include <modal/ui/workspace.hpp>
@@ -251,4 +252,86 @@ TEST_CASE("a track's events selected in its list scale the tempo of their bars")
     CHECK(tempo.tempoAt(4 * s.q) == k60);
     CHECK(tempo.tempoAt(8 * s.q - 1) == k60);
     CHECK(tempo.tempoAt(8 * s.q) == k120);
+}
+
+TEST_CASE("the leader then a and t thins a baked ramp's tempo changes in the settings panel")
+{
+    Scaling s{MODAL_ANY_PPQN()};
+    s.add(0, 8 * s.q - 1);
+    s.type(U"gg,at");
+    CHECK(s.ws.mode() == Mode::Normal);
+    CHECK(s.ws.message().starts_with("A tempo ramp isn't thinned"));
+    s.type(U",aR");
+    const auto baked = s.document.underlying();
+    const auto count = [&](const core::Song& song)
+    { return core::plainTempoChanges(song, 0, 8 * s.q); };
+    const auto before = count(baked);
+    s.type(U"vl,at");
+    CHECK(s.shows(U"Thin the tempo changes"));
+    const auto atFour = count(s.document.song());
+    CHECK(atFour < before);
+    s.type(U"1\n");
+    CHECK(s.document.song() != baked);
+    CHECK(count(s.document.song()) < atFour);
+    CHECK(s.document.underlying() == baked);
+    s.type(U"\t10.5\n");
+    const auto thinned = s.document.song();
+    s.keep();
+    const auto& song = s.document.underlying();
+    CHECK(song == thinned);
+    CHECK(song.tempo().tempoAt(0) == k120);
+    CHECK(song.tempo().tempoAt(8 * s.q - 1) == k60);
+    CHECK(s.ws.message() == "Removed " + std::to_string(before - count(song)) + " tempo changes");
+    s.type(U"u");
+    CHECK(song == baked);
+    // Given whole, at once.
+    s.type(U"ggvl:");
+    s.type(U"tempo-thin per=1 step=10.5\n");
+    CHECK(s.ws.mode() == Mode::Normal);
+    CHECK(song == thinned);
+}
+
+TEST_CASE("thinning the tempo refuses settings that make no sense, and time with nothing to thin")
+{
+    Scaling s;
+    const auto before = s.document.underlying();
+    s.type(U",at");
+    CHECK(s.ws.message() == "There are too few tempo changes here to thin");
+    CHECK(s.registry.runLine("tempo-thin per=0").message ==
+          "Keep from 1 to 96 tempo changes a quarter note");
+    CHECK(s.registry.runLine("tempo-thin step=-1")
+              .message.starts_with("The smallest change of tempo kept"));
+    CHECK(s.registry.runLine("tempo-thin 4").message.starts_with("Use :tempo-thin"));
+    CHECK(s.document.song() == before);
+}
+
+TEST_CASE("the leader then a and d removes repeated tempo changes at once")
+{
+    Scaling s{MODAL_ANY_PPQN()};
+    s.document.edit("Add", {},
+                    [&](core::Song& song)
+                    {
+                        song.updateTempo(
+                            [&](core::TempoMap& tempo)
+                            {
+                                tempo.set(s.q, k120);
+                                tempo.set(2 * s.q, k60);
+                                tempo.set(5 * s.q, k60);
+                            });
+                    });
+    const auto before = s.document.underlying();
+    s.type(U"gg,ad");
+    CHECK(s.ws.message() == "Removed 1 tempo change");
+    CHECK(core::plainTempoChanges(s.document.song(), 0, 8 * s.q) == 3);
+    s.type(U"l.");
+    CHECK(core::plainTempoChanges(s.document.song(), 0, 8 * s.q) == 2);
+    const auto version = s.document.version();
+    s.type(U",ad");
+    CHECK(s.ws.message() == "No tempo change here repeats the one before it");
+    CHECK(s.document.version() == version);
+    s.type(U"uuggvl,ad");
+    CHECK(s.ws.message() == "Removed 2 tempo changes");
+    CHECK(s.ws.mode() == Mode::Normal);
+    s.type(U"u");
+    CHECK(s.document.song() == before);
 }

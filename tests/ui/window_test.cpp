@@ -1303,6 +1303,33 @@ TEST_CASE("a sample of the tempo scale settings panel", "[.sample]")
     }
 }
 
+TEST_CASE("a sample of the tempo thinning settings panel", "[.sample]")
+{
+    // A ritardando over two bars of the demo song's arrangement, baked and then thinned, the
+    // tempo strip showing it large.
+    auto window = offscreen(1200, 640);
+    const char* path = std::getenv("MODAL_SAMPLE_BMP");
+    std::string base = path != nullptr ? path : "sample.bmp";
+    base = base.substr(0, base.rfind('.'));
+
+    modal::core::Document document{demoSong()};
+    CommandRegistry registry;
+    Workspace view{registry, document};
+    view.resize(window->pixelWidth(), window->pixelHeight(), window->cellSize());
+    view.show(ViewKind::Arrangement);
+    for (const char32_t key : std::u32string_view{U",alzizillvl,ar70"})
+        view.handle(Key::typed(key), 0);
+    view.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+    for (const char32_t key : std::u32string_view{U"h,aRvl,at2"})
+        view.handle(Key::typed(key), 0);
+    view.handle(Key::of(NamedKey::Enter), 0);
+    for (const auto* theme : {"darker", "light"})
+    {
+        window->draw(view.frame(), *builtInTheme(theme));
+        CHECK(window->saveFrame(base + "-tempo-thin-panel-" + theme + ".bmp"));
+    }
+}
+
 TEST_CASE("a sample of the metronome settings panel", "[.sample]")
 {
     // Over the arrangement, wide in darker with the downbeat's velocity being edited, the

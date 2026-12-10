@@ -204,6 +204,13 @@ TempoScaleResult scaleTempo(Song& song, Tick from, Tick to, TempoScale scale)
     return result;
 }
 
+std::size_t plainTempoChanges(const Song& song, Tick from, Tick to)
+{
+    return static_cast<std::size_t>(
+        std::ranges::count_if(plainChanges(song), [&](const TempoChange& change)
+                              { return change.tick >= from && change.tick < to; }));
+}
+
 std::size_t thinTempo(Song& song, Tick from, Tick to, Tick spacing, double step, Tick runGap)
 {
     std::vector<TempoChange> changes;

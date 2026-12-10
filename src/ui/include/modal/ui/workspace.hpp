@@ -27,6 +27,7 @@
 #include <modal/ui/registers.hpp>
 #include <modal/ui/remembered.hpp>
 #include <modal/ui/settings_draft.hpp>
+#include <modal/ui/tempo_thinning.hpp>
 #include <modal/ui/tracks_view.hpp>
 #include <modal/ui/view.hpp>
 
@@ -1230,7 +1231,9 @@ private:
     friend class TransformDraft;
     friend class DefaultNoteDraft;
     friend class TempoRampDraft;
+    friend class TempoEditDraft;
     friend class TempoScaleDraft;
+    friend class TempoThinDraft;
     std::unique_ptr<SettingsDraft> settingsDraft_;
     InspectorEditor settingsEditor_;
     void openSettingsDraft(std::unique_ptr<SettingsDraft> draft, std::string_view first);
@@ -1273,6 +1276,16 @@ private:
     CommandResult scaleTempo(std::string_view arguments);
     void keepTempoScale(std::pair<core::Tick, core::Tick> span, core::TempoScale scale);
     std::string tempoScaleRefusal(const core::TempoScaleResult& result) const;
+    // , a t: thins the tempo changes over the same time, by what's given or else in the settings
+    // panel; , a d: removes those repeating the tempo before them, at once.
+    CommandResult thinTempo(std::string_view arguments);
+    void keepTempoThinning(std::pair<core::Tick, core::Tick> span, TempoThinning how);
+    CommandResult dedupeTempo();
+    // An edit removing tempo changes, as one undo step, and how many it removed or what to say
+    // where that's none.
+    void removeTempoChanges(const std::string& name,
+                            const std::function<std::size_t(core::Song&)>& edit,
+                            const std::string& none);
     // The time the tempo's edits take. Tempo changes selected one by one are taken for as long
     // as the last holds, and a track's events for the bars they're in.
     std::optional<std::pair<core::Tick, core::Tick>> tempoEditSpan() const;

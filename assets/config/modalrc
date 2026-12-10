@@ -464,16 +464,21 @@ nmap <leader>cPk transform-pedal-bake    "Bake the sustain into notes"
 " , a r makes a tempo ramp, an accelerando or ritardando, over the selection, this bar or, on
 " the section strip, this section, or opens the one here; in the event list too. , a R bakes
 " the one here into ordinary tempo changes. , a s scales the tempo over the same time, by a
-" percentage (95%), or shifts it by BPM (+4), in the settings panel.
+" percentage (95%), or shifts it by BPM (+4), in the settings panel; , a t thins crowded
+" tempo changes, as a baked ramp leaves, and , a d removes (dedupes) repeated ones.
 keysection "Tempo"
 ngroup <leader>a "Tempo"
 nmap <leader>al  tempo-strip       "The tempo strip: hidden, small, large"
 nmap <leader>ar  tempo-ramp        "Tempo ramp: make or change one"
 nmap <leader>aR  tempo-ramp-bake   "Bake the tempo ramp into tempo changes"
 nmap <leader>as  tempo-scale       "Scale or shift the tempo"
+nmap <leader>at  tempo-thin        "Thin the tempo changes"
+nmap <leader>ad  tempo-dedupe      "Remove repeated tempo changes"
 vgroup <leader>a "Tempo"
 vmap <leader>ar  tempo-ramp        "Tempo ramp over the selected time"
 vmap <leader>as  tempo-scale       "Scale or shift the selected time's tempo"
+vmap <leader>at  tempo-thin        "Thin the selected time's tempo changes"
+vmap <leader>ad  tempo-dedupe      "Remove its repeated tempo changes"
 
 " Deleting, yanking and putting: d and y take a range, up to a boundary its key names (d]b up
 " to the next bar line, d]s the next section, dG the end, dj this event and the next), or an
