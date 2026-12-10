@@ -134,6 +134,12 @@ struct MeterAt
     TimeSignature signature;
 };
 
+struct KeyAt
+{
+    Tick tick;
+    Key key;
+};
+
 struct ParsedFile
 {
     int format = 0;
@@ -141,6 +147,7 @@ struct ParsedFile
     std::vector<ParsedTrack> tracks;
     std::vector<TempoAt> tempos;
     std::vector<MeterAt> meters;
+    std::vector<KeyAt> keys;
     std::vector<Label> markers;
     std::vector<std::string> warnings;
 };
@@ -353,8 +360,20 @@ void parseTrack(std::span<const std::uint8_t> data, int number, ParsedFile& file
                     file.warnings.push_back(prefix + "ignored an invalid time signature");
                 }
             }
-            // Other meta events (sequence number, channel and port prefixes, SMPTE offset, key
-            // signature, sequencer-specific) carry nothing Modal stores.
+            else if (*type == 0x59 && bytes->size() >= 2)
+            {
+                const auto key = keyOf({static_cast<std::int8_t>((*bytes)[0]), (*bytes)[1] == 1});
+                if (key && (*bytes)[1] <= 1)
+                {
+                    file.keys.push_back({tick, *key});
+                }
+                else
+                {
+                    file.warnings.push_back(prefix + "ignored an invalid key signature");
+                }
+            }
+            // Other meta events (sequence number, channel and port prefixes, SMPTE offset,
+            // sequencer-specific) carry nothing Modal stores.
         }
         else if (status == 0xF0 || status == 0xF7)
         {
@@ -656,6 +675,18 @@ Song buildSong(ParsedFile& file)
     for (const auto& marker : file.markers)
     {
         song.setLabel(rescale(marker.tick), marker.name);
+    }
+    // Key signatures, which some files repeat on every track: the first track's, where they
+    // differ at one time, as a transposing instrument's does.
+    std::ranges::stable_sort(file.keys, {}, &KeyAt::tick);
+    std::optional<Tick> lastKey;
+    for (const auto& [tick, key] : file.keys)
+    {
+        if (const Tick at = rescale(tick); at != lastKey)
+        {
+            song.setKey(at, key);
+            lastKey = at;
+        }
     }
     song.fitToContent();
 

@@ -434,7 +434,7 @@ Deliver in this order, building on linear recording:
 ## 13. Composition tools
 
 - [ ] **Doing** — Chord/key track, including changes over time, first, as the tools after it read the key and chords (moved here 24 November 2026; design and steps agreed 10 December 2026). See [design.md](design.md#keys-and-chords) and [decisions.md](decisions.md#keys-and-chords-10-december-2026).
-    - [ ] **Doing** — Step 1: keys in the core: each section's own or none, filling later sections without one, kept through section edits, saved with the song, key signatures in MIDI files. Tests. Internal.
+    - [x] **Done** — Step 1: keys in the core: each section's own or none, filling later sections without one, kept through section edits, saved with the song, key signatures in MIDI files. Tests. Internal. See [status.md](status.md#keys-in-the-core-10-december-2026).
     - [ ] **To do** — Step 2: the harmony strip with keys, its look chosen from renders with chords in them; `, h k` and `, h d`; keys in the conductor's list. Trial.
     - [ ] **To do** — Step 3: the song's key filled in where a transform asks for one, and notes and chords spelled to suit the key. Trial.
     - [ ] **To do** — Step 4: chords in the core: a chord as its notes, one table for showing, reading and naming, saved with the song. Tests. Internal.

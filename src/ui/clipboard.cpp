@@ -102,6 +102,10 @@ core::Song sectionsSong(const EventRegister& reg, core::Ppqn ppqn)
         {
             section.addTempoRamp(ramp);
         }
+        for (const auto& change : from->keys())
+        {
+            section.addKey(change);
+        }
         for (const auto& label : from->labels())
         {
             section.addLabel(label);

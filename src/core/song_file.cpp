@@ -146,6 +146,23 @@ struct EventText
     }
 };
 
+// D dorian, with the degrees of a scale that isn't built in, so the song reads the same where
+// the modalrc doesn't define it: D "hijaz" degrees="1 b2 3 4 5 b6 b7".
+std::string keyText(const std::optional<Key>& key)
+{
+    if (!key)
+    {
+        return "none";
+    }
+    const auto* builtIn = findScale(key->scale.name, builtInScales());
+    if (builtIn && builtIn->name == key->scale.name && builtIn->steps == key->scale.steps)
+    {
+        return key->text();
+    }
+    return key->tonicName + " " + quotedText(key->scale.name) +
+           " degrees=" + quotedText(degreesText(key->scale.steps));
+}
+
 constexpr std::array<std::string_view, 3> kWhens{"off", "recording", "always"};
 constexpr std::array<std::string_view, 3> kModes{"none", "countin", "preroll"};
 
@@ -231,6 +248,7 @@ private:
     bool readMeter(std::span<const Token> tokens);
     bool readTempo(std::span<const Token> tokens);
     bool readTempoRamp(std::span<const Token> tokens);
+    bool readKey(std::span<const Token> tokens);
     bool readLabel(std::span<const Token> tokens);
     bool readMark(std::span<const Token> tokens);
     bool readBlock(std::span<const Token> tokens);
@@ -277,6 +295,7 @@ private:
         bool meterClosed = false;                           // by a tempo, label or track line
         std::vector<std::pair<Pending, TempoChange>> tempo; // muted, or not, as written
         std::vector<std::pair<int, TempoRamp>> tempoRamps;  // with their lines
+        std::vector<std::pair<Pending, KeyChange>> keys;
         std::vector<std::pair<Pending, std::string>> labels;
         std::vector<std::pair<int, Mark>> marks; // with their lines
         std::optional<Section> section;          // once the conductor's part is complete
@@ -461,8 +480,8 @@ bool Reader::readLine(std::span<const Token> tokens)
         return readCountIn(tokens, word == "playback-lead-in");
     }
     // marker: labels' old name, so songs saved before they were renamed still open.
-    if (word == "meter" || word == "tempo" || word == "tempo-ramp" || word == "label" ||
-        word == "marker" || word == "mark")
+    if (word == "meter" || word == "tempo" || word == "tempo-ramp" || word == "key" ||
+        word == "label" || word == "marker" || word == "mark")
     {
         if (!section_)
         {
@@ -471,6 +490,7 @@ bool Reader::readLine(std::span<const Token> tokens)
         return word == "meter"                       ? readMeter(tokens)
                : word == "tempo"                     ? readTempo(tokens)
                : word == "tempo-ramp"                ? readTempoRamp(tokens)
+               : word == "key"                       ? readKey(tokens)
                : word == "label" || word == "marker" ? readLabel(tokens)
                                                      : readMark(tokens);
     }
@@ -1252,6 +1272,59 @@ bool Reader::readTempoRamp(std::span<const Token> tokens)
     return true;
 }
 
+bool Reader::readKey(std::span<const Token> tokens)
+{
+    // key 1:1:0 D dorian, key 5:1:0 none, or a scale of the user's own with its degrees.
+    if (block_ || section_->section)
+    {
+        return fail("key lines come before the section's tracks");
+    }
+    const bool none = tokens.size() == 3 && !tokens[2].quoted && tokens[2].text == "none";
+    if (!none && tokens.size() != 4 && tokens.size() != 5)
+    {
+        return fail("a key line is a position and a key, as key 1:1:0 D dorian, or none");
+    }
+    if (!section_->meter)
+    {
+        return fail("the section's meter comes before its keys");
+    }
+    section_->meterClosed = true;
+    const auto tick = tickAt(*section_->meter, tokens[1].text);
+    if (!tick)
+    {
+        return false;
+    }
+    std::optional<Key> key;
+    if (!none)
+    {
+        std::vector<Scale> own;
+        if (tokens.size() == 5)
+        {
+            const auto [name, value] = settingOf(tokens[4]);
+            if (name != "degrees" || !value)
+            {
+                return fail("unknown key setting \"" + tokens[4].text + "\"");
+            }
+            auto steps = parseDegrees(*value);
+            if (const auto* why = std::get_if<std::string>(&steps))
+            {
+                return fail(*why);
+            }
+            own.push_back({tokens[3].text, std::get<std::vector<int>>(std::move(steps))});
+        }
+        // The tonic is read alone, as the scale's name may be any text.
+        key = parseKey(tokens[2].text + " major", builtInScales());
+        const auto* scale = own.empty() ? findScale(tokens[3].text, builtInScales()) : &own.front();
+        if (!key || !scale)
+        {
+            return fail("unknown key \"" + tokens[2].text + " " + tokens[3].text + "\"");
+        }
+        key->scale = *scale;
+    }
+    section_->keys.push_back({{line_, *tick}, {*tick, std::move(key)}});
+    return true;
+}
+
 bool Reader::readLabel(std::span<const Token> tokens)
 {
     if (block_ || section_->section)
@@ -2001,6 +2074,20 @@ bool Reader::closeConductor()
         }
         section.addTempoRamp(ramp);
     }
+    std::ranges::stable_sort(open.keys, {}, [](const auto& k) { return k.first.tick; });
+    for (std::size_t i = 0; i < open.keys.size(); ++i)
+    {
+        const auto& [at, change] = open.keys[i];
+        if (at.tick >= length)
+        {
+            return failAt(at.line, "the key change is past the end of the section");
+        }
+        if (i > 0 && at.tick == open.keys[i - 1].first.tick)
+        {
+            return failAt(at.line, "there's already a key change there");
+        }
+        section.addKey(change);
+    }
     for (std::size_t i = 0; i < open.labels.size(); ++i)
     {
         const auto& [at, name] = open.labels[i];
@@ -2233,6 +2320,13 @@ std::optional<Song> rescaled(const Song& song, Ppqn to, std::string& error)
                 return std::nullopt;
             }
             section.addTempoRamp(ramp);
+        }
+        for (const auto& change : old->keys())
+        {
+            if (const Tick tick = scale(change.tick); tick < length)
+            {
+                section.addKey({tick, change.key});
+            }
         }
         for (const auto& label : old->labels())
         {
@@ -2625,6 +2719,10 @@ std::string writeSong(const Song& song)
                 rampText += " " + std::string{kMuted};
             }
             line(1, rampText);
+        }
+        for (const auto& change : section->keys())
+        {
+            line(1, "key " + positionText(meter, change.tick) + " " + keyText(change.key));
         }
         for (const auto& label : section->labels())
         {

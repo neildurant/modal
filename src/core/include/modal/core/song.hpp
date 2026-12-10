@@ -6,6 +6,7 @@
 #include <modal/core/meter_map.hpp>
 #include <modal/core/metronome.hpp>
 #include <modal/core/ramp.hpp>
+#include <modal/core/scale.hpp>
 #include <modal/core/tempo_map.hpp>
 #include <modal/core/tick.hpp>
 #include <modal/core/track.hpp>
@@ -47,6 +48,15 @@ struct Label
     std::string name;
 
     friend bool operator==(const Label&, const Label&) = default;
+};
+
+// Where the key changes (decided 10 December 2026): to a key, or to none.
+struct KeyChange
+{
+    Tick tick;
+    std::optional<Key> key;
+
+    friend bool operator==(const KeyChange&, const KeyChange&) = default;
 };
 
 // A mark (ma, decided October 2026): a place named by a letter, a to z, saved with the song
@@ -232,6 +242,13 @@ public:
     // The conductor's meter. The section is a whole number of its bars.
     const MeterMap& meter() const { return meter_; }
 
+    // Its key changes in tick order, each lasting to the next or the section's end. Without one
+    // at 0 it starts in no key, whatever the section before is in, so it keeps its key wherever
+    // it's moved (decided 10 December 2026).
+    std::span<const KeyChange> keys() const { return keys_; }
+    // The key at a tick, or null for none.
+    const Key* keyAt(Tick tick) const;
+
     // Bookmarks in tick order, each with a name of its own within the section.
     std::span<const Label> labels() const { return labels_; }
 
@@ -246,6 +263,7 @@ public:
     void setColour(std::optional<std::string> colour) { colour_ = std::move(colour); }
     void addTempo(TempoChange change); // after the others; at 0, replaces the first
     void addTempoRamp(TempoRamp ramp); // after the others, inside the section
+    void addKey(KeyChange change);     // after the others; at the last one's tick, replaces it
     void addLabel(Label label);        // after the others
     void addMark(Mark mark);           // of a letter not there yet
     void setContent(TrackId id, TrackContent content);
@@ -264,6 +282,7 @@ private:
     std::vector<TempoChange> tempo_;
     std::vector<TempoRamp> tempoRamps_;
     MeterMap meter_;
+    std::vector<KeyChange> keys_;
     std::vector<Label> labels_;
     std::vector<Mark> marks_;
     std::map<TrackId, std::shared_ptr<const TrackContent>> content_;
@@ -456,7 +475,7 @@ public:
                        std::span<const std::shared_ptr<const Track>> from);
 
     // Inserts an empty section of whole bars before an index (or after the last), in the meter
-    // and at the tempo where it goes, numbered if another section has its name. Returns
+    // and key and at the tempo where it goes, numbered if another section has its name. Returns
     // whether it could.
     bool insertEmptySection(std::size_t index, std::string name, std::int64_t bars);
 
@@ -526,6 +545,11 @@ public:
     // The tempo ramps, at ticks from the song's start, in order of start.
     std::span<const TempoRamp> tempoRamps() const { return tempoRamps_; }
     const MeterMap& meter() const { return meter_; } // the conductor's
+    // The key changes as written, one repeating the key before it too, with a change to none
+    // where a section in no key follows one in a key.
+    std::span<const KeyChange> keys() const { return keys_; }
+    // The key at a tick, or null for none, as there is past the song's end.
+    const Key* keyAt(Tick tick) const;
     std::span<const Label> labels() const { return labels_; }
     // The marks, by letter, at ticks from the song's start; and one by its letter, if set.
     std::span<const Mark> marks() const { return marks_; }
@@ -648,6 +672,17 @@ public:
     bool followConductor(TrackId id);
     bool followConductor(TrackId id, Tick from, Tick to);
 
+    // Sets the key from a tick to the next key change or the section's end, growing the song to
+    // hold it. Where it lasts to the section's end, it's also given to the sections after that
+    // have no key anywhere, up to the first that has (decided 10 December 2026).
+    void setKey(Tick tick, const Key& key);
+    // Sets the key, or none, over a span of time, the keys in it going and the key there before
+    // resuming at its end. Returns false for an empty span or one outside the song.
+    bool setKey(Tick from, Tick to, const std::optional<Key>& key);
+    // Removes the key change at a tick, the key before it in its section going on, or none at
+    // the section's start. Returns false if its section has none there.
+    bool removeKey(Tick tick);
+
     // Adds a bookmark, or renames the one at that tick. The name is numbered if another
     // bookmark in the same section has it.
     void setLabel(Tick tick, std::string name);
@@ -734,6 +769,10 @@ private:
         std::size_t index,
         const std::function<void(std::vector<TempoChange>&, std::vector<TempoRamp>&)>& edit);
 
+    // Lets `edit` change a section's key changes; the conductor is rebuilt after.
+    void updateSectionKeys(std::size_t index,
+                           const std::function<void(std::vector<KeyChange>&)>& edit);
+
     // Grows the last section to the bar line at or after the tick.
     void growTo(Tick end);
 
@@ -768,6 +807,7 @@ private:
     std::vector<WrittenTempo> writtenTempo_;
     std::vector<TempoRamp> tempoRamps_;
     MeterMap meter_;
+    std::vector<KeyChange> keys_;
     std::vector<Label> labels_;
     std::vector<Mark> marks_;
     std::vector<Tick> starts_;         // each section's start, then the song's end

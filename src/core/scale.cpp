@@ -100,6 +100,91 @@ std::variant<std::vector<int>, std::string> parseDegrees(std::string_view text)
     return steps;
 }
 
+std::string degreesText(std::span<const int> steps)
+{
+    constexpr std::array<std::string_view, 12> kDegrees{"1",  "b2", "2",  "b3", "3",  "4",
+                                                        "b5", "5",  "b6", "6",  "b7", "7"};
+    std::string text;
+    for (const int step : steps)
+    {
+        text += text.empty() ? "" : " ";
+        text += kDegrees[static_cast<std::size_t>(step)];
+    }
+    return text;
+}
+
+namespace
+{
+
+// The letters in order of fifths, F one flatter than C.
+constexpr std::string_view kFifths = "FCGDAEB";
+
+// The scales with a key signature, and how many more sharps it has than their tonic's major.
+struct Signed
+{
+    std::string_view scale;
+    int sharps;
+};
+constexpr std::array<Signed, 12> kSigned{{
+    {"major", 0},
+    {"minor", -3},
+    {"dorian", -2},
+    {"phrygian", -4},
+    {"lydian", 1},
+    {"mixolydian", -1},
+    {"locrian", -5},
+    {"harmonic-minor", -3},
+    {"melodic-minor", -3},
+    {"major-pentatonic", 0},
+    {"minor-pentatonic", -3},
+    {"blues", -3},
+}};
+
+} // namespace
+
+std::optional<KeySignature> keySignature(const Key& key)
+{
+    // By the notes rather than the name, as a modalrc can name a scale anything.
+    const auto found = std::ranges::find_if(
+        kSigned, [&](const Signed& s)
+        { return findScale(s.scale, builtInScales())->steps == key.scale.steps; });
+    if (found == kSigned.end() || key.tonicName.empty())
+    {
+        return std::nullopt;
+    }
+    int sharps = static_cast<int>(kFifths.find(key.tonicName[0])) - 1 + found->sharps;
+    for (const char accidental : std::string_view{key.tonicName}.substr(1))
+    {
+        sharps += accidental == '#' ? 7 : -7;
+    }
+    while (sharps > 7)
+    {
+        sharps -= 12;
+    }
+    while (sharps < -7)
+    {
+        sharps += 12;
+    }
+    return KeySignature{sharps, std::ranges::find(key.scale.steps, 3) != key.scale.steps.end()};
+}
+
+std::optional<Key> keyOf(KeySignature signature)
+{
+    if (signature.sharps < -7 || signature.sharps > 7)
+    {
+        return std::nullopt;
+    }
+    // Counted from F, a minor key's tonic being three fifths on from its major's.
+    const int fifth = signature.sharps + 1 + (signature.minor ? 3 : 0);
+    const int accidentals = floorDivide(fifth, 7);
+    std::string tonic{kFifths[static_cast<std::size_t>(fifth - accidentals * 7)]};
+    if (accidentals != 0)
+    {
+        tonic += accidentals > 0 ? '#' : 'b';
+    }
+    return parseKey(tonic + (signature.minor ? " minor" : " major"), builtInScales());
+}
+
 Key::Place Key::place(int pitch) const
 {
     // Counted from the tonic in octave -1, so as not to go below 0.

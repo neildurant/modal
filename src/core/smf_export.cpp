@@ -293,6 +293,28 @@ SmfExportResult exportSmf(const Song& song, SmfType type)
              meta(0x58, {static_cast<std::uint8_t>(signature.numerator),
                          static_cast<std::uint8_t>(power), static_cast<std::uint8_t>(clocks), 8})});
     }
+    // Keys by their signatures, where they change. A file can't say there's no key, so the one
+    // before stands there.
+    std::optional<KeySignature> lastSignature;
+    int withoutSignature = 0;
+    for (const auto& change : song.keys())
+    {
+        const auto signature = change.key ? keySignature(*change.key) : std::nullopt;
+        withoutSignature += change.key && !signature ? 1 : 0;
+        if (signature && signature != lastSignature)
+        {
+            conductor.push_back(
+                {change.tick, Slot::Conductor,
+                 meta(0x59, {static_cast<std::uint8_t>(static_cast<std::int8_t>(signature->sharps)),
+                             static_cast<std::uint8_t>(signature->minor ? 1 : 0)})});
+            lastSignature = signature;
+        }
+    }
+    if (withoutSignature > 0)
+    {
+        result.warnings.push_back("left out " + std::to_string(withoutSignature) +
+                                  " key(s) whose scale has no key signature");
+    }
     // Section starts as markers, so other software sees the structure (unless there's only
     // the one), and bookmarks as cue points, so they can be told apart.
     const auto sections = song.sections();

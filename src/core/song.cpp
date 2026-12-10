@@ -259,6 +259,23 @@ Tempo startingTempoAt(const Section& section, Tick tick)
                : playedTempoAt(section, tick);
 }
 
+// A key as a song keeps it: without its scale's other names, which are only for typing it, and
+// which the song file doesn't hold.
+std::optional<Key> keptKey(std::optional<Key> key)
+{
+    if (key)
+    {
+        key->scale.aliases.clear();
+    }
+    return key;
+}
+
+std::optional<Key> startingKeyAt(const Section& section, Tick tick)
+{
+    const auto* key = section.keyAt(tick);
+    return key ? std::optional{*key} : std::nullopt;
+}
+
 // The tempo ramps starting from one tick until another, positioned from the first.
 std::vector<TempoRamp> tempoRampsBetween(std::span<const TempoRamp> ramps, Tick from, Tick to)
 {
@@ -425,6 +442,27 @@ std::vector<WrittenTempo> Section::writtenTempo() const
     return result;
 }
 
+const Key* Section::keyAt(Tick tick) const
+{
+    const auto it = std::ranges::upper_bound(keys_, tick, {}, &KeyChange::tick);
+    return it != keys_.begin() && std::prev(it)->key ? &*std::prev(it)->key : nullptr;
+}
+
+void Section::addKey(KeyChange change)
+{
+    assert(change.tick >= 0 && change.tick < length_);
+    assert(keys_.empty() || change.tick >= keys_.back().tick);
+    if (!keys_.empty() && keys_.back().tick == change.tick)
+    {
+        keys_.pop_back();
+    }
+    // A change to no key means something only after a key.
+    if (change.key || (!keys_.empty() && keys_.back().key))
+    {
+        keys_.push_back({change.tick, keptKey(std::move(change.key))});
+    }
+}
+
 void Section::addLabel(Label label)
 {
     assert(label.tick >= 0 && label.tick < length_);
@@ -456,7 +494,7 @@ bool operator==(const Section& a, const Section& b)
     { return x.first == y.first && (x.second == y.second || *x.second == *y.second); };
     return a.name_ == b.name_ && a.colour_ == b.colour_ && a.length_ == b.length_ &&
            a.tempo_ == b.tempo_ && a.tempoRamps_ == b.tempoRamps_ && a.meter_ == b.meter_ &&
-           a.labels_ == b.labels_ && a.marks_ == b.marks_ &&
+           a.keys_ == b.keys_ && a.labels_ == b.labels_ && a.marks_ == b.marks_ &&
            std::ranges::equal(a.content_, b.content_, sameContent);
 }
 
@@ -923,6 +961,16 @@ std::optional<Song::Split> Song::splitSection(Tick tick, std::string name)
     first->tempoRamps_ = tempoRampsBetween(old.tempoRamps_, 0, at);
     second->tempoRamps_ = tempoRampsBetween(old.tempoRamps_, at, kForever);
 
+    std::erase_if(first->keys_, [at](const auto& change) { return change.tick >= at; });
+    second->addKey({0, startingKeyAt(old, at)});
+    for (const auto& change : old.keys_)
+    {
+        if (change.tick > at)
+        {
+            second->addKey({change.tick - at, change.key});
+        }
+    }
+
     std::erase_if(first->labels_, [at](const auto& label) { return label.tick >= at; });
     for (const auto& label : old.labels_)
     {
@@ -1134,20 +1182,23 @@ bool Song::insertEmptySection(std::size_t index, std::string name, std::int64_t 
         return false;
     }
     index = std::min(index, sections_.size());
-    // The meter and tempo where it goes: at the end of the section before, or the start of the
+    // The meter, tempo and key where it goes: at the end of the section before, or the start of the
     // first.
     TimeSignature signature = sections_.front()->meter_.signatureAt(0);
     Tempo tempo = sections_.front()->tempo_.front().tempo;
+    auto key = startingKeyAt(*sections_.front(), 0);
     if (index > 0)
     {
         const Section& before = *sections_[index - 1];
         signature = before.meter_.signatureAt(before.length_ - 1);
         tempo = playedTempoAt(before, before.length_ - 1);
+        key = startingKeyAt(before, before.length_ - 1);
     }
     MeterMap meter{ppqn(), signature};
-    sections_.insert(sections_.begin() + static_cast<std::ptrdiff_t>(index),
-                     std::make_shared<Section>(uniqueSectionName(std::move(name)),
-                                               meter.barStart(bars + 1), meter, tempo));
+    auto section = std::make_shared<Section>(uniqueSectionName(std::move(name)),
+                                             meter.barStart(bars + 1), meter, tempo);
+    section->addKey({0, std::move(key)});
+    sections_.insert(sections_.begin() + static_cast<std::ptrdiff_t>(index), std::move(section));
     rebuildAll();
     return true;
 }
@@ -1213,6 +1264,7 @@ bool Song::resizeSection(std::size_t index, std::int64_t bars)
         section->meter_ = meterBetween(old.meter_, 0, end);
         std::erase_if(section->tempo_, [end](const auto& change) { return change.tick >= end; });
         section->tempoRamps_ = tempoRampsBetween(old.tempoRamps_, 0, end);
+        std::erase_if(section->keys_, [end](const auto& change) { return change.tick >= end; });
         std::erase_if(section->labels_, [end](const auto& label) { return label.tick >= end; });
         std::erase_if(section->marks_, [end](const Mark& mark) { return mark.tick >= end; });
         for (auto it = section->content_.begin(); it != section->content_.end();)
@@ -1273,6 +1325,18 @@ bool Song::joinSections(std::size_t index)
     {
         ramp.start += at;
         joined->tempoRamps_.push_back(ramp);
+    }
+    // The second's own key at its start likewise, or its having none.
+    if (const auto key = startingKeyAt(second, 0); key != startingKeyAt(first, at - 1))
+    {
+        joined->addKey({at, key});
+    }
+    for (const auto& change : second.keys_)
+    {
+        if (change.tick > 0)
+        {
+            joined->addKey({at + change.tick, change.key});
+        }
     }
     for (const auto& label : second.labels_)
     {
@@ -1418,6 +1482,7 @@ Song::BarsEdit Song::insertBars(Tick at, std::int64_t count, std::optional<TimeS
     const MeterMap meter{ppqn(), signature.value_or(old.meter_.signatureAt(offset))};
     auto added = std::make_shared<Section>(old.name_, meter.barStart(count + 1), meter,
                                            startingTempoAt(old, offset));
+    added->addKey({0, startingKeyAt(old, offset)});
     for (const auto& [id, content] : old.content_)
     {
         if (content->meter)
@@ -1519,6 +1584,10 @@ void Song::fitToContent()
     for (const auto& ramp : section->tempoRamps_)
     {
         extent = std::max(extent, ramp.end() + 1);
+    }
+    for (const auto& change : section->keys_)
+    {
+        extent = std::max(extent, change.tick + 1);
     }
 
     section->length_ = barLineAtOrAfter(section->meter_, extent);
@@ -2362,6 +2431,111 @@ bool Song::followConductor(TrackId id)
     return true;
 }
 
+const Key* Song::keyAt(Tick tick) const
+{
+    if (tick < 0 || tick >= end())
+    {
+        return nullptr;
+    }
+    const auto index = sectionAt(tick);
+    return sections_[index]->keyAt(tick - starts_[index]);
+}
+
+void Song::updateSectionKeys(std::size_t index,
+                             const std::function<void(std::vector<KeyChange>&)>& edit)
+{
+    auto section = std::make_shared<Section>(*sections_[index]);
+    auto changes = section->keys_;
+    edit(changes);
+    section->keys_.clear();
+    for (auto& change : changes)
+    {
+        section->addKey(std::move(change));
+    }
+    replaceSection(index, std::move(section));
+}
+
+void Song::setKey(Tick tick, const Key& key)
+{
+    assert(tick >= 0);
+    growTo(tick + 1);
+    const auto index = sectionAt(tick);
+    const Tick at = tick - starts_[index];
+    updateSectionKeys(index,
+                      [&](std::vector<KeyChange>& changes)
+                      {
+                          const auto it =
+                              std::ranges::lower_bound(changes, at, {}, &KeyChange::tick);
+                          if (it != changes.end() && it->tick == at)
+                          {
+                              it->key = key;
+                          }
+                          else
+                          {
+                              changes.insert(it, {at, key});
+                          }
+                      });
+    if (sections_[index]->keys_.back().tick == at)
+    {
+        for (auto i = index + 1; i < sections_.size() && sections_[i]->keys_.empty(); ++i)
+        {
+            updateSectionKeys(i, [&](std::vector<KeyChange>& changes)
+                              { changes.push_back({0, key}); });
+        }
+    }
+    rebuildConductor();
+}
+
+bool Song::setKey(Tick from, Tick to, const std::optional<Key>& key)
+{
+    if (from < 0 || from >= to || to > end())
+    {
+        return false;
+    }
+    for (auto i = sectionAt(from); i < sections_.size() && starts_[i] < to; ++i)
+    {
+        const Tick first = std::max(from - starts_[i], Tick{0});
+        const Tick last = to - starts_[i];
+        const bool resumes = last < sections_[i]->length_;
+        const auto after = resumes ? startingKeyAt(*sections_[i], last) : std::nullopt;
+        updateSectionKeys(i,
+                          [&](std::vector<KeyChange>& changes)
+                          {
+                              std::erase_if(
+                                  changes, [&](const KeyChange& change)
+                                  { return change.tick >= first && change.tick <= last; });
+                              changes.push_back({first, key});
+                              if (resumes && after != keptKey(key))
+                              {
+                                  changes.push_back({last, after});
+                              }
+                              std::ranges::sort(changes, {}, &KeyChange::tick);
+                          });
+    }
+    rebuildConductor();
+    return true;
+}
+
+bool Song::removeKey(Tick tick)
+{
+    if (tick < 0 || tick >= end())
+    {
+        return false;
+    }
+    const auto index = sectionAt(tick);
+    const Tick at = tick - starts_[index];
+    if (std::ranges::find(sections_[index]->keys_, at, &KeyChange::tick) ==
+        sections_[index]->keys_.end())
+    {
+        return false;
+    }
+    updateSectionKeys(
+        index, [at](std::vector<KeyChange>& changes)
+        { std::erase_if(changes, [at](const KeyChange& change) { return change.tick == at; }); });
+    rebuildConductor();
+    return true;
+}
+
 void Song::setLabel(Tick tick, std::string name)
 {
     assert(tick >= 0);
@@ -2514,6 +2688,7 @@ void Song::rebuildConductor()
     tempoRamps_.clear();
     writtenTempo_.clear();
     meter_ = MeterMap{ppqn, sections_.front()->meter_.changes().front().signature};
+    keys_.clear();
     labels_.clear();
     marks_.clear();
     starts_.clear();
@@ -2548,6 +2723,14 @@ void Song::rebuildConductor()
         for (const auto& change : section->meter_.changes())
         {
             meter_.set(start + change.tick, change.signature);
+        }
+        if (!section->keyAt(0) && !keys_.empty() && keys_.back().key)
+        {
+            keys_.push_back({start, std::nullopt});
+        }
+        for (const auto& change : section->keys_)
+        {
+            keys_.push_back({start + change.tick, change.key});
         }
         for (const auto& label : section->labels_)
         {

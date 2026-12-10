@@ -32,6 +32,9 @@ std::span<const Scale> builtInScales();
 // with any flats or sharps before it, starting at 1 and rising; or why not.
 std::variant<std::vector<int>, std::string> parseDegrees(std::string_view text);
 
+// Those degrees as parseDegrees() reads them, for steps as a scale has them: 1 b2 3 4 5 b6 b7.
+std::string degreesText(std::span<const int> steps);
+
 // A key: a tonic, spelled as given (Eb, not D#), and a scale.
 struct Key
 {
@@ -76,6 +79,25 @@ struct Sounding
     std::int64_t length;
 };
 std::vector<Key> suggestKeys(std::span<const Sounding> notes, std::span<const Scale> scales);
+
+// A key signature as a MIDI file holds one: sharps from 1 to 7, or flats from -1 to -7, and
+// whether it's for a minor key rather than a major one.
+struct KeySignature
+{
+    int sharps = 0;
+    bool minor = false;
+
+    friend bool operator==(const KeySignature&, const KeySignature&) = default;
+};
+
+// The signature a key is written with (decided 10 December 2026): a mode's is the one with its
+// sharps or flats (D dorian has none, as a minor key), and the harmonic and melodic minors, the
+// pentatonics and blues have their major or minor key's. A key needing more than seven is
+// respelled, G# major as Ab. None for a scale that has no signature, as whole tone.
+std::optional<KeySignature> keySignature(const Key& key);
+
+// The major or minor key of a signature; none outside seven flats to seven sharps.
+std::optional<Key> keyOf(KeySignature signature);
 
 // The tonics as offered for typing: C, C#, Db, D and so on.
 std::span<const std::string_view> tonicNames();
