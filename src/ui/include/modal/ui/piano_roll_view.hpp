@@ -184,6 +184,9 @@ public:
     void addNewNote(Region& inspector, const core::Track& track) const;
     int noteRows() const; // the pitch rows fully in view
     int rulerRows() const;
+    // The song's key at a time as this track's notes are spelled by it, and a pitch named by it.
+    const core::Key* keyAt(core::Tick tick) const;
+    std::string pitchNameAt(std::uint8_t pitch, core::Tick tick) const;
     int keyRows() const;      // the key strip's, after the tempo's, none without keys
     int tempoRows() const;    // the tempo strip's, after the marks, none while it's hidden
     int takeBandRows() const; // the take bands', below the bar numbers

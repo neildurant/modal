@@ -66,7 +66,14 @@ constexpr std::array<Quality, 23> kQualities{{
 
 using Classes = std::bitset<12>;
 
-std::optional<std::string> named(Classes classes, int bass)
+std::string spelled(int pitchClass, const Key* key)
+{
+    return key && key->holds(pitchClass + 60)
+               ? pitchClassName(pitchClass, key)
+               : std::string{kNames[static_cast<std::size_t>(pitchClass)]};
+}
+
+std::optional<std::string> named(Classes classes, int bass, const Key* key)
 {
     if (classes.count() < 3)
     {
@@ -92,12 +99,12 @@ std::optional<std::string> named(Classes classes, int bass)
         {
             if (Classes{quality.intervals} == above)
             {
-                std::string name{kNames[static_cast<std::size_t>(root)]};
+                auto name = spelled(root, key);
                 name += quality.suffix;
                 if (root != bass)
                 {
                     name += "/";
-                    name += kNames[static_cast<std::size_t>(bass)];
+                    name += spelled(bass, key);
                 }
                 return name;
             }
@@ -108,7 +115,7 @@ std::optional<std::string> named(Classes classes, int bass)
 
 } // namespace
 
-std::optional<std::string> chordName(std::span<const std::uint8_t> pitches)
+std::optional<std::string> chordName(std::span<const std::uint8_t> pitches, const Key* key)
 {
     if (pitches.empty())
     {
@@ -126,7 +133,7 @@ std::optional<std::string> chordName(std::span<const std::uint8_t> pitches)
         return classes;
     };
     const int bass = sorted.front() % 12;
-    if (auto name = named(classesOf(sorted), bass))
+    if (auto name = named(classesOf(sorted), bass, key))
     {
         return name;
     }
@@ -134,7 +141,7 @@ std::optional<std::string> chordName(std::span<const std::uint8_t> pitches)
     const std::span<const std::uint8_t> below{sorted.data(), sorted.size() - 1};
     if (below.size() >= 3 && classesOf(below) != classesOf(sorted))
     {
-        return named(classesOf(below), bass);
+        return named(classesOf(below), bass, key);
     }
     return std::nullopt;
 }

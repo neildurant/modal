@@ -382,8 +382,15 @@ std::vector<std::string> Workspace::choices(Choices kind, std::string_view word)
         // (decided 7 December 2026, as a question's suggestions show from its opening).
         if (word.find_first_not_of(" \"") == std::string_view::npos)
             return found;
-        for (int pitch = 0; pitch < 128; ++pitch)
-            found.push_back(core::pitchName(static_cast<std::uint8_t>(pitch)));
+        // As the key at the cursor spells them, or with sharps where one's typed.
+        {
+            const auto at = view().cursor();
+            const auto* key = word.find('#') == std::string_view::npos
+                                  ? core::spellingKey(document_.song(), at.track, at.tick)
+                                  : nullptr;
+            for (int pitch = 0; pitch < 128; ++pitch)
+                found.push_back(core::pitchName(static_cast<std::uint8_t>(pitch), key));
+        }
         return found;
     case Choices::Query:
     {

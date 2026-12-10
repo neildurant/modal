@@ -78,3 +78,20 @@ TEST_CASE("a melody note over a chord is left out when the chord won't name with
     CHECK(name("A1 C4") == std::nullopt);
     CHECK(name("C4 C#4 D4") == std::nullopt);
 }
+
+TEST_CASE("a chord's root and bass are spelled by the key where they're in it")
+{
+    const auto in = [](std::string_view text, std::vector<std::uint8_t> pitches)
+    {
+        const auto key = modal::core::parseKey(text, modal::core::builtInScales());
+        REQUIRE(key);
+        return chordName(pitches, &*key);
+    };
+    CHECK(in("B major", {63, 66, 70}) == "D#m");
+    CHECK(in("Db major", {63, 66, 70}) == "Ebm");
+    CHECK(in("E major", {59, 64, 68}) == "E/B");
+    CHECK(in("E major", {56, 59, 64}) == "E/G#");
+    // Outside it, as usual.
+    CHECK(in("C major", {58, 62, 65}) == "Bb");
+    CHECK(in("G major", {63, 67, 70}) == "Eb");
+}

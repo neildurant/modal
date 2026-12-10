@@ -73,9 +73,9 @@ struct Inspection
 Inspection inspect(const EventList& list, std::size_t row);
 
 // A note's fields after its position: its pitch, velocity, length, end and release,
-// as the event list's inspector and the piano roll's show them.
+// as the event list's inspector and the piano roll's show them, its pitch spelled by the key.
 void addNoteFields(Inspection& inspection, const core::Song& song, const core::MeterMap& meter,
-                   core::Tick tick, const core::Note& note);
+                   core::Tick tick, const core::Note& note, const core::Key* key);
 
 // The full drum name next to the pitch, when the track's map names it. Kept separate from
 // the editable pitch so changing a note still takes a pitch name or MIDI number.
@@ -85,8 +85,8 @@ void addDrumField(Inspection& inspection, const core::Track& track, std::uint8_t
 // note's end (see setInspectorField).
 void markEditable(Inspection& inspection);
 
-// A pitch as its name and number: E1 (28).
-std::string pitchText(std::uint8_t pitch);
+// A pitch as its name in a key, or with sharps in none, and number: E1 (28).
+std::string pitchText(std::uint8_t pitch, const core::Key* key = nullptr);
 
 // A time from the song's start, as minutes, seconds and milliseconds, 1:02.250, with hours
 // before them once there are any, 1:00:02.250.

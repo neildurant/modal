@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <modal/core/pitch.hpp>
 #include <modal/core/scale.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstdint>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -78,4 +81,67 @@ TEST_CASE("keys are suggested by how well the notes fit, best first")
     CHECK(keys[0].text() == "D minor");
     CHECK(std::ranges::find(keys, std::string{"D dorian"}, &Key::text) != keys.end());
     CHECK(suggestKeys({}, scales).empty());
+}
+
+TEST_CASE("a key spells its scale's notes as written in it, and other black notes as its signature")
+{
+    const auto names = [](std::string_view text)
+    {
+        const auto key = parseKey(text, builtInScales());
+        REQUIRE(key);
+        std::string all;
+        for (int pitchClass = 0; pitchClass < 12; ++pitchClass)
+            all += (pitchClass == 0 ? "" : " ") + pitchClassName(pitchClass, &*key);
+        return all;
+    };
+    const std::string sharps = "C C# D D# E F F# G G# A A# B";
+    const std::string flats = "C Db D Eb E F Gb G Ab A Bb B";
+    CHECK(names("C major") == sharps);
+    CHECK(names("A minor") == sharps);
+    CHECK(names("D dorian") == sharps);
+    CHECK(names("E major") == sharps);
+    CHECK(names("G major") == sharps);
+    CHECK(names("Bb major") == flats);
+    CHECK(names("D minor") == flats);
+    CHECK(names("G dorian") == flats);
+    // White notes in the signature.
+    CHECK(names("F# major") == "C C# D D# E E# F# G G# A A# B");
+    CHECK(names("Gb major") == "C Db D Eb E F Gb G Ab A Bb Cb");
+    // A scale with both has both: the harmonic minor's leading note, and the blues' flat fifth.
+    CHECK(names("D harmonic-minor") == "C C# D Eb E F Gb G Ab A Bb B");
+    CHECK(names("A blues") == "C C# D Eb E F F# G G# A A# B");
+    // Not F##.
+    CHECK(names("G# harmonic-minor") == "C C# D D# E F F# G G# A A# B");
+    // No signature: its tonic's major or minor.
+    CHECK(names("C whole-tone") == sharps);
+    CHECK(names("Db whole-tone") == flats);
+    CHECK(pitchClassName(1, nullptr) == "C#");
+}
+
+TEST_CASE("a pitch named in any key reads back as itself")
+{
+    const Key sharpest = *parseKey("C# major", builtInScales());
+    CHECK(pitchName(60, &sharpest) == "B#3");
+    CHECK(pitchName(0, &sharpest) == "C-1"); // there's no octave -2
+    const Key flattest = *parseKey("Cb major", builtInScales());
+    CHECK(pitchName(59, &flattest) == "Cb4");
+    CHECK(pitchName(61, nullptr) == "C#4");
+    std::vector<std::string> tonics(tonicNames().begin(), tonicNames().end());
+    for (const auto* rare : {"Cb", "B#", "E#", "Fb"})
+        tonics.emplace_back(rare);
+    for (const auto& tonic : tonics)
+    {
+        for (const auto& scale : builtInScales())
+        {
+            const auto key = parseKey(tonic + " " + scale.name, builtInScales());
+            REQUIRE(key);
+            CHECK(pitchClassName(key->tonic, &*key) == tonic);
+            for (int pitch = 0; pitch < 128; ++pitch)
+            {
+                const auto name = pitchName(static_cast<std::uint8_t>(pitch), &*key);
+                if (parsePitch(name) != pitch)
+                    FAIL_CHECK(key->text() + ": " + name + " for " + std::to_string(pitch));
+            }
+        }
+    }
 }

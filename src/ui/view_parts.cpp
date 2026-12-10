@@ -1724,7 +1724,8 @@ addedToTake(const core::Song& song, const core::EditTarget& take, std::vector<co
     const auto& meter = song.meter(take.track);
     for (const auto& event : added)
     {
-        if (auto why = overlap(*events, std::nullopt, event, meter))
+        if (auto why = overlap(*events, std::nullopt, event, meter,
+                               core::spellingKey(song, take.track, event.tick)))
             return std::move(*why);
     }
     auto merged = core::merged(*events, std::move(added));

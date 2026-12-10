@@ -39,8 +39,8 @@ std::variant<JoinPlace, std::string> joinAt(const core::Song& song, core::TrackI
 
 // What the inspector calls things: an item ("C5 overlap", "Sustain", "Pitch bend"), a rule
 // ("Retrigger", "Carry previous"), and a rule's button, with the value it gives a controller
-// ("Carry +4096", "Entry 0", "Next -2048").
-std::string joinItemName(const core::JoinItem& item);
+// ("Carry +4096", "Entry 0", "Next -2048"). Notes are named here and below in the key at the join.
+std::string joinItemName(const core::JoinItem& item, const core::Key* key = nullptr);
 std::string joinRuleName(core::JoinRule rule);
 std::string joinRuleButton(const core::JoinItem& item, core::JoinRule rule);
 // Why a rule can't be chosen for an item: the value it would take isn't known.
@@ -64,7 +64,7 @@ struct JoinNoteMark
     std::string text;
 };
 std::optional<JoinNoteMark> joinNoteMark(const core::JoinItem& item, core::JoinRule rule,
-                                         const core::Join& join);
+                                         const core::Join& join, const core::Key* key = nullptr);
 // A value a rule gives a controller, the program, bend or aftertouch at the join, as its lane
 // or the ruler labels it: "+4096 carried", "0 at Take 2 entry", "-2048 first Take 2 event";
 // nothing where it isn't known.
@@ -78,7 +78,10 @@ std::optional<core::Lane> streamLane(const core::JoinStream& stream);
 // What the detail of an item is headed: a note's pitch and the two takes' notes, "C5 · Take 1
 // (2:3 to 3:3) · Take 2 (3:2 to 3:4)", or else the item's name.
 std::string joinHeading(const core::JoinItem& item, const core::Join& join,
-                        const core::MeterMap& meter, core::Tick sectionStart);
+                        const core::MeterMap& meter, core::Tick sectionStart,
+                        const core::Key* key = nullptr);
+// The key a join's notes are named in.
+const core::Key* joinKey(const core::Song& song, const JoinPlace& place);
 
 // The join inspector (settled 1 December 2026, as in the mock-ups in docs/mockups/joins): what
 // can be chosen at one join, each item's rule changed and heard at once through an audition of

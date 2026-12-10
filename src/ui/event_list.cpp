@@ -20,9 +20,9 @@ std::string signatureText(core::TimeSignature signature)
     return std::to_string(signature.numerator) + "/" + std::to_string(signature.denominator);
 }
 
-std::string pitchText(std::uint8_t pitch)
+std::string pitchText(std::uint8_t pitch, const core::Key* key)
 {
-    return core::pitchName(pitch) + " (" + std::to_string(pitch) + ")";
+    return core::pitchName(pitch, key) + " (" + std::to_string(pitch) + ")";
 }
 
 std::string hexBytes(const std::vector<std::uint8_t>& bytes)
@@ -157,6 +157,7 @@ RowText EventList::text(std::size_t row) const
     {
         const auto& event = song_.events(*track_)[r.index];
         const auto signature = meter().signatureAt(event.tick);
+        const auto* key = core::spellingKey(song_, track_, event.tick);
         std::visit(
             [&](const auto& data)
             {
@@ -164,7 +165,7 @@ RowText EventList::text(std::size_t row) const
                 if constexpr (std::is_same_v<T, core::Note>)
                 {
                     set(Column::Event, "note");
-                    set(Column::Data, pitchText(data.pitch));
+                    set(Column::Data, pitchText(data.pitch, key));
                     set(Column::Value, std::to_string(data.velocity));
                     set(Column::Length, lengthText(data.duration, song_.ppqn(), signature));
                     set(Column::Release, std::to_string(data.releaseVelocity));
@@ -193,7 +194,7 @@ RowText EventList::text(std::size_t row) const
                 else if constexpr (std::is_same_v<T, core::PolyPressure>)
                 {
                     set(Column::Event, "polypressure");
-                    set(Column::Data, pitchText(data.pitch));
+                    set(Column::Data, pitchText(data.pitch, key));
                     set(Column::Value, std::to_string(data.value));
                 }
                 else if constexpr (std::is_same_v<T, core::SysEx>)

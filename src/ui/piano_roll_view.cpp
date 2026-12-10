@@ -736,10 +736,11 @@ std::optional<std::string> PianoRollView::selectionStatus() const
     std::string rows;
     if (const auto pitches = selectedPitches())
     {
-        rows =
-            core::pitchName(pitches->first) +
-            (pitches->second == pitches->first ? "" : " to " + core::pitchName(pitches->second)) +
-            ", ";
+        rows = pitchNameAt(pitches->first, span->first) +
+               (pitches->second == pitches->first
+                    ? ""
+                    : " to " + pitchNameAt(pitches->second, span->first)) +
+               ", ";
     }
     return rows + positionText(m, span->first) + " to " + positionText(m, span->second) + " in " +
            trackName();
@@ -938,7 +939,7 @@ void PianoRollView::addChord(Region& inspector) const
         low = std::min<int>(low, note.velocity);
         high = std::max<int>(high, note.velocity);
     }
-    const auto name = core::chordName(pitches);
+    const auto name = core::chordName(pitches, keyAt(events[chord.front()].tick));
     const std::array<std::pair<std::u32string, std::u32string>, 3> rows{{
         {U"Name:", decodeUtf8(name.value_or("-"))},
         {U"Notes:", decodeUtf8(std::to_string(chord.size()))},
@@ -1026,7 +1027,7 @@ bool PianoRollView::addNote(int count, bool advance)
     for (; added < n && tick <= lastTick(); ++added)
     {
         const core::Event note{tick, core::Note{pitch_, track.noteVelocity, length}};
-        if (auto why = overlap(events, std::nullopt, note, meter()))
+        if (auto why = overlap(events, std::nullopt, note, meter(), keyAt(note.tick)))
         {
             host_.refuse(std::move(*why), MessageKind::Warning);
             break;
@@ -1038,9 +1039,10 @@ bool PianoRollView::addNote(int count, bool advance)
     {
         return true;
     }
-    editEvents("Add " + (added == 1 ? core::pitchName(pitch_) : std::to_string(added) + " notes") +
-                   " in " + trackName(),
-               [&](core::EventList& list) { list = events; });
+    editEvents(
+        "Add " + (added == 1 ? pitchNameAt(pitch_, first.tick) : std::to_string(added) + " notes") +
+            " in " + trackName(),
+        [&](core::EventList& list) { list = events; });
     if (advance)
     {
         moveTo(tick);
@@ -1067,7 +1069,8 @@ bool PianoRollView::operateOn(std::string_view op, const std::vector<std::size_t
     reg.span = span;
     reg.pitch = cursor().pitch;
     const auto what = notes.size() == 1
-                          ? core::pitchName(std::get<core::Note>(events[notes.front()].data).pitch)
+                          ? pitchNameAt(std::get<core::Note>(events[notes.front()].data).pitch,
+                                        events[notes.front()].tick)
                           : std::to_string(notes.size()) + " notes";
     if (op == "operator-yank")
     {
@@ -1126,7 +1129,7 @@ bool PianoRollView::put(bool insert, bool ending, bool atPitch)
                     const int pitch = note->pitch + by;
                     if (pitch < 0 || pitch > 127)
                     {
-                        host_.refuse(core::pitchName(note->pitch) + " would go out of range, " +
+                        host_.refuse(pitchNameAt(note->pitch, time_) + " would go out of range, " +
                                          (by > 0 ? "above G9" : "below C-1"),
                                      MessageKind::Warning);
                         return true;
@@ -1225,7 +1228,8 @@ bool PianoRollView::put(bool insert, bool ending, bool atPitch)
         for (auto event : reg.tracks[i])
         {
             event.tick += at;
-            const auto why = overlap(song.events(id), std::nullopt, event, song.meter(id));
+            const auto why = overlap(song.events(id), std::nullopt, event, song.meter(id),
+                                     core::spellingKey(song, id, event.tick));
             if (why && !insert)
             {
                 host_.refuse(*why, MessageKind::Warning);
@@ -1250,7 +1254,7 @@ bool PianoRollView::put(bool insert, bool ending, bool atPitch)
                       " in " + where +
                       (ending ? ", ending at " + putPlace(m, bar, reg.bars)
                               : " at " + putPlace(m, at, reg.bars)) +
-                      (atPitch && here ? ", from " + core::pitchName(*here) : std::string{}) +
+                      (atPitch && here ? ", from " + pitchNameAt(*here, at) : std::string{}) +
                       keptBarsText(song, reg, track_, at);
     if (!insert)
     {
@@ -1395,14 +1399,15 @@ std::optional<std::string> PianoRollView::setNote(const std::string& heading,
     {
         return "That's past the song's end";
     }
-    if (auto why = overlap(*targetEvents(), *index, changed, meter()))
+    if (auto why = overlap(*targetEvents(), *index, changed, meter(), keyAt(changed.tick)))
     {
         return why;
     }
     auto field = heading.starts_with("Ends") ? "end" + heading.substr(4) : heading;
     field[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(field[0])));
-    editEvents("Set " + field + " of " + core::pitchName(std::get<core::Note>(old.data).pitch) +
-                   " in " + trackName(),
+    editEvents("Set " + field + " of " +
+                   pitchNameAt(std::get<core::Note>(old.data).pitch, old.tick) + " in " +
+                   trackName(),
                [&](core::EventList& events)
                {
                    events.erase(*index);
@@ -1701,7 +1706,7 @@ bool PianoRollView::changeSelected(std::string_view verb,
     {
         const auto at = std::ranges::find(working.all(), was) - working.all().begin();
         working.erase(static_cast<std::size_t>(at));
-        if (auto why = overlap(working, std::nullopt, to, meter()))
+        if (auto why = overlap(working, std::nullopt, to, meter(), keyAt(to.tick)))
         {
             host_.refuse(std::move(*why), MessageKind::Warning);
             return true;
@@ -1744,14 +1749,15 @@ bool PianoRollView::changeNote(std::string_view verb,
     {
         return true;
     }
-    if (auto why = overlap(*targetEvents(), *index, changed, meter()))
+    if (auto why = overlap(*targetEvents(), *index, changed, meter(), keyAt(changed.tick)))
     {
         host_.refuse(std::move(*why), MessageKind::Warning);
         return true;
     }
     const auto pitch = std::get<core::Note>(changed.data).pitch;
-    editEvents(std::string{verb} + " " + core::pitchName(std::get<core::Note>(old.data).pitch) +
-                   " in " + trackName(),
+    editEvents(std::string{verb} + " " +
+                   pitchNameAt(std::get<core::Note>(old.data).pitch, old.tick) + " in " +
+                   trackName(),
                [&](core::EventList& events)
                {
                    events.erase(*index);
@@ -1904,6 +1910,16 @@ int PianoRollView::tempoRows() const
         layout_.main.height < (kRulerRows + kLargeTempoStripRows + kLaneRows + 2) * cell_.height)
         return tempoStripRows(core::TempoStrip::Small);
     return tempoStripRows(strip);
+}
+
+const core::Key* PianoRollView::keyAt(core::Tick tick) const
+{
+    return core::spellingKey(document_.song(), trackId(), tick);
+}
+
+std::string PianoRollView::pitchNameAt(std::uint8_t pitch, core::Tick tick) const
+{
+    return core::pitchName(pitch, keyAt(tick));
 }
 
 int PianoRollView::keyRows() const
@@ -3385,8 +3401,9 @@ bool PianoRollView::askValue()
         places.emplace_back(point.tick, point.place);
     }
     const auto shown = lane();
-    const auto what = taken.size() == 1 && velocityLane() ? core::pitchName(places.front().second)
-                                                          : laneTaking(taken.size());
+    const auto what = taken.size() == 1 && velocityLane()
+                          ? pitchNameAt(places.front().second, places.front().first)
+                          : laneTaking(taken.size());
     auto name = laneValueName();
     name.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(name.front())));
     const auto example = shown.kind == core::Lane::Kind::PitchBend ? "(0, +500, -500 or 80%)"
@@ -3993,12 +4010,12 @@ std::optional<bool> PianoRollView::runLane(std::string_view command, int count)
                      std::to_string(point.place);
     auto name = laneValueName();
     name.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(name.front())));
-    return setLaneValues({*index}, change,
-                         tempoLane()
-                             ? "Tempo " + source->text(to)
-                             : name + " " + source->text(to) + " for " +
-                                   (notes ? core::pitchName(point.place) : laneLabel()) + laneIn(),
-                         set ? std::string_view{} : std::string_view{key});
+    return setLaneValues(
+        {*index}, change,
+        tempoLane() ? "Tempo " + source->text(to)
+                    : name + " " + source->text(to) + " for " +
+                          (notes ? pitchNameAt(point.place, point.tick) : laneLabel()) + laneIn(),
+        set ? std::string_view{} : std::string_view{key});
 }
 
 std::optional<bool> PianoRollView::run(std::string_view command, int count)
@@ -4784,7 +4801,7 @@ std::optional<bool> PianoRollView::runNoteEdit(std::string_view command, int cou
         const auto key = "velocity " + std::to_string(id.value) + " " + std::to_string(event.tick) +
                          " " + std::to_string(note.pitch);
         const auto title = "Velocity " + std::to_string(to) + " for " +
-                           core::pitchName(note.pitch) + " in " + trackName();
+                           pitchNameAt(note.pitch, event.tick) + " in " + trackName();
         note.velocity = to;
         editEvents(
             title,
@@ -5193,7 +5210,8 @@ std::optional<OperatorTarget> PianoRollView::target(std::string_view motion, int
         result.what = std::to_string(taken.size()) + " notes in " + trackName();
         if (taken.size() == 1)
         {
-            result.what = core::pitchName(std::get<core::Note>(events[taken.front()].data).pitch) +
+            result.what = pitchNameAt(std::get<core::Note>(events[taken.front()].data).pitch,
+                                      events[taken.front()].tick) +
                           " in " + trackName();
         }
         return result;
@@ -5207,7 +5225,8 @@ std::optional<OperatorTarget> PianoRollView::target(std::string_view motion, int
         }
         taken.push_back(*index);
         result.what =
-            core::pitchName(std::get<core::Note>(events[*index].data).pitch) + " in " + trackName();
+            pitchNameAt(std::get<core::Note>(events[*index].data).pitch, events[*index].tick) +
+            " in " + trackName();
         return result;
     }
     std::optional<std::pair<core::Tick, core::Tick>> span;
@@ -5276,7 +5295,8 @@ std::optional<OperatorTarget> PianoRollView::target(std::string_view motion, int
     }
     result.noNotes = notes == 0 && !inLane_;
     result.what = (notes == 0   ? laneTaking(taken.size())
-                   : notes == 1 ? core::pitchName(std::get<core::Note>(events[*only].data).pitch)
+                   : notes == 1 ? pitchNameAt(std::get<core::Note>(events[*only].data).pitch,
+                                              events[*only].tick)
                                 : std::to_string(notes) + " notes") +
                   " in " + trackName();
     return result;
@@ -5505,7 +5525,8 @@ Inspection PianoRollView::inspection() const
         const auto eventRead = targetEvents();
         const auto& event = (*eventRead)[*index];
         result.fields.push_back({"Position", positionText(m, event.tick)});
-        addNoteFields(result, song, m, event.tick, std::get<core::Note>(event.data));
+        addNoteFields(result, song, m, event.tick, std::get<core::Note>(event.data),
+                      keyAt(event.tick));
         result.muted = event.muted;
         addDrumField(result, *song.track(*trackId()), std::get<core::Note>(event.data).pitch);
         markEditable(result);
@@ -5514,7 +5535,7 @@ Inspection PianoRollView::inspection() const
     }
     result.kind = "No note";
     result.fields.push_back({"Position", positionText(m, time_)});
-    result.fields.push_back({"Pitch", pitchText(pitch_)});
+    result.fields.push_back({"Pitch", pitchText(pitch_, keyAt(time_))});
     if (const auto id = trackId())
         addDrumField(result, *song.track(*id), pitch_);
     return result;
@@ -5821,8 +5842,10 @@ void PianoRollView::addRegions(Frame& frame) const
     const auto shown = [&](int pitch)
     { return pitch >= 0 && pitch < 128 && rowOf(pitch) >= 0 && rowOf(pitch) < rows; };
     const auto hasDrumName = [&](std::uint8_t pitch) { return map && !map->notes[pitch].empty(); };
+    // By the key at the cursor, as there's one set of names for all the time shown (decided 10
+    // December 2026).
     const auto nameOf = [&](std::uint8_t pitch)
-    { return decodeUtf8(hasDrumName(pitch) ? map->notes[pitch] : core::pitchName(pitch)); };
+    { return decodeUtf8(hasDrumName(pitch) ? map->notes[pitch] : pitchNameAt(pitch, time_)); };
 
     // The keyboard: each row's note name, the black keys' rows shaded faintly, the C's bold
     // and the cursor's pitch highlighted.
@@ -6420,7 +6443,7 @@ void PianoRollView::addRegions(Frame& frame) const
     {
         const auto& place = joinInspector_->place();
         const auto& item = *joinInspector_->focused();
-        const auto mark = joinNoteMark(item, item.rule, place.join);
+        const auto mark = joinNoteMark(item, item.rule, place.join, joinKey(song, place));
         const auto start = song.sectionStart(place.section);
         const int pitch = item.stream.number;
         if (mark && shown(pitch) && start + mark->from < p.end && start + mark->to > p.start)

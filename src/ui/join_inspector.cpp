@@ -126,13 +126,18 @@ std::variant<JoinPlace, std::string> joinAt(const core::Song& song, core::TrackI
     return std::string{"No join in this bar: ]j goes to the next"};
 }
 
-std::string joinItemName(const core::JoinItem& item)
+const core::Key* joinKey(const core::Song& song, const JoinPlace& place)
+{
+    return core::spellingKey(song, place.track, song.sectionStart(place.section) + place.join.at);
+}
+
+std::string joinItemName(const core::JoinItem& item, const core::Key* key)
 {
     const auto& stream = item.stream;
     switch (stream.kind)
     {
     case Kind::Note:
-        return core::pitchName(stream.number) + " overlap";
+        return core::pitchName(stream.number, key) + " overlap";
     case Kind::Controller:
         if (isPedal(stream))
         {
@@ -222,11 +227,11 @@ std::string joinPlaceText(const core::MeterMap& meter, core::Tick tick)
 }
 
 std::optional<JoinNoteMark> joinNoteMark(const core::JoinItem& item, core::JoinRule rule,
-                                         const core::Join& join)
+                                         const core::Join& join, const core::Key* key)
 {
     if (item.stream.kind != Kind::Note)
         return std::nullopt;
-    const auto pitch = core::pitchName(item.stream.number);
+    const auto pitch = core::pitchName(item.stream.number, key);
     switch (rule)
     {
     case Rule::Retrigger:
@@ -298,14 +303,14 @@ std::optional<core::Lane> streamLane(const core::JoinStream& stream)
 }
 
 std::string joinHeading(const core::JoinItem& item, const core::Join& join,
-                        const core::MeterMap& meter, core::Tick sectionStart)
+                        const core::MeterMap& meter, core::Tick sectionStart, const core::Key* key)
 {
     if (item.stream.kind != Kind::Note)
     {
         return joinItemName(item);
     }
     const auto at = [&](core::Tick tick) { return joinPlaceText(meter, sectionStart + tick); };
-    return core::pitchName(item.stream.number) + " · " + takeName(join.outgoing) + " (" +
+    return core::pitchName(item.stream.number, key) + " · " + takeName(join.outgoing) + " (" +
            at(item.outgoingStart) + " to " + at(item.outgoingEnd) + ") · " +
            takeName(join.incoming) + " (" + at(item.incomingStart) + " to " + at(item.incomingEnd) +
            ")";
@@ -471,7 +476,8 @@ std::optional<std::string> JoinInspector::chooseRule(std::size_t index)
     const auto rules = core::joinRules(item.stream);
     if (index >= rules.size())
     {
-        return joinItemName(item) + " has " + std::to_string(rules.size()) + " choices";
+        return joinItemName(item, joinKey(document_->underlying(), place_)) + " has " +
+               std::to_string(rules.size()) + " choices";
     }
     if (auto why = joinRuleRefusal(item, rules[index], place_.join))
     {
@@ -594,6 +600,7 @@ Region joinPanel(const JoinPlace& place, std::span<const core::JoinItem> items, 
     Region region{.bounds = bounds, .background = Role::Panel, .text = {}, .under = {}, .over = {}};
     const auto& meter = song.meter(place.track);
     const auto start = song.sectionStart(place.section);
+    const auto* key = joinKey(song, place);
     const int margin = BarSpacing::forCell(cell).margin;
     const int top = cell.height / 4;
     const auto row = [&](int n) { return top + n * cell.height; };
@@ -624,7 +631,7 @@ Region joinPanel(const JoinPlace& place, std::span<const core::JoinItem> items, 
     std::size_t rules = 0;
     for (const auto& item : items)
     {
-        names = std::max(names, decodeUtf8(joinItemName(item)).size());
+        names = std::max(names, decodeUtf8(joinItemName(item, key)).size());
         for (const auto rule : core::joinRules(item.stream))
             rules = std::max(rules, decodeUtf8(joinRuleName(rule)).size());
     }
@@ -644,7 +651,7 @@ Region joinPanel(const JoinPlace& place, std::span<const core::JoinItem> items, 
     {
         const bool focused = editing && i == focus;
         const int y = row(static_cast<int>(i - first) + 1);
-        auto name = U" " + decodeUtf8(joinItemName(items[i])) + U" ";
+        auto name = U" " + decodeUtf8(joinItemName(items[i], key)) + U" ";
         name.resize(static_cast<std::size_t>(nameWide), U' ');
         region.text.push_back({x(0), y, std::move(name),
                                !focused  ? text
@@ -665,8 +672,8 @@ Region joinPanel(const JoinPlace& place, std::span<const core::JoinItem> items, 
     {
         const auto& item = items[focus];
         const int room = columns - rightAt;
-        region.text.push_back(
-            {x(rightAt), row(0), fit(joinHeading(item, place.join, meter, start), room), title});
+        region.text.push_back({x(rightAt), row(0),
+                               fit(joinHeading(item, place.join, meter, start, key), room), title});
         int at = rightAt;
         for (const auto rule : core::joinRules(item.stream))
         {

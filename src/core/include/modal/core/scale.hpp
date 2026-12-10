@@ -96,6 +96,16 @@ struct KeySignature
 // respelled, G# major as Ab. None for a scale that has no signature, as whole tone.
 std::optional<KeySignature> keySignature(const Key& key);
 
+// A pitch class, 0 for C to 11 for B, as a key spells it (decided 10 December 2026): the scale's
+// own notes as they're written in it, Eb in Bb major and E# in F# major, and every other black
+// note as the signature's, with sharps where it has none. A scale without a signature has that of
+// its tonic's major or minor, whichever has its third. Never a double sharp or flat. With no key,
+// with sharps.
+std::string pitchClassName(int pitchClass, const Key* key);
+
+// A note number's name in a key, with its octave, as parsePitch() reads it: B#3 is middle C.
+std::string pitchName(std::uint8_t pitch, const Key* key);
+
 // The major or minor key of a signature; none outside seven flats to seven sharps.
 std::optional<Key> keyOf(KeySignature signature);
 

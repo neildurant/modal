@@ -168,6 +168,89 @@ std::optional<KeySignature> keySignature(const Key& key)
     return KeySignature{sharps, std::ranges::find(key.scale.steps, 3) != key.scale.steps.end()};
 }
 
+namespace
+{
+
+// The semitones above C of each letter from C.
+constexpr std::string_view kLetters = "CDEFGAB";
+constexpr std::array<int, 7> kNaturals{0, 2, 4, 5, 7, 9, 11};
+
+// The sharps in a key's signature, flats negative, as its tonic is spelled: G# major's eight.
+int spelledSharps(const Key& key)
+{
+    const auto found = std::ranges::find_if(
+        kSigned, [&](const Signed& s)
+        { return findScale(s.scale, builtInScales())->steps == key.scale.steps; });
+    const auto has = [&](int step)
+    { return std::ranges::find(key.scale.steps, step) != key.scale.steps.end(); };
+    const int mode = found != kSigned.end() ? found->sharps : has(3) && !has(4) ? -3 : 0;
+    int sharps = static_cast<int>(kFifths.find(key.tonicName[0])) - 1 + mode;
+    for (const char accidental : std::string_view{key.tonicName}.substr(1))
+    {
+        sharps += accidental == '#' ? 7 : -7;
+    }
+    return sharps;
+}
+
+// How many letters above the tonic a step of a key's scale is written, if it says: one each for
+// seven notes, and as the degrees are for the pentatonics and blues, which have some of them.
+// Other scales, as whole tone, have no one way to be written.
+std::optional<std::size_t> letterOf(const Key& key, int step)
+{
+    const auto& steps = key.scale.steps;
+    const auto at = std::ranges::find(steps, step);
+    if (at == steps.end())
+    {
+        return std::nullopt;
+    }
+    if (steps.size() == 7)
+    {
+        return static_cast<std::size_t>(at - steps.begin());
+    }
+    if (step == 0 || keySignature(key))
+    {
+        constexpr std::array<std::size_t, 12> kDegrees{0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6};
+        return kDegrees[static_cast<std::size_t>(step)];
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+std::string pitchClassName(int pitchClass, const Key* key)
+{
+    constexpr std::array<std::string_view, 12> kSharps{"C",  "C#", "D",  "D#", "E",  "F",
+                                                       "F#", "G",  "G#", "A",  "A#", "B"};
+    constexpr std::array<std::string_view, 12> kFlats{"C",  "Db", "D",  "Eb", "E",  "F",
+                                                      "Gb", "G",  "Ab", "A",  "Bb", "B"};
+    const auto index = static_cast<std::size_t>(pitchClass);
+    if (key == nullptr || key->tonicName.empty())
+    {
+        return std::string{kSharps[index]};
+    }
+    if (const auto above = letterOf(*key, (pitchClass - key->tonic + 12) % 12))
+    {
+        const auto letter = (kLetters.find(key->tonicName[0]) + *above) % kLetters.size();
+        // From six below the natural to five above it.
+        const int accidental = (pitchClass - kNaturals[letter] + 18) % 12 - 6;
+        if (accidental >= -1 && accidental <= 1)
+        {
+            return std::string{kLetters[letter]} + (accidental > 0   ? "#"
+                                                    : accidental < 0 ? "b"
+                                                                     : "");
+        }
+    }
+    return std::string{(spelledSharps(*key) < 0 ? kFlats : kSharps)[index]};
+}
+
+std::string pitchName(std::uint8_t pitch, const Key* key)
+{
+    const auto name = pitchClassName(pitch % 12, key);
+    // B# is named in the octave below its sound, and Cb in the one above.
+    const int octave = pitch / 12 - 1 + (name == "Cb" ? 1 : name == "B#" ? -1 : 0);
+    return octave < -1 ? pitchName(pitch) : name + std::to_string(octave);
+}
+
 std::optional<Key> keyOf(KeySignature signature)
 {
     if (signature.sharps < -7 || signature.sharps > 7)

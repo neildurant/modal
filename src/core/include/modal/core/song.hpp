@@ -814,4 +814,8 @@ private:
     std::vector<Flattened> flattened_; // parallel to tracks_
 };
 
+// The key a track's notes are spelled by at a tick, or null for sharps: the song's there, but none
+// on a track with a drum map, whose pitches are drums (decided 10 December 2026).
+const Key* spellingKey(const Song& song, std::optional<TrackId> track, Tick tick);
+
 } // namespace modal::core

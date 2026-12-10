@@ -436,7 +436,7 @@ Deliver in this order, building on linear recording:
 - [ ] **Doing** — Chord/key track, including changes over time, first, as the tools after it read the key and chords (moved here 24 November 2026; design and steps agreed 10 December 2026). See [design.md](design.md#keys-and-chords) and [decisions.md](decisions.md#keys-and-chords-10-december-2026).
     - [x] **Done** — Step 1: keys in the core: each section's own or none, kept through section edits, saved with the song, key signatures in MIDI files. Tests. Internal. See [status.md](status.md#keys-in-the-core-10-december-2026).
     - [x] **Done** — Step 2: the key strip, its look chosen from renders with chords in them; `, h k` and `, h d`; keys in the conductor's list. Accepted on trial 10 December 2026. See [status.md](status.md#the-key-strip-10-december-2026).
-    - [ ] **Doing** — Step 3: the song's key filled in where a transform asks for one, and notes and chords spelled to suit the key. Trial.
+    - [ ] **Doing** — Step 3: the song's key filled in where a transform asks for one, and notes and chords spelled to suit the key. Built, awaiting trial. See [status.md](status.md#using-the-key-10-december-2026).
     - [ ] **To do** — Step 4: chords in the core: a chord as its notes, one table for showing, reading and naming, saved with the song. Tests. Internal.
     - [ ] **To do** — Step 5: chords in the strip and the conductor's list, `, h c`, and `, h d` for them. Trial.
     - [ ] **To do** — Step 6: transposing the harmony: `, h t`, and the question when transposing notes. Trial.

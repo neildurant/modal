@@ -36,27 +36,28 @@ namespace
 {
 
 // An event as words, for messages: "the C4 at 3:1:000", "the Sustain at 3:1:120".
-std::string eventText(const core::Event& event, const core::MeterMap& meter)
+std::string eventText(const core::Event& event, const core::Song& song, core::TrackId track)
 {
     std::string what = "event";
     if (const auto* note = std::get_if<core::Note>(&event.data))
     {
-        what = core::pitchName(note->pitch);
+        what = core::pitchName(note->pitch, core::spellingKey(song, track, event.tick));
     }
     else if (const auto* change = std::get_if<core::ControlChange>(&event.data))
     {
         const auto name = core::controllerName(change->controller);
         what = name.empty() ? "controller " + std::to_string(change->controller) : name;
     }
-    return "the " + what + " at " + positionText(meter, event.tick);
+    return "the " + what + " at " + positionText(song.meter(track), event.tick);
 }
 
-std::string refusalText(const core::Refusal& refusal, const core::MeterMap& meter)
+std::string refusalText(const core::Refusal& refusal, const core::Song& song, core::TrackId track)
 {
     using enum core::Refusal::Reason;
-    auto text = eventText(refusal.event, meter);
+    const auto& meter = song.meter(track);
+    auto text = eventText(refusal.event, song, track);
     text[0] = 'T';
-    const auto other = refusal.other ? eventText(*refusal.other, meter) : std::string{};
+    const auto other = refusal.other ? eventText(*refusal.other, song, track) : std::string{};
     switch (refusal.reason)
     {
     case AboveHighest:
@@ -551,7 +552,7 @@ std::string Workspace::defaultAnswer(std::string_view answer, const OperatorTarg
         const int at = range->first == range->second
                            ? (below ? range->first : std::min(range->first + 1, 127))
                            : (range->first + range->second + 1) / 2;
-        return core::pitchName(static_cast<std::uint8_t>(at));
+        return targetPitchName(target, at);
     }
     if (answer == "{search}")
     {
@@ -658,7 +659,7 @@ std::vector<std::string> Workspace::remapChoices(std::string_view type,
     for (const auto number : numbers)
     {
         result.push_back(type == "controller" ? "cc" + std::to_string(number)
-                         : type == "note"     ? core::pitchName(static_cast<std::uint8_t>(number))
+                         : type == "note"     ? targetPitchName(target, number)
                                               : std::to_string(number));
     }
     return result;
@@ -1074,6 +1075,26 @@ std::vector<core::Scale> Workspace::scales() const
     return all;
 }
 
+std::string Workspace::targetPitchName(const OperatorTarget& target, int pitch) const
+{
+    const auto& song = songToChange();
+    std::optional<std::pair<core::Tick, core::TrackId>> first;
+    for (const auto& part : target.parts)
+    {
+        const auto eventRead = core::targetEvents(song, part.target);
+        const auto& events = *eventRead;
+        for (const auto i : part.events)
+        {
+            if (events[i].isNote() && (!first || events[i].tick < first->first))
+            {
+                first = {events[i].tick, part.target.track};
+            }
+        }
+    }
+    return core::pitchName(static_cast<std::uint8_t>(pitch),
+                           first ? core::spellingKey(song, first->second, first->first) : nullptr);
+}
+
 std::string Workspace::firstPitch(const OperatorTarget& target) const
 {
     // The earliest note's, the lowest of a chord, for inverting about by default.
@@ -1091,7 +1112,7 @@ std::string Workspace::firstPitch(const OperatorTarget& target) const
             }
         }
     }
-    return core::pitchName(static_cast<std::uint8_t>(first ? first->second : 60));
+    return targetPitchName(target, first ? first->second : 60);
 }
 
 void Workspace::askKey(const OperatorTarget& target, std::function<void(const core::Key&)> then)
@@ -1192,8 +1213,8 @@ bool Workspace::applyKeyed(std::string_view op, const OperatorTarget& target, co
                    MessageKind::Warning);
             return true;
         }
-        return changeEvents("Invert " + target.what + " about " + core::pitchName(*pivot) + " in " +
-                                key.text(),
+        return changeEvents("Invert " + target.what + " about " + targetPitchName(target, *pivot) +
+                                " in " + key.text(),
                             target, [&](const core::EventList& events, const auto& part)
                             { return core::invertInKey(events, part.events, key, *pivot); });
     }
@@ -1332,8 +1353,8 @@ bool Workspace::applyInvert(std::string_view /*name*/, const OperatorTarget& tar
         refuse("Not a note: " + text + "; type one to invert about, as E4", MessageKind::Warning);
         return true;
     }
-    return changeEvents("Invert " + target.what + " about " + core::pitchName(*pivot), target,
-                        [&](const core::EventList& events, const auto& part)
+    return changeEvents("Invert " + target.what + " about " + targetPitchName(target, *pivot),
+                        target, [&](const core::EventList& events, const auto& part)
                         { return core::invert(events, part.events, *pivot); });
 }
 
@@ -2105,14 +2126,15 @@ bool Workspace::splitAsked(std::string_view /*name*/, const OperatorTarget& targ
     }
     if (count == 0)
     {
-        refuse(std::string{"No notes "} + (up ? "at or above " : "below ") + core::pitchName(*at) +
-                   " to move",
+        refuse(std::string{"No notes "} + (up ? "at or above " : "below ") +
+                   targetPitchName(target, *at) + " to move",
                MessageKind::Information);
         return true;
     }
     const auto what = count == 1 ? std::string{"1 note"} : std::to_string(count) + " notes";
-    const auto title = "Move " + what + (up ? " at or above " : " below ") + core::pitchName(*at) +
-                       " to " + (existing ? song.track(*existing)->name : to);
+    const auto title = "Move " + what + (up ? " at or above " : " below ") +
+                       targetPitchName(target, *at) + " to " +
+                       (existing ? song.track(*existing)->name : to);
     const bool done =
         editSong(title,
                  [&](core::Song& edited)
@@ -2240,8 +2262,8 @@ bool Workspace::remapAsked(std::string_view /*name*/, const OperatorTarget& targ
         refuse("Not a note: " + (!a ? from : to) + "; type a note, as D1", MessageKind::Warning);
         return true;
     }
-    return changeEvents("Remap the " + core::pitchName(*a) + "s of " + target.what + " to " +
-                            core::pitchName(*b),
+    return changeEvents("Remap the " + targetPitchName(target, *a) + "s of " + target.what +
+                            " to " + targetPitchName(target, *b),
                         target, [&](const core::EventList& events, const auto& part)
                         { return core::remapPitch(events, part.events, *a, *b); });
 }
@@ -3069,7 +3091,7 @@ bool Workspace::changeEvents(std::string title, const OperatorTarget& target,
             auto result = change(cut, withoutRamps(cut, inside));
             if (const auto* refusal = std::get_if<core::Refusal>(&result))
             {
-                refuse(refusalText(*refusal, song.meter(part.target.track)), MessageKind::Warning);
+                refuse(refusalText(*refusal, song, part.target.track), MessageKind::Warning);
                 return true;
             }
             changed.push_back(std::move(std::get<core::EventList>(result)));
@@ -3079,7 +3101,7 @@ bool Workspace::changeEvents(std::string title, const OperatorTarget& target,
         auto result = change(*events, withoutRamps(*events, part));
         if (const auto* refusal = std::get_if<core::Refusal>(&result))
         {
-            refuse(refusalText(*refusal, song.meter(part.target.track)), MessageKind::Warning);
+            refuse(refusalText(*refusal, song, part.target.track), MessageKind::Warning);
             return true;
         }
         changed.push_back(std::move(std::get<core::EventList>(result)));

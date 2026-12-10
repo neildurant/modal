@@ -1389,6 +1389,8 @@ private:
     bool applyKeyed(std::string_view op, const OperatorTarget& target, const core::Key& key,
                     const std::string& text);
     std::string firstPitch(const OperatorTarget& target) const;
+    // A pitch named in the key where the target's notes start.
+    std::string targetPitchName(const OperatorTarget& target, int pitch) const;
     // Remapping's questions: what was answered for a setting, how one is written once the type
     // is known, what of a type the range holds, and the first controller or program there.
     static std::string givenAnswer(const Answers& answers, std::string_view name);

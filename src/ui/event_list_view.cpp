@@ -1350,8 +1350,10 @@ bool EventListView::finishField()
         }
         else
         {
-            error = overlap(document_.song().events(id), std::nullopt,
-                            std::get<core::Event>(result), list_.meter());
+            error = overlap(
+                document_.song().events(id), std::nullopt, std::get<core::Event>(result),
+                list_.meter(),
+                core::spellingKey(document_.song(), id, std::get<core::Event>(result).tick));
         }
         if (error)
         {
@@ -1674,7 +1676,8 @@ std::optional<std::string> EventListView::replaceEvent(std::size_t row, const co
     {
         return std::nullopt;
     }
-    if (auto why = overlap(events, index, changed, list_.meter()))
+    if (auto why = overlap(events, index, changed, list_.meter(),
+                           core::spellingKey(document_.song(), id, changed.tick)))
     {
         return why;
     }
@@ -2218,7 +2221,9 @@ bool EventListView::muteEvents(std::string_view command)
     if (taken.empty() && rampsTaken.size() == 1)
         what = "the " + core::toString(ramps[rampsTaken[0]].lane) + " ramp";
     else if (taken.size() == 1 && rampsTaken.empty() && events[taken[0]].isNote())
-        what = core::pitchName(std::get<core::Note>(events[taken[0]].data).pitch);
+        what = core::pitchName(
+            std::get<core::Note>(events[taken[0]].data).pitch,
+            core::spellingKey(document_.song(), list_.track(), events[taken[0]].tick));
     else
     {
         if (!taken.empty())

@@ -46,12 +46,12 @@ std::optional<std::string> steppedNumber(std::string_view text, int steps,
 }
 
 // A note stepped by semitones, within MIDI's: C4 to C#4. Nothing for what isn't a note.
-std::optional<std::string> steppedPitch(std::string_view text, int steps)
+std::optional<int> steppedPitch(std::string_view text, int steps)
 {
     const auto pitch = core::parsePitch(text);
     if (!pitch)
         return std::nullopt;
-    return core::pitchName(static_cast<std::uint8_t>(std::clamp(*pitch + steps, 0, 127)));
+    return std::clamp(*pitch + steps, 0, 127);
 }
 
 // A controller stepped by one, within MIDI's: cc1 to cc2, in any case. Nothing for what isn't.
@@ -264,8 +264,8 @@ std::optional<std::string> TransformDraft::step(const std::string& heading, int 
     }
     else if (auto number = steppedNumber(from, steps, wanted))
         next = std::move(*number);
-    else if (auto pitch = steppedPitch(from, steps))
-        next = std::move(*pitch);
+    else if (const auto pitch = steppedPitch(from, steps))
+        next = workspace_.targetPitchName(target_, *pitch);
     else if (auto controller = steppedController(from, steps))
         next = std::move(*controller);
     else if (!values.empty())

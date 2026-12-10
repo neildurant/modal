@@ -2882,4 +2882,10 @@ std::string Song::uniqueSectionName(std::string name, std::optional<std::size_t>
     return unique;
 }
 
+const Key* spellingKey(const Song& song, std::optional<TrackId> track, Tick tick)
+{
+    const auto* found = track ? song.track(*track) : nullptr;
+    return found && found->drumMap ? nullptr : song.keyAt(tick);
+}
+
 } // namespace modal::core

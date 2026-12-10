@@ -1250,7 +1250,8 @@ std::string Workspace::markAbout(const core::Mark& mark) const
     }
     if (mark.pitch != core::Mark::kNoPitch)
     {
-        text += ", " + core::pitchName(static_cast<std::uint8_t>(mark.pitch));
+        text += ", " + core::pitchName(static_cast<std::uint8_t>(mark.pitch),
+                                       core::spellingKey(song, mark.track, mark.tick));
     }
     return text;
 }

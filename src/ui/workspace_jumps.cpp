@@ -190,7 +190,9 @@ std::string Workspace::jumpAbout(const JumpPlace& place) const
                                                 : (*it)->name);
     }
     if (place.cursor.pitch && place.view == ViewKind::PianoRoll)
-        text += ", " + core::pitchName(*place.cursor.pitch);
+        text +=
+            ", " + core::pitchName(*place.cursor.pitch,
+                                   core::spellingKey(song, place.cursor.track, place.cursor.tick));
     return text;
 }
 

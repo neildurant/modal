@@ -93,18 +93,18 @@ std::string placeText(const core::Song& song, const core::MeterMap& meter, core:
     return positionText(meter, tick) + "  " + songTime(song.tempo().toTime(tick));
 }
 
-std::string pitchText(std::uint8_t pitch)
+std::string pitchText(std::uint8_t pitch, const core::Key* key)
 {
-    return core::pitchName(pitch) + " (" + std::to_string(pitch) + ")";
+    return core::pitchName(pitch, key) + " (" + std::to_string(pitch) + ")";
 }
 
 void addNoteFields(Inspection& inspection, const core::Song& song, const core::MeterMap& meter,
-                   core::Tick tick, const core::Note& note)
+                   core::Tick tick, const core::Note& note, const core::Key* key)
 {
     inspection.kind = "Note";
     const auto add = [&](std::string heading, std::string value)
     { inspection.fields.push_back({std::move(heading), std::move(value)}); };
-    add("Pitch", pitchText(note.pitch));
+    add("Pitch", pitchText(note.pitch, key));
     add("Velocity", std::to_string(note.velocity));
     add("Length", lengthText(note.duration, song.ppqn(), meter.signatureAt(tick)));
     add("Ends", positionText(meter, tick + note.duration));
@@ -196,13 +196,14 @@ Inspection inspect(const EventList& list, std::size_t row)
 
     const auto id = *list.track();
     const auto& event = song.events(id)[r.index];
+    const auto* key = core::spellingKey(song, id, event.tick);
     std::visit(
         [&](const auto& data)
         {
             using T = std::decay_t<decltype(data)>;
             if constexpr (std::is_same_v<T, core::Note>)
             {
-                addNoteFields(result, song, meter, event.tick, data);
+                addNoteFields(result, song, meter, event.tick, data, key);
                 addDrumField(result, *song.track(id), data.pitch);
             }
             else if constexpr (std::is_same_v<T, core::ControlChange>)
@@ -231,7 +232,7 @@ Inspection inspect(const EventList& list, std::size_t row)
             else if constexpr (std::is_same_v<T, core::PolyPressure>)
             {
                 result.kind = "Poly pressure";
-                add("Pitch", pitchText(data.pitch));
+                add("Pitch", pitchText(data.pitch, key));
                 add("Pressure", std::to_string(data.value));
             }
             else if constexpr (std::is_same_v<T, core::SysEx>)

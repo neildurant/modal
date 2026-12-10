@@ -412,7 +412,8 @@ EditResult stepField(const core::Event& event, Column field, int steps, const co
 }
 
 std::optional<std::string> overlap(const core::EventList& events, std::optional<std::size_t> self,
-                                   const core::Event& note, const core::MeterMap& meter)
+                                   const core::Event& note, const core::MeterMap& meter,
+                                   const core::Key* key)
 {
     const auto* data = std::get_if<core::Note>(&note.data);
     if (data == nullptr)
@@ -432,7 +433,7 @@ std::optional<std::string> overlap(const core::EventList& events, std::optional<
         if (note.tick < otherEnd && start < end)
         {
             return std::string{start > note.tick ? "Would run into the " : "Would overlap the "} +
-                   core::pitchName(other->pitch) + " at " + positionText(meter, start);
+                   core::pitchName(other->pitch, key) + " at " + positionText(meter, start);
         }
     }
     return std::nullopt;

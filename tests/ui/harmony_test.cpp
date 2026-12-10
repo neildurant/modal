@@ -321,6 +321,56 @@ TEST_CASE("a transform in a key offers the song's key where its notes start")
     CHECK(t.shows(U", where the key changes (A phrygian)"));
 }
 
+TEST_CASE("notes are spelled by the key where they are, but not a drum map's")
+{
+    Harmony t{MODAL_ANY_PPQN()};
+    const auto piano = t.document.song().tracks()[0]->id();
+    const auto drums = t.document.song().tracks()[1]->id();
+    const auto data = [&](core::TrackId track, std::size_t event)
+    {
+        const EventList list{t.document.song(), track};
+        for (std::size_t r = 0; r < list.rows().size(); ++r)
+            if (list.rows()[r].kind == RowKind::Event && list.rows()[r].index == event)
+                return list.text(r)[Column::Data];
+        return std::string{};
+    };
+    CHECK(data(piano, 5) == "A#4 (70)");
+    t.set(0, 4 * t.bar, "F major");
+    CHECK(data(piano, 5) == "Bb4 (70)");
+    CHECK(data(drums, 0) == "C#4 (61)");
+    t.set(0, 4 * t.bar, "B major");
+    CHECK(data(piano, 5) == "A#4 (70)");
+}
+
+TEST_CASE("the piano roll's keyboard is spelled by the key at the cursor")
+{
+    Harmony t;
+    t.set(0, t.bar, "F major");
+    t.set(t.bar, 4 * t.bar, "E major");
+    t.ws.show(ViewKind::PianoRoll);
+    CHECK(t.shows(U"Bb4"));
+    CHECK_FALSE(t.shows(U"A#4"));
+    t.type(U"]b");
+    REQUIRE(t.ws.pianoRoll().cursor().tick == t.bar);
+    CHECK(t.shows(U"A#4"));
+    CHECK_FALSE(t.shows(U"Bb4"));
+}
+
+TEST_CASE("messages and questions about notes are spelled by the key")
+{
+    Harmony t;
+    t.set(0, 4 * t.bar, "F major");
+    t.ws.show(ViewKind::PianoRoll);
+    t.type(U"/Bb4\n"); // to the Bb
+    REQUIRE(t.ws.pianoRoll().cursor().pitch == 70);
+    t.type(U"yin");
+    CHECK(t.ws.message() == "Bb4 yanked");
+    t.type(U",xiin"); // inverting asks what about
+    CHECK(t.shows(U"Bb4"));
+    t.type(U"\x1b*");
+    CHECK(t.ws.message().find("A#") == std::string::npos);
+}
+
 TEST_CASE("the key strip has a block for each key in each section")
 {
     const auto ppqn = MODAL_ANY_PPQN();

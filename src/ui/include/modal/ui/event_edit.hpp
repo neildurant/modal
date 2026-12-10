@@ -57,8 +57,10 @@ EditResult stepField(const core::Event& event, Column field, int steps,
 
 // Why a note would overlap another of its pitch among a track's events, which the editor
 // never lets happen (decided in milestone 4), naming the other; or nothing if it wouldn't.
-// The note's own index, if it's already among them, is left out.
+// The note's own index, if it's already among them, is left out. The other is named in `key`, the
+// one where the note is, or with sharps for none.
 std::optional<std::string> overlap(const core::EventList& events, std::optional<std::size_t> self,
-                                   const core::Event& note, const core::MeterMap& meter);
+                                   const core::Event& note, const core::MeterMap& meter,
+                                   const core::Key* key = nullptr);
 
 } // namespace modal::ui

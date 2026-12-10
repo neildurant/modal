@@ -230,7 +230,9 @@ bool Workspace::searchHere(bool forward, int count)
                           ? "cc" + std::to_string(*query->controller)
                       : query->kind == core::EventQuery::Kind::Bend
                           ? std::string{"bend"}
-                          : core::pitchName(*query->pitch);
+                          : core::pitchName(*query->pitch, core::spellingKey(document_.song(),
+                                                                             view().cursor().track,
+                                                                             view().cursor().tick));
     searching_.forward = forward;
     return goToMatch(true, count);
 }
