@@ -425,9 +425,9 @@ Deliver in this order, building on linear recording:
             - [x] **Done** — 4d: editable ramps in the accent colour in the tempo strip, and `, a r` with a selection inside a ramp opening it (asked for after trial, 9 December 2026). Accepted on trial 9 December 2026.
         - [x] **Done** — Step 5: grammar, README and the manual, with its figures redrawn. Accepted on review 9 December 2026.
     - [ ] **Doing** — Scale and shift the tempo map over a range, and thin or remove repeated tempo changes, in the `, a` group (plan agreed 9 December 2026). See [status.md](status.md#scaling-and-thinning-the-tempo-the-plan-9-december-2026).
-        - [ ] **Doing** — Step 0: the transform menu's groups: `, x v` velocity, `, x c` controllers, with `d` dedupe and `t` thin there and in `, c`. Built; trial pending.
+        - [x] **Done** — Step 0: the transform menu's groups: `, x v` velocity, `, x c` controllers, with `d` dedupe and `t` thin there and in `, c`. Accepted on trial 10 December 2026.
         - [x] **Done** — Step 1: scaling and shifting, thinning and removing repeats in the core, with tests. Internal.
-        - [ ] **To do** — Step 2: `, a s`, scale or shift, in the settings panel.
+        - [ ] **Doing** — Step 2: `, a s`, scale or shift, in the settings panel.
         - [ ] **To do** — Step 3: `, a t` thin and `, a d` dedupe.
         - [ ] **To do** — Step 4: grammar, README and the manual's tempo chapter.
 
