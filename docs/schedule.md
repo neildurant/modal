@@ -427,8 +427,8 @@ Deliver in this order, building on linear recording:
     - [ ] **Doing** — Scale and shift the tempo map over a range, and thin or remove repeated tempo changes, in the `, a` group (plan agreed 9 December 2026). See [status.md](status.md#scaling-and-thinning-the-tempo-the-plan-9-december-2026).
         - [x] **Done** — Step 0: the transform menu's groups: `, x v` velocity, `, x c` controllers, with `d` dedupe and `t` thin there and in `, c`. Accepted on trial 10 December 2026.
         - [x] **Done** — Step 1: scaling and shifting, thinning and removing repeats in the core, with tests. Internal.
-        - [ ] **Doing** — Step 2: `, a s`, scale or shift, in the settings panel. Built; trial pending.
-        - [ ] **To do** — Step 3: `, a t` thin and `, a d` dedupe.
+        - [x] **Done** — Step 2: `, a s`, scale or shift, in the settings panel. Accepted on trial 10 December 2026.
+        - [ ] **Doing** — Step 3: `, a t` thin and `, a d` dedupe.
         - [ ] **To do** — Step 4: grammar, README and the manual's tempo chapter.
 
 ## 13. Composition tools
