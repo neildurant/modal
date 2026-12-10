@@ -5842,10 +5842,8 @@ void PianoRollView::addRegions(Frame& frame) const
     const auto shown = [&](int pitch)
     { return pitch >= 0 && pitch < 128 && rowOf(pitch) >= 0 && rowOf(pitch) < rows; };
     const auto hasDrumName = [&](std::uint8_t pitch) { return map && !map->notes[pitch].empty(); };
-    // By the key at the cursor, as there's one set of names for all the time shown (decided 10
-    // December 2026).
-    const auto nameOf = [&](std::uint8_t pitch)
-    { return decodeUtf8(hasDrumName(pitch) ? map->notes[pitch] : pitchNameAt(pitch, time_)); };
+    const auto nameOf = [&](std::uint8_t pitch, core::Tick tick)
+    { return decodeUtf8(hasDrumName(pitch) ? map->notes[pitch] : pitchNameAt(pitch, tick)); };
 
     // The keyboard: each row's note name, the black keys' rows shaded faintly, the C's bold
     // and the cursor's pitch highlighted.
@@ -5854,7 +5852,9 @@ void PianoRollView::addRegions(Frame& frame) const
     {
         const auto pitch = static_cast<std::uint8_t>(pitchAt(row));
         const bool named = hasDrumName(pitch);
-        auto name = nameOf(pitch);
+        // By the key at the cursor, as there's one set of names for all the time shown (decided 10
+        // December 2026); a note's own name is by the key where it starts.
+        auto name = nameOf(pitch, time_);
         const auto room = static_cast<std::size_t>(std::max(keyColumns - 2, 0));
         if (named && name.size() > room)
         {
@@ -6202,7 +6202,7 @@ void PianoRollView::addRegions(Frame& frame) const
                     const int nameRoom = (noteWidth - start - 2 * padding) / cell_.width;
                     if (host_.noteNames() && nameRoom > 0 && rowTop + h <= notesHeight)
                     {
-                        auto name = nameOf(note->pitch);
+                        auto name = nameOf(note->pitch, event.tick);
                         const auto room = static_cast<std::size_t>(nameRoom);
                         if (name.size() > room)
                             name = hasDrumName(note->pitch) ? shortDrumName(name, room)

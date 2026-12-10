@@ -348,12 +348,64 @@ TEST_CASE("the piano roll's keyboard is spelled by the key at the cursor")
     t.set(0, t.bar, "F major");
     t.set(t.bar, 4 * t.bar, "E major");
     t.ws.show(ViewKind::PianoRoll);
-    CHECK(t.shows(U"Bb4"));
-    CHECK_FALSE(t.shows(U"A#4"));
+    const auto keyboard = [&](std::u32string_view text)
+    {
+        for (const auto& region : t.ws.frame())
+            for (const auto& run : region.text)
+                if (run.style.foreground != Role::NoteText &&
+                    region.bounds.width <= 10 * kCell.width &&
+                    run.text.find(text) != std::u32string::npos)
+                    return true;
+        return false;
+    };
+    CHECK(keyboard(U"Bb4"));
+    CHECK_FALSE(keyboard(U"A#4"));
     t.type(U"]b");
     REQUIRE(t.ws.pianoRoll().cursor().tick == t.bar);
-    CHECK(t.shows(U"A#4"));
-    CHECK_FALSE(t.shows(U"Bb4"));
+    CHECK(keyboard(U"A#4"));
+    CHECK_FALSE(keyboard(U"Bb4"));
+}
+
+TEST_CASE("notes in the piano roll are named by the key where they start, wherever the cursor is")
+{
+    Harmony t{MODAL_ANY_PPQN()};
+    t.document.edit(
+        "Chords", {},
+        [&](core::Song& song)
+        {
+            song.updateEvents(
+                song.tracks()[0]->id(),
+                [&](core::EventList& events)
+                {
+                    events = {};
+                    for (const int bar : {0, 1})
+                        for (const int pitch : {61, 65, 68, 71})
+                            events.insert({bar * t.bar, core::Note{static_cast<std::uint8_t>(pitch),
+                                                                   90, t.bar}});
+                });
+            song.setKey(0, t.bar, key("Bb minor"));
+            song.setKey(t.bar, 4 * t.bar, key("C major"));
+        });
+    t.ws.refresh();
+    t.ws.show(ViewKind::PianoRoll);
+    const auto onNotes = [&](std::u32string_view text)
+    {
+        int found = 0;
+        for (const auto& region : t.ws.frame())
+            for (const auto& run : region.text)
+                found += run.style.foreground == Role::NoteText && run.text == text ? 1 : 0;
+        return found;
+    };
+    for (const auto at : {t.bar, core::Tick{0}})
+    {
+        t.type(U"/Db4\n");
+        REQUIRE(t.ws.pianoRoll().cursor().tick == at);
+        CHECK(onNotes(U"Db4") == 1);
+        CHECK(onNotes(U"C#4") == 1);
+        // The chord's the same in either key.
+        CHECK(t.shows(U"Db7"));
+        CHECK_FALSE(t.shows(U"Db7/"));
+    }
 }
 
 TEST_CASE("messages and questions about notes are spelled by the key")

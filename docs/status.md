@@ -1721,13 +1721,13 @@ Not done, and why:
 
 ## Using the key (10 December 2026)
 
-Step 3 of the chord/key track, awaiting trial. `askKey` offers the song's key where the notes start. `pitchClassName` and `pitchName` with a key (`scale.hpp`) spell notes, and `chordName` takes a key; `spellingKey` (`song.hpp`) gives the key for a track's notes at a time, none for a drum map's. The views, the inspectors, messages, undo titles and the transforms' questions use them. The Ports view's input, the metronome's notes, drum maps and song files keep sharps.
+Step 3 of the chord/key track. On trial, the names on the piano roll's notes followed the key at the cursor; since fixed to go by each note's own, awaiting a second trial. `askKey` offers the song's key where the notes start. `pitchClassName` and `pitchName` with a key (`scale.hpp`) spell notes, and `chordName` takes a key; `spellingKey` (`song.hpp`) gives the key for a track's notes at a time, none for a drum map's. The views, the inspectors, messages, undo titles and the transforms' questions use them. The Ports view's input, the metronome's notes, drum maps and song files keep sharps.
 
 **To try:** `, x T` and `, x I` in a section with a key, in one without, and over a key change; the piano roll's keyboard as the cursor crosses from a flat key to a sharp one; the event list; a chord's name in the piano roll.
 
 **Open:** a slash chord's bass outside the key has its usual name whatever the root, so E over G# in C major is `E/Ab`, as it was before. To settle with the chords' name table in step 4.
 
-**Checks:** `windows-msvc-debug` built, `modal_tests` run whole, 1,650 passing and two skipped MIDI tests (1,652); whole-tree formatting passed. No local Clang or GCC build, WSL being paused: check CI. **Pending:** the trial, then the push and CI; grammar, README and the manual at step 8.
+**Checks:** `windows-msvc-debug` built, `modal_tests` run whole, 1,651 passing and two skipped MIDI tests (1,653); whole-tree formatting passed. No local Clang or GCC build, WSL being paused: check CI. **Pending:** the trial, then the push and CI; grammar, README and the manual at step 8.
 
 ## The key strip (10 December 2026)
 
