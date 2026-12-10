@@ -433,19 +433,23 @@ Deliver in this order, building on linear recording:
 
 ## 13. Composition tools
 
-- [ ] **Doing** — Chord/key track, including changes over time, first, as the tools after it read the key and chords (moved here 24 November 2026; design and steps agreed 10 December 2026). See [design.md](design.md#keys-and-chords) and [decisions.md](decisions.md#keys-and-chords-10-december-2026).
+- [ ] **Doing** — Voicing transforms on ordinary notes, before the rest of the chord track (moved ahead 10 December 2026, when chords as objects on tracks were first considered; see [decisions.md](decisions.md#voicing-first-10-december-2026)). Invert up and down, drop-2 and drop-3, close and spread, and each chord nearest the one before. See [design.md](design.md#midi-transforms).
+    - [ ] **Doing** — Step 1: the voicings in the core, with tests. Internal.
+    - [ ] **To do** — Step 2: the `, x C` group and the `:voice-` commands. Trial.
+    - [ ] **To do** — Step 3: nearest to the chord before, a first form of voice-leading. Trial.
+    - [ ] **To do** — Step 4: grammar, README and the manual. Review.
+- [ ] **To do** — Chord/key track, including changes over time, as the tools after it read the key and chords (moved here 24 November 2026; design and steps agreed 10 December 2026; paused at step 5, 10 December 2026, for the voicing transforms, as where chords should live is reconsidered). See [design.md](design.md#keys-and-chords) and [decisions.md](decisions.md#keys-and-chords-10-december-2026).
     - [x] **Done** — Step 1: keys in the core: each section's own or none, kept through section edits, saved with the song, key signatures in MIDI files. Tests. Internal. See [status.md](status.md#keys-in-the-core-10-december-2026).
     - [x] **Done** — Step 2: the key strip, its look chosen from renders with chords in them; `, h k` and `, h d`; keys in the conductor's list. Accepted on trial 10 December 2026. See [status.md](status.md#the-key-strip-10-december-2026).
     - [x] **Done** — Step 3: the song's key filled in where a transform asks for one, and notes and chords spelled to suit the key. Accepted on trial 10 December 2026. See [status.md](status.md#using-the-key-10-december-2026).
     - [x] **Done** — Step 4: chords in the core: a chord as its notes, one table for showing, reading and naming, saved with the song. Tests. Internal. See [status.md](status.md#chords-in-the-core-10-december-2026).
-    - [ ] **To do** — Step 5: chords in the strip and the conductor's list, `, h c`, and `, h d` for them. Trial.
+    - [ ] **To do** — Step 5: chords in the strip and the conductor's list, `, h c`, and `, h d` for them. Built but untried, parked on the local branch `chord-track` (on Windows), with step 7's first code.
     - [ ] **To do** — Step 6: transposing the harmony: `, h t`, and the question when transposing notes. Trial.
     - [ ] **To do** — Step 7: `, h f`, finding chords in the selected notes. Trial.
     - [ ] **To do** — Step 8: grammar, README and the manual, with a figure of the strip. Review.
 - [ ] **To do** — Your own chord names, defined by their notes, for showing, reading and finding chords (asked for and placed here 10 December 2026). See [design.md](design.md#keys-and-chords).
 - [ ] **To do** — Text phrase entry: type a phrase in a compact, ABC-like syntax at the command line or in a prompt, e.g. `c4 d e f | g2 g`, and have it inserted at the cursor in the current grid and key.
 - [ ] **To do** — Chords by name: type Em9 or G/B to insert a voicing at the cursor, with the voicing style configurable (close, open, drop-2).
-- [ ] **To do** — Voicing transforms: invert a chord up or down, drop-2, drop-3, spread or close the voicing, and move the top voice. These are bread and butter for a keyboard player, and they compose naturally with `ic` and `.`.
 - [ ] **To do** — Editable inversions of performed chords on the chord track. Audition inversions across a progression, return to the original voicing at any time, and bake the chosen inversions into ordinary notes.
 - [ ] **To do** — Change mode: move a phrase between modes by scale degree, e.g. major to Dorian, or minor to Phrygian. A quick way to recolour a theme.
 - [ ] **To do** — Negative harmony: mirror a passage around the key's axis, turning major-sounding harmony into its minor mirror image. Related to the existing invert, but harmonically aware.
@@ -586,6 +590,7 @@ No milestone or implementation commitment. Keep these unchecked unless they are 
 - [ ] **Unscheduled** — Punch recording within a loop (suggested 25 November 2026): with a punch range inside an armed loop, `R` records only the punch range on each pass, to retake a fill while hearing the bars around it.
 - [ ] **Unscheduled** — Adjust transforms by ear while a selection loops, with transform presets and palette support where needed (deferred 24 November 2026). See [design.md](design.md#midi-transforms).
 - [ ] **Unscheduled** — Editable groove regions. Adjust swing or follow the timing and accents of a recorded phrase over a range, then bake the resulting note timing and velocities.
+- [ ] **Unscheduled** — A chord track for composing (suggested 10 December 2026): chords as objects, without rhythm, lasting whole bars or other lengths, voiced and re-voiced, played to a channel, and baked into a normal track to work on in detail. See [design.md](design.md#to-decide).
 - [ ] **Unscheduled** — Chord-driven parts. Let a bass figure or arpeggio follow the chord track while adjusting its rhythm, register and voicing, then bake it into notes.
 - [ ] **Unscheduled** — Editable rhythm patterns. Adjust the number and placement of hits, phase and accents over a span, then bake the pattern into notes.
 - [ ] **Unscheduled** — Saved sessions (suggested 20 November 2026): reopen a set of songs together, each at the view and place it was left, across program runs.

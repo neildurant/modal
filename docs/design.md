@@ -267,6 +267,21 @@ Notes in a chord share a start, so their velocity bars would overlap. In the vel
 
 These apply to one chord, or to every chord in a range (accent top note over `ib` voices a whole bar of chords).
 
+**Voicing (agreed 10 December 2026)**
+
+To be built; [schedule.md](schedule.md) has the steps. Transforms that re-voice the chords in a range, object or selection, on ordinary notes. A chord is notes starting within `chordwindow` of its first, as for the velocity tools above. Only pitches change: each note keeps its start, length and velocity. A note on its own is left alone; a chord whose new voicing would leave 0–127 is left as it is, and the status line counts those. Drum-mapped tracks are refused. Counts repeat (`3` inverts three times) and `.` repeats the last.
+
+| Transform | Effect |
+| --- | --- |
+| Invert up | The lowest note up an octave, above the top |
+| Invert down | The highest note down an octave, below the bottom |
+| Drop-2, drop-3 | The second or third note from the top down an octave |
+| Close | The lowest note kept, the others packed into the octave above it; doubled notes kept an octave apart |
+| Spread | Every other note, from the second lowest, up an octave, the bass kept |
+| Nearest | Each chord moved by inversion and octave as little as possible from the chord before it, starting from the one before the range |
+
+Keys: the `, x C` group, Chord voicing: `k` invert up and `j` invert down, as up and down; `2` drop-2, `3` drop-3, `c` close, `s` spread. The commands are `:voice-invert`, `:voice-drop`, `:voice-close` and `:voice-spread`.
+
 **Pedalling (decided October 2026)**
 
 Switch controllers (sustain CC 64, sostenuto CC 66, soft CC 67, legato and portamento; the set is configurable) are edited as regions rather than value curves (see Views: piano roll). Their tools:
@@ -1132,6 +1147,7 @@ Only unresolved design choices belong here, grouped by feature rather than imple
 
 - How finding chords divides the time (by beat, by bar or where the notes change) and treats passing notes.
 - How the modalrc defines a chord name, perhaps `chord sus 1 4 b7` as `scale` defines a scale.
+- Where chords live (raised 10 December 2026). A single song-wide row of chords suits a lead sheet, but in a band several players play different chords over one harmony, so chords may belong to tracks, the row showing the current track's. Chords might also be objects, as ramps are: a symbol and a voicing, without rhythm, lasting whole bars or other lengths, played to a channel, re-voiced and baked into ordinary notes, perhaps on a track that holds nothing else, as a step in composing before rhythm and detail. To decide after the voicing transforms are in use.
 
 **Step entry**
 
