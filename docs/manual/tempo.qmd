@@ -100,6 +100,51 @@ opens that ramp too.
 The panel changes a ramp's tempos and shape. To move it or change its length,
 use the tempo lane.
 
+## Making a passage faster or slower {#sec-tempo-scaling}
+
+Sometimes the shape of the tempo is right, but the whole passage drags or
+rushes. `, a s` (**s**cale) changes the speed of a passage and keeps its shape.
+It takes the same time as a new ramp would: the selection, the cursor's bar, or
+the section on the section strip. To take the whole song, go to the section
+strip with `gs` and select every section with `vie`.
+
+The settings panel has one field, **By**, which takes either kind of change:
+
+| Type | Meaning |
+| --- | --- |
+| `95%` | Play at 95% of the speed, so 100 BPM becomes 95 and 80 becomes 76 |
+| `+4` or `-4` | Make every tempo 4 BPM faster or slower |
+
+A percentage keeps the proportions between fast and slow, which suits a passage
+whose tempo varies. The sign or the `%` is needed, since `95` alone could mean
+either 95% or 95 BPM. Up and Down step by 1, and the panel's title shows the
+tempos before and after.
+
+For example, suppose the whole of Phrase should be a little broader, including
+the ritardando made above. Go to the section strip with `gs`, put the cursor on
+Phrase, and press `, a s`. Type `90%` and press Enter: Phrase now starts at 90,
+and its ramp slows from 90 to 63. Press Space to hear it, and Ctrl-Enter to keep
+it. The ramp is still a ramp, which `, a r` opens as before, and Answer still
+plays at 100.
+
+Only the time you chose changes. If it starts or ends in the middle of a
+section, Modal adds a tempo change at its start, and another at its end to
+return to the original speed. Muted and hidden tempo changes are scaled with the
+rest, so they still fit if you bring them back.
+
+A ramp has to be wholly inside the passage or wholly outside it. If you have
+taken only part of one, Modal refuses, and says where the ramp runs so you can
+select all of it. A change that would take a tempo below 1 BPM or above 1000 is
+refused too.
+
+In the tempo lane or the conductor's list, you can select tempo changes rather
+than time. `, a s` then takes those changes, up to where the last of them gives
+way to the next. Events selected in a track's event list, or in a velocity or
+controller lane, stand for the whole bars they are in.
+
+If you know the amount already, `:tempo-scale 95%` or `:tempo-scale +4` makes the
+change at once.
+
 ## Editing in the tempo lane {#sec-tempo-lane}
 
 The piano roll's lane, which shows velocities and controllers
@@ -129,8 +174,9 @@ the key that ramps any controller, makes a tempo ramp here as well. With the
 cursor in a ramp, `e` or Enter opens it, Alt-Left and Alt-Right move it, `=`
 and `-` move its end, and `x` deletes it.
 
-The operators `d` and `y`, putting with `p`, and the transforms don't work on
-tempo, and say so if you try them.
+The operators `d` and `y`, putting with `p`, and the transforms under `, x`
+don't work on tempo, and say so if you try them. Tempo has tools of its own for
+scaling (@sec-tempo-scaling) and tidying (@sec-tempo-tidying).
 
 The conductor's event list (`gc`) shows the same changes as rows, for reading
 or setting exact values. Those a ramp makes are in the accent colour, and are
@@ -159,3 +205,34 @@ tempo strip shows which kind you are looking at: a ramp that is still a ramp
 is drawn in the accent colour, and a baked one in the strip's ordinary
 colour. If `, a r` offers a **New tempo ramp** where you expected to reopen an
 old one, the old one has been baked.
+
+## Tidying crowded tempo changes {#sec-tempo-tidying}
+
+A baked ramp leaves many small tempo changes, and an imported MIDI file can hold
+hundreds. They play perfectly well, but are tedious to edit by hand. Two
+commands reduce them, over the same time as `, a s`.
+
+`, a t` (**t**hin) keeps the shape of the tempo with fewer changes. Its settings
+panel has two fields:
+
+| Field | Meaning |
+| --- | --- |
+| Per quarter | The most changes to keep in a quarter note, 4 to begin with |
+| Least change | The smallest change of tempo worth keeping, in BPM, 1 to begin with |
+
+The title counts the changes before and after, such as `65 → 17`, and the tempo
+strip shows the steps growing coarser as you thin. The changes that remain keep
+their own tempos, and the first and last of each run always stay, so the passage
+still sets off and arrives at the right speeds. Its length in seconds may shift
+very slightly. `:tempo-thin per=4 step=1` does it without the panel.
+
+`, a d` (**d**edupe) removes changes that only repeat the tempo already in
+effect. You hear no difference, so it asks nothing, and says how many it removed.
+It keeps a repeat that follows a ramp or a muted change, because that one would
+matter again if you altered the ramp or unmuted the change.
+
+Neither touches a ramp, a muted or hidden change, or a section's own tempo at its
+start. To make a ramp itself coarser, open it with `, a r` and lower its Density.
+
+`, c t` and `, c d` do the same two jobs for controllers
+(@sec-controller-thinning).

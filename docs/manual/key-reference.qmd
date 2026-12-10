@@ -130,6 +130,8 @@ after counts multiply.
 | `=` `-` `+` `_` on a ramp | Move its end by a grid step / nudge |
 | `, a r` | Make a tempo ramp over the selection, bar or section, or change the one here |
 | `, a R` | Bake the tempo ramp here into tempo changes |
+| `, a s` | Scale the tempo (`95%`) or shift it (`+4`) over the selection, bar or section |
+| `, a t`, `, a d` | Thin crowded tempo changes; remove repeated ones |
 | `, a l` | Tempo strip hidden, small, large |
 
 ## In an open inspector

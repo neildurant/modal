@@ -270,6 +270,17 @@ TEST_CASE("the manual's tutorial song and worked edits agree", "[manual]")
         CHECK(m.document.song().tempo().tempoAt(4 * bar - 1) == core::Tempo::fromBpm(70));
         m.type(U"uu");
         CHECK(m.document.song() == original);
+        // Phrase scaled from the strip, its ramp with it, and Answer as it was.
+        m.ritardando();
+        m.press(NamedKey::Enter, kCtrl);
+        m.type(U"gagggs,as90%");
+        m.press(NamedKey::Enter);
+        m.press(NamedKey::Enter, kCtrl);
+        REQUIRE(song.tempoRamps().size() == 1);
+        CHECK(song.tempo().tempoAt(0) == core::Tempo::fromBpm(90));
+        CHECK(song.tempoRamps()[0].from == core::Tempo::fromBpm(90));
+        CHECK(song.tempoRamps()[0].to == core::Tempo::fromBpm(63));
+        CHECK(song.tempo().tempoAt(4 * bar) == core::Tempo::fromBpm(100));
     }
 }
 
