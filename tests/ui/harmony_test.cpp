@@ -18,6 +18,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 using namespace modal;
@@ -110,6 +111,14 @@ struct Harmony
         return result;
     }
 
+    bool shows(std::u32string_view text)
+    {
+        for (const auto& region : ws.frame())
+            for (const auto& run : region.text)
+                if (run.text.find(text) != std::u32string::npos)
+                    return true;
+        return false;
+    }
     // A bar's start as messages write it, as wide as the resolution needs.
     std::string pos(int number) const
     {
@@ -285,6 +294,31 @@ TEST_CASE("the conductor's list has the keys, changed and deleted there")
     t.type(U"\nnonsense\n");
     CHECK(t.at(2 * t.bar) == "A minor");
     CHECK(t.ws.message().starts_with("A key is a tonic and a scale"));
+}
+
+TEST_CASE("a transform in a key offers the song's key where its notes start")
+{
+    Harmony t{MODAL_ANY_PPQN()};
+    t.type(U",xTit"); // none in the song: the one the notes fit
+    CHECK(t.shows(U"(D minor)"));
+    t.type(U"\x1b");
+
+    t.set(0, 4 * t.bar, "A phrygian");
+    t.type(U",xTit");
+    CHECK(t.shows(U"(A phrygian)"));
+    CHECK_FALSE(t.shows(U"where the key changes"));
+    REQUIRE(t.ws.completions());
+    CHECK(t.ws.completions()->matches.front() == "A phrygian");
+    CHECK(std::ranges::count(t.ws.completions()->matches, "D minor") == 1);
+    t.type(U"\n+1\n"); // Enter takes it
+    const auto& events = t.document.song().events(t.document.song().tracks()[0]->id());
+    CHECK(std::get<core::Note>(events[1].data).pitch == 65); // E to F
+    CHECK(std::get<core::Note>(events[4].data).pitch == 70); // A to Bb, not B
+    t.type(U"u");
+
+    t.set(t.bar, 4 * t.bar, "C major");
+    t.type(U",xTit");
+    CHECK(t.shows(U", where the key changes (A phrygian)"));
 }
 
 TEST_CASE("the key strip has a block for each key in each section")

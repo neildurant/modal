@@ -1096,20 +1096,33 @@ std::string Workspace::firstPitch(const OperatorTarget& target) const
 
 void Workspace::askKey(const OperatorTarget& target, std::function<void(const core::Key&)> then)
 {
+    const auto& song = songToChange();
     std::vector<core::Sounding> notes;
+    std::vector<core::Tick> times;
     for (const auto& part : target.parts)
     {
-        const auto eventRead = core::targetEvents(songToChange(), part.target);
+        const auto eventRead = core::targetEvents(song, part.target);
         const auto& events = *eventRead;
         for (const auto i : part.events)
         {
             if (const auto* note = std::get_if<core::Note>(&events[i].data))
             {
                 notes.push_back({note->pitch, note->duration});
+                times.push_back(events[i].tick);
             }
         }
     }
-    askKeyText("Key for " + target.what, notes, lastKey_,
+    // The song's key where the notes start, if it has one there, saying where they don't all have
+    // it (decided 10 December 2026).
+    const auto* here = times.empty() ? nullptr : song.keyAt(std::ranges::min(times));
+    const bool changes = here && std::ranges::any_of(times,
+                                                     [&](core::Tick tick)
+                                                     {
+                                                         const auto* key = song.keyAt(tick);
+                                                         return !key || *key != *here;
+                                                     });
+    askKeyText("Key for " + target.what + (changes ? ", where the key changes" : ""), notes,
+               here ? std::optional{here->text()} : std::nullopt, lastKey_,
                [this, then = std::move(then)](const std::string& text)
                {
                    const auto key = core::parseKey(text, scales());
@@ -1127,7 +1140,7 @@ void Workspace::askKey(const OperatorTarget& target, std::function<void(const co
 }
 
 void Workspace::askKeyText(const std::string& question, std::span<const core::Sounding> notes,
-                           const std::string& fallback,
+                           const std::optional<std::string>& offered, const std::string& fallback,
                            std::function<void(const std::string&)> then)
 {
     // In a line of its own, so Up and Down go through the keys used before. The key the notes
@@ -1142,9 +1155,17 @@ void Workspace::askKeyText(const std::string& question, std::span<const core::So
             keySuggestions_.push_back(key.text());
         }
     }
-    const auto offered = keySuggestions_.empty() ? fallback : keySuggestions_.front();
+    // What Enter takes is first of those listed.
+    if (offered && !keySuggestions_.empty())
+    {
+        std::erase(keySuggestions_, *offered);
+        keySuggestions_.insert(keySuggestions_.begin(), *offered);
+    }
+    const auto taken = offered                   ? *offered
+                       : keySuggestions_.empty() ? fallback
+                                                 : keySuggestions_.front();
     std::swap(prompt_.line, prompt_.keyLine);
-    askFor(question + " (" + offered + "): ", std::move(then), offered);
+    askFor(question + " (" + taken + "): ", std::move(then), taken);
     prompt_.keyPrompt = true;
     suggest();
 }

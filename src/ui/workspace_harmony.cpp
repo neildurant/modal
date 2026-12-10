@@ -87,7 +87,8 @@ CommandResult Workspace::keyCommand(std::string_view text)
     const auto* here = song.keyAt(from);
     const auto question = to ? "Key for " + view().position(from) + " to " + view().position(*to)
                              : "Key from " + view().position(from);
-    askKeyText(question, pitchedNotes(song, from, end), here ? here->text() : lastKey_,
+    askKeyText(question, pitchedNotes(song, from, end), std::nullopt,
+               here ? here->text() : lastKey_,
                [this, from, to](const std::string& answer) { report(setKey(answer, from, to)); });
     return {true};
 }

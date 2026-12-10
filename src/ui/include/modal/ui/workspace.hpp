@@ -1380,10 +1380,11 @@ private:
     std::string lastKey_ = "C major";
     std::vector<std::string> keySuggestions_; // for the range asked about, best first
     void askKey(const OperatorTarget& target, std::function<void(const core::Key&)> then);
-    // Asks for a key for something, the one these notes fit best offered, or `fallback` where
-    // they're too few to tell, and gives the answer as typed.
+    // Asks for a key for something, `offered` at Enter if there's one, or else the one these notes
+    // fit best, or `fallback` where they're too few to tell, and gives the answer as typed.
     void askKeyText(const std::string& question, std::span<const core::Sounding> notes,
-                    const std::string& fallback, std::function<void(const std::string&)> then);
+                    const std::optional<std::string>& offered, const std::string& fallback,
+                    std::function<void(const std::string&)> then);
     void askKeyed(const std::string& op, const OperatorTarget& target, const core::Key& key);
     bool applyKeyed(std::string_view op, const OperatorTarget& target, const core::Key& key,
                     const std::string& text);
