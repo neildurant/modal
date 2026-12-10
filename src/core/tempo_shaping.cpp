@@ -4,7 +4,12 @@
 #include <modal/core/tempo_shaping.hpp>
 
 #include <algorithm>
+#include <array>
+#include <charconv>
 #include <cmath>
+#include <string>
+#include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -85,22 +90,66 @@ std::optional<Tempo> TempoScale::of(Tempo tempo) const
     return Tempo::fromBpm(bpm);
 }
 
+std::string TempoScale::text() const
+{
+    std::array<char, 64> buffer{};
+    const auto [end, error] = std::to_chars(buffer.data(), buffer.data() + buffer.size(),
+                                            std::abs(amount), std::chars_format::fixed);
+    const std::string number{buffer.data(), end};
+    return kind == Kind::Percent ? number + "%" : (amount < 0 ? "-" : "+") + number;
+}
+
+std::optional<TempoScale> parseTempoScale(std::string_view text)
+{
+    while (text.starts_with(' '))
+        text.remove_prefix(1);
+    while (text.ends_with(' '))
+        text.remove_suffix(1);
+    const bool percent = text.ends_with('%');
+    const bool negative = text.starts_with('-');
+    if (percent)
+        text.remove_suffix(1);
+    else if (negative || text.starts_with('+'))
+        text.remove_prefix(1);
+    else
+        return std::nullopt;
+    double number = 0;
+    const auto [end, error] =
+        std::from_chars(text.data(), text.data() + text.size(), number, std::chars_format::fixed);
+    if (error != std::errc{} || end != text.data() + text.size() || text.starts_with('-') ||
+        !std::isfinite(number) || number > 100'000)
+        return std::nullopt;
+    number = std::round(number * 100) / 100;
+    if (percent)
+        return number > 0 ? std::optional{TempoScale{TempoScale::Kind::Percent, number}}
+                          : std::nullopt;
+    return TempoScale{TempoScale::Kind::Offset, negative && number > 0 ? -number : number};
+}
+
 TempoScaleResult scaleTempo(Song& song, Tick from, Tick to, TempoScale scale)
 {
     from = std::max(from, Tick{0});
     to = std::min(to, song.end());
-    if (from >= to || scale.unchanged())
+    if (from >= to)
         return {};
 
     const auto ramps = song.tempoRamps();
+    const auto outside = [&](const TempoRamp& ramp)
+    { return ramp.end() <= from || ramp.start >= to; };
+    for (std::size_t i = 0; i < ramps.size(); ++i)
+    {
+        if (!outside(ramps[i]) && (ramps[i].start < from || ramps[i].end() > to))
+            return {.refusal = TempoScaleRefusal::PartOfRamp, .ramp = i};
+    }
+    if (scale.unchanged())
+        return {};
+
     std::vector<std::pair<std::size_t, TempoRamp>> scaledRamps;
     for (std::size_t i = 0; i < ramps.size(); ++i)
     {
         auto ramp = ramps[i];
-        if (ramp.end() <= from || ramp.start >= to)
+        if (outside(ramp))
             continue;
-        if (ramp.start < from || ramp.end() > to)
-            return {.refusal = TempoScaleRefusal::PartOfRamp, .ramp = i};
         for (auto* tempo : {&ramp.from, &ramp.to})
         {
             const auto scaled = scale.of(*tempo);

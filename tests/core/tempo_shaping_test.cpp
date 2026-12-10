@@ -105,6 +105,21 @@ TEST_CASE("Scaling whole sections needs no changes at their edges")
     CHECK(f.song.end() == 8 * f.bar);
 }
 
+TEST_CASE("A tempo scale is a percentage or a signed change in BPM")
+{
+    CHECK(parseTempoScale("95%") == TempoScale{Kind::Percent, 95});
+    CHECK(parseTempoScale(" 102.5% ") == TempoScale{Kind::Percent, 102.5});
+    CHECK(parseTempoScale("+4") == TempoScale{Kind::Offset, 4});
+    CHECK(parseTempoScale("-2.5") == TempoScale{Kind::Offset, -2.5});
+    for (const auto* text : {"", "95", "%", "+", "0%", "-5%", "+5%", "+-4", "4x", "+4x", "inf%"})
+    {
+        CAPTURE(text);
+        CHECK_FALSE(parseTempoScale(text));
+    }
+    for (const auto* text : {"95%", "102.5%", "+4", "-2.5", "+0"})
+        CHECK(parseTempoScale(text)->text() == text);
+}
+
 TEST_CASE("Scaling by nothing changes nothing")
 {
     Fixture f;

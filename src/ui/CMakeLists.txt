@@ -84,6 +84,7 @@ add_library(modal_ui STATIC
     workspace_region.cpp
     workspace_search.cpp
     workspace_tempo_ramp.cpp
+    workspace_tempo_shaping.cpp
 )
 modal_embed_file(TARGET modal_ui
     FILE "${PROJECT_SOURCE_DIR}/assets/config/modalrc"

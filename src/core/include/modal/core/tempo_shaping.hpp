@@ -9,6 +9,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <string_view>
 
 namespace modal::core
 {
@@ -33,7 +35,15 @@ struct TempoScale
     std::optional<Tempo> of(Tempo tempo) const;
     // Whether it leaves every tempo as it is.
     bool unchanged() const { return amount == (kind == Kind::Percent ? 100 : 0); }
+    // As it's typed: 95%, +4, -2.5.
+    std::string text() const;
+
+    friend bool operator==(const TempoScale&, const TempoScale&) = default;
 };
+
+// A percentage, as 95%, or a change in BPM with its sign, as +4, to two decimals; nothing if
+// it's neither, or a percentage of nothing.
+std::optional<TempoScale> parseTempoScale(std::string_view text);
 
 enum class TempoScaleRefusal : std::uint8_t
 {
@@ -54,7 +64,8 @@ struct TempoScaleResult
 // Scales or shifts the tempo: the changes in the range, muted and hidden ones too, so they fit
 // if they're heard again, and From and To of the ramps in it. A change is added at its start,
 // and one at its end going back to the tempo there, where there's none, replacing a muted one.
-// The song is left as it was if it's refused.
+// The song is left as it was if it's refused. A ramp partly in the range is refused even where
+// the scale changes nothing, so it can be found before one's chosen.
 TempoScaleResult scaleTempo(Song& song, Tick from, Tick to, TempoScale scale);
 
 // Thinning and removing repeats leave ramps, muted changes, those a ramp hides and each

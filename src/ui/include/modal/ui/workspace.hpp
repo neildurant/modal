@@ -7,6 +7,7 @@
 #include <modal/core/merge.hpp>
 #include <modal/core/player.hpp>
 #include <modal/core/recording_session.hpp>
+#include <modal/core/tempo_shaping.hpp>
 #include <modal/core/transforms.hpp>
 #include <modal/ui/arrange_view.hpp>
 #include <modal/ui/bar.hpp>
@@ -1229,6 +1230,7 @@ private:
     friend class TransformDraft;
     friend class DefaultNoteDraft;
     friend class TempoRampDraft;
+    friend class TempoScaleDraft;
     std::unique_ptr<SettingsDraft> settingsDraft_;
     InspectorEditor settingsEditor_;
     void openSettingsDraft(std::unique_ptr<SettingsDraft> draft, std::string_view first);
@@ -1266,6 +1268,14 @@ private:
     void openTempoRamp();
     // , a R: makes the tempo ramp here ordinary tempo changes.
     void bakeTempoRamp();
+    // , a s: scales or shifts the tempo over the selection, the cursor's bar or the strip's
+    // section, by what's given or else in the settings panel.
+    CommandResult scaleTempo(std::string_view arguments);
+    void keepTempoScale(std::pair<core::Tick, core::Tick> span, core::TempoScale scale);
+    std::string tempoScaleRefusal(const core::TempoScaleResult& result) const;
+    // The time the tempo's edits take. Tempo changes selected one by one are taken for as long
+    // as the last holds, and a track's events for the bars they're in.
+    std::optional<std::pair<core::Tick, core::Tick>> tempoEditSpan() const;
     // The tempo ramp the cursor's in, by its index; the time a new one takes without a
     // selection; and the meter positions are read in at the cursor.
     std::optional<std::size_t> tempoRampHere() const;
