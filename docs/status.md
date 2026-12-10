@@ -1721,15 +1721,15 @@ Not done, and why:
 
 ## The key strip (10 December 2026)
 
-Step 2 of the chord/key track, awaiting trial. The look was chosen from renders of three layouts, made with a throwaway prototype, since reverted. `addKeyStrip` (view_parts) draws the strip in both rulers, `keyRows()` in each view giving its row; `workspace_harmony.cpp` has `, h k` (`:key`) and `, h d` (`:harmony-delete`); the event list has `RowKind::Key` rows. The question for a key is shared with the transforms' (`askKeyText`). In the core, `Song::setKey` takes none too. Tests are in `tests/ui/harmony_test.cpp`, and a `[.sample]` render, "a sample of the key strip".
+Step 2 of the chord/key track. Liked on trial, but setting a key no longer fills later sections, a new empty section has no key, and each section's key is named in the strip even where it repeats (decided after the trial); awaiting a second trial. The look was chosen from renders of three layouts, made with a throwaway prototype, since reverted. `addKeyStrip` (view_parts) draws the strip in both rulers, `keyRows()` in each view giving its row; `workspace_harmony.cpp` has `, h k` (`:key`) and `, h d` (`:harmony-delete`); the event list has `RowKind::Key` rows. The question for a key is shared with the transforms' (`askKeyText`). In the core, `Song::setKey` takes none too. Tests are in `tests/ui/harmony_test.cpp`, and a `[.sample]` render, "a sample of the key strip".
 
-**To try:** `, h k` in the arrangement, on the section strip, over a selection and in the piano roll; `, h d`; a key's row in the conductor's list (`gc`); a song with several sections, for how later ones fill.
+**To try:** `, h k` in the arrangement, on the section strip, over a selection and in the piano roll; `, h d`; a key's row in the conductor's list (`gc`); `vit` then `, h k` for the whole song, or `vie` on the section strip; inserting and splitting sections.
 
 **Checks:** `windows-msvc-debug` built, `modal_tests` run whole, 1,643 passing and two skipped MIDI tests (1,645); whole-tree formatting passed. **Pending:** the trial, then the push and CI; grammar, README and the manual at step 8, its figures unchanged as their songs have no keys.
 
 ## Keys in the core (10 December 2026)
 
-Step 1 of the chord/key track; internal but for MIDI files, and nothing shows keys yet. `Section::keys()` holds a section's key changes (`KeyChange`, a key or none), and `Song::keys()`, `keyAt`, `setKey` (from a tick, filling later sections without a key; or over a span, the key before resuming after it) and `removeKey` work in song time. Splitting, joining, resizing, inserting and removing bars, adding sections, fitting the end, rescaling and the system clipboard carry them. The song file has `key` lines. `keySignature` and `keyOf` (scale.hpp) turn keys into MIDI key signatures and back, for import and export. Tests are in `tests/core/song_keys_test.cpp`, with the clipboard's and rescaling's extended.
+Step 1 of the chord/key track; internal but for MIDI files, and nothing shows keys yet. `Section::keys()` holds a section's key changes (`KeyChange`, a key or none), and `Song::keys()`, `keyAt`, `setKey` (from a tick to the next change or the section's end; or over a span, the key before resuming after it) and `removeKey` work in song time. Splitting, joining, resizing, inserting and removing bars, adding sections, fitting the end, rescaling and the system clipboard carry them. The song file has `key` lines. `keySignature` and `keyOf` (scale.hpp) turn keys into MIDI key signatures and back, for import and export. Tests are in `tests/core/song_keys_test.cpp`, with the clipboard's and rescaling's extended.
 
 Found on the way and fixed on its own: a muted tempo change was read unmuted from a song or copy at another resolution.
 

@@ -125,21 +125,39 @@ struct Harmony
 
 } // namespace
 
-TEST_CASE("the leader then h and k sets the key from here, filling the sections with none")
+TEST_CASE("the leader then h and k sets the key from here to the section's end")
 {
     Harmony t{MODAL_ANY_PPQN()};
-    t.set(8 * t.bar, 12 * t.bar, "F major");
     t.type(U"l,hkd dorian\n"); // bar 2
     CHECK(t.at(0) == "none");
     CHECK(t.at(t.bar) == "D dorian");
-    CHECK(t.at(7 * t.bar) == "D dorian");
-    CHECK(t.at(8 * t.bar) == "F major");
-    CHECK(t.ws.message() == "D dorian from " + t.pos(2) + " to " + t.pos(9));
+    CHECK(t.at(4 * t.bar) == "none");
+    CHECK(t.ws.message() == "D dorian from " + t.pos(2) + " to " + t.pos(5));
     t.type(U",hkD dorian\n");
     CHECK(t.ws.message() == "It's already D dorian here");
     t.type(U"u");
     CHECK(t.at(t.bar) == "none");
-    CHECK(t.at(5 * t.bar) == "none");
+}
+
+TEST_CASE("the whole song's key is set from a track with vit, and from the section strip with vie")
+{
+    Harmony t{MODAL_ANY_PPQN()};
+    t.type(U"vit,hkG\n");
+    for (const int bar : {0, 4, 8, 11})
+        CHECK(t.at(bar * t.bar) == "G major");
+    t.type(U"gsvie,hkE minor\n");
+    for (const int bar : {0, 4, 8, 11})
+        CHECK(t.at(bar * t.bar) == "E minor");
+    t.type(U"u");
+    t.ws.show(ViewKind::PianoRoll);
+    t.type(U"vit,hkA\n");
+    for (const int bar : {0, 4, 8, 11})
+        CHECK(t.at(bar * t.bar) == "A major");
+    t.type(U"u");
+    t.ws.show(ViewKind::Arrangement);
+    t.type(U"gsvie,hkB\n");
+    CHECK(t.ws.message() == "B major from " + t.pos(1) + " to the end");
+    CHECK(t.names() == std::vector<std::u32string>{U"B major", U"B major", U"B major"});
 }
 
 TEST_CASE("the key offered is the one the pitched tracks' notes fit, not the drums'")
@@ -269,7 +287,7 @@ TEST_CASE("the conductor's list has the keys, changed and deleted there")
     CHECK(t.ws.message().starts_with("A key is a tonic and a scale"));
 }
 
-TEST_CASE("the key strip has a block for each key through the sections repeating it")
+TEST_CASE("the key strip has a block for each key in each section")
 {
     const auto ppqn = MODAL_ANY_PPQN();
     const auto bar = ppqn.whole();
@@ -279,29 +297,32 @@ TEST_CASE("the key strip has a block for each key through the sections repeating
     const auto toX = [&](core::Tick tick) { return static_cast<int>(tick * 40 / bar); };
     Region region;
     addKeyStrip(region, song, 0, 12 * bar, 60, toX, kCell);
-    REQUIRE(region.under.size() == 2);
-    CHECK(region.under[0].rect == Rect{1, 62, 319, 17});
-    CHECK(region.under[1].rect == Rect{401, 62, 79, 17});
-    REQUIRE(region.text.size() == 2);
+    REQUIRE(region.under.size() == 3);
+    CHECK(region.under[0].rect == Rect{1, 62, 159, 17});
+    CHECK(region.under[1].rect == Rect{161, 62, 159, 17});
+    CHECK(region.under[2].rect == Rect{401, 62, 79, 17});
+    REQUIRE(region.text.size() == 3);
     CHECK(region.text[0].text == U"D minor");
     CHECK(region.text[0].x == 2);
-    CHECK(region.text[1].text == U"F# har…");
+    CHECK(region.text[1].text == U"D minor"); // B's own
+    CHECK(region.text[1].x == 162);
+    CHECK(region.text[2].text == U"F# har…");
 
     // Scrolled, it's named from the left edge.
     Region scrolled;
     addKeyStrip(
-        scrolled, song, 3 * bar, 12 * bar, 0, [&](core::Tick tick) { return toX(tick - 3 * bar); },
+        scrolled, song, 2 * bar, 12 * bar, 0, [&](core::Tick tick) { return toX(tick - 2 * bar); },
         kCell);
-    REQUIRE(scrolled.text.size() == 2);
+    REQUIRE(scrolled.text.size() == 3);
     CHECK(scrolled.text[0].x == 2);
 
     // Too narrow for the tonic and an ellipsis: the block alone.
     Region narrow;
     addKeyStrip(
         narrow, song, 0, 12 * bar, 0, [&](core::Tick tick) { return toX(tick) / 4; }, kCell);
-    CHECK(narrow.under.size() == 2);
-    REQUIRE(narrow.text.size() == 1);
-    CHECK(narrow.text[0].text == U"D minor");
+    CHECK(narrow.under.size() == 3);
+    REQUIRE(narrow.text.size() == 2);
+    CHECK(narrow.text[0].text == U"D \u2026");
 }
 
 TEST_CASE("the key strip takes a row of the ruler only where the song has keys")

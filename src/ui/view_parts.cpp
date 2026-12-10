@@ -1338,10 +1338,11 @@ void addKeyStrip(Region& region, const core::Song& song, core::Tick from, core::
     for (std::size_t i = 0; i < keys.size();)
     {
         auto next = i + 1;
-        while (next < keys.size() && keys[next].key == keys[i].key)
-            ++next;
         const auto& [start, key] = keys[i];
-        const auto end = next < keys.size() ? keys[next].tick : song.end();
+        const auto sectionEnd = song.sectionStart(song.sectionAt(start) + 1);
+        while (next < keys.size() && keys[next].tick < sectionEnd && keys[next].key == key)
+            ++next;
+        const auto end = next < keys.size() ? std::min(keys[next].tick, sectionEnd) : sectionEnd;
         i = next;
         if (!key || end <= from || start >= to)
             continue;

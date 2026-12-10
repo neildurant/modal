@@ -55,43 +55,26 @@ Song threeSections(Ppqn ppqn)
 
 } // namespace
 
-TEST_CASE("setting a key fills the sections after it that have none, up to one that has")
+TEST_CASE("a key is set to the next key change or the section's end, and in no other section")
 {
     const auto ppqn = GENERATE(kPpqn, Ppqn{96});
     const Tick bar = ppqn.whole();
     auto song = threeSections(ppqn);
     CHECK(song.keys().empty());
 
-    song.setKey(8 * bar, key("F major"));
-    CHECK(at(song, 0) == "none");
-    CHECK(at(song, 8 * bar) == "F major");
-
     song.setKey(2 * bar, key("D minor"));
     CHECK(at(song, 2 * bar - 1) == "none");
     CHECK(at(song, 2 * bar) == "D minor");
-    CHECK(at(song, 4 * bar) == "D minor");
-    CHECK(at(song, 8 * bar) == "F major");
+    CHECK(at(song, 4 * bar) == "none");
+    CHECK(at(song, 8 * bar) == "none");
     CHECK(at(song, 12 * bar) == "none"); // past the end
 
-    // B has its own now, so it isn't changed with A.
     song.setKey(0, key("G major"));
     CHECK(at(song, 0) == "G major");
     CHECK(at(song, 2 * bar) == "D minor");
-    song.setKey(2 * bar, key("A minor"));
-    CHECK(at(song, 2 * bar) == "A minor");
-    CHECK(at(song, 4 * bar) == "D minor");
-}
-
-TEST_CASE("a key that a later change in its section ends doesn't fill the sections after")
-{
-    const Tick bar = kPpqn.whole();
-    auto song = threeSections(kPpqn);
-    song.setKey(2 * bar, key("D minor"));
-    song.setKey(4 * bar, 12 * bar, std::nullopt);
-    song.setKey(0, key("C major"));
-    CHECK(at(song, 0) == "C major");
+    song.setKey(bar, std::nullopt);
+    CHECK(at(song, bar) == "none");
     CHECK(at(song, 2 * bar) == "D minor");
-    CHECK(at(song, 4 * bar) == "none");
 }
 
 TEST_CASE("a section keeps its key, or its having none, wherever it's moved")
@@ -116,7 +99,7 @@ TEST_CASE("setting a key over a span puts back the key there before at its end")
 {
     const Tick bar = kPpqn.whole();
     auto song = threeSections(kPpqn);
-    song.setKey(0, key("C major"));
+    song.setKey(0, 12 * bar, key("C major"));
     song.setKey(6 * bar, key("G major"));
     REQUIRE(song.setKey(2 * bar, 7 * bar, key("D major")));
     CHECK(at(song, 2 * bar - 1) == "C major");
@@ -135,7 +118,7 @@ TEST_CASE("removing a key change lets the key before it in its section go on")
 {
     const Tick bar = kPpqn.whole();
     auto song = threeSections(kPpqn);
-    song.setKey(0, key("C major"));
+    song.setKey(0, 12 * bar, key("C major"));
     song.setKey(2 * bar, key("G major"));
     CHECK_FALSE(song.removeKey(bar));
     REQUIRE(song.removeKey(2 * bar));
@@ -184,13 +167,14 @@ TEST_CASE("keys stay where they were as sections are split, joined, resized and 
         REQUIRE(song.resizeSection(0, 1));
         CHECK(at(song, 3 * bar) == "C major");
     }
-    SECTION("a section added takes the key where it goes")
+    SECTION("an empty section added is in no key")
     {
         song.insertEmptySection(1, "New", 2);
-        CHECK(at(song, 4 * bar) == "G major");
-        CHECK(at(song, 6 * bar) == "none");
+        CHECK(at(song, 4 * bar - 1) == "G major");
+        CHECK(at(song, 4 * bar) == "none");
         song.insertEmptySection(0, "First", 2);
-        CHECK(at(song, 0) == "C major");
+        CHECK(at(song, 0) == "none");
+        CHECK(at(song, 2 * bar) == "C major");
     }
     SECTION("bars inserted and removed")
     {
@@ -313,7 +297,7 @@ TEST_CASE("keys are written to a MIDI file as signatures, those without one left
 {
     const Tick bar = kPpqn.whole();
     auto song = threeSections(kPpqn);
-    song.setKey(0, key("Eb major")); // in every section, written once
+    song.setKey(0, 12 * bar, key("Eb major")); // in every section, written once
     song.setKey(10 * bar, key("D dorian"));
     song.setKey(11 * bar, key("C whole-tone"));
     const auto result = exportSmf(song);

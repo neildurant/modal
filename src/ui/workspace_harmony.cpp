@@ -28,14 +28,14 @@ bool sameKey(const core::Key* a, const core::Key* b)
     return a == b || (a && b && *a == *b);
 }
 
-// Where the key at a tick stops, through sections repeating it.
+// Where a key set at a tick stops: the next key change, or the section's end.
 core::Tick keyEnd(const core::Song& song, core::Tick tick)
 {
-    const auto* key = song.keyAt(tick);
+    auto end = song.sectionStart(song.sectionAt(tick) + 1);
     for (const auto& change : song.keys())
-        if (change.tick > tick && !sameKey(key, change.key ? &*change.key : nullptr))
-            return change.tick;
-    return song.end();
+        if (change.tick > tick)
+            end = std::min(end, change.tick);
+    return end;
 }
 
 // What the tracks without a drum map play from one tick to another, to suggest keys by.
@@ -83,14 +83,7 @@ CommandResult Workspace::keyCommand(std::string_view text)
         return setKey(text, from, to);
 
     // By the notes the key would cover in its section.
-    auto end = to.value_or(song.end());
-    if (!to && from < song.end())
-    {
-        end = song.sectionStart(song.sectionAt(from) + 1);
-        for (const auto& change : song.keys())
-            if (change.tick > from)
-                end = std::min(end, change.tick);
-    }
+    const auto end = to ? *to : std::max(keyEnd(song, from), from);
     const auto* here = song.keyAt(from);
     const auto question = to ? "Key for " + view().position(from) + " to " + view().position(*to)
                              : "Key from " + view().position(from);
@@ -129,9 +122,8 @@ CommandResult Workspace::setKey(std::string_view text, core::Tick from,
                    change);
     layOut();
     refresh();
-    // How far it goes, as it may fill later sections or stop before them.
     const auto& song = document_.song();
-    const auto end = keyEnd(song, from);
+    const auto end = to ? *to : keyEnd(song, from);
     auto said = keyName(song.keyAt(from)) + " from " + view().position(from) +
                 (end == song.end() ? std::string{" to the end"} : " to " + view().position(end));
     said[0] = said[0] == 'n' ? 'N' : said[0];

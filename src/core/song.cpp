@@ -1182,22 +1182,19 @@ bool Song::insertEmptySection(std::size_t index, std::string name, std::int64_t 
         return false;
     }
     index = std::min(index, sections_.size());
-    // The meter, tempo and key where it goes: at the end of the section before, or the start of the
+    // The meter and tempo where it goes: at the end of the section before, or the start of the
     // first.
     TimeSignature signature = sections_.front()->meter_.signatureAt(0);
     Tempo tempo = sections_.front()->tempo_.front().tempo;
-    auto key = startingKeyAt(*sections_.front(), 0);
     if (index > 0)
     {
         const Section& before = *sections_[index - 1];
         signature = before.meter_.signatureAt(before.length_ - 1);
         tempo = playedTempoAt(before, before.length_ - 1);
-        key = startingKeyAt(before, before.length_ - 1);
     }
     MeterMap meter{ppqn(), signature};
     auto section = std::make_shared<Section>(uniqueSectionName(std::move(name)),
                                              meter.barStart(bars + 1), meter, tempo);
-    section->addKey({0, std::move(key)});
     sections_.insert(sections_.begin() + static_cast<std::ptrdiff_t>(index), std::move(section));
     rebuildAll();
     return true;
@@ -2475,14 +2472,6 @@ void Song::setKey(Tick tick, const std::optional<Key>& key)
                               changes.insert(it, {at, key});
                           }
                       });
-    if (key && sections_[index]->keys_.back().tick == at)
-    {
-        for (auto i = index + 1; i < sections_.size() && sections_[i]->keys_.empty(); ++i)
-        {
-            updateSectionKeys(i, [&](std::vector<KeyChange>& changes)
-                              { changes.push_back({0, key}); });
-        }
-    }
     rebuildConductor();
 }
 

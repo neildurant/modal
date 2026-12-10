@@ -1112,7 +1112,9 @@ The proposal began as a hint menu with a key per setting. Most Modal commands ha
 
 The chord/key track's design, agreed before building it. See [design.md](design.md#keys-and-chords).
 
-**Keys belong to their section.** It was first proposed that a section without a key carry on from the one before, so that most songs need one key set once. But a verse in D minor is in D minor wherever it's moved, and inheriting would relabel it after a chorus in F, where a tempo would have stayed. Keys follow tempo's rule, except that a section can have none, and setting one fills the later sections without, which saves the repetition without inheriting.
+**Keys belong to their section.** It was first proposed that a section without a key carry on from the one before, so that most songs need one key set once. But a verse in D minor is in D minor wherever it's moved, and inheriting would relabel it after a chorus in F, where a tempo would have stayed. Keys follow tempo's rule, except that a section can have none.
+
+**No filling (after use).** Setting a key at first filled the later sections that had none, to save repetition in a simple song. In a more complex one it was then unclear which keys had been chosen and which had only followed from the first. Marking filled keys as such would have given every section a hidden state, and a key for the whole song beneath the sections' own would have been a second kind of key to understand, though it could still be added if setting whole songs proves a chore. So a key applies only where it's put, a selection sets several sections, a new empty section has none, and the strip names each section's key even where it repeats the one before, as it's that section's own.
 
 **Asking about the harmony when transposing.** Moving every pitched track usually moves the key, but transposing a song's only melody may be looking for another melody in the same key, and the two can't be told apart, so it asks. It asks only where the answer is in doubt, as a question at every transpose would get in the way.
 

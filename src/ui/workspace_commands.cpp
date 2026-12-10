@@ -838,8 +838,8 @@ constexpr std::array kSharedCommands{
                 .choices = {Choices::TempoStrip}},
     CommandInfo{.name = "key",
                 .description = "Set the key from the cursor to the next key change or the "
-                               "section's end, and in the sections after that have none, or "
-                               "over a selection: as given (D dorian, none), or asking",
+                               "section's end, or over a selection: as given (D dorian, none), "
+                               "or asking",
                 .usage = "[KEY]",
                 .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
                 .range = true,

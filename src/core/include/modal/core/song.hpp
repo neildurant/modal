@@ -475,8 +475,8 @@ public:
                        std::span<const std::shared_ptr<const Track>> from);
 
     // Inserts an empty section of whole bars before an index (or after the last), in the meter
-    // and key and at the tempo where it goes, numbered if another section has its name. Returns
-    // whether it could.
+    // and at the tempo where it goes and in no key, numbered if another section has its name.
+    // Returns whether it could.
     bool insertEmptySection(std::size_t index, std::string name, std::int64_t bars);
 
     // Moves a section by places, earlier if negative, as far as the ends go, past its
@@ -672,10 +672,9 @@ public:
     bool followConductor(TrackId id);
     bool followConductor(TrackId id, Tick from, Tick to);
 
-    // Sets the key from a tick to the next key change or the section's end, growing the song to
-    // hold it. Where it lasts to the section's end, it's also given to the sections after that
-    // have no key anywhere, up to the first that has (decided 10 December 2026). With none,
-    // there's no key from there, and no section after is changed.
+    // Sets the key, or none, from a tick to the next key change or the section's end, growing the
+    // song to hold it. No other section is changed, so each has only a key it was given (decided
+    // 10 December 2026, after use).
     void setKey(Tick tick, const std::optional<Key>& key);
     // Sets the key, or none, over a span of time, the keys in it going and the key there before
     // resuming at its end. Returns false for an empty span or one outside the song.

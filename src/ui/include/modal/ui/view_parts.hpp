@@ -256,9 +256,11 @@ void addTempoStrip(Region& region, const core::TempoMap& tempo,
                    int rows, const std::function<int(core::Tick)>& toX, CellSize cell);
 
 // The key strip (chosen from renders, 10 December 2026): a ruler's row of the song's keys, at y,
-// from one tick to another, each a faint block in the notes' colour over as long as it lasts,
-// through sections repeating it, with its name from where the block comes into view. A name with
-// no room is cut short, keeping its tonic, or left out. Where there's no key there's no block.
+// from one tick to another, each a faint block in the notes' colour over as long as it lasts
+// in its section, with its name from where the block comes into view: a section in the same key as
+// the one before has its own, as it has a key of its own (decided 10 December 2026, after use). A
+// name with no room is cut short, keeping its tonic, or left out. Where there's no key there's no
+// block.
 void addKeyStrip(Region& region, const core::Song& song, core::Tick from, core::Tick to, int y,
                  const std::function<int(core::Tick)>& toX, CellSize cell);
 

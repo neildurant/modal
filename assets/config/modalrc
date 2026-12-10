@@ -481,9 +481,9 @@ vmap <leader>at  tempo-thin        "Thin the selected time's tempo changes"
 vmap <leader>ad  tempo-dedupe      "Remove its repeated tempo changes"
 
 " The Harmony group, , h: the song's keys, shown in a row of the ruler where it has any. , h k
-" sets the key from the cursor to the next key change or the section's end, and in the sections
-" after it that have none, or over the selection: a tonic and a scale (D dorian), a tonic alone
-" for major, or none. , h d deletes the key change here.
+" sets the key from the cursor to the next key change or the section's end, or over the
+" selection (vit, or vie on the section strip, for the whole song): a tonic and a scale
+" (D dorian), a tonic alone for major, or none. , h d deletes the key change here.
 keysection "Harmony"
 ngroup <leader>h "Harmony"
 nmap <leader>hk  key               "Set the key from here"
