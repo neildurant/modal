@@ -434,7 +434,7 @@ Deliver in this order, building on linear recording:
 ## 13. Composition tools
 
 - [ ] **Doing** — Voicing transforms on ordinary notes, before the rest of the chord track (moved ahead 10 December 2026, when chords as objects on tracks were first considered; see [decisions.md](decisions.md#voicing-first-10-december-2026)). Invert up and down, drop-2 and drop-3, close and spread, and each chord nearest the one before. See [design.md](design.md#midi-transforms).
-    - [ ] **Doing** — Step 1: the voicings in the core, with tests. Internal.
+    - [x] **Done** — Step 1: the voicings in the core, with tests. Internal. See [status.md](status.md#voicings-in-the-core-10-december-2026).
     - [ ] **To do** — Step 2: the `, x C` group and the `:voice-` commands. Trial.
     - [ ] **To do** — Step 3: nearest to the chord before, a first form of voice-leading. Trial.
     - [ ] **To do** — Step 4: grammar, README and the manual. Review.

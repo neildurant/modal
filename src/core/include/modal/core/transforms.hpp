@@ -383,6 +383,42 @@ Transformed chordVelocity(const EventList& events, std::span<const std::size_t> 
                           const std::function<bool(Tick first, Tick tick)>& together,
                           ChordVelocity how, VelocityRamp amount, VelocityLimits limits = {});
 
+// Chord voicings (decided 10 December 2026), changing only pitches:
+// - inverting up, the lowest note up by octaves until it's above the highest, `amount` times,
+//   and down, the highest down until it's below the lowest;
+// - dropping, the note `amount` from the top (2 or 3) down an octave;
+// - closing, the lowest note kept and the others packed into the octave above it, doubled notes
+//   kept an octave apart;
+// - spreading, every other note from the second lowest up an octave, keeping the bass.
+enum class Voicing : std::uint8_t
+{
+    InvertUp,
+    InvertDown,
+    Drop,
+    Close,
+    Spread,
+};
+
+// A chord's pitches, lowest first, voiced again: each note's new pitch, in the same order, so a
+// note moved keeps its own start, length and velocity; none where a note would leave
+// 0-127 or two would meet, or the chord has too few notes for it (fewer than two, or than the
+// note dropped).
+std::optional<std::vector<int>> voiced(std::span<const int> pitches, Voicing how, int amount);
+
+// The events after voicing each chord of the notes taken, chords as chordsOf() gives them. A
+// chord that can't be voiced so is left as it is and counted, rather than refusing the whole
+// change; a note meeting another of its pitch outside its chord refuses it, as transposing does.
+struct Revoiced
+{
+    Transformed events;
+    std::size_t changed = 0; // the chords whose notes moved
+    std::size_t left = 0;    // those left as they were, as a note would leave 0-127 or meet another
+};
+
+Revoiced voiceChords(const EventList& events, std::span<const std::size_t> which,
+                     const std::function<bool(Tick first, Tick tick)>& together, Voicing how,
+                     int amount);
+
 // Two numbers with a dash between, each 1 to 127 (20-110), or percentages up to 1000
 // (80%-120%) where percentages are allowed; none if the text isn't one.
 std::optional<VelocityRamp> parseVelocityRange(std::string_view text, bool percentages);

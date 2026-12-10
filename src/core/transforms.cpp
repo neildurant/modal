@@ -1449,6 +1449,126 @@ Transformed chordVelocity(const EventList& events, std::span<const std::size_t> 
     return finish(events, which, changed, false);
 }
 
+std::optional<std::vector<int>> voiced(std::span<const int> pitches, Voicing how, int amount)
+{
+    constexpr int octave = 12;
+    const auto count = static_cast<int>(pitches.size());
+    if (count < 2 || (how == Voicing::Drop && (amount < 1 || count < amount)))
+    {
+        return std::nullopt;
+    }
+    std::vector<int> to(pitches.begin(), pitches.end());
+    switch (how)
+    {
+    case Voicing::InvertUp:
+        for (int n = 0; n < amount; ++n)
+        {
+            auto& moved = *std::ranges::min_element(to);
+            const int top = std::ranges::max(to);
+            while (moved <= top)
+            {
+                moved += octave;
+            }
+        }
+        break;
+    case Voicing::InvertDown:
+        for (int n = 0; n < amount; ++n)
+        {
+            auto& moved = *std::ranges::max_element(to);
+            const int bottom = std::ranges::min(to);
+            while (moved >= bottom)
+            {
+                moved -= octave;
+            }
+        }
+        break;
+    case Voicing::Drop:
+        to[static_cast<std::size_t>(count - amount)] -= octave;
+        break;
+    case Voicing::Close:
+    {
+        const int bass = to.front();
+        for (std::size_t n = 1; n < to.size(); ++n)
+        {
+            int at = bass + (to[n] - bass) % octave;
+            if (at == bass)
+            {
+                at += octave;
+            }
+            const auto placed = to.begin() + static_cast<std::ptrdiff_t>(n);
+            while (std::find(to.begin(), placed, at) != placed)
+            {
+                at += octave;
+            }
+            to[n] = at;
+        }
+        break;
+    }
+    case Voicing::Spread:
+        for (std::size_t n = 1; n < to.size(); n += 2)
+        {
+            to[n] += octave;
+        }
+        break;
+    }
+    auto sorted = to;
+    std::ranges::sort(sorted);
+    if (sorted.front() < 0 || sorted.back() > 127 ||
+        std::ranges::adjacent_find(sorted) != sorted.end())
+    {
+        return std::nullopt;
+    }
+    return to;
+}
+
+Revoiced voiceChords(const EventList& events, std::span<const std::size_t> which,
+                     const std::function<bool(Tick first, Tick tick)>& together, Voicing how,
+                     int amount)
+{
+    // Each note's new pitch by its index, then the notes taken changed to them.
+    std::vector<std::pair<std::size_t, std::uint8_t>> to;
+    std::size_t changed = 0;
+    std::size_t left = 0;
+    for (const auto& chord : chordsOf(events, which, together))
+    {
+        if (chord.size() < 2 ||
+            (how == Voicing::Drop && chord.size() < static_cast<std::size_t>(amount)))
+        {
+            continue;
+        }
+        std::vector<int> pitches;
+        for (const auto i : chord)
+        {
+            pitches.push_back(std::get<Note>(events[i].data).pitch);
+        }
+        const auto now = voiced(pitches, how, amount);
+        if (!now)
+        {
+            ++left;
+            continue;
+        }
+        if (*now != pitches)
+        {
+            ++changed;
+        }
+        for (std::size_t n = 0; n < chord.size(); ++n)
+        {
+            to.emplace_back(chord[n], static_cast<std::uint8_t>((*now)[n]));
+        }
+    }
+    auto notes = takenEvents(events, which);
+    for (std::size_t n = 0; n < which.size(); ++n)
+    {
+        const auto found =
+            std::ranges::find(to, which[n], &std::pair<std::size_t, std::uint8_t>::first);
+        if (found != to.end())
+        {
+            std::get<Note>(notes[n].data).pitch = found->second;
+        }
+    }
+    return {.events = finish(events, which, notes, false), .changed = changed, .left = left};
+}
+
 std::optional<VelocityRamp> parseVelocityRange(std::string_view text, bool percentages)
 {
     text = trimmed(text);

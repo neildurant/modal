@@ -372,6 +372,56 @@ TEST_CASE("the chord tools change each chord's velocities, leaving single notes 
     CHECK(with(ChordVelocity::Expand, {.from = 50}) == std::vector{70, 55, 85, 90});
 }
 
+TEST_CASE("voicings move a chord's notes by octaves, each note keeping its own place")
+{
+    using V = std::vector<int>;
+    const auto of = [](V pitches, Voicing how, int amount = 1)
+    { return voiced(pitches, how, amount).value_or(V{}); };
+    // C major, C4 E4 G4.
+    CHECK(of({60, 64, 67}, Voicing::InvertUp) == V{72, 64, 67});
+    CHECK(of({60, 64, 67}, Voicing::InvertUp, 2) == V{72, 76, 67});
+    CHECK(of({60, 64, 67}, Voicing::InvertDown) == V{60, 64, 55});
+    CHECK(of({60, 64, 67}, Voicing::InvertDown, 3) == V{48, 52, 55});
+    // Wider than an octave: the moved note goes past the other end.
+    CHECK(of({48, 64, 67}, Voicing::InvertUp) == V{72, 64, 67});
+    // Cmaj7 in close position, C4 E4 G4 B4: drop-2 and drop-3.
+    CHECK(of({60, 64, 67, 71}, Voicing::Drop, 2) == V{60, 64, 55, 71});
+    CHECK(of({60, 64, 67, 71}, Voicing::Drop, 3) == V{60, 52, 67, 71});
+    // Closing keeps the bass; a doubled C stays an octave above it.
+    CHECK(of({48, 64, 67, 72}, Voicing::Close) == V{48, 52, 55, 60});
+    CHECK(of({48, 55, 64, 79}, Voicing::Close) == V{48, 55, 52, 67});
+    // Spreading raises every other note from the second lowest.
+    CHECK(of({60, 64, 67, 71}, Voicing::Spread) == V{60, 76, 67, 83});
+    // Refused: past 127, notes meeting, too few notes.
+    CHECK_FALSE(voiced(V{120, 124, 127}, Voicing::InvertUp, 1));
+    CHECK_FALSE(voiced(V{2, 5, 9}, Voicing::InvertDown, 1));
+    CHECK_FALSE(voiced(V{60, 72, 79}, Voicing::Drop, 2));
+    CHECK_FALSE(voiced(V{60}, Voicing::InvertUp, 1));
+    CHECK_FALSE(voiced(V{60, 64}, Voicing::Drop, 3));
+}
+
+TEST_CASE("voicing chords changes only their pitches, leaving single notes and those it can't "
+          "voice")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const Tick q = ppqn.quarter();
+    const auto together = [](Tick first, Tick tick) { return tick - first <= 2; };
+    // A loosely played C major, a single note, and a chord too high to invert up.
+    const auto list = listOf({note(0, 64, q, 70), note(0, 60, 2 * q, 60), note(1, 67, q, 80),
+                              note(q, 50, q), note(2 * q, 120, q), note(2 * q, 127, q)});
+    const auto up = voiceChords(list, allOf(list), together, Voicing::InvertUp, 1);
+    CHECK(up.changed == 1);
+    CHECK(up.left == 1);
+    CHECK(eventsOf(up.events) == std::vector{note(0, 64, q, 70), note(0, 72, 2 * q, 60),
+                                             note(1, 67, q, 80), note(q, 50, q),
+                                             note(2 * q, 120, q), note(2 * q, 127, q)});
+    // A note meeting another of its pitch outside the chord refuses the whole change.
+    const auto held = listOf({note(0, 72, 4 * q), note(q, 60, q), note(q, 64, q)});
+    const std::vector<std::size_t> chord{1, 2};
+    CHECK(refusalOf(voiceChords(held, chord, together, Voicing::InvertUp, 1).events).reason ==
+          Refusal::Reason::Overlap);
+}
+
 TEST_CASE("transposing and inverting in a key go by its degrees, notes outside it keeping their "
           "distance above the scale's")
 {
