@@ -2217,7 +2217,7 @@ std::optional<Song> rescaled(const Song& song, Ppqn to, std::string& error)
             const Tick tick = scale(change.tick);
             if (tick > section.tempo().back().tick)
             {
-                section.addTempo({tick, change.tempo});
+                section.addTempo({tick, change.tempo, change.muted});
             }
         }
         for (auto ramp : old->tempoRamps())
