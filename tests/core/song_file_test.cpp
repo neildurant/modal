@@ -282,6 +282,7 @@ TEST_CASE("a song at another resolution is rescaled")
     song.setLabel(5, "early");
     song.setMark({'a', q, piano, 60});
     song.setKey(4 * q, *parseKey("D dorian", builtInScales()));
+    song.setChord(4 * q, parseChord("Em9"));
     song.updateTempoChanges([&](std::vector<TempoChange>& changes)
                             { changes.push_back({4 * q, Tempo::fromBpm(90), true}); });
     const auto text = writeSong(song);
@@ -303,6 +304,8 @@ TEST_CASE("a song at another resolution is rescaled")
         CHECK(back.song->mark('a')->tick == to.quarter());
         REQUIRE(back.song->keys().size() == 1);
         CHECK(back.song->keys()[0].tick == to.whole());
+        REQUIRE(back.song->chords().size() == 1);
+        CHECK(back.song->chords()[0] == ChordChange{to.whole(), parseChord("Em9")});
         REQUIRE(back.song->writtenTempo().size() == 2);
         CHECK(back.song->writtenTempo()[1].change ==
               TempoChange{to.whole(), Tempo::fromBpm(90), true});

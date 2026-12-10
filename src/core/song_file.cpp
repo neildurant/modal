@@ -249,6 +249,7 @@ private:
     bool readTempo(std::span<const Token> tokens);
     bool readTempoRamp(std::span<const Token> tokens);
     bool readKey(std::span<const Token> tokens);
+    bool readChord(std::span<const Token> tokens);
     bool readLabel(std::span<const Token> tokens);
     bool readMark(std::span<const Token> tokens);
     bool readBlock(std::span<const Token> tokens);
@@ -296,6 +297,7 @@ private:
         std::vector<std::pair<Pending, TempoChange>> tempo; // muted, or not, as written
         std::vector<std::pair<int, TempoRamp>> tempoRamps;  // with their lines
         std::vector<std::pair<Pending, KeyChange>> keys;
+        std::vector<std::pair<Pending, ChordChange>> chords;
         std::vector<std::pair<Pending, std::string>> labels;
         std::vector<std::pair<int, Mark>> marks; // with their lines
         std::optional<Section> section;          // once the conductor's part is complete
@@ -481,7 +483,7 @@ bool Reader::readLine(std::span<const Token> tokens)
     }
     // marker: labels' old name, so songs saved before they were renamed still open.
     if (word == "meter" || word == "tempo" || word == "tempo-ramp" || word == "key" ||
-        word == "label" || word == "marker" || word == "mark")
+        word == "chord" || word == "label" || word == "marker" || word == "mark")
     {
         if (!section_)
         {
@@ -491,6 +493,7 @@ bool Reader::readLine(std::span<const Token> tokens)
                : word == "tempo"                     ? readTempo(tokens)
                : word == "tempo-ramp"                ? readTempoRamp(tokens)
                : word == "key"                       ? readKey(tokens)
+               : word == "chord"                     ? readChord(tokens)
                : word == "label" || word == "marker" ? readLabel(tokens)
                                                      : readMark(tokens);
     }
@@ -1325,6 +1328,36 @@ bool Reader::readKey(std::span<const Token> tokens)
     return true;
 }
 
+bool Reader::readChord(std::span<const Token> tokens)
+{
+    // chord 1:1:0 Em9, chord 3:1:0 N.C., or one without a name by its notes, "C(1 3 4)/E".
+    if (block_ || section_->section)
+    {
+        return fail("chord lines come before the section's tracks");
+    }
+    if (tokens.size() != 3)
+    {
+        return fail("a chord line is a position and a chord, as chord 1:1:0 Em9, or N.C.");
+    }
+    if (!section_->meter)
+    {
+        return fail("the section's meter comes before its chords");
+    }
+    section_->meterClosed = true;
+    const auto tick = tickAt(*section_->meter, tokens[1].text);
+    if (!tick)
+    {
+        return false;
+    }
+    auto chord = parseChord(tokens[2].text);
+    if (!chord && !isNoChord(tokens[2].text))
+    {
+        return fail("unknown chord \"" + tokens[2].text + "\"");
+    }
+    section_->chords.push_back({{line_, *tick}, {*tick, std::move(chord)}});
+    return true;
+}
+
 bool Reader::readLabel(std::span<const Token> tokens)
 {
     if (block_ || section_->section)
@@ -2088,6 +2121,20 @@ bool Reader::closeConductor()
         }
         section.addKey(change);
     }
+    std::ranges::stable_sort(open.chords, {}, [](const auto& c) { return c.first.tick; });
+    for (std::size_t i = 0; i < open.chords.size(); ++i)
+    {
+        const auto& [at, change] = open.chords[i];
+        if (at.tick >= length)
+        {
+            return failAt(at.line, "the chord is past the end of the section");
+        }
+        if (i > 0 && at.tick == open.chords[i - 1].first.tick)
+        {
+            return failAt(at.line, "there's already a chord there");
+        }
+        section.addChord(change);
+    }
     for (std::size_t i = 0; i < open.labels.size(); ++i)
     {
         const auto& [at, name] = open.labels[i];
@@ -2326,6 +2373,13 @@ std::optional<Song> rescaled(const Song& song, Ppqn to, std::string& error)
             if (const Tick tick = scale(change.tick); tick < length)
             {
                 section.addKey({tick, change.key});
+            }
+        }
+        for (const auto& change : old->chords())
+        {
+            if (const Tick tick = scale(change.tick); tick < length)
+            {
+                section.addChord({tick, change.chord});
             }
         }
         for (const auto& label : old->labels())
@@ -2723,6 +2777,12 @@ std::string writeSong(const Song& song)
         for (const auto& change : section->keys())
         {
             line(1, "key " + positionText(meter, change.tick) + " " + keyText(change.key));
+        }
+        for (const auto& change : section->chords())
+        {
+            const auto name = change.chord ? writtenChord(*change.chord) : std::string{"N.C."};
+            line(1, "chord " + positionText(meter, change.tick) + " " +
+                        (name.find(' ') == std::string::npos ? name : quotedText(name)));
         }
         for (const auto& label : section->labels())
         {

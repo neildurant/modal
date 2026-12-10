@@ -463,6 +463,23 @@ void Section::addKey(KeyChange change)
     }
 }
 
+const ChordChange* Section::chordAt(Tick tick) const
+{
+    const auto it = std::ranges::upper_bound(chords_, tick, {}, &ChordChange::tick);
+    return it != chords_.begin() ? &*std::prev(it) : nullptr;
+}
+
+void Section::addChord(ChordChange change)
+{
+    assert(change.tick >= 0 && change.tick < length_);
+    assert(chords_.empty() || change.tick >= chords_.back().tick);
+    if (!chords_.empty() && chords_.back().tick == change.tick)
+    {
+        chords_.pop_back();
+    }
+    chords_.push_back(std::move(change));
+}
+
 void Section::addLabel(Label label)
 {
     assert(label.tick >= 0 && label.tick < length_);
@@ -494,8 +511,8 @@ bool operator==(const Section& a, const Section& b)
     { return x.first == y.first && (x.second == y.second || *x.second == *y.second); };
     return a.name_ == b.name_ && a.colour_ == b.colour_ && a.length_ == b.length_ &&
            a.tempo_ == b.tempo_ && a.tempoRamps_ == b.tempoRamps_ && a.meter_ == b.meter_ &&
-           a.keys_ == b.keys_ && a.labels_ == b.labels_ && a.marks_ == b.marks_ &&
-           std::ranges::equal(a.content_, b.content_, sameContent);
+           a.keys_ == b.keys_ && a.chords_ == b.chords_ && a.labels_ == b.labels_ &&
+           a.marks_ == b.marks_ && std::ranges::equal(a.content_, b.content_, sameContent);
 }
 
 std::uint64_t Section::newId()
@@ -970,6 +987,18 @@ std::optional<Song::Split> Song::splitSection(Tick tick, std::string name)
             second->addKey({change.tick - at, change.key});
         }
     }
+    std::erase_if(first->chords_, [at](const auto& change) { return change.tick >= at; });
+    if (const auto* chord = old.chordAt(at))
+    {
+        second->addChord({0, chord->chord});
+    }
+    for (const auto& change : old.chords_)
+    {
+        if (change.tick > at)
+        {
+            second->addChord({change.tick - at, change.chord});
+        }
+    }
 
     std::erase_if(first->labels_, [at](const auto& label) { return label.tick >= at; });
     for (const auto& label : old.labels_)
@@ -1262,6 +1291,7 @@ bool Song::resizeSection(std::size_t index, std::int64_t bars)
         std::erase_if(section->tempo_, [end](const auto& change) { return change.tick >= end; });
         section->tempoRamps_ = tempoRampsBetween(old.tempoRamps_, 0, end);
         std::erase_if(section->keys_, [end](const auto& change) { return change.tick >= end; });
+        std::erase_if(section->chords_, [end](const auto& change) { return change.tick >= end; });
         std::erase_if(section->labels_, [end](const auto& label) { return label.tick >= end; });
         std::erase_if(section->marks_, [end](const Mark& mark) { return mark.tick >= end; });
         for (auto it = section->content_.begin(); it != section->content_.end();)
@@ -1333,6 +1363,21 @@ bool Song::joinSections(std::size_t index)
         if (change.tick > 0)
         {
             joined->addKey({at + change.tick, change.key});
+        }
+    }
+    // The second's chord at its start where it isn't the one going on, as splitting leaves it; and
+    // where it starts with nothing written, the first's is stopped.
+    const auto* going = first.chordAt(at - 1);
+    const auto* own = second.chordAt(0);
+    if (own ? !going || going->chord != own->chord : going && going->chord)
+    {
+        joined->addChord({at, own ? own->chord : std::nullopt});
+    }
+    for (const auto& change : second.chords_)
+    {
+        if (change.tick > 0)
+        {
+            joined->addChord({at + change.tick, change.chord});
         }
     }
     for (const auto& label : second.labels_)
@@ -1480,6 +1525,11 @@ Song::BarsEdit Song::insertBars(Tick at, std::int64_t count, std::optional<TimeS
     auto added = std::make_shared<Section>(old.name_, meter.barStart(count + 1), meter,
                                            startingTempoAt(old, offset));
     added->addKey({0, startingKeyAt(old, offset)});
+    // The chord before goes on through them, rather than the next coming early.
+    if (const auto* chord = old.chordAt(offset - 1))
+    {
+        added->addChord({0, chord->chord});
+    }
     for (const auto& [id, content] : old.content_)
     {
         if (content->meter)
@@ -1583,6 +1633,10 @@ void Song::fitToContent()
         extent = std::max(extent, ramp.end() + 1);
     }
     for (const auto& change : section->keys_)
+    {
+        extent = std::max(extent, change.tick + 1);
+    }
+    for (const auto& change : section->chords_)
     {
         extent = std::max(extent, change.tick + 1);
     }
@@ -2528,6 +2582,57 @@ bool Song::removeKey(Tick tick)
     return true;
 }
 
+const Chord* Song::chordAt(Tick tick) const
+{
+    if (tick < 0 || tick >= end())
+    {
+        return nullptr;
+    }
+    const auto index = sectionAt(tick);
+    const auto* change = sections_[index]->chordAt(tick - starts_[index]);
+    return change && change->chord ? &*change->chord : nullptr;
+}
+
+void Song::setChord(Tick tick, std::optional<Chord> chord)
+{
+    assert(tick >= 0);
+    growTo(tick + 1);
+    const auto index = sectionAt(tick);
+    const Tick at = tick - starts_[index];
+    auto section = std::make_shared<Section>(*sections_[index]);
+    auto& chords = section->chords_;
+    const auto it = std::ranges::lower_bound(chords, at, {}, &ChordChange::tick);
+    if (it != chords.end() && it->tick == at)
+    {
+        it->chord = std::move(chord);
+    }
+    else
+    {
+        chords.insert(it, {at, std::move(chord)});
+    }
+    replaceSection(index, std::move(section));
+    rebuildConductor();
+}
+
+bool Song::removeChord(Tick tick)
+{
+    if (tick < 0 || tick >= end())
+    {
+        return false;
+    }
+    const auto index = sectionAt(tick);
+    const Tick at = tick - starts_[index];
+    auto section = std::make_shared<Section>(*sections_[index]);
+    if (std::erase_if(section->chords_, [at](const auto& change) { return change.tick == at; }) ==
+        0)
+    {
+        return false;
+    }
+    replaceSection(index, std::move(section));
+    rebuildConductor();
+    return true;
+}
+
 void Song::setLabel(Tick tick, std::string name)
 {
     assert(tick >= 0);
@@ -2681,6 +2786,7 @@ void Song::rebuildConductor()
     writtenTempo_.clear();
     meter_ = MeterMap{ppqn, sections_.front()->meter_.changes().front().signature};
     keys_.clear();
+    chords_.clear();
     labels_.clear();
     marks_.clear();
     starts_.clear();
@@ -2723,6 +2829,10 @@ void Song::rebuildConductor()
         for (const auto& change : section->keys_)
         {
             keys_.push_back({start + change.tick, change.key});
+        }
+        for (const auto& change : section->chords_)
+        {
+            chords_.push_back({start + change.tick, change.chord});
         }
         for (const auto& label : section->labels_)
         {

@@ -97,6 +97,7 @@ TEST_CASE("Sections go onto the clipboard with the tracks they were taken from")
     REQUIRE(s.splitSection(s.meter().barStart(3), "Chorus"));
     s.setLabel(s.meter().barStart(4), "fill");
     s.setKey(s.meter().barStart(3), *core::parseKey("D dorian", core::builtInScales()));
+    s.setChord(s.meter().barStart(4), core::parseChord("Em9"));
     const auto q = ppqn.quarter();
     REQUIRE(s.addTempoRamp({.start = s.meter().barStart(3) + q,
                             .length = q,

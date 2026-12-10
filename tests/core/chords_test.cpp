@@ -95,3 +95,103 @@ TEST_CASE("a chord's root and bass are spelled by the key where they're in it")
     CHECK(in("C major", {58, 62, 65}) == "Bb");
     CHECK(in("G major", {63, 67, 70}) == "Eb");
 }
+
+TEST_CASE("a chord is read as a root, a name or another for it, and a bass")
+{
+    const auto shown = [](std::string_view text)
+    {
+        const auto chord = modal::core::parseChord(text);
+        return chord ? modal::core::chordText(*chord, nullptr) : "none";
+    };
+    CHECK(shown("C") == "C");
+    CHECK(shown(" em9 ") == "Em9");
+    CHECK(shown("bb") == "Bb");
+    CHECK(shown("C#m") == "C#m"); // as typed, with no key
+    CHECK(shown("G/B") == "G/B");
+    for (const auto* text : {"FMaj7", "Fmaj7", "FM7", "FMAJ7", "F△7", "FΔ"})
+        CHECK(shown(text) == "FMaj7");
+    for (const auto* text : {"Bm7b5", "Bø", "Bø7", "B-7b5", "Bm7(b5)"})
+        CHECK(shown(text) == "Bm7b5");
+    CHECK(shown("Am") == "Am");
+    CHECK(shown("AM") == "A");
+    CHECK(shown("A-") == "Am");
+    CHECK(shown("C6/9") == "C69");
+    CHECK(shown("C6/9/E") == "C69/E");
+    CHECK(shown("G7(b9)") == "G7b9");
+    CHECK(shown("Cadd2") == "Cadd9");
+    // By its notes, named where there's a name.
+    CHECK(shown("C(1 3 4)") == "C(1 3 4)");
+    CHECK(shown("C(1 3 4)/E") == "C(1 3 4)/E");
+    CHECK(shown("C(1 3 5)") == "C");
+    CHECK(shown("C(1 3 5 8)") == "C");
+    for (const auto* text : {"", "H", "Cnonsense", "C/H", "CM11", "Csus", "C()", "C(1)", "C(3 5)",
+                             "C(1 5 3)", "C(1 16)", "C/", "/E"})
+    {
+        CAPTURE(text);
+        CHECK(shown(text) == "none");
+    }
+    CHECK(modal::core::isNoChord("N.C."));
+    CHECK(modal::core::isNoChord("nc"));
+    CHECK_FALSE(modal::core::isNoChord("C"));
+}
+
+TEST_CASE("a bass note that's one of the chord's is spelled to suit its root")
+{
+    const auto shown = [](std::string_view text, std::string_view keyText)
+    {
+        const auto chord = modal::core::parseChord(text);
+        REQUIRE(chord);
+        const auto key = modal::core::parseKey(keyText, modal::core::builtInScales());
+        return modal::core::chordText(*chord, key ? &*key : nullptr);
+    };
+    CHECK(shown("E/Ab", "") == "E/G#");
+    CHECK(shown("E/Ab", "C major") == "E/G#");
+    CHECK(shown("Ab/C", "C major") == "Ab/C");
+    CHECK(shown("Caug/Ab", "") == "Caug/G#");
+    CHECK(shown("Cm7b5/F#", "") == "Cm7b5/Gb");
+    CHECK(shown("C7#9/Eb", "") == "C7#9/D#");
+    // The key respells the root, and its bass goes with it.
+    CHECK(shown("Db/F", "F# major") == "C#/E#");
+    // One that isn't the chord's, as a root is.
+    CHECK(shown("Am/F#", "C major") == "Am/F#");
+    CHECK(shown("C/A#", "F major") == "C/Bb");
+    CHECK(name("G#3 B3 E4") == "E/G#");
+}
+
+TEST_CASE("a chord is written so as to be read as the same one")
+{
+    using modal::core::parseChord;
+    using modal::core::writtenChord;
+    for (const auto* root : {"C", "C#", "Db", "F#", "Gb", "B", "Cb"})
+    {
+        for (const auto* suffix :
+             {"",        "m",    "dim",     "aug",    "sus2",  "sus4",   "6",     "m6",    "7",
+              "Maj7",    "m7",   "mMaj7",   "m7b5",   "dim7",  "7sus4",  "add9",  "madd9", "9",
+              "Maj9",    "m9",   "69",      "m69",    "add11", "madd11", "7sus2", "9sus4", "13sus4",
+              "7b5",     "7#5",  "Maj7b5",  "Maj7#5", "7b9",   "7#9",    "7#11",  "7b13",  "mMaj9",
+              "Maj7#11", "9#11", "Maj9#11", "11",     "m11",   "13",     "Maj13", "m13"})
+        {
+            for (const auto* bass : {"", "/E", "/Ab"})
+            {
+                const auto text = std::string{root} + suffix;
+                const auto chord = parseChord(text + bass);
+                CAPTURE(text, bass);
+                REQUIRE(chord);
+                // Every name is its own, shown as it's typed.
+                CHECK(writtenChord(*chord).starts_with(text));
+                CHECK(modal::core::chordText(*chord, nullptr) == writtenChord(*chord));
+                CHECK(parseChord(writtenChord(*chord)) == chord);
+            }
+        }
+    }
+    // Notes a name doesn't mean exactly are written out, whatever they're shown as.
+    for (const auto* text : {"C(1 3 5 8)", "G(1 3 b7)", "C(1 2 3 5)", "C(1 b2 #9 #11 15)/E"})
+    {
+        CAPTURE(text);
+        const auto chord = parseChord(text);
+        REQUIRE(chord);
+        CHECK(writtenChord(*chord) == text);
+        CHECK(parseChord(writtenChord(*chord)) == chord);
+    }
+    CHECK(modal::core::chordText(*parseChord("G(1 3 b7)"), nullptr) == "G7");
+}

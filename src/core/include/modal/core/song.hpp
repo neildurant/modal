@@ -3,6 +3,7 @@
 #pragma once
 
 #include <modal/core/armed_range.hpp>
+#include <modal/core/chords.hpp>
 #include <modal/core/meter_map.hpp>
 #include <modal/core/metronome.hpp>
 #include <modal/core/ramp.hpp>
@@ -57,6 +58,15 @@ struct KeyChange
     std::optional<Key> key;
 
     friend bool operator==(const KeyChange&, const KeyChange&) = default;
+};
+
+// Where the chord changes (decided 10 December 2026): to a chord, or to none, N.C.
+struct ChordChange
+{
+    Tick tick;
+    std::optional<Chord> chord;
+
+    friend bool operator==(const ChordChange&, const ChordChange&) = default;
 };
 
 // A mark (ma, decided October 2026): a place named by a letter, a to z, saved with the song
@@ -249,6 +259,12 @@ public:
     // The key at a tick, or null for none.
     const Key* keyAt(Tick tick) const;
 
+    // Its chord symbols in tick order, each lasting to the next or the section's end. Before the
+    // first, nothing's said of the chord, unlike at an N.C.
+    std::span<const ChordChange> chords() const { return chords_; }
+    // The one in effect at a tick, or null before the first.
+    const ChordChange* chordAt(Tick tick) const;
+
     // Bookmarks in tick order, each with a name of its own within the section.
     std::span<const Label> labels() const { return labels_; }
 
@@ -264,6 +280,7 @@ public:
     void addTempo(TempoChange change); // after the others; at 0, replaces the first
     void addTempoRamp(TempoRamp ramp); // after the others, inside the section
     void addKey(KeyChange change);     // after the others; at the last one's tick, replaces it
+    void addChord(ChordChange change); // after the others; at the last one's tick, replaces it
     void addLabel(Label label);        // after the others
     void addMark(Mark mark);           // of a letter not there yet
     void setContent(TrackId id, TrackContent content);
@@ -283,6 +300,7 @@ private:
     std::vector<TempoRamp> tempoRamps_;
     MeterMap meter_;
     std::vector<KeyChange> keys_;
+    std::vector<ChordChange> chords_;
     std::vector<Label> labels_;
     std::vector<Mark> marks_;
     std::map<TrackId, std::shared_ptr<const TrackContent>> content_;
@@ -550,6 +568,10 @@ public:
     std::span<const KeyChange> keys() const { return keys_; }
     // The key at a tick, or null for none, as there is past the song's end.
     const Key* keyAt(Tick tick) const;
+    // The chord symbols as written. A section's last stops at its end, with nothing here to say so.
+    std::span<const ChordChange> chords() const { return chords_; }
+    // The chord at a tick, or null for none: N.C., or nothing written.
+    const Chord* chordAt(Tick tick) const;
     std::span<const Label> labels() const { return labels_; }
     // The marks, by letter, at ticks from the song's start; and one by its letter, if set.
     std::span<const Mark> marks() const { return marks_; }
@@ -683,6 +705,13 @@ public:
     // the section's start. Returns false if its section has none there.
     bool removeKey(Tick tick);
 
+    // Writes a chord, or N.C., at a tick, in place of one there, lasting to the next or the
+    // section's end, growing the song to hold it.
+    void setChord(Tick tick, std::optional<Chord> chord);
+    // Removes the chord or N.C. at a tick, the one before it in its section going on. Returns
+    // false if there's none there.
+    bool removeChord(Tick tick);
+
     // Adds a bookmark, or renames the one at that tick. The name is numbered if another
     // bookmark in the same section has it.
     void setLabel(Tick tick, std::string name);
@@ -808,6 +837,7 @@ private:
     std::vector<TempoRamp> tempoRamps_;
     MeterMap meter_;
     std::vector<KeyChange> keys_;
+    std::vector<ChordChange> chords_;
     std::vector<Label> labels_;
     std::vector<Mark> marks_;
     std::vector<Tick> starts_;         // each section's start, then the song's end

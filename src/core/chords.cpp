@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <modal/core/chords.hpp>
+#include <modal/core/pitch.hpp>
 
 #include <algorithm>
 #include <array>
 #include <bitset>
-#include <initializer_list>
-#include <string_view>
-#include <vector>
+#include <cctype>
+#include <cstddef>
+#include <iterator>
+#include <utility>
 
 namespace modal::core
 {
@@ -17,63 +19,304 @@ namespace
 
 constexpr std::array<std::string_view, 12> kNames{"C",  "Db", "D",  "Eb", "E",  "F",
                                                   "F#", "G",  "Ab", "A",  "Bb", "B"};
+constexpr int kHighest = 24; // semitones above a root: two octaves, a fifteenth
 
-// The intervals above a chord's root, its 0 among them, as bits.
-constexpr unsigned intervals(std::initializer_list<int> semitones)
+constexpr std::string_view kLetters = "CDEFGAB";
+constexpr std::array<int, 7> kNaturals{0, 2, 4, 5, 7, 9, 11};
+
+std::vector<std::string_view> words(std::string_view text)
 {
-    unsigned bits = 0;
-    for (const int semitone : semitones)
+    std::vector<std::string_view> result;
+    while (true)
     {
-        bits |= 1U << static_cast<unsigned>(semitone);
+        const auto start = text.find_first_not_of(' ');
+        if (start == std::string_view::npos)
+        {
+            return result;
+        }
+        text.remove_prefix(start);
+        const auto size = std::min(text.find(' '), text.size());
+        result.push_back(text.substr(0, size));
+        text.remove_prefix(size);
     }
-    return bits;
 }
 
-struct Quality
+std::string lowered(std::string_view text)
 {
-    std::string_view suffix;
-    unsigned intervals;
-};
+    std::string result{text};
+    for (char& c : result)
+    {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    return result;
+}
 
-// Those with the same notes as another are later, so the first wins: C6 before Am7/C is
-// decided by the root on the bass, not by this order.
-constexpr std::array<Quality, 23> kQualities{{
-    {"", intervals({0, 4, 7})},
-    {"m", intervals({0, 3, 7})},
-    {"dim", intervals({0, 3, 6})},
-    {"aug", intervals({0, 4, 8})},
-    {"sus2", intervals({0, 2, 7})},
-    {"sus4", intervals({0, 5, 7})},
-    {"6", intervals({0, 4, 7, 9})},
-    {"m6", intervals({0, 3, 7, 9})},
-    {"7", intervals({0, 4, 7, 10})},
-    {"Maj7", intervals({0, 4, 7, 11})},
-    {"m7", intervals({0, 3, 7, 10})},
-    {"mMaj7", intervals({0, 3, 7, 11})},
-    {"m7b5", intervals({0, 3, 6, 10})},
-    {"dim7", intervals({0, 3, 6, 9})},
-    {"7sus4", intervals({0, 5, 7, 10})},
-    {"add9", intervals({0, 2, 4, 7})},
-    {"madd9", intervals({0, 2, 3, 7})},
-    {"9", intervals({0, 2, 4, 7, 10})},
-    {"Maj9", intervals({0, 2, 4, 7, 11})},
-    {"m9", intervals({0, 2, 3, 7, 10})},
-    // Sevenths with no fifth, as they're often voiced.
-    {"7", intervals({0, 4, 10})},
-    {"Maj7", intervals({0, 4, 11})},
-    {"m7", intervals({0, 3, 10})},
-}};
+// The semitones above the root of a degree, 1 to 15 after any flats or sharps: b7 is 10, #11 18.
+std::optional<int> degreeSemitones(std::string_view text)
+{
+    int semitones = 0;
+    while (!text.empty() && (text[0] == 'b' || text[0] == '#'))
+    {
+        semitones += text[0] == '#' ? 1 : -1;
+        text.remove_prefix(1);
+    }
+    if (text.empty() || text.size() > 2 ||
+        !std::ranges::all_of(text, [](char c) { return c >= '0' && c <= '9'; }))
+    {
+        return std::nullopt;
+    }
+    int degree = 0;
+    for (const char c : text)
+    {
+        degree = degree * 10 + (c - '0');
+    }
+    if (degree < 1 || degree > 15)
+    {
+        return std::nullopt;
+    }
+    return semitones + kNaturals[static_cast<std::size_t>((degree - 1) % 7)] +
+           (degree - 1) / 7 * 12;
+}
 
+// The notes above the root of a chord written as degrees, 1 3 5 b7, from 1 and rising.
+std::optional<std::vector<int>> parseNotes(std::string_view text)
+{
+    const auto degrees = words(text);
+    if (degrees.size() < 2 || degrees[0] != "1")
+    {
+        return std::nullopt;
+    }
+    std::vector<int> above;
+    for (std::size_t i = 1; i < degrees.size(); ++i)
+    {
+        const auto semitones = degreeSemitones(degrees[i]);
+        if (!semitones || *semitones <= (above.empty() ? 0 : above.back()) || *semitones > kHighest)
+        {
+            return std::nullopt;
+        }
+        above.push_back(*semitones);
+    }
+    return above;
+}
+
+std::string notesText(std::span<const int> above)
+{
+    constexpr std::array<std::string_view, kHighest + 1> kDegrees{
+        "1",  "b2", "2",  "b3", "3",  "4",   "b5", "5",   "b6", "6",   "b7", "7", "8",
+        "b9", "9",  "#9", "10", "11", "#11", "12", "b13", "13", "b14", "14", "15"};
+    std::string text{kDegrees[0]};
+    for (const int semitones : above)
+    {
+        text += " ";
+        text += kDegrees[static_cast<std::size_t>(semitones)];
+    }
+    return text;
+}
+
+// Pitch classes; a chord's counted from its root, its 0 among them.
 using Classes = std::bitset<12>;
 
-std::string spelled(int pitchClass, const Key* key)
+Classes classesOf(std::span<const int> above)
 {
-    return key && key->holds(pitchClass + 60)
-               ? pitchClassName(pitchClass, key)
-               : std::string{kNames[static_cast<std::size_t>(pitchClass)]};
+    Classes classes{1};
+    for (const int semitones : above)
+    {
+        classes.set(static_cast<std::size_t>(semitones % 12));
+    }
+    return classes;
 }
 
-std::optional<std::string> named(Classes classes, int bass, const Key* key)
+// The standard names, the one table that chords are shown, read and found by.
+struct Quality
+{
+    std::string_view name;
+    std::vector<int> above;
+    Classes classes;
+    std::vector<std::string_view> aliases; // only read
+    bool finds;                            // whether it's one that notes played are named as
+};
+
+const std::vector<Quality>& qualities()
+{
+    struct Row
+    {
+        std::string_view name;
+        std::string_view notes;
+        std::string_view aliases = {};
+    };
+    // Those notes are named as, the commonest first, then those only written: rarer ones would
+    // take the place of a commoner chord's inversion, or of a melody over one. Plain sus isn't
+    // read, as it means different notes to different people.
+    static constexpr std::array kFound{
+        Row{"", "1 3 5", "maj major M"},
+        Row{"m", "1 b3 5", "min minor mi -"},
+        Row{"dim", "1 b3 b5", "° o mb5"},
+        Row{"aug", "1 3 #5", "+ #5"},
+        Row{"sus2", "1 2 5"},
+        Row{"sus4", "1 4 5"},
+        Row{"6", "1 3 5 6", "maj6 M6"},
+        Row{"m6", "1 b3 5 6", "min6 mi6 -6"},
+        Row{"7", "1 3 5 b7", "dom7"},
+        Row{"Maj7", "1 3 5 7", "maj7 ma7 M7 △7 △ Δ7 Δ"},
+        Row{"m7", "1 b3 5 b7", "min7 mi7 -7"},
+        Row{"mMaj7", "1 b3 5 7", "mmaj7 minmaj7 mM7 m△7 mΔ7 -△7 -Δ7 -M7"},
+        Row{"m7b5", "1 b3 b5 b7", "min7b5 mi7b5 -7b5 ø7 ø"},
+        Row{"dim7", "1 b3 b5 bb7", "°7 o7"},
+        Row{"7sus4", "1 4 5 b7"},
+        Row{"add9", "1 3 5 9", "add2"},
+        Row{"madd9", "1 b3 5 9", "minadd9 madd2"},
+        Row{"9", "1 3 5 b7 9"},
+        Row{"Maj9", "1 3 5 7 9", "maj9 ma9 M9 △9 Δ9"},
+        Row{"m9", "1 b3 5 b7 9", "min9 mi9 -9"},
+        // Sevenths with no fifth, as they're often voiced.
+        Row{"7", "1 3 b7"},
+        Row{"Maj7", "1 3 7"},
+        Row{"m7", "1 b3 b7"},
+    };
+    static constexpr std::array kWritten{
+        Row{"69", "1 3 5 6 9", "6/9 6add9"},
+        Row{"m69", "1 b3 5 6 9", "m6/9 min69 -69"},
+        Row{"add11", "1 3 5 11", "add4"},
+        Row{"madd11", "1 b3 5 11", "minadd11 madd4"},
+        Row{"7sus2", "1 2 5 b7"},
+        Row{"9sus4", "1 4 5 b7 9"},
+        Row{"13sus4", "1 4 5 b7 9 13"},
+        Row{"7b5", "1 3 b5 b7"},
+        Row{"7#5", "1 3 #5 b7", "aug7 +7 7+"},
+        Row{"Maj7b5", "1 3 b5 7", "maj7b5 M7b5"},
+        Row{"Maj7#5", "1 3 #5 7", "maj7#5 M7#5 augMaj7 +Maj7"},
+        Row{"7b9", "1 3 5 b7 b9"},
+        Row{"7#9", "1 3 5 b7 #9"},
+        Row{"7#11", "1 3 5 b7 #11"},
+        Row{"7b13", "1 3 5 b7 b13"},
+        Row{"mMaj9", "1 b3 5 7 9", "mmaj9 minmaj9 mM9"},
+        Row{"Maj7#11", "1 3 5 7 #11", "maj7#11 M7#11"},
+        Row{"9#11", "1 3 5 b7 9 #11"},
+        Row{"Maj9#11", "1 3 5 7 9 #11", "maj9#11 M9#11"},
+        Row{"11", "1 3 5 b7 9 11"},
+        Row{"m11", "1 b3 5 b7 9 11", "min11 mi11 -11"},
+        Row{"13", "1 3 5 b7 9 13"},
+        Row{"Maj13", "1 3 5 7 9 13", "maj13 ma13 M13"},
+        Row{"m13", "1 b3 5 b7 9 13", "min13 mi13 -13"},
+    };
+    static const auto kAll = []
+    {
+        std::vector<Quality> all;
+        const auto add = [&](std::span<const Row> rows, bool finds)
+        {
+            for (const auto& row : rows)
+            {
+                auto above = parseNotes(row.notes).value();
+                const auto classes = classesOf(above);
+                all.push_back({row.name, std::move(above), classes, words(row.aliases), finds});
+            }
+        };
+        add(kFound, true);
+        add(kWritten, false);
+        return all;
+    }();
+    return kAll;
+}
+
+const Quality* readQuality(std::string_view text)
+{
+    const auto find = [](std::string_view wanted, const auto& same) -> const Quality*
+    {
+        for (const auto& quality : qualities())
+        {
+            if (same(quality.name, wanted) ||
+                std::ranges::any_of(quality.aliases,
+                                    [&](std::string_view alias) { return same(alias, wanted); }))
+            {
+                return &quality;
+            }
+        }
+        return nullptr;
+    };
+    const auto exactly = [](std::string_view a, std::string_view b) { return a == b; };
+    if (const auto* match = find(text, exactly))
+    {
+        return match;
+    }
+    // Without brackets, 7(b9), and then in either case, but for an M, which isn't m.
+    std::string plain;
+    std::ranges::copy_if(text, std::back_inserter(plain),
+                         [](char c) { return c != '(' && c != ')' && c != ' '; });
+    if (plain.empty())
+    {
+        return nullptr;
+    }
+    if (const auto* match = find(plain, exactly))
+    {
+        return match;
+    }
+    const auto lower = lowered(plain);
+    if (plain[0] == 'M' && !lower.starts_with("maj") && !lower.starts_with("min"))
+    {
+        return nullptr;
+    }
+    return find(lower, [](std::string_view a, std::string_view b) { return lowered(a) == b; });
+}
+
+// A note's name at the start of text, as C, eb or F#, with a capital, taken off text.
+std::optional<std::string> takeNote(std::string_view& text)
+{
+    const std::size_t size = text.size() > 1 && (text[1] == '#' || text[1] == 'b') ? 2 : 1;
+    if (text.empty() || !parsePitchClass(text.substr(0, size)))
+    {
+        return std::nullopt;
+    }
+    std::string name{text.substr(0, size)};
+    name[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(name[0])));
+    text.remove_prefix(size);
+    return name;
+}
+
+// How a chord's own note is spelled above its root: the third of E as G#. None if it isn't one of
+// the chord's, or would need a double sharp or flat.
+std::optional<std::string> chordToneName(const Chord& chord, std::string_view rootName, int note)
+{
+    const int step = (note - chord.root + 12) % 12;
+    const auto classes = classesOf(chord.above);
+    if (!classes[static_cast<std::size_t>(step)])
+    {
+        return std::nullopt;
+    }
+    // The letters above the root's: three semitones a minor third, or with a major one a #9; six a
+    // flat fifth, or with a fifth a #11; and eight a b13, or without a fifth a sharp one.
+    constexpr std::array<std::size_t, 12> kSteps{0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6};
+    const auto letters = step == 3 && classes[4]    ? std::size_t{1}
+                         : step == 6 && classes[7]  ? std::size_t{3}
+                         : step == 8 && !classes[7] ? std::size_t{4}
+                                                    : kSteps[static_cast<std::size_t>(step)];
+    const auto letter = (kLetters.find(rootName[0]) + letters) % kLetters.size();
+    const int accidental = (note - kNaturals[letter] + 18) % 12 - 6;
+    if (accidental < -1 || accidental > 1)
+    {
+        return std::nullopt;
+    }
+    return std::string{kLetters[letter]} + (accidental > 0 ? "#" : accidental < 0 ? "b" : "");
+}
+
+Chord makeChord(std::string rootName, std::vector<int> above,
+                const std::optional<std::string>& bassName)
+{
+    Chord chord;
+    chord.root = parsePitchClass(rootName).value();
+    chord.rootName = std::move(rootName);
+    chord.above = std::move(above);
+    chord.bass = bassName ? parsePitchClass(*bassName).value() : chord.root;
+    chord.bassName = chordToneName(chord, chord.rootName, chord.bass)
+                         .value_or(bassName.value_or(chord.rootName));
+    return chord;
+}
+
+std::string withBass(const std::string& name, const Chord& chord, const std::string& bassName)
+{
+    return chord.bass == chord.root ? name : name + "/" + bassName;
+}
+
+std::optional<Chord> chordOf(Classes classes, int bass)
 {
     if (classes.count() < 3)
     {
@@ -95,18 +338,12 @@ std::optional<std::string> named(Classes classes, int bass, const Key* key)
                 above.set(static_cast<std::size_t>((pc - root + 12) % 12));
             }
         }
-        for (const auto& quality : kQualities)
+        for (const auto& quality : qualities())
         {
-            if (Classes{quality.intervals} == above)
+            if (quality.finds && quality.classes == above)
             {
-                auto name = spelled(root, key);
-                name += quality.suffix;
-                if (root != bass)
-                {
-                    name += "/";
-                    name += spelled(bass, key);
-                }
-                return name;
+                return makeChord(std::string{kNames[static_cast<std::size_t>(root)]}, quality.above,
+                                 std::string{kNames[static_cast<std::size_t>(bass)]});
             }
         }
     }
@@ -115,7 +352,77 @@ std::optional<std::string> named(Classes classes, int bass, const Key* key)
 
 } // namespace
 
-std::optional<std::string> chordName(std::span<const std::uint8_t> pitches, const Key* key)
+std::optional<Chord> parseChord(std::string_view text)
+{
+    while (!text.empty() && text.front() == ' ')
+    {
+        text.remove_prefix(1);
+    }
+    while (!text.empty() && text.back() == ' ')
+    {
+        text.remove_suffix(1);
+    }
+    auto root = takeNote(text);
+    if (!root)
+    {
+        return std::nullopt;
+    }
+    // A bass note after the last slash, unless it's the one in 6/9.
+    std::optional<std::string> bass;
+    if (const auto slash = text.rfind('/'); slash != std::string_view::npos)
+    {
+        auto after = text.substr(slash + 1);
+        if (auto note = takeNote(after); note && after.empty())
+        {
+            bass = std::move(note);
+            text = text.substr(0, slash);
+        }
+    }
+    if (text.size() > 2 && text.front() == '(' && text.back() == ')')
+    {
+        if (auto above = parseNotes(text.substr(1, text.size() - 2)))
+        {
+            return makeChord(std::move(*root), std::move(*above), bass);
+        }
+    }
+    const auto* quality = readQuality(text);
+    if (quality == nullptr)
+    {
+        return std::nullopt;
+    }
+    return makeChord(std::move(*root), quality->above, bass);
+}
+
+bool isNoChord(std::string_view text)
+{
+    const auto wanted = lowered(text);
+    return wanted == "n.c." || wanted == "n.c" || wanted == "nc";
+}
+
+std::string chordText(const Chord& chord, const Key* key)
+{
+    const auto spelled = [&](int note, const std::string& name)
+    { return key && key->holds(note + 60) ? pitchClassName(note, key) : name; };
+    const auto root = spelled(chord.root, chord.rootName);
+    const auto bass =
+        chordToneName(chord, root, chord.bass).value_or(spelled(chord.bass, chord.bassName));
+    const auto quality = std::ranges::find(qualities(), classesOf(chord.above), &Quality::classes);
+    return withBass(root + (quality != qualities().end() ? std::string{quality->name}
+                                                         : "(" + notesText(chord.above) + ")"),
+                    chord, bass);
+}
+
+std::string writtenChord(const Chord& chord)
+{
+    // A name two rows have, as 7, is read as the first of them.
+    const auto quality = std::ranges::find(qualities(), chord.above, &Quality::above);
+    const bool named = quality != qualities().end() && readQuality(quality->name) == &*quality;
+    return withBass(chord.rootName +
+                        (named ? std::string{quality->name} : "(" + notesText(chord.above) + ")"),
+                    chord, chord.bassName);
+}
+
+std::optional<Chord> findChord(std::span<const std::uint8_t> pitches)
 {
     if (pitches.empty())
     {
@@ -123,7 +430,7 @@ std::optional<std::string> chordName(std::span<const std::uint8_t> pitches, cons
     }
     std::vector<std::uint8_t> sorted(pitches.begin(), pitches.end());
     std::ranges::sort(sorted);
-    const auto classesOf = [](std::span<const std::uint8_t> notes)
+    const auto pitchClasses = [](std::span<const std::uint8_t> notes)
     {
         Classes classes;
         for (const auto pitch : notes)
@@ -133,17 +440,23 @@ std::optional<std::string> chordName(std::span<const std::uint8_t> pitches, cons
         return classes;
     };
     const int bass = sorted.front() % 12;
-    if (auto name = named(classesOf(sorted), bass, key))
+    if (auto chord = chordOf(pitchClasses(sorted), bass))
     {
-        return name;
+        return chord;
     }
     // A melody note over a chord: the chord without it, if that changes what's there.
     const std::span<const std::uint8_t> below{sorted.data(), sorted.size() - 1};
-    if (below.size() >= 3 && classesOf(below) != classesOf(sorted))
+    if (below.size() >= 3 && pitchClasses(below) != pitchClasses(sorted))
     {
-        return named(classesOf(below), bass, key);
+        return chordOf(pitchClasses(below), bass);
     }
     return std::nullopt;
+}
+
+std::optional<std::string> chordName(std::span<const std::uint8_t> pitches, const Key* key)
+{
+    const auto chord = findChord(pitches);
+    return chord ? std::optional{chordText(*chord, key)} : std::nullopt;
 }
 
 } // namespace modal::core
