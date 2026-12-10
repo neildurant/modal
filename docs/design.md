@@ -269,7 +269,7 @@ These apply to one chord, or to every chord in a range (accent top note over `ib
 
 **Voicing (agreed 10 December 2026)**
 
-To be built; [schedule.md](schedule.md) has the steps. Transforms that re-voice the chords in a range, object or selection, on ordinary notes. A chord is notes starting within `chordwindow` of its first, as for the velocity tools above. Only pitches change: each note keeps its start, length and velocity. A note on its own is left alone; a chord whose new voicing would leave 0–127 is left as it is, and the status line counts those. Drum-mapped tracks are refused. Counts repeat (`3` inverts three times) and `.` repeats the last.
+Built 10 December 2026 but for Nearest; [schedule.md](schedule.md) has the steps. Transforms that re-voice the chords in a range, object or selection, on ordinary notes. A chord is notes starting within `chordwindow` of its first, as for the velocity tools above. Only pitches change: each note keeps its start, length and velocity. A note on its own is left alone; a chord whose new voicing would leave 0–127 is left as it is, and the status line counts those. Drum-mapped tracks are refused. A count before the keys says how many bars, as for every transform, so inverting more than once is `:voice-invert 2` (a negative number inverting down), or `.` again (decided 10 December 2026, while building, the count being taken).
 
 | Transform | Effect |
 | --- | --- |
@@ -280,7 +280,7 @@ To be built; [schedule.md](schedule.md) has the steps. Transforms that re-voice 
 | Spread | Every other note, from the second lowest, up an octave, the bass kept |
 | Nearest | Each chord moved by inversion and octave as little as possible from the chord before it, starting from the one before the range |
 
-Keys: the `, x C` group, Chord voicing: `k` invert up and `j` invert down, as up and down; `2` drop-2, `3` drop-3, `c` close, `s` spread. The commands are `:voice-invert`, `:voice-drop`, `:voice-close` and `:voice-spread`.
+Keys: the `, x C` group, Chord voicing: `k` invert up and `j` invert down, as up and down; `2` drop-2, `3` drop-3, `c` close, `s` spread. The commands are `:voice-invert [TIMES]`, `:voice-invert-down [TIMES]`, `:voice-drop [2|3]`, `:voice-drop-3`, `:voice-close` and `:voice-spread`. Where chords can't be voiced, the status line says how many were left as they were.
 
 **Pedalling (decided October 2026)**
 

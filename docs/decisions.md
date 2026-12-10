@@ -1114,6 +1114,8 @@ With chords written in a song-wide row (the chord/key track's step 5, built but 
 
 **Voicings agreed.** Close keeps the bass where it is rather than the top note, as the bass carries the chord's inversion. Spread raises every other note from the second lowest, keeping the bass, a common open voicing that needs no choice of which note. The keys are a group of their own, `, x C`, with `k` and `j` inverting up and down as they move up and down, and `2` and `3` naming the drops.
 
+**How many inversions (while building).** It was agreed that a count would invert that many times, but a count before a transform already says how many bars it takes (`2!!`). So the number of inversions is the command's (`:voice-invert 2`), and `.` repeats one, rather than counts meaning something different for these transforms alone.
+
 ## Keys and chords (10 December 2026)
 
 The chord/key track's design, agreed before building it. See [design.md](design.md#keys-and-chords).

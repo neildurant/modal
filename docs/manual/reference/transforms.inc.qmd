@@ -171,6 +171,54 @@ Expand each chord a range or object takes, pushing its velocities a percentage f
 
 **Default:** `` 50% ``.
 
+## :voice-invert {#ref-transform-voice-invert}
+
+Invert each chord a range or object takes up, its lowest note moved above its highest, a number of times (1), or down for a negative number.
+
+**Syntax:** `` :voice-invert [TIMES] ``.
+
+**Choose before a target:** `` , x C k ``.
+
+## :voice-invert-down {#ref-transform-voice-invert-down}
+
+Invert each chord a range or object takes down, its highest note moved below its lowest, a number of times (1).
+
+**Syntax:** `` :voice-invert-down [TIMES] ``.
+
+**Choose before a target:** `` , x C j ``.
+
+## :voice-drop {#ref-transform-voice-drop}
+
+Drop-2 each chord a range or object takes, its second note from the top down an octave, or drop-3 its third.
+
+**Syntax:** `` :voice-drop [2|3] ``.
+
+**Choose before a target:** `` , x C 2 ``.
+
+## :voice-drop-3 {#ref-transform-voice-drop-3}
+
+Drop-3 each chord a range or object takes, its third note from the top down an octave.
+
+**Syntax:** `` :voice-drop-3 ``.
+
+**Choose before a target:** `` , x C 3 ``.
+
+## :voice-close {#ref-transform-voice-close}
+
+Close each chord a range or object takes, keeping its lowest note and packing the others into the octave above it.
+
+**Syntax:** `` :voice-close ``.
+
+**Choose before a target:** `` , x C c ``.
+
+## :voice-spread {#ref-transform-voice-spread}
+
+Spread each chord a range or object takes, every other note from the second lowest up an octave, keeping the bass.
+
+**Syntax:** `` :voice-spread ``.
+
+**Choose before a target:** `` , x C s ``.
+
 ## :quantize {#ref-transform-quantize}
 
 Quantise the notes a range or object takes, with a choice of grid, strength, swing and what moves (starts, ends, both or lengths).

@@ -1288,7 +1288,8 @@ TEST_CASE("The transform key and a range open the transform menu at once, and it
     CHECK(o.notes()[1] == std::pair{core::Tick{0}, 40});
 }
 
-TEST_CASE("The transform menu has velocity, controllers and pedalling in menus of their own")
+TEST_CASE("The transform menu has velocity, chord voicing, controllers and pedalling in menus "
+          "of their own")
 {
     Operating o{GENERATE(core::kPpqn, core::Ppqn{96})};
     o.ws.setHints(true, 400);
@@ -1302,8 +1303,8 @@ TEST_CASE("The transform menu has velocity, controllers and pedalling in menus o
         return result;
     };
     o.type(U"gr!ib");
-    CHECK(keys() == std::vector<std::string>{"I", "P", "T", "c", "f", "h", "i", "m", "n", "q", "s",
-                                             "t", "v", "x", "y"});
+    CHECK(keys() == std::vector<std::string>{"C", "I", "P", "T", "c", "f", "h", "i", "m", "n", "q",
+                                             "s", "t", "v", "x", "y"});
     o.type(U"v");
     CHECK(o.ws.pending() == ",xv");
     CHECK(keys() ==
@@ -1311,6 +1312,9 @@ TEST_CASE("The transform menu has velocity, controllers and pedalling in menus o
     o.press(NamedKey::Escape);
     o.type(U"!ibc");
     CHECK(keys() == std::vector<std::string>{"d", "i", "l", "m", "s", "t"});
+    o.press(NamedKey::Escape);
+    o.type(U"!ibC");
+    CHECK(keys() == std::vector<std::string>{"2", "3", "c", "j", "k", "s"});
     o.press(NamedKey::Escape);
 }
 
@@ -1463,6 +1467,63 @@ TEST_CASE("Compressing velocities shows its settings together, and the chord too
     o.type(U"u,xvbib");
     o.press(NamedKey::Enter);
     CHECK(o.velocities() == std::vector<int>{95, 70, 50, 100, 70});
+}
+
+TEST_CASE("The voicing transforms move a chord's notes by octaves, each keeping its own place")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    Operating o{ppqn};
+    o.ws.setLineHandler([&](const std::string& line) { o.registry.runLine(line); });
+    // Bar 1's chord, E1 and G1, by pitch.
+    const auto chord = [&]
+    {
+        std::vector<int> pitches;
+        for (const auto& [tick, pitch] : o.notes())
+            if (tick == 0)
+                pitches.push_back(pitch);
+        std::ranges::sort(pitches);
+        return pitches;
+    };
+    using Pitches = std::vector<int>;
+    o.type(U"gr!!Ck"); // E1 up above G1
+    CHECK(chord() == Pitches{31, 40});
+    o.type(U"."); // and G1 above E2
+    CHECK(chord() == Pitches{40, 43});
+    o.type(U"uu");
+    CHECK(o.ws.message() == "Undid: Invert up the chords in 2 notes in Bass");
+    o.type(U":voice-invert -2");
+    o.press(NamedKey::Enter);
+    CHECK(chord() == Pitches{16, 19});
+    o.type(U"u,xCjib"); // the leader's keys, then a range
+    CHECK(chord() == Pitches{19, 28});
+    o.type(U"u!!C2"); // the second from the top, E1, down
+    CHECK(chord() == Pitches{16, 31});
+    o.type(U"u!!Cs"); // G1 up, the bass kept
+    CHECK(chord() == Pitches{28, 43});
+    o.type(U"!!Cc"); // and back
+    CHECK(chord() == Pitches{28, 31});
+    // A chord that would go below C-1 is left as it is, and said.
+    o.type(U":voice-invert -5");
+    o.press(NamedKey::Enter);
+    CHECK(chord() == Pitches{28, 31});
+    CHECK(o.ws.message() == "Nothing changed in 2 notes in Bass; a chord left as it was, as a "
+                            "note would go below C-1 or above G9, or onto another");
+    o.type(U":voice-invert 2");
+    o.press(NamedKey::Enter);
+    o.type(U"u");
+    CHECK(o.ws.message() == "Undid: Invert up the chords in 2 notes in Bass, 2 times");
+    o.type(U":voice-drop 4");
+    o.press(NamedKey::Enter);
+    CHECK(o.ws.message() == "Not a note to drop: 4; type 2 or 3");
+    // Not on a drum map's notes.
+    auto song = o.document.song();
+    song.updateTrack(song.tracks()[0]->id(),
+                     [](core::Track& track) { track.drumMap = core::DrumMap{.name = "Kit"}; });
+    o.document.replace(std::move(song), std::nullopt);
+    o.ws.showSong();
+    o.type(U"gr!!Ck");
+    CHECK(o.ws.message() == "Voicing is for pitched notes, and Bass has a drum map");
+    CHECK(chord() == Pitches{28, 31});
 }
 
 TEST_CASE("A transform's settings panel shows each change at once and remembers its rules")

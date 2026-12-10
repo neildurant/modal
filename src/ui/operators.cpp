@@ -1068,6 +1068,97 @@ bool Workspace::velocityInChords(std::string_view name, const OperatorTarget& ta
         { return core::chordVelocity(events, part.events, together, how, amount, limits); });
 }
 
+bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target,
+                             const std::string& text)
+{
+    const auto said = told(text, name);
+    if (!said.options.empty())
+    {
+        refuse("Voicing takes no options, as " + said.options.front().first + "=",
+               MessageKind::Warning);
+        return true;
+    }
+    const auto& song = songToChange();
+    for (const auto& part : target.parts)
+    {
+        const auto* track = song.track(part.target.track);
+        if (track != nullptr && track->drumMap)
+        {
+            refuse("Voicing is for pitched notes, and " + track->name + " has a drum map",
+                   MessageKind::Warning);
+            return true;
+        }
+    }
+    const auto amount = said.amount.empty() ? std::optional<int>{} : semitones(said.amount);
+    core::Voicing how = core::Voicing::Close;
+    int by = 1;
+    std::string title;
+    if (name.starts_with("transform-voice-invert"))
+    {
+        by = amount.value_or(1) * (name.ends_with("down") ? -1 : 1);
+        if ((!said.amount.empty() && !amount) || by == 0)
+        {
+            refuse("Not a number of times: " + said.amount + "; type one, as 2, or -1 for down",
+                   MessageKind::Warning);
+            return true;
+        }
+        how = by > 0 ? core::Voicing::InvertUp : core::Voicing::InvertDown;
+        by = std::abs(by);
+        title = std::string{how == core::Voicing::InvertUp ? "Invert up" : "Invert down"} +
+                " the chords in " + target.what;
+        if (by > 1)
+        {
+            title += ", " + std::to_string(by) + " times";
+        }
+    }
+    else if (name.starts_with("transform-voice-drop"))
+    {
+        how = core::Voicing::Drop;
+        by = amount.value_or(name.ends_with("3") ? 3 : 2);
+        if ((!said.amount.empty() && !amount) || (by != 2 && by != 3))
+        {
+            refuse("Not a note to drop: " + said.amount + "; type 2 or 3", MessageKind::Warning);
+            return true;
+        }
+        title = "Drop-" + std::to_string(by) + " the chords in " + target.what;
+    }
+    else
+    {
+        if (!said.amount.empty())
+        {
+            refuse("Voicing takes nothing more, not " + said.amount, MessageKind::Warning);
+            return true;
+        }
+        how = name.ends_with("spread") ? core::Voicing::Spread : core::Voicing::Close;
+        title = (how == core::Voicing::Spread ? "Spread the chords in " : "Close the chords in ") +
+                target.what;
+    }
+    const auto window = chordWindow_;
+    const auto together = [&](core::Tick first, core::Tick tick)
+    {
+        const auto& tempo = song.tempo();
+        return tempo.toTime(tick) - tempo.toTime(first) <= window;
+    };
+    std::size_t left = 0;
+    const auto version = document_.version();
+    changeEvents(title, target,
+                 [&](const core::EventList& events, const auto& part)
+                 {
+                     auto voiced = core::voiceChords(events, part.events, together, how, by);
+                     left += voiced.left;
+                     return std::move(voiced.events);
+                 });
+    if (left > 0 && messageKind() != MessageKind::Warning)
+    {
+        const auto chords = left == 1 ? std::string{"a chord"} : std::to_string(left) + " chords";
+        setMessage((document_.version() != version ? title : "Nothing changed in " + target.what) +
+                       "; " + chords + " left as " + (left == 1 ? "it was" : "they were") +
+                       ", as a note would go below C-1 or above G9, or onto another",
+                   MessageKind::Information);
+    }
+    return true;
+}
+
 std::vector<core::Scale> Workspace::scales() const
 {
     std::vector<core::Scale> all{core::builtInScales().begin(), core::builtInScales().end()};

@@ -1373,6 +1373,7 @@ private:
                           const std::string& text);
     bool velocityInChords(std::string_view name, const OperatorTarget& target,
                           const std::string& text);
+    bool applyVoicing(std::string_view name, const OperatorTarget& target, const std::string& text);
     std::chrono::milliseconds chordWindow_{30};
     // Keys, asked for each time (decided November 2026), the last used offered again, with a
     // history of their own for Up and Down.

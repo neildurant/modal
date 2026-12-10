@@ -602,7 +602,8 @@ vgroup <leader>S "Select"
 vmap <leader>Sm  select-matches           "Only the matches in it"
 
 " The transforms: ! and a range, then one of these keys, or these keys and then a range.
-" Those for velocity are under v, those for controllers under c and pedalling under P.
+" Those for velocity are under v, chord voicing under C, controllers under c and pedalling
+" under P.
 " Those in a key ask for it each time; a scale of your own is defined by its degrees, as
 " scale hijaz 1 b2 3 4 5 b6 b7, and is then a key's scale as the built-in ones are.
 keysection "Transforms: pitch and time"
@@ -632,6 +633,14 @@ nmap <leader>xva transform-chord-accent      "Accent chords' top notes"
 nmap <leader>xvb transform-chord-balance     "Balance chords by pitch"
 nmap <leader>xvC transform-chord-compress    "Compress chords"
 nmap <leader>xvE transform-chord-expand      "Expand chords"
+keysection "Transforms: chord voicing"
+ngroup <leader>xC "Chord voicing"
+nmap <leader>xCk transform-voice-invert      "Invert chords up"
+nmap <leader>xCj transform-voice-invert-down "Invert chords down"
+nmap <leader>xC2 transform-voice-drop        "Drop-2 chords"
+nmap <leader>xC3 transform-voice-drop-3      "Drop-3 chords"
+nmap <leader>xCc transform-voice-close       "Close chords"
+nmap <leader>xCs transform-voice-spread      "Spread chords"
 keysection "Transforms: controllers and filtering"
 nmap <leader>xm  transform-remap         "Remap a controller or note"
 nmap <leader>xf  transform-filter        "Filter: delete matches"

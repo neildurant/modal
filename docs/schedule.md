@@ -435,7 +435,7 @@ Deliver in this order, building on linear recording:
 
 - [ ] **Doing** — Voicing transforms on ordinary notes, before the rest of the chord track (moved ahead 10 December 2026, when chords as objects on tracks were first considered; see [decisions.md](decisions.md#voicing-first-10-december-2026)). Invert up and down, drop-2 and drop-3, close and spread, and each chord nearest the one before. See [design.md](design.md#midi-transforms).
     - [x] **Done** — Step 1: the voicings in the core, with tests. Internal. See [status.md](status.md#voicings-in-the-core-10-december-2026).
-    - [ ] **To do** — Step 2: the `, x C` group and the `:voice-` commands. Trial.
+    - [ ] **Doing** — Step 2: the `, x C` group and the `:voice-` commands. Built, awaiting trial. See [status.md](status.md#voicing-keys-10-december-2026).
     - [ ] **To do** — Step 3: nearest to the chord before, a first form of voice-leading. Trial.
     - [ ] **To do** — Step 4: grammar, README and the manual. Review.
 - [ ] **To do** — Chord/key track, including changes over time, as the tools after it read the key and chords (moved here 24 November 2026; design and steps agreed 10 December 2026; paused at step 5, 10 December 2026, for the voicing transforms, as where chords should live is reconsidered). See [design.md](design.md#keys-and-chords) and [decisions.md](decisions.md#keys-and-chords-10-december-2026).
