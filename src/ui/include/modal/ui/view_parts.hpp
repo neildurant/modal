@@ -255,6 +255,13 @@ void addTempoStrip(Region& region, const core::TempoMap& tempo,
                    std::span<const core::TempoRamp> ramps, core::Tick from, core::Tick to, int y,
                    int rows, const std::function<int(core::Tick)>& toX, CellSize cell);
 
+// The key strip (chosen from renders, 10 December 2026): a ruler's row of the song's keys, at y,
+// from one tick to another, each a faint block in the notes' colour over as long as it lasts,
+// through sections repeating it, with its name from where the block comes into view. A name with
+// no room is cut short, keeping its tonic, or left out. Where there's no key there's no block.
+void addKeyStrip(Region& region, const core::Song& song, core::Tick from, core::Tick to, int y,
+                 const std::function<int(core::Tick)>& toX, CellSize cell);
+
 struct TimeScale;
 
 // The same palette entry for a take in each view, even if its displayed number changes.

@@ -2455,7 +2455,7 @@ void Song::updateSectionKeys(std::size_t index,
     replaceSection(index, std::move(section));
 }
 
-void Song::setKey(Tick tick, const Key& key)
+void Song::setKey(Tick tick, const std::optional<Key>& key)
 {
     assert(tick >= 0);
     growTo(tick + 1);
@@ -2475,7 +2475,7 @@ void Song::setKey(Tick tick, const Key& key)
                               changes.insert(it, {at, key});
                           }
                       });
-    if (sections_[index]->keys_.back().tick == at)
+    if (key && sections_[index]->keys_.back().tick == at)
     {
         for (auto i = index + 1; i < sections_.size() && sections_[i]->keys_.empty(); ++i)
         {
@@ -2498,19 +2498,22 @@ bool Song::setKey(Tick from, Tick to, const std::optional<Key>& key)
         const Tick last = to - starts_[i];
         const bool resumes = last < sections_[i]->length_;
         const auto after = resumes ? startingKeyAt(*sections_[i], last) : std::nullopt;
-        updateSectionKeys(i,
-                          [&](std::vector<KeyChange>& changes)
-                          {
-                              std::erase_if(
-                                  changes, [&](const KeyChange& change)
-                                  { return change.tick >= first && change.tick <= last; });
-                              changes.push_back({first, key});
-                              if (resumes && after != keptKey(key))
-                              {
-                                  changes.push_back({last, after});
-                              }
-                              std::ranges::sort(changes, {}, &KeyChange::tick);
-                          });
+        updateSectionKeys(
+            i,
+            [&](std::vector<KeyChange>& changes)
+            {
+                std::erase_if(changes, [&](const KeyChange& change)
+                              { return change.tick >= first && change.tick <= last; });
+                if (first == 0 || startingKeyAt(*sections_[i], first - 1) != keptKey(key))
+                {
+                    changes.push_back({first, key});
+                }
+                if (resumes && after != keptKey(key))
+                {
+                    changes.push_back({last, after});
+                }
+                std::ranges::sort(changes, {}, &KeyChange::tick);
+            });
     }
     rebuildConductor();
     return true;

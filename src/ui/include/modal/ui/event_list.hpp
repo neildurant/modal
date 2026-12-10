@@ -23,6 +23,7 @@ enum class RowKind : std::uint8_t
     Section, // a section's start
     Meter,
     Tempo,
+    Key,
     Label,
     Event, // one of the track's events
     End,   // the end of the song, last
@@ -64,10 +65,10 @@ struct RowText
 };
 
 // One track's event list, or the conductor's: a row for each of the track's events, with
-// the conductor's section starts, meter and tempo changes and labels among them, dimmed,
+// the conductor's section starts, meter, tempo and key changes and labels among them, dimmed,
 // and the end of the song last (decided in milestone 4). The conductor's list has its own
 // rows, not dimmed, and no events. At the same tick, a section comes first, then meter,
-// tempo and labels, then events in the order they're sent. Meters are the track's own
+// tempo, key and labels, then events in the order they're sent. Meters are the track's own
 // where it has them, and then not dimmed.
 class EventList
 {

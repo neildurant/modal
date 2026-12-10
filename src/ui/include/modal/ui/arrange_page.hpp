@@ -35,16 +35,17 @@ class ArrangePage
 public:
     // The rows above the tracks, from the song's largest divisions to its smallest: the
     // section strip, labels' names, the play-from marker and the conductor's marks, the
-    // conductor's meters, the tempo strip while it shows, and bar numbers, directly above the
-    // bars they number and beside the track column's heading.
+    // conductor's meters, the tempo strip while it shows, the keys where the song has any, and
+    // bar numbers, directly above the bars they number and beside the track column's heading.
     static constexpr int kSectionRow = 0;
     static constexpr int kLabelRow = 1;
     static constexpr int kSignRow = 2;
     static constexpr int kMeterRow = 3;
     static constexpr int kTempoRow = 4;
     int tempoRows() const; // the tempo strip's, none while it's hidden
-    int rulerRows() const { return 5 + tempoRows(); }
-    int numberRow() const { return 4 + tempoRows(); }
+    int keyRows() const;   // the key strip's: one, or none without keys or the room
+    int rulerRows() const { return 5 + tempoRows() + keyRows(); }
+    int numberRow() const { return 4 + tempoRows() + keyRows(); }
     // The track column: the track's number, its name, its buttons, then a line, as wide as
     // they need. The name's width and the buttons are settings rather than fixed, so they can
     // later be configured.

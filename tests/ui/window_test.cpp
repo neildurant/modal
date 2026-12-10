@@ -1083,6 +1083,37 @@ TEST_CASE("a sample of marks in each view", "[.sample]")
     CHECK(window->saveFrame(base + "-marks-piano.bmp"));
 }
 
+TEST_CASE("a sample of the key strip", "[.sample]")
+{
+    auto window = offscreen(1400, 460);
+    const char* path = std::getenv("MODAL_SAMPLE_BMP");
+    std::string base = path != nullptr ? path : "sample.bmp";
+    base = base.substr(0, base.rfind('.'));
+
+    modal::core::Document document{demoSong()};
+    document.edit("Keys", {},
+                  [](modal::core::Song& song)
+                  {
+                      const auto key = [](std::string_view text)
+                      { return modal::core::parseKey(text, modal::core::builtInScales()); };
+                      song.setKey(0, key("D minor"));
+                      song.setKey(song.meter().barStart(7), key("A harmonic-minor"));
+                      song.setKey(song.sectionStart(1), song.sectionStart(3), key("F major"));
+                  });
+    CommandRegistry registry;
+    Workspace view{registry, document};
+    view.resize(window->pixelWidth(), window->pixelHeight(), window->cellSize());
+    for (const auto* name : {"view-arrangement", "view-piano-roll", "view-conductor"})
+    {
+        view.run(name, 0);
+        for (const auto* theme : {"darker", "light"})
+        {
+            window->draw(view.frame(), *builtInTheme(theme));
+            CHECK(window->saveFrame(base + "-keys-" + name + "-" + theme + ".bmp"));
+        }
+    }
+}
+
 TEST_CASE("a sample of an armed punch range", "[.sample]")
 {
     auto window = offscreen(1000, 600);

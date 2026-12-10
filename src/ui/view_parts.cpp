@@ -1328,6 +1328,44 @@ void addTempoStrip(Region& region, const core::TempoMap& tempo,
     }
 }
 
+void addKeyStrip(Region& region, const core::Song& song, core::Tick from, core::Tick to, int y,
+                 const std::function<int(core::Tick)>& toX, CellSize cell)
+{
+    constexpr std::uint8_t kBlock = 40;
+    const int line = std::max(hairline(cell), 1);
+    const int edge = region.bounds.width > 0 ? std::min(toX(to), region.bounds.width) : toX(to);
+    const auto keys = song.keys();
+    for (std::size_t i = 0; i < keys.size();)
+    {
+        auto next = i + 1;
+        while (next < keys.size() && keys[next].key == keys[i].key)
+            ++next;
+        const auto& [start, key] = keys[i];
+        const auto end = next < keys.size() ? keys[next].tick : song.end();
+        i = next;
+        if (!key || end <= from || start >= to)
+            continue;
+        // A hairline after the line at its start, and one before the next block.
+        const int x0 = toX(std::max(start, from)) + line;
+        const int x1 = std::min(toX(std::min(end, to)), edge);
+        if (x1 <= x0)
+            continue;
+        region.under.push_back(
+            {{x0, y + 2 * line, x1 - x0, cell.height - 3 * line}, Role::Note, kBlock});
+        auto name = decodeUtf8(key->text());
+        const auto room = static_cast<std::size_t>(std::max(x1 - x0 - line, 0) / cell.width);
+        if (name.size() > room)
+        {
+            if (room < key->tonicName.size() + 1)
+                continue;
+            name.resize(room - 1);
+            name += U'\u2026';
+        }
+        region.text.push_back(
+            {x0 + line, y, std::move(name), {Role::Note, Role::Background, kBold}});
+    }
+}
+
 void addRangeBracket(Region& region, const RangeBracket& bracket, int bottom, CellSize cell)
 {
     if (bracket.x1 <= bracket.x0)

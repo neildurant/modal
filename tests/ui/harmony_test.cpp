@@ -1,0 +1,318 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Harmony group and the key strip.
+
+#include "support/ppqn.hpp"
+
+#include <modal/core/document.hpp>
+#include <modal/core/scale.hpp>
+#include <modal/ui/event_text.hpp>
+#include <modal/ui/view_parts.hpp>
+#include <modal/ui/window_commands.hpp>
+#include <modal/ui/workspace.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+using namespace modal;
+using namespace modal::ui;
+
+namespace
+{
+
+constexpr CellSize kCell{10, 20};
+
+core::Key key(std::string_view text)
+{
+    return *core::parseKey(text, core::builtInScales());
+}
+
+// Twelve bars of 4/4 in sections A, B and C of four, the piano playing up a scale of D minor in A
+// and a drum track, with a drum map, hammering C sharps.
+core::Song threeSections(core::Ppqn ppqn)
+{
+    const auto q = ppqn.quarter();
+    core::Song song{ppqn};
+    song.renameSection(0, "A");
+    song.resizeSection(0, -4);
+    song.insertEmptySection(1, "B", 4);
+    song.insertEmptySection(2, "C", 4);
+    const auto piano = song.addTrack("Piano");
+    song.updateEvents(piano,
+                      [&](core::EventList& events)
+                      {
+                          int at = 0;
+                          for (const int pitch : {62, 64, 65, 67, 69, 70, 72, 74, 69, 65, 62})
+                              events.insert(
+                                  {at++ * q, core::Note{static_cast<std::uint8_t>(pitch), 90, q}});
+                      });
+    const auto drums = song.addTrack("Drums");
+    song.updateTrack(drums, [](core::Track& track) { track.drumMap.emplace(); });
+    song.updateEvents(drums,
+                      [&](core::EventList& events)
+                      {
+                          for (int i = 0; i < 64; ++i)
+                              events.insert({i * q / 4, core::Note{61, 90, 4 * q}});
+                      });
+    return song;
+}
+
+struct Harmony
+{
+    explicit Harmony(core::Ppqn ppqn = core::kPpqn)
+        : bar{ppqn.whole()}
+        , document{threeSections(ppqn)}
+    {
+        registry.add(windowCommands());
+        ws.setLineHandler([&](const std::string& line) { said = registry.runLine(line).message; });
+        ws.resize(140 * kCell.width, 35 * kCell.height, kCell);
+        ws.show(ViewKind::Arrangement);
+    }
+
+    // Keys typed, \t for Tab, \n for Enter and \x1b for Escape.
+    void type(std::u32string_view keys)
+    {
+        for (const char32_t each : keys)
+            ws.handle(each == U'\t'     ? Key::of(NamedKey::Tab)
+                      : each == U'\n'   ? Key::of(NamedKey::Enter)
+                      : each == U'\x1b' ? Key::of(NamedKey::Escape)
+                                        : Key::typed(each),
+                      0);
+    }
+    std::string at(core::Tick tick) const
+    {
+        const auto* found = document.song().keyAt(tick);
+        return found ? found->text() : "none";
+    }
+    void set(core::Tick from, core::Tick to, std::string_view text)
+    {
+        document.edit("Set", {}, [&](core::Song& song) { song.setKey(from, to, key(text)); });
+        ws.refresh();
+    }
+    // The key strip's names, left to right.
+    std::vector<std::u32string> names()
+    {
+        std::vector<std::pair<int, std::u32string>> found;
+        for (const auto& region : ws.frame())
+            for (const auto& run : region.text)
+                if (run.style.foreground == Role::Note && run.style.attributes == kBold)
+                    found.emplace_back(run.x, run.text);
+        std::ranges::sort(found);
+        std::vector<std::u32string> result;
+        for (auto& [x, text] : found)
+            result.push_back(std::move(text));
+        return result;
+    }
+
+    // A bar's start as messages write it, as wide as the resolution needs.
+    std::string pos(int number) const
+    {
+        return positionText(document.song().meter(), (number - 1) * bar);
+    }
+
+    core::Tick bar;
+    std::string said; // by the last command typed at the : prompt
+    core::Document document;
+    CommandRegistry registry;
+    Workspace ws{registry, document};
+};
+
+} // namespace
+
+TEST_CASE("the leader then h and k sets the key from here, filling the sections with none")
+{
+    Harmony t{MODAL_ANY_PPQN()};
+    t.set(8 * t.bar, 12 * t.bar, "F major");
+    t.type(U"l,hkd dorian\n"); // bar 2
+    CHECK(t.at(0) == "none");
+    CHECK(t.at(t.bar) == "D dorian");
+    CHECK(t.at(7 * t.bar) == "D dorian");
+    CHECK(t.at(8 * t.bar) == "F major");
+    CHECK(t.ws.message() == "D dorian from " + t.pos(2) + " to " + t.pos(9));
+    t.type(U",hkD dorian\n");
+    CHECK(t.ws.message() == "It's already D dorian here");
+    t.type(U"u");
+    CHECK(t.at(t.bar) == "none");
+    CHECK(t.at(5 * t.bar) == "none");
+}
+
+TEST_CASE("the key offered is the one the pitched tracks' notes fit, not the drums'")
+{
+    Harmony t;
+    t.type(U",hk\n");
+    CHECK(t.at(0) == "D minor");
+    // None to tell by, so the key there.
+    t.set(4 * t.bar, 8 * t.bar, "Eb lydian");
+    t.type(U"4l,hkA\x1b");
+    CHECK(t.at(4 * t.bar) == "Eb lydian");
+    t.type(U",hkA\n");
+    CHECK(t.at(4 * t.bar) == "A major");
+}
+
+TEST_CASE("in Visual mode the key is set over the selected time, the key before resuming")
+{
+    Harmony t{MODAL_ANY_PPQN()};
+    t.set(0, 12 * t.bar, "C major");
+    t.type(U"lvl,hkG\n"); // bars 2 and 3
+    CHECK(t.at(0) == "C major");
+    CHECK(t.at(t.bar) == "G major");
+    CHECK(t.at(3 * t.bar - 1) == "G major");
+    CHECK(t.at(3 * t.bar) == "C major");
+    CHECK(t.ws.mode() == Mode::Normal);
+    CHECK(t.ws.message() == "G major from " + t.pos(2) + " to " + t.pos(4));
+}
+
+TEST_CASE("no key can be set, and what isn't a key is refused")
+{
+    Harmony t;
+    t.set(0, 12 * t.bar, "C major");
+    t.type(U"2l:key none\n"); // bar 3
+    CHECK(t.at(2 * t.bar) == "none");
+    CHECK(t.at(4 * t.bar) == "C major");
+    CHECK(t.said == "No key from " + t.pos(3) + " to " + t.pos(5));
+    t.type(U":key H minor\n");
+    CHECK(t.said.starts_with("Not a key: H minor"));
+    t.type(U":key Bb mixolydian\n");
+    CHECK(t.at(2 * t.bar) == "Bb mixolydian");
+}
+
+TEST_CASE("a key is completed at the : prompt, its tonic and then its scale")
+{
+    Harmony t;
+    t.type(U":key F# dor\t\n");
+    CHECK(t.at(0) == "F# dorian");
+}
+
+TEST_CASE("the leader then h and d deletes the key change here, saying what's left")
+{
+    Harmony t{MODAL_ANY_PPQN()};
+    t.type(U",hd");
+    CHECK(t.ws.message().starts_with("There's no key here"));
+    t.set(0, 8 * t.bar, "C major");
+    t.set(2 * t.bar, 4 * t.bar, "G major");
+    t.type(U"l,hd"); // bar 2
+    CHECK(t.ws.message() == "No key change here; C major is set at " + t.pos(1));
+    t.type(U"l,hd"); // bar 3
+    CHECK(t.at(2 * t.bar) == "C major");
+    CHECK(t.ws.message() ==
+          "Deleted the key change to G major at " + t.pos(3) + ", leaving C major");
+    t.type(U"2l,hd"); // bar 5, B's own
+    CHECK(t.at(4 * t.bar) == "none");
+    CHECK(t.ws.message() ==
+          "Deleted the key change to C major at " + t.pos(5) + ", leaving no key");
+    t.type(U"uu0v7l,hd");
+    CHECK(t.document.song().keys().empty());
+    CHECK(t.ws.message() == "Deleted 3 key changes");
+    CHECK(t.ws.mode() == Mode::Normal);
+}
+
+TEST_CASE("the piano roll sets and deletes a key at the cursor's time")
+{
+    Harmony t;
+    t.ws.show(ViewKind::PianoRoll);
+    t.type(U"4l");
+    const auto tick = t.ws.pianoRoll().cursor().tick;
+    REQUIRE(tick > 0);
+    REQUIRE(tick < t.bar);
+    t.type(U",hkE\n");
+    CHECK(t.at(tick - 1) == "none");
+    CHECK(t.at(tick) == "E major");
+    CHECK(t.names() == std::vector<std::u32string>{U"E major"});
+    t.type(U"h,hd");
+    CHECK(t.at(tick) == "E major");
+    t.type(U"l,hd");
+    CHECK(t.at(tick) == "none");
+    CHECK(t.names().empty());
+}
+
+TEST_CASE("the conductor's list has the keys, changed and deleted there")
+{
+    Harmony t;
+    t.set(0, 4 * t.bar, "C major");
+    t.set(2 * t.bar, 4 * t.bar, "G major");
+    t.ws.run("view-conductor", 0);
+    EventList list{t.document.song(), std::nullopt};
+    std::vector<std::string> keys;
+    std::optional<std::size_t> second;
+    for (std::size_t r = 0; r < list.rows().size(); ++r)
+    {
+        if (list.rows()[r].kind != RowKind::Key)
+            continue;
+        if (keys.size() == 1)
+            second = r;
+        const auto text = list.text(r);
+        CHECK(text[Column::Event] == "key");
+        keys.push_back(text[Column::Position] + " " + text[Column::Data]);
+    }
+    CHECK(keys == std::vector<std::string>{"1:1:000 C major", "3:1:000 G major", "5:1:000 none"});
+    REQUIRE(second);
+    // The only row at bar 3.
+    t.type(U"gg");
+    for (std::size_t r = 0; r < *second; ++r)
+        t.type(U"j");
+    REQUIRE(t.ws.eventList().cursor().tick == 2 * t.bar);
+    t.type(U"dd");
+    CHECK(t.at(2 * t.bar) == "C major");
+    t.type(U"u");
+    CHECK(t.at(2 * t.bar) == "G major");
+    // Typed over in its field.
+    t.type(U"l\nA minor\n");
+    CHECK(t.at(2 * t.bar) == "A minor");
+    t.type(U"\nnonsense\n");
+    CHECK(t.at(2 * t.bar) == "A minor");
+    CHECK(t.ws.message().starts_with("A key is a tonic and a scale"));
+}
+
+TEST_CASE("the key strip has a block for each key through the sections repeating it")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const auto bar = ppqn.whole();
+    auto song = threeSections(ppqn);
+    song.setKey(0, 8 * bar, key("D minor"));
+    song.setKey(10 * bar, 12 * bar, key("F# harmonic-minor"));
+    const auto toX = [&](core::Tick tick) { return static_cast<int>(tick * 40 / bar); };
+    Region region;
+    addKeyStrip(region, song, 0, 12 * bar, 60, toX, kCell);
+    REQUIRE(region.under.size() == 2);
+    CHECK(region.under[0].rect == Rect{1, 62, 319, 17});
+    CHECK(region.under[1].rect == Rect{401, 62, 79, 17});
+    REQUIRE(region.text.size() == 2);
+    CHECK(region.text[0].text == U"D minor");
+    CHECK(region.text[0].x == 2);
+    CHECK(region.text[1].text == U"F# har…");
+
+    // Scrolled, it's named from the left edge.
+    Region scrolled;
+    addKeyStrip(
+        scrolled, song, 3 * bar, 12 * bar, 0, [&](core::Tick tick) { return toX(tick - 3 * bar); },
+        kCell);
+    REQUIRE(scrolled.text.size() == 2);
+    CHECK(scrolled.text[0].x == 2);
+
+    // Too narrow for the tonic and an ellipsis: the block alone.
+    Region narrow;
+    addKeyStrip(
+        narrow, song, 0, 12 * bar, 0, [&](core::Tick tick) { return toX(tick) / 4; }, kCell);
+    CHECK(narrow.under.size() == 2);
+    REQUIRE(narrow.text.size() == 1);
+    CHECK(narrow.text[0].text == U"D minor");
+}
+
+TEST_CASE("the key strip takes a row of the ruler only where the song has keys")
+{
+    Harmony t;
+    CHECK(t.names().empty());
+    t.type(U",hkD minor\n");
+    CHECK(t.names() == std::vector<std::u32string>{U"D minor"});
+    t.ws.show(ViewKind::PianoRoll);
+    CHECK(t.names() == std::vector<std::u32string>{U"D minor"});
+    // Not in a window with no room for it.
+    t.ws.resize(140 * kCell.width, 12 * kCell.height, kCell);
+    CHECK(t.names().empty());
+}

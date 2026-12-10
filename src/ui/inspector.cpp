@@ -174,6 +174,13 @@ Inspection inspect(const EventList& list, std::size_t row)
             std::to_string(signature.numerator) + "/" + std::to_string(signature.denominator));
         return result;
     }
+    case RowKind::Key:
+    {
+        result.kind = "Key";
+        const auto& key = song.keys()[r.index].key;
+        add("Key", key ? key->text() : "none");
+        return result;
+    }
     case RowKind::Label:
         result.kind = "Label";
         add("Label", song.labels()[r.index].name);

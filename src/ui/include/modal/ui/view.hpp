@@ -359,6 +359,13 @@ public:
     virtual std::vector<std::string> recentLanes() const { return {}; }
     virtual void usedLane(const std::string& /*lane*/) {}
 
+    // The scales a key can be in: those built in, and the modalrc's.
+    virtual std::vector<core::Scale> scales() const
+    {
+        const auto builtIn = core::builtInScales();
+        return {builtIn.begin(), builtIn.end()};
+    }
+
     // A meter the user chose, typed in a field or at the prompt, offered from now on if it
     // isn't among the built-in ones.
     virtual void chosenMeter(core::TimeSignature /*meter*/) {}

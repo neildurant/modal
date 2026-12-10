@@ -280,6 +280,13 @@ int ArrangePage::tempoRows() const
     return tempoStripRows(strip);
 }
 
+int ArrangePage::keyRows() const
+{
+    // Where it leaves room for two tracks below the ruler.
+    return !song_.keys().empty() && main_.height >= (5 + tempoRows() + 1 + 2) * cell_.height ? 1
+                                                                                             : 0;
+}
+
 int ArrangePage::trackRowsInView() const
 {
     return std::max(main_.height / cell_.height - rulerRows(), 1);
@@ -830,7 +837,7 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
     }
 
     // The ruler (its rows in ArrangePage): the section strip, labels by name, marks, the
-    // conductor's meters, the tempo strip, and its bars, numbered where there's room.
+    // conductor's meters, the tempo strip, the keys, and its bars, numbered where there's room.
     // Section starts and labels: faint lines under the text and bars, so as not to distract,
     // through the ruler and across the tracks. Labels are named up to the next line, cut
     // short with an ellipsis or left out if there's no room; sections are named on the strip.
@@ -1051,6 +1058,12 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
                 timeline.over.push_back({{x1 - side, y, side, cell_.height}, Role::Cursor, 255});
             }
         }
+    }
+    if (keyRows() > 0)
+    {
+        addKeyStrip(
+            timeline, song_, leftTick_, shownEnd, (kTempoRow + tempoRows()) * cell_.height,
+            [&](core::Tick tick) { return scale.toX(tick); }, cell_);
     }
     // The labels' lines through the ruler and the section strip, over its blocks, a row at a
     // time, broken only where a caption of the row sits across a line, so the line never runs

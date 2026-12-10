@@ -1470,6 +1470,18 @@ std::optional<std::string> EventListView::setConductor(std::size_t row, std::str
         edit("Rename label " + song.labels()[r.index].name + " to " + std::string{text},
              [&](core::Song& s) { s.setLabel(tick, std::string{text}); });
         return std::nullopt;
+    case RowKind::Key:
+    {
+        const auto scales = host_.scales();
+        const auto key = core::parseKey(text, scales);
+        if (!key && text != "none")
+        {
+            return "A key is a tonic and a scale, as D dorian, a tonic alone for major, or none";
+        }
+        edit("Set the key to " + (key ? key->text() : std::string{"none"}),
+             [&](core::Song& s) { s.setKey(tick, key); });
+        return std::nullopt;
+    }
     case RowKind::Tempo:
     {
         const auto current = song.writtenTempo()[r.index].change.tempo.bpm();
@@ -1575,12 +1587,19 @@ bool EventListView::deleteConductor(std::size_t from, std::size_t to)
     { return std::ranges::find(starts, tick) != starts.end(); };
     std::vector<EventRow> doomed;
     bool kept = false;
+    bool keyless = false;            // a section's having no key, which isn't a change to delete
     std::optional<std::size_t> ramp; // a tempo ramp's changes stay, made by it
     for (auto r = from; r <= to; ++r)
     {
         const auto& row = list_.rows()[r];
-        const bool fixed = row.kind == RowKind::Section || row.kind == RowKind::End ||
-                           (row.kind != RowKind::Label && atStart(row.tick));
+        const bool fixed =
+            row.kind == RowKind::Section || row.kind == RowKind::End ||
+            ((row.kind == RowKind::Tempo || row.kind == RowKind::Meter) && atStart(row.tick));
+        if (row.kind == RowKind::Key && !song.keys()[row.index].key && atStart(row.tick))
+        {
+            keyless = true;
+            continue;
+        }
         kept = kept || (fixed && row.kind != RowKind::End);
         if (const auto owner = fixed ? std::nullopt : tempoRampOf(r))
         {
@@ -1594,6 +1613,11 @@ bool EventListView::deleteConductor(std::size_t from, std::size_t to)
     if (doomed.empty() && ramp)
     {
         return refuseTempoRampChange(*ramp);
+    }
+    if (doomed.empty() && keyless && !kept)
+    {
+        refuse("There's no key here to delete", MessageKind::Information);
+        return true;
     }
     if (doomed.empty())
     {
@@ -1615,6 +1639,10 @@ bool EventListView::deleteConductor(std::size_t from, std::size_t to)
                  if (row.kind == RowKind::Label)
                  {
                      s.removeLabel(row.tick);
+                 }
+                 else if (row.kind == RowKind::Key)
+                 {
+                     s.removeKey(row.tick);
                  }
                  else if (row.kind == RowKind::Tempo)
                  {
@@ -2268,7 +2296,7 @@ bool EventListView::muteConductor(std::string_view command)
         refuse(start ? "A section's own tempo at its start can't be muted, as the section needs "
                        "a tempo there"
                      : "Only tempo changes and tempo ramps can be muted: the song needs its "
-                       "meters and labels",
+                       "meters, and its keys and labels make no sound",
                MessageKind::Information);
         return true;
     }

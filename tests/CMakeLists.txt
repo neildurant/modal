@@ -111,6 +111,7 @@ add_executable(modal_tests
     ui/tempo_lane_test.cpp
     ui/tempo_edit_test.cpp
     ui/tempo_ramp_test.cpp
+    ui/harmony_test.cpp
     ui/tempo_strip_test.cpp
     ui/recent_songs_test.cpp
     ui/track_import_test.cpp

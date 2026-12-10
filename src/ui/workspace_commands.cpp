@@ -824,7 +824,7 @@ constexpr std::array kSharedCommands{
     CommandInfo{.name = "view-events", .description = "Show the event list"},
     CommandInfo{.name = "view-conductor",
                 .description = "Show the conductor's list in the event list: its tempos, "
-                               "meters, sections and labels"},
+                               "meters, keys, sections and labels"},
     CommandInfo{.name = "view-back", .description = "Go back to the view shown before"},
     CommandInfo{.name = "zen",
                 .description = "Toggle Zen mode or set it on or off",
@@ -836,6 +836,23 @@ constexpr std::array kSharedCommands{
                 .usage = "[hidden|small|large]",
                 .where = onlyIn({Where::Tracks, Where::Strip, Where::PianoRoll, Where::Lane}),
                 .choices = {Choices::TempoStrip}},
+    CommandInfo{.name = "key",
+                .description = "Set the key from the cursor to the next key change or the "
+                               "section's end, and in the sections after that have none, or "
+                               "over a selection: as given (D dorian, none), or asking",
+                .usage = "[KEY]",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
+                .range = true,
+                .where = onlyIn(
+                    {Where::Tracks, Where::Strip, Where::PianoRoll, Where::EventList, Where::Lane}),
+                .choices = {Choices::Key, Choices::Key}},
+    CommandInfo{.name = "harmony-delete",
+                .description = "Delete the key change at the cursor, in this bar in the "
+                               "arrangement, or every one in a selection",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
+                .range = true,
+                .where = onlyIn({Where::Tracks, Where::Strip, Where::PianoRoll, Where::EventList,
+                                 Where::Lane})},
     CommandInfo{.name = "tempo-ramp",
                 .description = "Make a tempo ramp, an accelerando or ritardando, over the "
                                "selection or this bar, or change the one here",

@@ -338,15 +338,22 @@ std::vector<std::string> Workspace::choices(Choices kind, std::string_view word)
         // The keys suggested for the notes, at the start; then, typing the first word, them and
         // the tonics, so a scale's name finds a suggested key with it (decided 7 December 2026,
         // after trial, as minor found nothing); then, after the tonic, the scale.
-        const auto before = encodeUtf8(prompt_.line.text().substr(0, prompt_.line.cursor()));
+        // At the : prompt, after the command's name, where nothing's suggested.
+        auto before = encodeUtf8(prompt_.line.text().substr(0, prompt_.line.cursor()));
+        if (!prompt_.answer)
+        {
+            const auto name = before.find_first_not_of(' ');
+            before.erase(0, std::min(before.find(' ', name), before.size()));
+        }
         const auto start = before.find_first_not_of(' ');
-        if (start == std::string::npos && !keySuggestions_.empty())
+        if (start == std::string::npos && prompt_.answer && !keySuggestions_.empty())
         {
             return keySuggestions_;
         }
         if (start == std::string::npos || before.find(' ', start) == std::string::npos)
         {
-            found = keySuggestions_;
+            if (prompt_.answer)
+                found = keySuggestions_;
             for (const auto name : core::tonicNames())
             {
                 found.emplace_back(name);

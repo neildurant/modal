@@ -674,8 +674,9 @@ public:
 
     // Sets the key from a tick to the next key change or the section's end, growing the song to
     // hold it. Where it lasts to the section's end, it's also given to the sections after that
-    // have no key anywhere, up to the first that has (decided 10 December 2026).
-    void setKey(Tick tick, const Key& key);
+    // have no key anywhere, up to the first that has (decided 10 December 2026). With none,
+    // there's no key from there, and no section after is changed.
+    void setKey(Tick tick, const std::optional<Key>& key);
     // Sets the key, or none, over a span of time, the keys in it going and the key there before
     // resuming at its end. Returns false for an empty span or one outside the song.
     bool setKey(Tick from, Tick to, const std::optional<Key>& key);

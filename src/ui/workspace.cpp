@@ -137,6 +137,12 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                         return {sayWhereFor(name)};
                     return tempoStrip(call.arguments);
                 }
+                if (name == "key" || name == "harmony-delete")
+                {
+                    if (!offered(name))
+                        return {sayWhereFor(name)};
+                    return name == "key" ? keyCommand(call.arguments) : deleteHarmony();
+                }
                 if (name == "tempo-scale")
                 {
                     if (!offered(name))

@@ -1096,10 +1096,6 @@ std::string Workspace::firstPitch(const OperatorTarget& target) const
 
 void Workspace::askKey(const OperatorTarget& target, std::function<void(const core::Key&)> then)
 {
-    // In a line of its own, so Up and Down go through the keys used before. The key the notes
-    // fit best offered at Enter, unless they're too few to tell, then the last used; Tab at
-    // the start lists the best few (decided November 2026).
-    constexpr std::size_t kEnoughToTell = 6;
     std::vector<core::Sounding> notes;
     for (const auto& part : target.parts)
     {
@@ -1113,6 +1109,31 @@ void Workspace::askKey(const OperatorTarget& target, std::function<void(const co
             }
         }
     }
+    askKeyText("Key for " + target.what, notes, lastKey_,
+               [this, then = std::move(then)](const std::string& text)
+               {
+                   const auto key = core::parseKey(text, scales());
+                   if (!key)
+                   {
+                       refuse("Not a key: " + text +
+                                  "; type a tonic and a scale, as D dorian, or a tonic alone for "
+                                  "major, as Eb",
+                              MessageKind::Warning);
+                       return;
+                   }
+                   lastKey_ = key->text();
+                   then(*key);
+               });
+}
+
+void Workspace::askKeyText(const std::string& question, std::span<const core::Sounding> notes,
+                           const std::string& fallback,
+                           std::function<void(const std::string&)> then)
+{
+    // In a line of its own, so Up and Down go through the keys used before. The key the notes
+    // fit best offered at Enter, unless they're too few to tell; Tab at the start lists the best
+    // few (decided November 2026).
+    constexpr std::size_t kEnoughToTell = 6;
     keySuggestions_.clear();
     if (notes.size() >= kEnoughToTell)
     {
@@ -1121,25 +1142,9 @@ void Workspace::askKey(const OperatorTarget& target, std::function<void(const co
             keySuggestions_.push_back(key.text());
         }
     }
-    const auto offered = keySuggestions_.empty() ? lastKey_ : keySuggestions_.front();
+    const auto offered = keySuggestions_.empty() ? fallback : keySuggestions_.front();
     std::swap(prompt_.line, prompt_.keyLine);
-    askFor(
-        "Key for " + target.what + " (" + offered + "): ",
-        [this, then = std::move(then)](const std::string& text)
-        {
-            const auto key = core::parseKey(text, scales());
-            if (!key)
-            {
-                refuse("Not a key: " + text +
-                           "; type a tonic and a scale, as D dorian, or a tonic alone for "
-                           "major, as Eb",
-                       MessageKind::Warning);
-                return;
-            }
-            lastKey_ = key->text();
-            then(*key);
-        },
-        offered);
+    askFor(question + " (" + offered + "): ", std::move(then), offered);
     prompt_.keyPrompt = true;
     suggest();
 }

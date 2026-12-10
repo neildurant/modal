@@ -265,7 +265,7 @@ public:
     bool rewind() const { return rewind_; }
     // The modalrc's own scales, beside the built-in ones, for keys.
     void setScales(std::vector<core::Scale> scales) { userScales_ = std::move(scales); }
-    std::vector<core::Scale> scales() const;
+    std::vector<core::Scale> scales() const override;
     // How long before a change the pedalling tools lift the pedal, and after it press it.
     void setPedalTiming(std::chrono::milliseconds lift, std::chrono::milliseconds press)
     {
@@ -1048,6 +1048,14 @@ private:
     // , l v and :label-move [NAME]: a label moved to the cursor's time, chosen from the labels,
     // the nearest first, or named.
     CommandResult moveLabelCommand(std::string_view name);
+
+    // The Harmony group (decided 10 December 2026): the key from the cursor on, or over the
+    // selection, as typed or asked for; and deleting the key changes here.
+    CommandResult keyCommand(std::string_view text);
+    CommandResult setKey(std::string_view text, core::Tick from, std::optional<core::Tick> to);
+    CommandResult deleteHarmony();
+    // The selection's time, whole bars at its end in the event list, whose rows are places.
+    std::optional<std::pair<core::Tick, core::Tick>> harmonySelection() const;
     CommandResult moveLabel(std::size_t index, core::Tick to);
     std::optional<SongCursor> jumpedFrom_;
     core::Tick jumpTime_ = -1;
@@ -1372,6 +1380,10 @@ private:
     std::string lastKey_ = "C major";
     std::vector<std::string> keySuggestions_; // for the range asked about, best first
     void askKey(const OperatorTarget& target, std::function<void(const core::Key&)> then);
+    // Asks for a key for something, the one these notes fit best offered, or `fallback` where
+    // they're too few to tell, and gives the answer as typed.
+    void askKeyText(const std::string& question, std::span<const core::Sounding> notes,
+                    const std::string& fallback, std::function<void(const std::string&)> then);
     void askKeyed(const std::string& op, const OperatorTarget& target, const core::Key& key);
     bool applyKeyed(std::string_view op, const OperatorTarget& target, const core::Key& key,
                     const std::string& text);

@@ -89,6 +89,11 @@ EventList::EventList(core::Song song, std::optional<core::TrackId> track)
     {
         add(RowKind::Tempo, tempo[i].change.tick, i, !conductor);
     }
+    const auto keys = song_.keys();
+    for (std::size_t i = 0; i < keys.size(); ++i)
+    {
+        add(RowKind::Key, keys[i].tick, i, !conductor);
+    }
     const auto labels = song_.labels();
     for (std::size_t i = 0; i < labels.size(); ++i)
     {
@@ -134,6 +139,13 @@ RowText EventList::text(std::size_t row) const
         set(Column::Event, "tempo");
         set(Column::Data, core::bpmText(song_.writtenTempo()[r.index].change.tempo));
         break;
+    case RowKind::Key:
+    {
+        const auto& key = song_.keys()[r.index].key;
+        set(Column::Event, "key");
+        set(Column::Data, key ? key->text() : "none");
+        break;
+    }
     case RowKind::Label:
         set(Column::Event, "label");
         set(Column::Data, song_.labels()[r.index].name);
