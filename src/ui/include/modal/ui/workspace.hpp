@@ -86,9 +86,10 @@ struct TransformSetting
     int most = std::numeric_limits<int>::max();
     // Whether the panel shows its values as a list beside the other fields, the choice there
     // deciding what they take, as Remap's type does (decided 4 December 2026); and whether its
-    // value belongs to the part it's used on, as Split's note, and so isn't remembered.
+    // value is remembered for next time: not where it belongs to the part it's used on, as
+    // Split's note, or where each use starts afresh, as a voicing from the notes as played.
     bool listed = false;
-    bool perPart = false;
+    bool remembered = true;
 };
 
 std::span<const TransformSetting> transformSettings(std::string_view command);

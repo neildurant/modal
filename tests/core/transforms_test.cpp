@@ -400,6 +400,44 @@ TEST_CASE("voicings move a chord's notes by octaves, each note keeping its own p
     CHECK_FALSE(voiced(V{60, 64}, Voicing::Drop, 3));
 }
 
+TEST_CASE("voicings applied in turn take the chord lowest first as each step leaves it")
+{
+    using V = std::vector<int>;
+    using S = std::vector<VoicingStep>;
+    const auto of = [](V pitches, S steps) { return voiced(pitches, steps).value_or(V{}); };
+    // No steps: as played.
+    CHECK(of({60, 64, 67, 71}, {}) == V{60, 64, 67, 71});
+    // Cmaj7's first inversion, E4 G4 B4 C5, then drop-2: B4 down to B3, the note second from
+    // the top of the inverted chord rather than of the notes' own order.
+    CHECK(of({60, 64, 67, 71}, {{.how = Voicing::InvertUp, .amount = 1},
+                                {.how = Voicing::Drop, .amount = 2}}) == V{72, 64, 67, 59});
+    // Inverted down, then closed above the new bass, B3: C4 E4 G4 packed above it.
+    CHECK(of({60, 64, 67, 71}, {{.how = Voicing::InvertDown, .amount = 1},
+                                {.how = Voicing::Close, .amount = 1}}) == V{60, 64, 67, 59});
+    // Any step refused refuses the whole.
+    CHECK_FALSE(voiced(V{60, 64, 67}, S{{.how = Voicing::InvertUp, .amount = 1},
+                                        {.how = Voicing::Drop, .amount = 3},
+                                        {.how = Voicing::InvertUp, .amount = 20}}));
+}
+
+TEST_CASE("voicing chords in several steps passes over chords too small for a drop")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const Tick q = ppqn.quarter();
+    const auto together = [](Tick first, Tick tick) { return tick - first <= 2; };
+    // A triad and a dyad: drop-3 takes only the triad.
+    const auto list =
+        listOf({note(0, 60, q), note(0, 64, q), note(0, 67, q), note(q, 60, q), note(q, 64, q)});
+    const std::vector<VoicingStep> steps{{.how = Voicing::InvertUp, .amount = 1},
+                                         {.how = Voicing::Drop, .amount = 3}};
+    const auto done = voiceChords(list, allOf(list), together, steps);
+    CHECK(done.changed == 1);
+    CHECK(done.left == 0);
+    // E4 G4 C5, then E4 down to E3, each note in its own place.
+    CHECK(eventsOf(done.events) == std::vector{note(0, 72, q), note(0, 52, q), note(0, 67, q),
+                                               note(q, 60, q), note(q, 64, q)});
+}
+
 TEST_CASE("voicing chords changes only their pitches, leaving single notes and those it can't "
           "voice")
 {

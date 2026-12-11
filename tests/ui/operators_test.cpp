@@ -1314,7 +1314,7 @@ TEST_CASE("The transform menu has velocity, chord voicing, controllers and pedal
     CHECK(keys() == std::vector<std::string>{"d", "i", "l", "m", "s", "t"});
     o.press(NamedKey::Escape);
     o.type(U"!ibC");
-    CHECK(keys() == std::vector<std::string>{"2", "3", "c", "j", "k", "s"});
+    CHECK(keys() == std::vector<std::string>{"2", "3", "c", "j", "k", "o", "s"});
     o.press(NamedKey::Escape);
 }
 
@@ -1498,7 +1498,7 @@ TEST_CASE("The voicing transforms move a chord's notes by octaves, each keeping 
     CHECK(chord() == Pitches{19, 28});
     o.type(U"u!!C2"); // the second from the top, E1, down
     CHECK(chord() == Pitches{16, 31});
-    o.type(U"u!!Cs"); // G1 up, the bass kept
+    o.type(U"u!!Co"); // G1 up, the bass kept
     CHECK(chord() == Pitches{28, 43});
     o.type(U"!!Cc"); // and back
     CHECK(chord() == Pitches{28, 31});
@@ -1523,6 +1523,63 @@ TEST_CASE("The voicing transforms move a chord's notes by octaves, each keeping 
     o.ws.showSong();
     o.type(U"gr!!Ck");
     CHECK(o.ws.message() == "Voicing is for pitched notes, and Bass has a drum map");
+    CHECK(chord() == Pitches{28, 31});
+}
+
+TEST_CASE("The voicing panel steps through inversions and shapes, heard at once, from the "
+          "notes as played each time")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    Operating o{ppqn};
+    o.ws.setLineHandler([&](const std::string& line) { o.registry.runLine(line); });
+    const auto keep = [&] { o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0); };
+    // Bar 1's chord, E1 and G1, by pitch.
+    const auto chord = [&]
+    {
+        std::vector<int> pitches;
+        for (const auto& [tick, pitch] : o.notes())
+            if (tick == 0)
+                pitches.push_back(pitch);
+        std::ranges::sort(pitches);
+        return pitches;
+    };
+    using Pitches = std::vector<int>;
+    // Opening it changes nothing; Up and Down step the inversion, the chord following.
+    o.type(U"gr!!Cs");
+    CHECK(chord() == Pitches{28, 31});
+    o.press(NamedKey::Up);
+    CHECK(chord() == Pitches{31, 40});
+    o.press(NamedKey::Up);
+    CHECK(chord() == Pitches{40, 43});
+    o.press(NamedKey::Down);
+    CHECK(chord() == Pitches{31, 40});
+    // Then the shape, on the inverted chord: close leaves it, spread raises E2.
+    o.press(NamedKey::Tab);
+    o.press(NamedKey::Up);
+    CHECK(chord() == Pitches{31, 40});
+    o.press(NamedKey::Up);
+    CHECK(chord() == Pitches{31, 52});
+    keep();
+    CHECK(chord() == Pitches{31, 52});
+    o.type(U"u");
+    CHECK(o.ws.message() == "Undid: Voice the chords in 2 notes in Bass, inverted up and spread");
+    CHECK(chord() == Pitches{28, 31});
+    // Not remembered: it opens again as played, and Escape leaves the chord as it was.
+    CHECK(o.ws.remembered().transformArguments("transform-voice").empty());
+    o.type(U"!!Cs");
+    CHECK(chord() == Pitches{28, 31});
+    o.press(NamedKey::Down);
+    CHECK(chord() == Pitches{19, 28});
+    o.press(NamedKey::Escape);
+    CHECK(chord() == Pitches{28, 31});
+    // At the : prompt with both given, applied at once: E1 up above G1, then drop-2 takes G1
+    // down to G0.
+    o.type(U":voice 1 shape=drop-2");
+    o.press(NamedKey::Enter);
+    CHECK(chord() == Pitches{19, 40});
+    o.type(U"u:voice 1 shape=wide");
+    o.press(NamedKey::Enter);
+    CHECK(o.ws.message() == "Not a shape: wide; type none, close, spread, drop-2 or drop-3");
     CHECK(chord() == Pitches{28, 31});
 }
 

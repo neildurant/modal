@@ -444,7 +444,7 @@ void Workspace::rememberAnswers(std::string_view op, const Answers& answers)
         const auto& setting = settings[i];
         const auto given =
             std::ranges::find(answers, std::string{setting.name}, &Answers::value_type::first);
-        if (!setting.target && !setting.perPart && !knownHere(op, i) && given != answers.end() &&
+        if (!setting.target && setting.remembered && !knownHere(op, i) && given != answers.end() &&
             !given->second.empty())
             rules.push_back(*given);
     }
@@ -467,7 +467,7 @@ std::string Workspace::settingDefault(std::string_view op, std::size_t setting,
                                       const OperatorTarget& target, const Answers& answers) const
 {
     const auto& wanted = transformSettings(op)[setting];
-    if (!wanted.target && !wanted.perPart && !knownHere(op, setting))
+    if (!wanted.target && wanted.remembered && !knownHere(op, setting))
     {
         const auto remembered = rememberedAnswers(op);
         const auto found =
@@ -1072,11 +1072,16 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
                              const std::string& text)
 {
     const auto said = told(text, name);
-    if (!said.options.empty())
+    const bool combined = name == "transform-voice";
+    for (const auto& [option, given] : said.options)
     {
-        refuse("Voicing takes no options, as " + said.options.front().first + "=",
-               MessageKind::Warning);
-        return true;
+        if (!combined || option != "shape")
+        {
+            refuse("Voicing takes no option " + option + "=" +
+                       (combined ? ", only shape=" : std::string{}),
+                   MessageKind::Warning);
+            return true;
+        }
     }
     const auto& song = songToChange();
     for (const auto& part : target.parts)
@@ -1093,7 +1098,56 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
     core::Voicing how = core::Voicing::Close;
     int by = 1;
     std::string title;
-    if (name.starts_with("transform-voice-invert"))
+    std::vector<core::VoicingStep> steps;
+    if (combined)
+    {
+        // Inverted, then shaped, as the settings panel asks them.
+        const int inversions = amount.value_or(0);
+        if (!said.amount.empty() && !amount)
+        {
+            refuse("Not a number of inversions: " + said.amount +
+                       "; type one, as 1, or -1 for down",
+                   MessageKind::Warning);
+            return true;
+        }
+        std::string shape = "none";
+        if (const auto given = std::ranges::find(said.options, std::string{"shape"},
+                                                 &std::pair<std::string, std::string>::first);
+            given != said.options.end())
+            shape = lowerAscii(given->second);
+        std::vector<std::string> done;
+        if (inversions != 0)
+        {
+            const int times = std::abs(inversions);
+            steps.push_back(
+                {.how = inversions > 0 ? core::Voicing::InvertUp : core::Voicing::InvertDown,
+                 .amount = times});
+            done.push_back(std::string{"inverted "} + (inversions > 0 ? "up" : "down") +
+                           (times > 1 ? " " + std::to_string(times) + " times" : ""));
+        }
+        if (shape == "close")
+            steps.push_back({.how = core::Voicing::Close, .amount = 1});
+        else if (shape == "spread")
+            steps.push_back({.how = core::Voicing::Spread, .amount = 1});
+        else if (shape == "drop-2" || shape == "drop-3")
+            steps.push_back({.how = core::Voicing::Drop, .amount = shape == "drop-2" ? 2 : 3});
+        else if (shape != "none")
+        {
+            refuse("Not a shape: " + shape + "; type none, close, spread, drop-2 or drop-3",
+                   MessageKind::Warning);
+            return true;
+        }
+        if (shape == "close")
+            done.emplace_back("closed");
+        else if (shape != "none")
+            done.push_back(shape);
+        title = "Voice the chords in " + target.what;
+        for (std::size_t n = 0; n < done.size(); ++n)
+            title += (n == 0 ? ", " : " and ") + done[n];
+        if (done.empty())
+            title += ", as played";
+    }
+    else if (name.starts_with("transform-voice-invert"))
     {
         by = amount.value_or(1) * (name.ends_with("down") ? -1 : 1);
         if ((!said.amount.empty() && !amount) || by == 0)
@@ -1133,6 +1187,8 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
         title = (how == core::Voicing::Spread ? "Spread the chords in " : "Close the chords in ") +
                 target.what;
     }
+    if (!combined)
+        steps.push_back({.how = how, .amount = by});
     const auto window = chordWindow_;
     const auto together = [&](core::Tick first, core::Tick tick)
     {
@@ -1144,7 +1200,7 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
     changeEvents(title, target,
                  [&](const core::EventList& events, const auto& part)
                  {
-                     auto voiced = core::voiceChords(events, part.events, together, how, by);
+                     auto voiced = core::voiceChords(events, part.events, together, steps);
                      left += voiced.left;
                      return std::move(voiced.events);
                  });

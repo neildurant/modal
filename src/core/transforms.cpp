@@ -1521,9 +1521,46 @@ std::optional<std::vector<int>> voiced(std::span<const int> pitches, Voicing how
     return to;
 }
 
+std::optional<std::vector<int>> voiced(std::span<const int> pitches,
+                                       std::span<const VoicingStep> steps)
+{
+    std::vector<int> to(pitches.begin(), pitches.end());
+    for (const auto& step : steps)
+    {
+        // Each step takes the notes lowest first, as an inversion leaves them out of order;
+        // its pitches are put back in the notes' own order.
+        std::vector<std::size_t> order(to.size());
+        std::iota(order.begin(), order.end(), std::size_t{0});
+        std::ranges::stable_sort(order, {}, [&](std::size_t n) { return to[n]; });
+        std::vector<int> sorted;
+        for (const auto n : order)
+        {
+            sorted.push_back(to[n]);
+        }
+        const auto now = voiced(sorted, step.how, step.amount);
+        if (!now)
+        {
+            return std::nullopt;
+        }
+        for (std::size_t n = 0; n < order.size(); ++n)
+        {
+            to[order[n]] = (*now)[n];
+        }
+    }
+    return to;
+}
+
 Revoiced voiceChords(const EventList& events, std::span<const std::size_t> which,
                      const std::function<bool(Tick first, Tick tick)>& together, Voicing how,
                      int amount)
+{
+    const std::array steps{VoicingStep{.how = how, .amount = amount}};
+    return voiceChords(events, which, together, steps);
+}
+
+Revoiced voiceChords(const EventList& events, std::span<const std::size_t> which,
+                     const std::function<bool(Tick first, Tick tick)>& together,
+                     std::span<const VoicingStep> steps)
 {
     // Each note's new pitch by its index, then the notes taken changed to them.
     std::vector<std::pair<std::size_t, std::uint8_t>> to;
@@ -1531,8 +1568,12 @@ Revoiced voiceChords(const EventList& events, std::span<const std::size_t> which
     std::size_t left = 0;
     for (const auto& chord : chordsOf(events, which, together))
     {
-        if (chord.size() < 2 ||
-            (how == Voicing::Drop && chord.size() < static_cast<std::size_t>(amount)))
+        const auto tooFew = [&](const VoicingStep& step)
+        {
+            return step.how == Voicing::Drop &&
+                   chord.size() < static_cast<std::size_t>(step.amount);
+        };
+        if (chord.size() < 2 || std::ranges::any_of(steps, tooFew))
         {
             continue;
         }
@@ -1541,7 +1582,7 @@ Revoiced voiceChords(const EventList& events, std::span<const std::size_t> which
         {
             pitches.push_back(std::get<Note>(events[i].data).pitch);
         }
-        const auto now = voiced(pitches, how, amount);
+        const auto now = voiced(pitches, steps);
         if (!now)
         {
             ++left;

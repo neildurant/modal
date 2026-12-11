@@ -280,7 +280,9 @@ Built 10 December 2026 but for Nearest; [schedule.md](schedule.md) has the steps
 | Spread | Every other note, from the second lowest, up an octave, the bass kept |
 | Nearest | Each chord moved by inversion and octave as little as possible from the chord before it, starting from the one before the range |
 
-Keys: the `, x C` group, Chord voicing: `k` invert up and `j` invert down, as up and down; `2` drop-2, `3` drop-3, `c` close, `s` spread. The commands are `:voice-invert [TIMES]`, `:voice-invert-down [TIMES]`, `:voice-drop [2|3]`, `:voice-drop-3`, `:voice-close` and `:voice-spread`. Where chords can't be voiced, the status line says how many were left as they were.
+Keys: the `, x C` group, Chord voicing: `k` invert up and `j` invert down, as up and down; `2` drop-2, `3` drop-3, `c` close, `o` spread (an open voicing); `s` the settings panel, below. The commands are `:voice-invert [TIMES]`, `:voice-invert-down [TIMES]`, `:voice-drop [2|3]`, `:voice-drop-3`, `:voice-close` and `:voice-spread`. Where chords can't be voiced, the status line says how many were left as they were.
+
+**Trying voicings by ear (agreed 11 December 2026, after the keys' trial).** `, x C s`, or `:voice`, opens the settings panel on the chords, as the other transforms' panels do: heard at once, while the music plays or a loop repeats, kept with Ctrl-Enter as one undo step, or cancelled with Escape. Its fields are Inversion, −3 to 3 (negative down), and Shape: none, close, spread, drop-2 or drop-3. The chord is inverted first, then shaped, so drop-2 of a first inversion can be had. Each change is worked out from the notes as they were when the panel opened, so stepping back to 0 and none is the chord as played. Neither field is remembered: the panel opens on the notes as played each time. `:voice 1 shape=drop-2`, with both given, voices at once.
 
 **Pedalling (decided October 2026)**
 

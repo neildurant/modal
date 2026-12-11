@@ -217,7 +217,20 @@ Spread each chord a range or object takes, every other note from the second lowe
 
 **Syntax:** `` :voice-spread ``.
 
+**Choose before a target:** `` , x C o ``.
+
+## :voice {#ref-transform-voice}
+
+Voice each chord a range or object takes: inverted a number of times, up or down for a negative number, then shaped; asking both in the settings panel, heard as they change.
+
+**Syntax:** `` :voice [INVERSIONS] [shape=none|close|spread|drop-2|drop-3] ``.
+
 **Choose before a target:** `` , x C s ``.
+
+| Parameter | Enter takes | Form or choices |
+| --- | --- | --- |
+| first argument | `` 0 `` | `` times, -1 down `` |
+| `` shape `` | `` none `` | `` none / close / spread / drop-2 / drop-3 `` |
 
 ## :quantize {#ref-transform-quantize}
 

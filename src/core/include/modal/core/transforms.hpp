@@ -405,9 +405,23 @@ enum class Voicing : std::uint8_t
 // note dropped).
 std::optional<std::vector<int>> voiced(std::span<const int> pitches, Voicing how, int amount);
 
+// One voicing of several applied in turn, as the settings panel's inversion and then shape
+// (decided 11 December 2026), each taking the chord as the step before left it, lowest first.
+struct VoicingStep
+{
+    Voicing how = Voicing::InvertUp;
+    int amount = 1;
+};
+
+// As above, the steps applied in turn; the pitches unchanged for none. None where any step
+// can't be made.
+std::optional<std::vector<int>> voiced(std::span<const int> pitches,
+                                       std::span<const VoicingStep> steps);
+
 // The events after voicing each chord of the notes taken, chords as chordsOf() gives them. A
 // chord that can't be voiced so is left as it is and counted, rather than refusing the whole
 // change; a note meeting another of its pitch outside its chord refuses it, as transposing does.
+// A chord with too few notes for a drop is passed over, neither voiced nor counted.
 struct Revoiced
 {
     Transformed events;
@@ -418,6 +432,9 @@ struct Revoiced
 Revoiced voiceChords(const EventList& events, std::span<const std::size_t> which,
                      const std::function<bool(Tick first, Tick tick)>& together, Voicing how,
                      int amount);
+Revoiced voiceChords(const EventList& events, std::span<const std::size_t> which,
+                     const std::function<bool(Tick first, Tick tick)>& together,
+                     std::span<const VoicingStep> steps);
 
 // Two numbers with a dash between, each 1 to 127 (20-110), or percentages up to 1000
 // (80%-120%) where percentages are allowed; none if the text isn't one.

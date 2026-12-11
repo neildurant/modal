@@ -1116,6 +1116,8 @@ With chords written in a song-wide row (the chord/key track's step 5, built but 
 
 **How many inversions (while building).** It was agreed that a count would invert that many times, but a count before a transform already says how many bars it takes (`2!!`). So the number of inversions is the command's (`:voice-invert 2`), and `.` repeats one, rather than counts meaning something different for these transforms alone.
 
+**Trying voicings by ear (11 December 2026, after the keys' trial).** It was asked to step through voicings while the music plays, without selecting again and pressing `, x C` each time. The settings panel was chosen, with an Inversion and a Shape: it's how the other transforms are heard before keeping them, and as each change is worked out from the notes as they were, stepping back finds the chord as played, which undoing between quick keys doesn't. Keeping the quick keys live after a voicing, as `[p` and `]p` are after a put, was considered and left: they'd take `k` and `j` from moving, or need bracket keys hard to remember. Inversion comes before Shape, as drop voicings are played in each inversion. The panel opens on the notes as played each time, rather than as last kept, as its use is to compare voicings against the original. `s` opens it, as `, n s` and `, m s` open theirs, so spread moved to `o`, an open voicing. Shape's first value is `none`, one word as the `:` line takes it.
+
 ## Keys and chords (10 December 2026)
 
 The chord/key track's design, agreed before building it. See [design.md](design.md#keys-and-chords).
