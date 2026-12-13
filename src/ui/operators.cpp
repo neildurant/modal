@@ -1094,7 +1094,23 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
             return true;
         }
     }
-    const auto amount = said.amount.empty() ? std::optional<int>{} : semitones(said.amount);
+    // Read once into plain values: GCC's Release build took the optional's value as perhaps
+    // unset in the branches below.
+    bool typed = false;
+    bool unreadable = false;
+    int number = 0;
+    if (!said.amount.empty())
+    {
+        if (const auto read = semitones(said.amount))
+        {
+            typed = true;
+            number = *read;
+        }
+        else
+        {
+            unreadable = true;
+        }
+    }
     core::Voicing how = core::Voicing::Close;
     int by = 1;
     std::string title;
@@ -1102,8 +1118,8 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
     if (combined)
     {
         // Inverted, then shaped, as the settings panel asks them.
-        const int inversions = amount.value_or(0);
-        if (!said.amount.empty() && !amount)
+        const int inversions = number;
+        if (unreadable)
         {
             refuse("Not a number of inversions: " + said.amount +
                        "; type one, as 1, or -1 for down",
@@ -1149,8 +1165,8 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
     }
     else if (name.starts_with("transform-voice-invert"))
     {
-        by = amount.value_or(1) * (name.ends_with("down") ? -1 : 1);
-        if ((!said.amount.empty() && !amount) || by == 0)
+        by = (typed ? number : 1) * (name.ends_with("down") ? -1 : 1);
+        if (unreadable || by == 0)
         {
             refuse("Not a number of times: " + said.amount + "; type one, as 2, or -1 for down",
                    MessageKind::Warning);
@@ -1168,8 +1184,8 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
     else if (name.starts_with("transform-voice-drop"))
     {
         how = core::Voicing::Drop;
-        by = amount.value_or(name.ends_with("3") ? 3 : 2);
-        if ((!said.amount.empty() && !amount) || (by != 2 && by != 3))
+        by = typed ? number : (name.ends_with("3") ? 3 : 2);
+        if (unreadable || (by != 2 && by != 3))
         {
             refuse("Not a note to drop: " + said.amount + "; type 2 or 3", MessageKind::Warning);
             return true;
