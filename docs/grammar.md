@@ -66,7 +66,7 @@ Counts set a motion's distance, as `3l` or `2]b`; with `gg` and `G` they choose 
 
 `gp` asks for a pitch and moves to its row without changing time. The current track's drum names show above the line as it asks, and note spellings with them once something's typed; Tab completes them. `:select pitch PITCH` moves there and selects the row as `V` would. Both take a pitch such as `C2`, a MIDI number such as `36`, or a name from the current track's drum map. The palette's `~` prefix lists those names with their pitches and MIDI numbers.
 
-`za` toggles pitch folding. `zF` or `:fold` chooses Occupied, Named or Both, across the whole track or current section. When folded, `j` and `k` move through the displayed rows and `V` edits only those pitches. A direct jump such as `gp` temporarily brings its destination into view.
+`zs` toggles scale rows (`scalerows`, also `, T k`): the piano roll shades the rows outside the key's scale rather than the black keys', and tints its tonic's. `za` toggles pitch folding. `zF` or `:fold` chooses Occupied, Named or Both, across the whole track or current section. When folded, `j` and `k` move through the displayed rows and `V` edits only those pitches. A direct jump such as `gp` temporarily brings its destination into view.
 
 `zP` or `:pitch-always-show` toggles the current pitch's Always show mark on a track with a drum map. A dot identifies the row. The mark travels with the map and keeps the pitch in every fold even when it has no notes.
 

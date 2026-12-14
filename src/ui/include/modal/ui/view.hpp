@@ -271,6 +271,9 @@ public:
     // Whether to tint the bars where a track has a meter of its own (ownmeter).
     virtual bool ownMeter() const = 0;
     virtual bool noteNames() const { return true; }
+    // Whether the piano roll shades the rows outside the key's scale rather than the black
+    // keys', marking the tonic's (scalerows).
+    virtual bool scaleRows() const { return false; }
     virtual const TakeChoice* takeChoice() const { return nullptr; }
     virtual std::span<const core::TrackId> expandedTakeTracks() const { return {}; }
     // Where the punch range armed in the song is, to show it in the ruler.

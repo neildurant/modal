@@ -182,6 +182,10 @@ Settings::Settings()
                   "rather than following the song's",
                   true),
           setting("notenames", "Whether wide piano-roll notes show their names", true),
+          setting("scalerows",
+                  "Whether the piano roll shades the rows outside the key's scale, rather than "
+                  "the black keys', marking its tonic",
+                  false),
           setting("rewind",
                   "Whether the play-from marker, which Space plays from, stays put when "
                   "playback stops (on), or moves to where it stopped (off)",

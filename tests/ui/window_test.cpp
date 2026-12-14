@@ -1209,7 +1209,23 @@ TEST_CASE("a sample of chord objects", "[.sample]")
         view.handle(Key::of(NamedKey::PageUp, kCtrl), 0);
     }
     window->draw(view.frame(), *builtInTheme("dark"));
-    CHECK(window->saveFrame(base + "-chords-pad.bmp"));
+    CHECK(window->saveFrame(base + "-chords-pad.bmp")); // The Pad with scalerows on: A minor, then
+                                                        // C lydian-dominant from bar 3.
+    document.edit("Keys", {},
+                  [](modal::core::Song& song)
+                  {
+                      const auto& scales = modal::core::builtInScales();
+                      song.setKey(0, modal::core::parseKey("A minor", scales));
+                      song.setKey(song.meter().barStart(3),
+                                  modal::core::parseKey("C lydian-dominant", scales));
+                  });
+    view.setScaleRows(true);
+    view.refresh();
+    for (const auto* theme : {"dark", "light", "darker"})
+    {
+        window->draw(view.frame(), *builtInTheme(theme));
+        CHECK(window->saveFrame(base + "-scale-rows-" + theme + ".bmp"));
+    }
 }
 
 TEST_CASE("a sample of an armed punch range", "[.sample]")

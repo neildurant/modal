@@ -290,6 +290,7 @@ constexpr std::uint8_t kRampTint = 36;        // and of a ramp's span
 constexpr std::uint8_t kCurrentRampTint = 64; // and of the one the cursor's in
 constexpr std::uint8_t kRampCurve = 200;      // and of its curve
 constexpr std::uint8_t kChordObjectTint = 16; // and inside a chord object's frame, in grey
+constexpr std::uint8_t kTonicTint = 28;       // and of the tonic's rows, with scalerows on
 
 // What a put puts, for its message and undo title: its events, and its ramps and chord objects
 // where there are any, "3 events and a chord object", or the events alone, if there's nothing
@@ -5977,13 +5978,23 @@ void PianoRollView::addRegions(Frame& frame) const
     }
     auto keyboard =
         gridRegion(keys, {main.x, notesTop, keyWidth, notesHeight}, cell_, Role::Background);
-    for (int row = 0; row < drawnRows; ++row)
+    // The rows shaded across a span: those outside the key's scale, its tonic's marked, with
+    // scalerows on where there's a key (agreed 14 December 2026); otherwise the black keys'.
+    const auto shadeRows = [&](Region& region, int x, int w, const core::Key* key, bool keyboard)
     {
-        if (isBlackKey(pitchAt(row)) && pitchAt(row) != pitch_)
+        const bool byScale = host_.scaleRows() && key != nullptr;
+        for (int row = 0; row < drawnRows; ++row)
         {
-            keyboard.under.push_back({{0, row * h, keyWidth, h}, Role::Panel, kBlackKeys});
+            const int pitch = pitchAt(row);
+            if (keyboard && pitch == pitch_)
+                continue;
+            if (byScale ? !key->holds(pitch) : isBlackKey(pitch))
+                region.under.push_back({{x, row * h, w, h}, Role::Panel, kBlackKeys});
+            else if (byScale && (pitch - key->tonic) % 12 == 0)
+                region.under.push_back({{x, row * h, w, h}, Role::Accent, kTonicTint});
         }
-    }
+    };
+    shadeRows(keyboard, 0, keyWidth, keyAt(time_), true);
     frame.push_back(std::move(keyboard));
     Region laneName{.bounds = {main.x, notesTop + notesHeight, keyWidth, laneHeight},
                     .background = Role::Background,
@@ -6008,11 +6019,22 @@ void PianoRollView::addRegions(Frame& frame) const
                 .under = {},
                 .over = {}};
     const TimeScale scale{.start = p.start, .length = p.end - p.start, .x = 0, .width = width};
-    for (int row = 0; row < drawnRows; ++row)
     {
-        if (isBlackKey(pitchAt(row)))
+        // Between the key changes on the page, by the key in each span.
+        std::vector<core::Tick> starts{p.start};
+        if (host_.scaleRows())
         {
-            notes.under.push_back({{0, row * h, width, h}, Role::Panel, kBlackKeys});
+            for (const auto& change : song.keys())
+            {
+                if (change.tick > p.start && change.tick < p.end)
+                    starts.push_back(change.tick);
+            }
+        }
+        for (std::size_t i = 0; i < starts.size(); ++i)
+        {
+            const int x0 = i == 0 ? 0 : scale.toX(starts[i]);
+            const int x1 = i + 1 < starts.size() ? scale.toX(starts[i + 1]) : width;
+            shadeRows(notes, x0, x1 - x0, keyAt(starts[i]), false);
         }
     }
     // Editing a take, the time outside its span shaded, where nothing can be entered (agreed

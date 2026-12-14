@@ -2779,3 +2779,66 @@ TEST_CASE("drum-map rows have room for names and the inspector keeps their full 
                                          region.bounds.height > 3 * kCell.height;
                               }));
 }
+
+TEST_CASE("zs shades the rows outside the key's scale, marking its tonic, by the key in each span")
+{
+    Rolling r;
+    const auto& t = r.t;
+    // The notes' region, and the rows of it shaded, as one for each row and span.
+    const auto shaded = [&](Role role)
+    {
+        std::vector<Rect> found;
+        const auto frame = r.ws.frame();
+        const Region* notes = nullptr;
+        for (const auto& region : frame)
+        {
+            if (region.bounds.height > 10 * kCell.height &&
+                (notes == nullptr || region.bounds.width > notes->bounds.width))
+                notes = &region;
+        }
+        REQUIRE(notes != nullptr);
+        for (const auto& shape : notes->under)
+        {
+            if (shape.role == role && shape.rect.height == kCell.height &&
+                shape.alpha == (role == Role::Panel ? 64 : 28))
+                found.push_back(shape.rect);
+        }
+        return found;
+    };
+    const auto at = [](const std::vector<Rect>& rects, int y, int x = 0)
+    { return std::ranges::any_of(rects, [&](Rect s) { return s.y == y && s.x == x; }); };
+
+    // Off, or with no key, the black keys' rows.
+    CHECK(shaded(Role::Accent).empty());
+    r.type(U"zs");
+    CHECK(r.ws.message().find("once the song has a key") != std::string::npos);
+    CHECK(shaded(Role::Accent).empty());
+    r.type(U"zs");
+    CHECK(r.ws.message() == "Rows shaded as the black keys");
+
+    r.document.edit("Key", {},
+                    [&](core::Song& song)
+                    {
+                        song.setKey(0, core::parseKey("D major", core::builtInScales()));
+                        song.setKey(t.bar(3), core::parseKey("Eb major", core::builtInScales()));
+                    });
+    r.ws.refresh();
+    const auto blackKeys = shaded(Role::Panel);
+    r.type(U"zs");
+    CHECK(r.ws.message() == "Rows outside the key's scale shaded, its tonic marked");
+    const auto outside = shaded(Role::Panel);
+    const auto tonics = shaded(Role::Accent);
+    REQUIRE_FALSE(tonics.empty());
+    // In D major, from the left: the D's row marked; the C#'s below it, a black key, isn't
+    // shaded, and the D#'s above it is.
+    const auto d = std::ranges::find_if(tonics, [](Rect s) { return s.x == 0; });
+    REQUIRE(d != tonics.end());
+    CHECK(at(blackKeys, d->y + kCell.height));
+    CHECK_FALSE(at(outside, d->y + kCell.height));
+    CHECK(at(outside, d->y - kCell.height));
+    // From bar 3, Eb major: the D's row is in it and the Eb's above it is its tonic.
+    const auto eb = std::ranges::find_if(tonics, [](Rect s) { return s.x > 0; });
+    REQUIRE(eb != tonics.end());
+    CHECK_FALSE(at(outside, eb->y + kCell.height, eb->x));
+    CHECK(at(outside, eb->y + 2 * kCell.height, eb->x)); // C#
+}

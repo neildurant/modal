@@ -259,6 +259,7 @@ public:
     void setQuantizeMarks(bool marks) { quantizeMarks_ = marks; }
     void setOwnMeter(bool tint) { ownMeter_ = tint; }
     void setNoteNames(bool names) { noteNames_ = names; }
+    void setScaleRows(bool rows) { scaleRows_ = rows; }
     void setSustainShown(bool tails, bool tint)
     {
         sustainTails_ = tails;
@@ -625,6 +626,7 @@ private:
     bool quantizeMarks() const override { return quantizeMarks_; }
     bool ownMeter() const override { return ownMeter_; }
     bool noteNames() const override { return noteNames_; }
+    bool scaleRows() const override { return scaleRows_; }
     bool sustainTails() const override { return sustainTails_; }
     bool sustainTint() const override { return sustainTint_; }
     std::vector<std::string> outputPorts() const override
@@ -1429,7 +1431,8 @@ private:
     bool sustainTails_ = true; // sustaintails
     bool sustainTint_ = false; // sustaintint
     bool noteNames_ = true;
-    bool refused_ = false; // the last key's command, refused or given up
+    bool scaleRows_ = false; // scalerows
+    bool refused_ = false;   // the last key's command, refused or given up
     std::chrono::milliseconds humanizeTime_{10};
     int humanizeVelocity_ = 8;
     std::mt19937_64 random_{std::random_device{}()};

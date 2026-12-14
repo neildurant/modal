@@ -2574,6 +2574,21 @@ std::optional<bool> Workspace::runToggleCommand(std::string_view command)
                    MessageKind::Information);
         return true;
     }
+    if (command == "scale-rows-toggle")
+    {
+        if (lineHandler_)
+            lineHandler_("set scalerows!");
+        else
+            scaleRows_ = !scaleRows_;
+        // Saying so where there's no key to show, as nothing would change.
+        const bool keyed = !document_.song().keys().empty();
+        setMessage(!scaleRows_ ? "Rows shaded as the black keys"
+                   : keyed     ? "Rows outside the key's scale shaded, its tonic marked"
+                               : "Rows outside the key's scale shaded, once the song has a key "
+                                 "(, h k sets one)",
+                   MessageKind::Information);
+        return true;
+    }
     if (command == "note-names-toggle")
     {
         if (lineHandler_)

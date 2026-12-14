@@ -567,6 +567,7 @@ std::string apply(ui::Settings& settings, ui::sdl::Window& window, ui::Workspace
     view.setQuantizeMarks(settings.flag("quantizemarks"));
     view.setOwnMeter(settings.flag("ownmeter"));
     view.setNoteNames(settings.flag("notenames"));
+    view.setScaleRows(settings.flag("scalerows"));
     view.setSustainShown(settings.flag("sustaintails"), settings.flag("sustaintint"));
     if (auto own = playback.openOwnPorts(); error.empty())
     {

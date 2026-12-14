@@ -798,6 +798,9 @@ constexpr std::array kSharedCommands{
     CommandInfo{.name = "own-meter-toggle",
                 .description = "Tint, or stop tinting, the arrangement's bars where a track has a "
                                "meter of its own"},
+    CommandInfo{.name = "scale-rows-toggle",
+                .description = "Shade the piano roll's rows outside the key's scale, or the "
+                               "black keys'"},
     CommandInfo{.name = "note-names-toggle",
                 .description = "Show or hide names inside piano-roll notes"},
     CommandInfo{.name = "thru-toggle", .description = "Turn MIDI Thru on or off for every track"},
