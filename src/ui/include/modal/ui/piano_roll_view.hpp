@@ -259,7 +259,9 @@ public:
     std::optional<std::size_t> currentRamp() const;
     // The chord object the cursor's on (agreed 14 December 2026): in its time and between its
     // lowest and highest notes, in the notes rather than the lane, where no note is current, as
-    // a note is the more particular; by its index in shownChordObjects().
+    // a note is the more particular, unless it's the one just moved or changed, which keeps
+    // the cursor until another command (decided on trial, 14 December 2026); by its index in
+    // shownChordObjects().
     std::optional<std::size_t> currentChordObject() const;
     // What the inspector shows: the current note, the lane's event or ramp, or an open draft.
     Inspection inspection() const;
@@ -555,6 +557,12 @@ private:
         std::size_t index; // in the track's chord objects
     };
     std::optional<ChordDraft> chordDraft_;
+    // The chord object just changed, which keeps the cursor though it's moved onto a note, until
+    // a command other than its edits; and the one the cursor's on in its time and pitch, notes
+    // aside, which it's kept while it's there.
+    std::optional<std::size_t> heldChord_;
+    std::optional<std::size_t> chordObjectUnderCursor() const;
+    bool holdsChordObject() const;
     bool openChordObject(std::size_t index);
     std::optional<core::ChordObject> draftChordObject() const;
     std::optional<std::string> setChordField(const std::string& heading, const std::string& text);

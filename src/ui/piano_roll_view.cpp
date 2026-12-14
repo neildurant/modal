@@ -2317,6 +2317,10 @@ std::optional<std::size_t> PianoRollView::currentNote() const
     {
         return velocityLane() ? laneNote() : std::nullopt;
     }
+    if (holdsChordObject())
+    {
+        return std::nullopt; // the chord object just moved keeps the cursor
+    }
     return noteAt(time_);
 }
 
@@ -4077,6 +4081,16 @@ std::optional<bool> PianoRollView::runLane(std::string_view command, int count)
 
 std::optional<bool> PianoRollView::run(std::string_view command, int count)
 {
+    // A chord object just moved keeps the cursor for its own edits, as a note it lands on would
+    // otherwise take it, and gives it up at any other command.
+    const bool chordEdit = command.starts_with("move-") || command.starts_with("note-lengthen") ||
+                           command.starts_with("note-shorten") ||
+                           command.starts_with("velocity-") || command.starts_with("note-mute") ||
+                           command == "note-unmute" || command == "inspector-edit";
+    if (!chordEdit)
+    {
+        heldChord_.reset();
+    }
     if (command == "lane-go")
     {
         if (host_.selection())
@@ -7359,6 +7373,7 @@ core::EditPlace PianoRollView::place() const
 
 void PianoRollView::restore(const core::EditPlace& place)
 {
+    heldChord_.reset();
     refresh();
     setCursor({.track = place.track, .tick = place.tick, .pitch = std::nullopt});
     // The view as it was, when the change was made in the piano roll.
@@ -7480,10 +7495,24 @@ std::optional<std::size_t> PianoRollView::currentRamp() const
 
 std::optional<std::size_t> PianoRollView::currentChordObject() const
 {
+    if (holdsChordObject())
+    {
+        return heldChord_;
+    }
     if (inLane_ || !trackId() || currentNote())
     {
         return std::nullopt;
     }
+    return chordObjectUnderCursor();
+}
+
+bool PianoRollView::holdsChordObject() const
+{
+    return heldChord_ && !inLane_ && trackId() && chordObjectUnderCursor() == heldChord_;
+}
+
+std::optional<std::size_t> PianoRollView::chordObjectUnderCursor() const
+{
     const auto objects = shownChordObjects();
     for (std::size_t i = 0; i < objects.size(); ++i)
     {
@@ -8448,6 +8477,7 @@ bool PianoRollView::changeChordObject(std::size_t index, const std::string& titl
     {
         hearChordObject(tried.index);
     }
+    heldChord_ = tried.index;
     return true;
 }
 

@@ -435,3 +435,34 @@ TEST_CASE("the leader then h and c asks for a chord, giving examples")
             asked = asked || run.text.find(U"(Am7, G/B): ") != std::u32string::npos;
     CHECK(asked);
 }
+
+TEST_CASE("a chord object moved onto a note keeps the cursor until another command")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    t.document.edit("Room", {}, [&](core::Song& song) { song.removeChordObject(id, 1); });
+    t.ws.refresh();
+    const auto object = [&] { return t.document.song().chordObjects(id)[0]; };
+    t.type(U"-"); // a grid step shorter, to move by grid steps to the E4 note at 2 quarters
+    const auto step = 4 * t.q - object().length;
+    REQUIRE(step > 0);
+    REQUIRE(2 * t.q % step == 0);
+    for (core::Tick at = 0; at < 2 * t.q; at += step)
+        t.ws.handle(Key::typed(U'l', kAlt), 0);
+    REQUIRE(object().start == 2 * t.q);
+    REQUIRE(t.view().cursor().tick == 2 * t.q);
+    REQUIRE(t.view().cursor().pitch == 64); // on the E4 note
+    CHECK(t.view().currentChordObject() == 0);
+    CHECK_FALSE(t.view().currentNote());
+    CHECK(t.view().inspection().kind == "Chord");
+    t.ws.handle(Key::typed(U'l', kAlt), 0); // the chord object moves on, not the note
+    CHECK(object().start == 2 * t.q + step);
+    const auto note = t.document.song().events(id).all()[0];
+    CHECK(note.tick == 2 * t.q);
+
+    // A motion gives it up: back on the note's pitch, still in its time, the note is current.
+    t.type(U"kj");
+    REQUIRE(t.view().cursor().tick == 2 * t.q + step);
+    CHECK(t.view().currentNote());
+    CHECK_FALSE(t.view().currentChordObject());
+}
