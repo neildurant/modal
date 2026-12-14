@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include <modal/core/chord_object.hpp>
+#include <modal/core/transforms.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cstdlib>
+#include <string>
+#include <utility>
+
+namespace modal::core
+{
+
+namespace
+{
+
+constexpr int kOctave = 12;
+constexpr int kHighest = 127;
+
+constexpr std::array<std::pair<ChordObject::Shape, std::string_view>, 5> kShapeNames{{
+    {ChordObject::Shape::None, "none"},
+    {ChordObject::Shape::Close, "close"},
+    {ChordObject::Shape::Spread, "spread"},
+    {ChordObject::Shape::Drop2, "drop-2"},
+    {ChordObject::Shape::Drop3, "drop-3"},
+}};
+
+int pitchClass(int pitch)
+{
+    return ((pitch % kOctave) + kOctave) % kOctave;
+}
+
+// The shape as voicing steps, none for none.
+std::vector<VoicingStep> shapeSteps(ChordObject::Shape shape)
+{
+    switch (shape)
+    {
+    case ChordObject::Shape::None:
+        return {};
+    case ChordObject::Shape::Close:
+        return {{Voicing::Close, 1}};
+    case ChordObject::Shape::Spread:
+        return {{Voicing::Spread, 1}};
+    case ChordObject::Shape::Drop2:
+        return {{Voicing::Drop, 2}};
+    case ChordObject::Shape::Drop3:
+        return {{Voicing::Drop, 3}};
+    }
+    return {};
+}
+
+} // namespace
+
+bool ChordObject::valid() const
+{
+    return length > 0 && registerPitch >= 0 && registerPitch <= kHighest &&
+           std::abs(inversion) <= kMaxInversion && velocity >= 1 && velocity <= kHighest;
+}
+
+std::vector<int> baseVoicing(const Chord& chord, int registerPitch)
+{
+    std::vector<int> pitches{chord.root};
+    for (const int above : chord.above)
+    {
+        pitches.push_back(chord.root + above);
+    }
+    const auto isBass = [&](int pitch) { return pitchClass(pitch) == pitchClass(chord.bass); };
+    if (std::ranges::any_of(pitches, isBass))
+    {
+        // Inverted up until the bass is lowest.
+        while (!isBass(pitches.front()))
+        {
+            int moved = pitches.front();
+            pitches.erase(pitches.begin());
+            while (moved <= pitches.back())
+            {
+                moved += kOctave;
+            }
+            pitches.push_back(moved);
+        }
+    }
+    else
+    {
+        pitches.insert(pitches.begin(),
+                       pitches.front() - kOctave + pitchClass(chord.bass - pitches.front()));
+    }
+    // The bass to the octave nearest the register, the lower where two are as near.
+    const int bass = pitches.front();
+    const int below = registerPitch - pitchClass(registerPitch - bass);
+    int to = registerPitch - below <= below + kOctave - registerPitch ? below : below + kOctave;
+    // Within 0-127 where an octave lower or higher fits.
+    while (to - bass + pitches.back() > kHighest && to - kOctave >= 0)
+    {
+        to -= kOctave;
+    }
+    while (to < 0)
+    {
+        to += kOctave;
+    }
+    for (auto& pitch : pitches)
+    {
+        pitch += to - bass;
+    }
+    std::erase_if(pitches, [](int pitch) { return pitch < 0 || pitch > kHighest; });
+    return pitches;
+}
+
+std::vector<int> chordObjectPitches(const ChordObject& object, std::span<const int> before)
+{
+    const auto base = baseVoicing(object.chord, object.registerPitch);
+    const auto shape = shapeSteps(object.shape);
+    std::optional<std::vector<int>> pitches;
+    if (object.nearest && !before.empty())
+    {
+        pitches = nearestVoicing(base, before, shape);
+    }
+    else
+    {
+        std::vector<VoicingStep> steps;
+        if (object.inversion != 0 && !object.nearest)
+        {
+            steps.push_back({object.inversion > 0 ? Voicing::InvertUp : Voicing::InvertDown,
+                             std::abs(object.inversion)});
+        }
+        steps.insert(steps.end(), shape.begin(), shape.end());
+        pitches = voiced(base, steps);
+    }
+    if (!pitches)
+    {
+        return base;
+    }
+    std::ranges::sort(*pitches);
+    return *pitches;
+}
+
+std::vector<Event> chordObjectNotes(std::span<const ChordObject> objects)
+{
+    std::vector<Event> notes;
+    std::vector<int> before;
+    for (const auto& object : objects)
+    {
+        if (object.muted)
+        {
+            continue;
+        }
+        auto pitches = chordObjectPitches(object, before);
+        for (const int pitch : pitches)
+        {
+            notes.push_back(
+                {object.start, Note{static_cast<std::uint8_t>(pitch),
+                                    static_cast<std::uint8_t>(object.velocity), object.length}});
+        }
+        before = std::move(pitches);
+    }
+    return notes;
+}
+
+std::string_view toString(ChordObject::Shape shape)
+{
+    for (const auto& [which, name] : kShapeNames)
+    {
+        if (which == shape)
+        {
+            return name;
+        }
+    }
+    return "none";
+}
+
+std::optional<ChordObject::Shape> parseChordShape(std::string_view text)
+{
+    std::string lower;
+    for (const char c : text)
+    {
+        lower += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    for (const auto& [which, name] : kShapeNames)
+    {
+        if (name == lower)
+        {
+            return which;
+        }
+    }
+    return std::nullopt;
+}
+
+} // namespace modal::core

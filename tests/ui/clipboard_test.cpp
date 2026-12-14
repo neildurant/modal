@@ -97,7 +97,10 @@ TEST_CASE("Sections go onto the clipboard with the tracks they were taken from")
     REQUIRE(s.splitSection(s.meter().barStart(3), "Chorus"));
     s.setLabel(s.meter().barStart(4), "fill");
     s.setKey(s.meter().barStart(3), *core::parseKey("D dorian", core::builtInScales()));
-    s.setChord(s.meter().barStart(4), core::parseChord("Em9"));
+    REQUIRE(s.addChordObject(s.tracks()[0]->id(), {.start = s.meter().barStart(4),
+                                                   .length = ppqn.whole(),
+                                                   .chord = *core::parseChord("Em9")})
+                .done());
     const auto q = ppqn.quarter();
     REQUIRE(s.addTempoRamp({.start = s.meter().barStart(3) + q,
                             .length = q,
@@ -119,6 +122,9 @@ TEST_CASE("Sections go onto the clipboard with the tracks they were taken from")
     CHECK(read.reg->sections[1]->labels().size() == 1);
     REQUIRE(read.reg->sections[1]->keys().size() == 1);
     CHECK(read.reg->sections[1]->keys()[0] == s.sections()[1]->keys()[0]);
+    const auto* chorded = read.reg->sections[1]->content(s.tracks()[0]->id());
+    REQUIRE(chorded != nullptr);
+    CHECK(chorded->chords == s.sections()[1]->content(s.tracks()[0]->id())->chords);
     REQUIRE(read.reg->sections[1]->tempoRamps().size() == 1);
     CHECK(read.reg->sections[1]->tempoRamps()[0] == s.sections()[1]->tempoRamps()[0]);
     REQUIRE(read.reg->fromTracks.size() == 2);

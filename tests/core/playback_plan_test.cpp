@@ -153,6 +153,31 @@ TEST_CASE("replacing, a track being recorded plays only what's before the record
     CHECK(compilePlan(song, everythingToPort).events.size() == 8);
 }
 
+TEST_CASE("a track's chord objects play the notes they make, unless muted")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const Tick q = ppqn.quarter();
+    Song song = songAt(ppqn);
+    const auto id = addTrack(song, 2);
+    ChordObject chord{.start = 0, .length = q, .chord = *parseChord("C"), .velocity = 90};
+    REQUIRE(song.addChordObject(id, chord).done());
+    chord.start = q;
+    chord.muted = true;
+    REQUIRE(song.addChordObject(id, chord).done());
+
+    const auto plan = compilePlan(song, everythingToPort);
+    std::vector<ShortMessage> on;
+    for (const auto& message : messagesOf(plan.events))
+    {
+        if (message.bytes[0] == 0x91 && message.bytes[2] != 0)
+        {
+            on.push_back(message);
+        }
+    }
+    CHECK(on ==
+          std::vector<ShortMessage>{bytes(0x91, 60, 90), bytes(0x91, 64, 90), bytes(0x91, 67, 90)});
+}
+
 TEST_CASE("event times follow the tempo map")
 {
     const auto ppqn = MODAL_ANY_PPQN();

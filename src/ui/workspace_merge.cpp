@@ -81,8 +81,12 @@ CommandResult Workspace::mergeTracksCommand()
                 sources.push_back(song.tracks()[block->first + i]->id());
         }
     }
-    if (std::ranges::all_of(sources, [&](core::TrackId id)
-                            { return song.performedEvents(id).empty() && song.ramps(id).empty(); }))
+    if (std::ranges::all_of(sources,
+                            [&](core::TrackId id)
+                            {
+                                return song.performedEvents(id).empty() && song.ramps(id).empty() &&
+                                       song.chordObjects(id).empty();
+                            }))
         return {false, "Nothing plays on " + trackNames(song, sources) + " to merge", false, true};
     // Numbered, as a track is easier found by its number among many (decided after trial,
     // 8 December 2026), lined up as the import chooser's are; typing finds either.

@@ -54,6 +54,7 @@ struct Merged
 {
     std::size_t events = 0; // put into the target, ramps' points aside
     std::size_t ramps = 0;
+    std::size_t chords = 0;        // chord objects
     std::size_t leftInPlace = 0;   // notes a source's quantise left where they're stored
     bool quantizeFallback = false; // a source's quantise playing it as stored, as playback does
 };
@@ -61,11 +62,12 @@ struct Merged
 // Merges what each source performs, the join rules applied, into the target, as an overdub
 // would: into the take playing at each place, notes of a pitch meeting one already there by the
 // rule `p` follows, one source after another. Muted events stay muted, and a source's ramps
-// come as ramps. With AsOnSource, a source's events are transposed, offset in velocity and moved
-// in time by its settings less the target's, its quantise applied first where it's on, so they
-// sound through the target's settings as they did; the target's quantise then applies too.
-// Refused, leaving the song as it was, for an unknown or repeated track, the target among the
-// sources, a pitch or time out of range, or a ramp meeting one of its controller on the target.
+// and chord objects come as themselves. With AsOnSource, a source's events are transposed, offset
+// in velocity and moved in time by its settings less the target's, its quantise applied first where
+// it's on, so they sound through the target's settings as they did; the target's quantise then
+// applies too. Refused, leaving the song as it was, for an unknown or repeated track, the target
+// among the sources, a pitch or time out of range, or a ramp meeting one of its controller on the
+// target.
 std::variant<Merged, MergeRefusal> mergeTracks(Song& song, std::span<const TrackId> sources,
                                                TrackId target, MergeSound sound);
 

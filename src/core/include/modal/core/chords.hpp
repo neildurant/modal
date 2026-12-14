@@ -42,6 +42,10 @@ bool isNoChord(std::string_view text);
 // is spelled to suit the root, E/G#, and any other as a root is (decided 10 December 2026).
 std::string chordText(const Chord& chord, const Key* key);
 
+// The chord moved by semitones, its notes keeping their intervals; the new root and bass spelled
+// as lead sheets usually are (Db, Eb, F#, Ab and Bb), a bass that's one of its notes to suit it.
+Chord transposedChord(const Chord& chord, int semitones);
+
 // A chord as the song file has it, which parseChord() reads as exactly the same one: its standard
 // name if that means these notes, or else its notes as degrees.
 std::string writtenChord(const Chord& chord);

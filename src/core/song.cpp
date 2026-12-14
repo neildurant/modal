@@ -90,6 +90,25 @@ std::vector<ControllerRamp> rampsBetween(std::span<const ControllerRamp> ramps, 
     return part;
 }
 
+// The chord objects sounding from one tick until another, positioned from the first, each cut to
+// that part of its length, so splitting a section cuts one across it in two.
+std::vector<ChordObject> chordsBetween(std::span<const ChordObject> chords, Tick from, Tick to)
+{
+    std::vector<ChordObject> part;
+    for (auto object : chords)
+    {
+        const Tick start = std::max(object.start, from);
+        const Tick end = std::min(object.end(), to);
+        if (start < end)
+        {
+            object.start = start - from;
+            object.length = end - start;
+            part.push_back(object);
+        }
+    }
+    return part;
+}
+
 // The takes recording from one tick until another, each cut to that part of its span with the
 // events starting there, positioned from the first.
 std::vector<Take> takesBetween(std::span<const Take> takes, Tick from, Tick to)
@@ -122,6 +141,7 @@ TrackContent contentBetween(const TrackContent& content, Tick from, Tick to)
 {
     TrackContent result{std::nullopt, rampsBetween(content.ramps, from, to),
                         takesBetween(content.takes, from, to)};
+    result.chords = chordsBetween(content.chords, from, to);
     if (!result.takes.empty())
     {
         for (const auto& range : content.comp)
@@ -463,23 +483,6 @@ void Section::addKey(KeyChange change)
     }
 }
 
-const ChordChange* Section::chordAt(Tick tick) const
-{
-    const auto it = std::ranges::upper_bound(chords_, tick, {}, &ChordChange::tick);
-    return it != chords_.begin() ? &*std::prev(it) : nullptr;
-}
-
-void Section::addChord(ChordChange change)
-{
-    assert(change.tick >= 0 && change.tick < length_);
-    assert(chords_.empty() || change.tick >= chords_.back().tick);
-    if (!chords_.empty() && chords_.back().tick == change.tick)
-    {
-        chords_.pop_back();
-    }
-    chords_.push_back(std::move(change));
-}
-
 void Section::addLabel(Label label)
 {
     assert(label.tick >= 0 && label.tick < length_);
@@ -511,8 +514,8 @@ bool operator==(const Section& a, const Section& b)
     { return x.first == y.first && (x.second == y.second || *x.second == *y.second); };
     return a.name_ == b.name_ && a.colour_ == b.colour_ && a.length_ == b.length_ &&
            a.tempo_ == b.tempo_ && a.tempoRamps_ == b.tempoRamps_ && a.meter_ == b.meter_ &&
-           a.keys_ == b.keys_ && a.chords_ == b.chords_ && a.labels_ == b.labels_ &&
-           a.marks_ == b.marks_ && std::ranges::equal(a.content_, b.content_, sameContent);
+           a.keys_ == b.keys_ && a.labels_ == b.labels_ && a.marks_ == b.marks_ &&
+           std::ranges::equal(a.content_, b.content_, sameContent);
 }
 
 std::uint64_t Section::newId()
@@ -678,7 +681,9 @@ TrackId Song::addTrack(std::size_t position, std::string name)
                                 noTakes,
                                 none,
                                 none,
-                                std::make_shared<const std::vector<JoinedNote>>()});
+                                std::make_shared<const std::vector<JoinedNote>>(),
+                                {},
+                                none});
     return id;
 }
 
@@ -827,6 +832,7 @@ std::optional<TrackId> Song::insertTrack(std::size_t position, const TrackCopy& 
                 });
     EventList events;
     std::vector<ControllerRamp> ramps;
+    std::vector<ChordObject> chords;
     Tick offset = 0;
     for (const auto& part : copy.parts)
     {
@@ -841,7 +847,24 @@ std::optional<TrackId> Song::insertTrack(std::size_t position, const TrackCopy& 
             ramp.start += offset;
             ramps.push_back(ramp);
         }
+        for (auto object : part.content.chords)
+        {
+            object.start += offset;
+            chords.push_back(object);
+        }
         offset += part.length;
+    }
+    // A chord object across one of the song's section starts is cut there, as splitting a
+    // section cuts it.
+    std::vector<ChordObject> cut;
+    for (std::size_t i = 0; i + 1 < starts_.size(); ++i)
+    {
+        const auto piece = chordsBetween(chords, starts_[i], starts_[i + 1]);
+        for (auto object : piece)
+        {
+            object.start += starts_[i];
+            cut.push_back(object);
+        }
     }
     // A ramp the song's sections won't allow becomes the events it makes, in place of those
     // it hid, as converting it would.
@@ -868,6 +891,7 @@ std::optional<TrackId> Song::insertTrack(std::size_t position, const TrackCopy& 
             made.insert(std::move(event));
         events = std::move(made);
     }
+    setChords(position, std::move(cut));
     // The copy's bars, where they differ from the song's.
     offset = 0;
     for (const auto& part : copy.parts)
@@ -987,18 +1011,6 @@ std::optional<Song::Split> Song::splitSection(Tick tick, std::string name)
             second->addKey({change.tick - at, change.key});
         }
     }
-    std::erase_if(first->chords_, [at](const auto& change) { return change.tick >= at; });
-    if (const auto* chord = old.chordAt(at))
-    {
-        second->addChord({0, chord->chord});
-    }
-    for (const auto& change : old.chords_)
-    {
-        if (change.tick > at)
-        {
-            second->addChord({change.tick - at, change.chord});
-        }
-    }
 
     std::erase_if(first->labels_, [at](const auto& label) { return label.tick >= at; });
     for (const auto& label : old.labels_)
@@ -1048,6 +1060,11 @@ std::optional<Song::Split> Song::splitSection(Tick tick, std::string name)
     sections_.insert(sections_.begin() + static_cast<std::ptrdiff_t>(index) + 1, std::move(second));
     rebuildConductor();
     rebuildMeters();
+    // A chord object across the split is now two.
+    for (std::size_t i = 0; i < tracks_.size(); ++i)
+    {
+        rebuildChords(i);
+    }
     return split;
 }
 
@@ -1291,7 +1308,6 @@ bool Song::resizeSection(std::size_t index, std::int64_t bars)
         std::erase_if(section->tempo_, [end](const auto& change) { return change.tick >= end; });
         section->tempoRamps_ = tempoRampsBetween(old.tempoRamps_, 0, end);
         std::erase_if(section->keys_, [end](const auto& change) { return change.tick >= end; });
-        std::erase_if(section->chords_, [end](const auto& change) { return change.tick >= end; });
         std::erase_if(section->labels_, [end](const auto& label) { return label.tick >= end; });
         std::erase_if(section->marks_, [end](const Mark& mark) { return mark.tick >= end; });
         for (auto it = section->content_.begin(); it != section->content_.end();)
@@ -1365,21 +1381,6 @@ bool Song::joinSections(std::size_t index)
             joined->addKey({at + change.tick, change.key});
         }
     }
-    // The second's chord at its start where it isn't the one going on, as splitting leaves it; and
-    // where it starts with nothing written, the first's is stopped.
-    const auto* going = first.chordAt(at - 1);
-    const auto* own = second.chordAt(0);
-    if (own ? !going || going->chord != own->chord : going && going->chord)
-    {
-        joined->addChord({at, own ? own->chord : std::nullopt});
-    }
-    for (const auto& change : second.chords_)
-    {
-        if (change.tick > 0)
-        {
-            joined->addChord({at + change.tick, change.chord});
-        }
-    }
     for (const auto& label : second.labels_)
     {
         // Names stay unique within the section.
@@ -1424,6 +1425,11 @@ bool Song::joinSections(std::size_t index)
             {
                 ramp.start += at;
                 content.ramps.push_back(ramp);
+            }
+            for (auto object : after->chords)
+            {
+                object.start += at;
+                content.chords.push_back(object);
             }
         }
         if ((before && before->meter) || (after && after->meter))
@@ -1525,11 +1531,6 @@ Song::BarsEdit Song::insertBars(Tick at, std::int64_t count, std::optional<TimeS
     auto added = std::make_shared<Section>(old.name_, meter.barStart(count + 1), meter,
                                            startingTempoAt(old, offset));
     added->addKey({0, startingKeyAt(old, offset)});
-    // The chord before goes on through them, rather than the next coming early.
-    if (const auto* chord = old.chordAt(offset - 1))
-    {
-        added->addChord({0, chord->chord});
-    }
     for (const auto& [id, content] : old.content_)
     {
         if (content->meter)
@@ -1615,6 +1616,10 @@ void Song::fitToContent()
         {
             extent = std::max(extent, ramp.end() + 1);
         }
+        for (const auto& object : content->chords)
+        {
+            extent = std::max(extent, object.end());
+        }
     }
     for (const auto& label : section->labels_)
     {
@@ -1633,10 +1638,6 @@ void Song::fitToContent()
         extent = std::max(extent, ramp.end() + 1);
     }
     for (const auto& change : section->keys_)
-    {
-        extent = std::max(extent, change.tick + 1);
-    }
-    for (const auto& change : section->chords_)
     {
         extent = std::max(extent, change.tick + 1);
     }
@@ -1730,6 +1731,21 @@ std::span<const ControllerRamp> Song::ramps(TrackId id) const
     const auto index = indexOf(id);
     return index < tracks_.size() ? std::span<const ControllerRamp>{flattened_[index].ramps}
                                   : std::span<const ControllerRamp>{};
+}
+
+std::span<const ChordObject> Song::chordObjects(TrackId id) const
+{
+    const auto index = indexOf(id);
+    return index < tracks_.size() ? std::span<const ChordObject>{flattened_[index].chords}
+                                  : std::span<const ChordObject>{};
+}
+
+const EventList& Song::soundingEvents(TrackId id) const
+{
+    static const EventList kNone;
+    const auto index = indexOf(id);
+    assert(index < tracks_.size());
+    return index < tracks_.size() ? *flattened_[index].sounding : kNone;
 }
 
 std::optional<Song::RampAt> Song::rampAcross(Tick tick) const
@@ -1850,6 +1866,17 @@ Song::RampEdit Song::updateTrackContent(
     auto ramps = flattened_[index].ramps;
     edit(source, ramps);
     std::ranges::stable_sort(ramps, {}, &ControllerRamp::start);
+    if (const auto refused = checkRamps(ramps); !refused.done())
+    {
+        return refused;
+    }
+    setSource(index, std::move(source));
+    setRamps(index, std::move(ramps));
+    return {};
+}
+
+Song::RampEdit Song::checkRamps(std::span<const ControllerRamp> ramps) const
+{
     for (std::size_t r = 0; r < ramps.size(); ++r)
     {
         const auto& ramp = ramps[r];
@@ -1873,8 +1900,6 @@ Song::RampEdit Song::updateTrackContent(
             }
         }
     }
-    setSource(index, std::move(source));
-    setRamps(index, std::move(ramps));
     return {};
 }
 
@@ -1904,6 +1929,150 @@ bool Song::convertRamp(TrackId id, std::size_t which)
     setSource(index, std::move(source));
     setRamps(index, std::move(ramps));
     return true;
+}
+
+Song::RampEdit Song::checkChord(std::span<const ChordObject> chords, const ChordObject& object,
+                                std::optional<std::size_t> except) const
+{
+    if (!object.valid() || object.start < 0)
+    {
+        return {RampRefusal::Invalid};
+    }
+    if (object.end() > end())
+    {
+        return {RampRefusal::PastEnd};
+    }
+    if (object.end() > starts_[sectionAt(object.start) + 1])
+    {
+        return {RampRefusal::CrossesSection};
+    }
+    for (std::size_t c = 0; c < chords.size(); ++c)
+    {
+        if (c != except && chords[c].collides(object))
+        {
+            return {RampRefusal::Collides, c};
+        }
+    }
+    return {};
+}
+
+Song::RampEdit Song::addChordObject(TrackId id, ChordObject object)
+{
+    const auto index = indexOf(id);
+    if (index == tracks_.size())
+    {
+        return {RampRefusal::NoTrack};
+    }
+    if (const auto refused = checkChord(flattened_[index].chords, object, std::nullopt);
+        !refused.done())
+    {
+        return refused;
+    }
+    auto chords = flattened_[index].chords;
+    const auto at = std::ranges::upper_bound(chords, object.start, {}, &ChordObject::start);
+    const auto position = static_cast<std::size_t>(at - chords.begin());
+    chords.insert(at, std::move(object));
+    setChords(index, std::move(chords));
+    return {RampRefusal::None, position};
+}
+
+Song::RampEdit Song::replaceChordObject(TrackId id, std::size_t which, ChordObject object)
+{
+    const auto index = indexOf(id);
+    if (index == tracks_.size())
+    {
+        return {RampRefusal::NoTrack};
+    }
+    if (which >= flattened_[index].chords.size())
+    {
+        return {RampRefusal::NoRamp};
+    }
+    if (const auto refused = checkChord(flattened_[index].chords, object, which); !refused.done())
+    {
+        return refused;
+    }
+    auto chords = flattened_[index].chords;
+    chords.erase(chords.begin() + static_cast<std::ptrdiff_t>(which));
+    const auto at = std::ranges::upper_bound(chords, object.start, {}, &ChordObject::start);
+    const auto position = static_cast<std::size_t>(at - chords.begin());
+    chords.insert(at, std::move(object));
+    setChords(index, std::move(chords));
+    return {RampRefusal::None, position};
+}
+
+bool Song::removeChordObject(TrackId id, std::size_t which)
+{
+    const auto index = indexOf(id);
+    if (index == tracks_.size() || which >= flattened_[index].chords.size())
+    {
+        return false;
+    }
+    auto chords = flattened_[index].chords;
+    chords.erase(chords.begin() + static_cast<std::ptrdiff_t>(which));
+    setChords(index, std::move(chords));
+    return true;
+}
+
+bool Song::bakeChordObject(TrackId id, std::size_t which)
+{
+    const auto index = indexOf(id);
+    if (index == tracks_.size() || which >= flattened_[index].chords.size())
+    {
+        return false;
+    }
+    auto chords = flattened_[index].chords;
+    // Its notes as it now sounds, led from the objects before it.
+    const auto notes = chordObjectNotes(std::span{chords}.first(which + 1));
+    const auto& object = chords[which];
+    EventList source = *flattened_[index].source;
+    if (!object.muted)
+    {
+        for (const auto& note : notes)
+        {
+            if (note.tick == object.start)
+            {
+                source.insert(note);
+            }
+        }
+    }
+    chords.erase(chords.begin() + static_cast<std::ptrdiff_t>(which));
+    setSource(index, std::move(source));
+    setChords(index, std::move(chords));
+    return true;
+}
+
+Song::ContentEdit Song::updateTrackContent(
+    TrackId id, const std::function<void(EventList& source, std::vector<ControllerRamp>& ramps,
+                                         std::vector<ChordObject>& chords)>& edit)
+{
+    const auto index = indexOf(id);
+    if (index == tracks_.size())
+    {
+        return {RampRefusal::NoTrack};
+    }
+    EventList source = *flattened_[index].source;
+    auto ramps = flattened_[index].ramps;
+    auto chords = flattened_[index].chords;
+    edit(source, ramps, chords);
+    std::ranges::stable_sort(ramps, {}, &ControllerRamp::start);
+    std::ranges::stable_sort(chords, {}, &ChordObject::start);
+    for (std::size_t c = 0; c < chords.size(); ++c)
+    {
+        // In order of start, an overlap is with one before it.
+        if (const auto refused = checkChord(std::span{chords}.first(c), chords[c], std::nullopt);
+            !refused.done())
+        {
+            return {refused.refusal, c, true};
+        }
+    }
+    if (const auto refused = checkRamps(ramps); !refused.done())
+    {
+        return {refused.refusal, refused.index, false};
+    }
+    setSource(index, std::move(source));
+    setRamps(index, std::move(ramps));
+    setChords(index, std::move(chords));
+    return {};
 }
 
 void Song::updateTempo(const std::function<void(TempoMap&)>& edit)
@@ -2353,6 +2522,7 @@ void Song::playRamps(Flattened& flat) const
         flat.events = flat.source;
         flat.takes = flat.sourceTakes;
         flat.performed = flat.performedSource;
+        playChords(flat);
         return;
     }
     // Ramps decide their controller at joins too, as over any event.
@@ -2388,6 +2558,58 @@ void Song::playRamps(Flattened& flat) const
     {
         flat.performed = flat.events;
     }
+    playChords(flat);
+}
+
+void Song::playChords(Flattened& flat) const
+{
+    if (flat.chords.empty())
+    {
+        flat.sounding = flat.performed;
+        return;
+    }
+    auto sounding = std::make_shared<EventList>(*flat.performed);
+    for (auto& note : chordObjectNotes(flat.chords))
+    {
+        sounding->insert(std::move(note));
+    }
+    flat.sounding = std::move(sounding);
+}
+
+void Song::rebuildChords(std::size_t trackIndex)
+{
+    const auto id = tracks_[trackIndex]->id();
+    std::vector<ChordObject> chords;
+    for (std::size_t s = 0; s < sections_.size(); ++s)
+    {
+        if (const auto* content = sections_[s]->content(id))
+        {
+            for (auto object : content->chords)
+            {
+                object.start += starts_[s];
+                chords.push_back(object);
+            }
+        }
+    }
+    auto& flat = flattened_[trackIndex];
+    if (chords != flat.chords)
+    {
+        flat.chords = std::move(chords);
+        playChords(flat);
+    }
+}
+
+void Song::setChords(std::size_t trackIndex, std::vector<ChordObject> chords)
+{
+    const auto id = tracks_[trackIndex]->id();
+    for (std::size_t i = 0; i < sections_.size(); ++i)
+    {
+        updateContent(i, id, [&](TrackContent& content)
+                      { content.chords = chordsBetween(chords, starts_[i], starts_[i + 1]); });
+    }
+    auto& flat = flattened_[trackIndex];
+    flat.chords = std::move(chords);
+    playChords(flat);
 }
 
 bool Song::setMeter(std::optional<TrackId> track, Tick from, Tick to, TimeSignature signature)
@@ -2582,57 +2804,6 @@ bool Song::removeKey(Tick tick)
     return true;
 }
 
-const Chord* Song::chordAt(Tick tick) const
-{
-    if (tick < 0 || tick >= end())
-    {
-        return nullptr;
-    }
-    const auto index = sectionAt(tick);
-    const auto* change = sections_[index]->chordAt(tick - starts_[index]);
-    return change && change->chord ? &*change->chord : nullptr;
-}
-
-void Song::setChord(Tick tick, std::optional<Chord> chord)
-{
-    assert(tick >= 0);
-    growTo(tick + 1);
-    const auto index = sectionAt(tick);
-    const Tick at = tick - starts_[index];
-    auto section = std::make_shared<Section>(*sections_[index]);
-    auto& chords = section->chords_;
-    const auto it = std::ranges::lower_bound(chords, at, {}, &ChordChange::tick);
-    if (it != chords.end() && it->tick == at)
-    {
-        it->chord = std::move(chord);
-    }
-    else
-    {
-        chords.insert(it, {at, std::move(chord)});
-    }
-    replaceSection(index, std::move(section));
-    rebuildConductor();
-}
-
-bool Song::removeChord(Tick tick)
-{
-    if (tick < 0 || tick >= end())
-    {
-        return false;
-    }
-    const auto index = sectionAt(tick);
-    const Tick at = tick - starts_[index];
-    auto section = std::make_shared<Section>(*sections_[index]);
-    if (std::erase_if(section->chords_, [at](const auto& change) { return change.tick == at; }) ==
-        0)
-    {
-        return false;
-    }
-    replaceSection(index, std::move(section));
-    rebuildConductor();
-    return true;
-}
-
 void Song::setLabel(Tick tick, std::string name)
 {
     assert(tick >= 0);
@@ -2786,7 +2957,6 @@ void Song::rebuildConductor()
     writtenTempo_.clear();
     meter_ = MeterMap{ppqn, sections_.front()->meter_.changes().front().signature};
     keys_.clear();
-    chords_.clear();
     labels_.clear();
     marks_.clear();
     starts_.clear();
@@ -2830,10 +3000,6 @@ void Song::rebuildConductor()
         {
             keys_.push_back({start + change.tick, change.key});
         }
-        for (const auto& change : section->chords_)
-        {
-            chords_.push_back({start + change.tick, change.chord});
-        }
         for (const auto& label : section->labels_)
         {
             labels_.push_back({start + label.tick, label.name});
@@ -2855,6 +3021,7 @@ void Song::rebuildEvents(std::size_t trackIndex)
     auto source = std::make_shared<EventList>();
     auto takes = std::make_shared<Takes>();
     std::vector<ControllerRamp> ramps;
+    std::vector<ChordObject> chords;
     // What each part performs, where the join rules change anything.
     std::vector<std::optional<PerformedComp>> performed(sections_.size());
     std::vector<EventList> resolved(sections_.size());
@@ -2891,6 +3058,11 @@ void Song::rebuildEvents(std::size_t trackIndex)
                 ramp.start += starts_[s];
                 ramps.push_back(ramp);
             }
+            for (auto object : content->chords)
+            {
+                object.start += starts_[s];
+                chords.push_back(object);
+            }
             resolved[s] = std::move(playing.events);
         }
     }
@@ -2898,6 +3070,7 @@ void Song::rebuildEvents(std::size_t trackIndex)
     flat.source = std::move(source);
     flat.sourceTakes = std::move(takes);
     flat.ramps = std::move(ramps);
+    flat.chords = std::move(chords);
     if (std::ranges::any_of(performed, [](const auto& part) { return part.has_value(); }))
     {
         // The parts the rules change as performed, and the rest as they are.
@@ -2939,8 +3112,17 @@ void Song::rebuildAll()
     flattened_.clear();
     for (std::size_t i = 0; i < tracks_.size(); ++i)
     {
-        flattened_.push_back(
-            {meter_, nullptr, nullptr, {}, nullptr, nullptr, nullptr, nullptr, nullptr});
+        flattened_.push_back({meter_,
+                              nullptr,
+                              nullptr,
+                              {},
+                              nullptr,
+                              nullptr,
+                              nullptr,
+                              nullptr,
+                              nullptr,
+                              {},
+                              nullptr});
         rebuildEvents(i);
     }
     rebuildMeters();

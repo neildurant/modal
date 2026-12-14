@@ -3,7 +3,7 @@
 #pragma once
 
 #include <modal/core/armed_range.hpp>
-#include <modal/core/chords.hpp>
+#include <modal/core/chord_object.hpp>
 #include <modal/core/meter_map.hpp>
 #include <modal/core/metronome.hpp>
 #include <modal/core/ramp.hpp>
@@ -58,15 +58,6 @@ struct KeyChange
     std::optional<Key> key;
 
     friend bool operator==(const KeyChange&, const KeyChange&) = default;
-};
-
-// Where the chord changes (decided 10 December 2026): to a chord, or to none, N.C.
-struct ChordChange
-{
-    Tick tick;
-    std::optional<Chord> chord;
-
-    friend bool operator==(const ChordChange&, const ChordChange&) = default;
 };
 
 // A mark (ma, decided October 2026): a place named by a letter, a to z, saved with the song
@@ -193,8 +184,11 @@ struct TrackContent
     // Rules chosen at its joins, in order of time, takes and stream; a join without one follows
     // the defaults. A choice goes when its join does.
     std::vector<JoinChoice> joins{};
+    // Its chord objects (agreed 14 December 2026), in order of start, none overlapping, each
+    // ending by the section's end. Like ramps, they belong to the part rather than a take.
+    std::vector<ChordObject> chords{};
 
-    bool empty() const { return !meter && ramps.empty() && takes.empty(); }
+    bool empty() const { return !meter && ramps.empty() && takes.empty() && chords.empty(); }
 
     // The take of an id, or null.
     const Take* take(std::uint32_t id) const;
@@ -259,12 +253,6 @@ public:
     // The key at a tick, or null for none.
     const Key* keyAt(Tick tick) const;
 
-    // Its chord symbols in tick order, each lasting to the next or the section's end. Before the
-    // first, nothing's said of the chord, unlike at an N.C.
-    std::span<const ChordChange> chords() const { return chords_; }
-    // The one in effect at a tick, or null before the first.
-    const ChordChange* chordAt(Tick tick) const;
-
     // Bookmarks in tick order, each with a name of its own within the section.
     std::span<const Label> labels() const { return labels_; }
 
@@ -280,7 +268,6 @@ public:
     void addTempo(TempoChange change); // after the others; at 0, replaces the first
     void addTempoRamp(TempoRamp ramp); // after the others, inside the section
     void addKey(KeyChange change);     // after the others; at the last one's tick, replaces it
-    void addChord(ChordChange change); // after the others; at the last one's tick, replaces it
     void addLabel(Label label);        // after the others
     void addMark(Mark mark);           // of a letter not there yet
     void setContent(TrackId id, TrackContent content);
@@ -300,7 +287,6 @@ private:
     std::vector<TempoRamp> tempoRamps_;
     MeterMap meter_;
     std::vector<KeyChange> keys_;
-    std::vector<ChordChange> chords_;
     std::vector<Label> labels_;
     std::vector<Mark> marks_;
     std::map<TrackId, std::shared_ptr<const TrackContent>> content_;
@@ -568,10 +554,6 @@ public:
     std::span<const KeyChange> keys() const { return keys_; }
     // The key at a tick, or null for none, as there is past the song's end.
     const Key* keyAt(Tick tick) const;
-    // The chord symbols as written. A section's last stops at its end, with nothing here to say so.
-    std::span<const ChordChange> chords() const { return chords_; }
-    // The chord at a tick, or null for none: N.C., or nothing written.
-    const Chord* chordAt(Tick tick) const;
     std::span<const Label> labels() const { return labels_; }
     // The marks, by letter, at ticks from the song's start; and one by its letter, if set.
     std::span<const Mark> marks() const { return marks_; }
@@ -633,6 +615,34 @@ public:
     RampEdit updateTrackContent(
         TrackId id,
         const std::function<void(EventList& source, std::vector<ControllerRamp>& ramps)>& edit);
+    // As above, with the track's chord objects too, refused as addChordObject would refuse one.
+    // A chord object's refusal is told from a ramp's by `chord`.
+    struct ContentEdit
+    {
+        RampRefusal refusal = RampRefusal::None;
+        std::size_t index = 0; // the ramp or chord object at fault, among those left
+        bool chord = false;    // whether that's a chord object
+
+        bool done() const { return refusal == RampRefusal::None; }
+    };
+    ContentEdit updateTrackContent(
+        TrackId id, const std::function<void(EventList& source, std::vector<ControllerRamp>& ramps,
+                                             std::vector<ChordObject>& chords)>& edit);
+
+    // Chord objects (agreed 14 December 2026), at ticks from the song's start, in order of
+    // start. An edit is refused as a ramp's is: for no such track or object, settings that don't
+    // make sense, an object reaching past the song's end or into the next section, or one
+    // overlapping another on the track (Collides).
+    std::span<const ChordObject> chordObjects(TrackId id) const;
+    RampEdit addChordObject(TrackId id, ChordObject object);
+    // Replaces one, by its index in chordObjects(id), as moving, resizing or re-voicing does.
+    RampEdit replaceChordObject(TrackId id, std::size_t index, ChordObject object);
+    bool removeChordObject(TrackId id, std::size_t index);
+    // Makes the notes a chord object plays ordinary ones, as it now voices them, and removes it.
+    bool bakeChordObject(TrackId id, std::size_t index);
+    // What the track sounds: performedEvents() with its chord objects' notes, as playback, chase
+    // and export hear it.
+    const EventList& soundingEvents(TrackId id) const;
 
     // Edits the tempo, the conductor's meter, a track's meter or a track's events in ticks
     // from the song's start, then shares the result out to the sections. A track's events are
@@ -705,13 +715,6 @@ public:
     // the section's start. Returns false if its section has none there.
     bool removeKey(Tick tick);
 
-    // Writes a chord, or N.C., at a tick, in place of one there, lasting to the next or the
-    // section's end, growing the song to hold it.
-    void setChord(Tick tick, std::optional<Chord> chord);
-    // Removes the chord or N.C. at a tick, the one before it in its section going on. Returns
-    // false if there's none there.
-    bool removeChord(Tick tick);
-
     // Adds a bookmark, or renames the one at that tick. The name is numbered if another
     // bookmark in the same section has it.
     void setLabel(Tick tick, std::string name);
@@ -775,10 +778,15 @@ private:
         std::shared_ptr<const EventList> performedSource;
         std::shared_ptr<const EventList> performed;
         std::shared_ptr<const std::vector<JoinedNote>> joined;
+        std::vector<ChordObject> chords;
+        // performed with the chord objects' notes: the same list where there are none.
+        std::shared_ptr<const EventList> sounding;
     };
 
-    // What plays from the source and its ramps, with each event's take.
+    // What plays from the source and its ramps, with each event's take, and what sounds with
+    // the chord objects.
     void playRamps(Flattened& flat) const;
+    void playChords(Flattened& flat) const;
 
     std::size_t indexOf(TrackId id) const;
 
@@ -789,6 +797,15 @@ private:
     void setSource(std::size_t trackIndex, EventList source);
     // Shares a track's ramps out to the sections, and rebuilds what plays.
     void setRamps(std::size_t trackIndex, std::vector<ControllerRamp> ramps);
+    // Gathers a track's chord objects from the sections again, as splitting one may cut them.
+    void rebuildChords(std::size_t trackIndex);
+    // Shares a track's chord objects out to the sections, and rebuilds what sounds.
+    void setChords(std::size_t trackIndex, std::vector<ChordObject> chords);
+    // Whether ramps, in order of start, are each allowed where they are, and none meets another.
+    RampEdit checkRamps(std::span<const ControllerRamp> ramps) const;
+    // Whether a chord object is allowed where it is, among others on its track.
+    RampEdit checkChord(std::span<const ChordObject> chords, const ChordObject& object,
+                        std::optional<std::size_t> except) const;
     RampEdit checkRamp(std::size_t trackIndex, const ControllerRamp& ramp,
                        std::optional<std::size_t> except) const;
     RampEdit checkTempoRamp(const TempoRamp& ramp, std::optional<std::size_t> except) const;
@@ -837,7 +854,6 @@ private:
     std::vector<TempoRamp> tempoRamps_;
     MeterMap meter_;
     std::vector<KeyChange> keys_;
-    std::vector<ChordChange> chords_;
     std::vector<Label> labels_;
     std::vector<Mark> marks_;
     std::vector<Tick> starts_;         // each section's start, then the song's end

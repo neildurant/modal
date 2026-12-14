@@ -297,7 +297,6 @@ private:
         std::vector<std::pair<Pending, TempoChange>> tempo; // muted, or not, as written
         std::vector<std::pair<int, TempoRamp>> tempoRamps;  // with their lines
         std::vector<std::pair<Pending, KeyChange>> keys;
-        std::vector<std::pair<Pending, ChordChange>> chords;
         std::vector<std::pair<Pending, std::string>> labels;
         std::vector<std::pair<int, Mark>> marks; // with their lines
         std::optional<Section> section;          // once the conductor's part is complete
@@ -310,6 +309,7 @@ private:
         std::optional<MeterMap> meter;
         EventList events; // a plain part's, before any take line
         std::vector<ControllerRamp> ramps;
+        std::vector<ChordObject> chords;
         std::vector<Take> takes; // once one is open, the events read go into the last
         std::vector<TakeRange> comp;
         std::vector<JoinChoice> joins;
@@ -438,6 +438,10 @@ bool Reader::readLine(std::span<const Token> tokens)
     {
         return readRamp(tokens);
     }
+    if (word == "chord")
+    {
+        return readChord(tokens);
+    }
     if (word == "take")
     {
         return readTake(tokens);
@@ -483,7 +487,7 @@ bool Reader::readLine(std::span<const Token> tokens)
     }
     // marker: labels' old name, so songs saved before they were renamed still open.
     if (word == "meter" || word == "tempo" || word == "tempo-ramp" || word == "key" ||
-        word == "chord" || word == "label" || word == "marker" || word == "mark")
+        word == "label" || word == "marker" || word == "mark")
     {
         if (!section_)
         {
@@ -493,7 +497,6 @@ bool Reader::readLine(std::span<const Token> tokens)
                : word == "tempo"                     ? readTempo(tokens)
                : word == "tempo-ramp"                ? readTempoRamp(tokens)
                : word == "key"                       ? readKey(tokens)
-               : word == "chord"                     ? readChord(tokens)
                : word == "label" || word == "marker" ? readLabel(tokens)
                                                      : readMark(tokens);
     }
@@ -1116,7 +1119,7 @@ bool Reader::readMeter(std::span<const Token> tokens)
 
     auto& meter = block_ ? block_->meter : section_->meter;
     if (block_ ? !block_->events.empty() || !block_->ramps.empty() || !block_->takes.empty() ||
-                     !block_->comp.empty()
+                     !block_->comp.empty() || !block_->chords.empty()
                : section_->meterClosed)
     {
         return fail("meter lines come first");
@@ -1330,31 +1333,105 @@ bool Reader::readKey(std::span<const Token> tokens)
 
 bool Reader::readChord(std::span<const Token> tokens)
 {
-    // chord 1:1:0 Em9, chord 3:1:0 N.C., or one without a name by its notes, "C(1 3 4)/E".
-    if (block_ || section_->section)
+    // chord 1:1:0 Fmaj7 len=1/1 register=C4 inversion=1 shape=drop-2 leading=nearest vel=80, or one
+    // without a name by its notes, "C(1 3 4)/E".
+    if (!block_)
     {
-        return fail("chord lines come before the section's tracks");
+        return fail("a chord belongs in a track, in a section");
     }
-    if (tokens.size() != 3)
+    if (tokens.size() < 3)
     {
-        return fail("a chord line is a position and a chord, as chord 1:1:0 Em9, or N.C.");
+        return fail("a chord is a position, a chord and settings, as chord 1:1:0 Em9 len=1/1");
     }
-    if (!section_->meter)
-    {
-        return fail("the section's meter comes before its chords");
-    }
-    section_->meterClosed = true;
-    const auto tick = tickAt(*section_->meter, tokens[1].text);
+    const auto& meter = block_->meter ? *block_->meter : section_->section->meter();
+    const auto tick = tickAt(meter, tokens[1].text);
     if (!tick)
     {
         return false;
     }
     auto chord = parseChord(tokens[2].text);
-    if (!chord && !isNoChord(tokens[2].text))
+    if (!chord)
     {
         return fail("unknown chord \"" + tokens[2].text + "\"");
     }
-    section_->chords.push_back({{line_, *tick}, {*tick, std::move(chord)}});
+    ChordObject object{.start = *tick, .chord = std::move(*chord)};
+    std::optional<Tick> objectLength;
+    for (const auto& token : tokens.subspan(3))
+    {
+        const auto [name, value] = settingOf(token);
+        if (value && name == "len")
+        {
+            objectLength = length(*value);
+            if (!objectLength)
+            {
+                return false;
+            }
+        }
+        else if (value && name == "register")
+        {
+            const auto pitch = parsePitch(*value);
+            if (!pitch)
+            {
+                return fail("a chord's register is a note, as C4");
+            }
+            object.registerPitch = *pitch;
+        }
+        else if (value && name == "inversion")
+        {
+            const auto inversion =
+                parseInteger(*value, -ChordObject::kMaxInversion, ChordObject::kMaxInversion);
+            if (!inversion)
+            {
+                return fail("a chord's inversion should be from -3 to 3");
+            }
+            object.inversion = static_cast<int>(*inversion);
+        }
+        else if (value && name == "shape")
+        {
+            const auto shape = parseChordShape(*value);
+            if (!shape)
+            {
+                return fail("a chord's shape is none, close, spread, drop-2 or drop-3");
+            }
+            object.shape = *shape;
+        }
+        else if (value && name == "leading" && (*value == "off" || *value == "nearest"))
+        {
+            object.nearest = *value == "nearest";
+        }
+        else if (value && name == "vel")
+        {
+            const auto velocity = parseInteger(*value, 1, 127);
+            if (!velocity)
+            {
+                return fail("a chord's velocity should be from 1 to 127");
+            }
+            object.velocity = static_cast<int>(*velocity);
+        }
+        else if (!value && name == kMuted)
+        {
+            object.muted = true;
+        }
+        else
+        {
+            return fail("unknown chord setting \"" + token.text + "\"");
+        }
+    }
+    if (!objectLength || *objectLength < 1)
+    {
+        return fail("a chord needs its length, as len=1/1");
+    }
+    object.length = *objectLength;
+    if (object.end() > section_->section->length())
+    {
+        return fail("the chord runs past the end of the section");
+    }
+    if (std::ranges::any_of(block_->chords,
+                            [&](const ChordObject& other) { return other.collides(object); }))
+    {
+        return fail("the chord overlaps another");
+    }
+    block_->chords.push_back(std::move(object));
     return true;
 }
 
@@ -1466,7 +1543,7 @@ bool Reader::readBlock(std::span<const Token> tokens)
     {
         return fail("track " + tokens[1].text + " comes twice in this section");
     }
-    block_.emplace(OpenBlock{it->id(), std::nullopt, {}, {}, {}, {}, {}, 0, 0, false});
+    block_.emplace(OpenBlock{it->id(), std::nullopt, {}, {}, {}, {}, {}, {}, 0, 0, false});
     for (const auto& token : tokens.subspan(2))
     {
         const auto [name, value] = settingOf(token);
@@ -2121,20 +2198,6 @@ bool Reader::closeConductor()
         }
         section.addKey(change);
     }
-    std::ranges::stable_sort(open.chords, {}, [](const auto& c) { return c.first.tick; });
-    for (std::size_t i = 0; i < open.chords.size(); ++i)
-    {
-        const auto& [at, change] = open.chords[i];
-        if (at.tick >= length)
-        {
-            return failAt(at.line, "the chord is past the end of the section");
-        }
-        if (i > 0 && at.tick == open.chords[i - 1].first.tick)
-        {
-            return failAt(at.line, "there's already a chord there");
-        }
-        section.addChord(change);
-    }
     for (std::size_t i = 0; i < open.labels.size(); ++i)
     {
         const auto& [at, name] = open.labels[i];
@@ -2169,6 +2232,7 @@ bool Reader::closeBlock()
     if (block_)
     {
         std::ranges::stable_sort(block_->ramps, {}, &ControllerRamp::start);
+        std::ranges::stable_sort(block_->chords, {}, &ChordObject::start);
         // A plain part is one take over the section (decided 27 November 2026), numbered by
         // the song if its track line doesn't give the number.
         const bool plain = block_->hasTake || !block_->events.empty();
@@ -2183,7 +2247,7 @@ bool Reader::closeBlock()
         }
         TrackContent content{std::move(block_->meter), std::move(block_->ramps),
                              std::move(block_->takes), std::move(block_->comp),
-                             std::move(block_->joins)};
+                             std::move(block_->joins), std::move(block_->chords)};
         if (!plain && !content.validTakes(section_->section->length()))
         {
             return fail("a comp range names a missing take or runs outside its span");
@@ -2375,13 +2439,6 @@ std::optional<Song> rescaled(const Song& song, Ppqn to, std::string& error)
                 section.addKey({tick, change.key});
             }
         }
-        for (const auto& change : old->chords())
-        {
-            if (const Tick tick = scale(change.tick); tick < length)
-            {
-                section.addChord({tick, change.chord});
-            }
-        }
         for (const auto& label : old->labels())
         {
             const Tick tick = scale(label.tick);
@@ -2474,6 +2531,22 @@ std::optional<Song> rescaled(const Song& song, Ppqn to, std::string& error)
                     return std::nullopt;
                 }
                 scaled.ramps.push_back(ramp);
+            }
+            for (auto object : content->chords)
+            {
+                const Tick start = object.start;
+                object.start = scale(start);
+                object.length = std::max(scale(start + object.length) - object.start, Tick{1});
+                const bool collides =
+                    std::ranges::any_of(scaled.chords, [&](const ChordObject& other)
+                                        { return other.collides(object); });
+                if (object.end() > length || collides)
+                {
+                    error = "two chords overlap, or one passes its section's end, at " +
+                            std::to_string(to.value) + " PPQN";
+                    return std::nullopt;
+                }
+                scaled.chords.push_back(object);
             }
             section.setContent(track->id(), std::move(scaled));
         }
@@ -2778,12 +2851,6 @@ std::string writeSong(const Song& song)
         {
             line(1, "key " + positionText(meter, change.tick) + " " + keyText(change.key));
         }
-        for (const auto& change : section->chords())
-        {
-            const auto name = change.chord ? writtenChord(*change.chord) : std::string{"N.C."};
-            line(1, "chord " + positionText(meter, change.tick) + " " +
-                        (name.find(' ') == std::string::npos ? name : quotedText(name)));
-        }
         for (const auto& label : section->labels())
         {
             line(1, "label " + positionText(meter, label.tick) + " " + quotedText(label.name));
@@ -2848,6 +2915,40 @@ std::string writeSong(const Song& song)
                     rampText += " " + std::string{kMuted};
                 }
                 line(2, rampText);
+            }
+            for (const auto& object : content->chords)
+            {
+                const auto name = writtenChord(object.chord);
+                std::string chordText =
+                    "chord " + positionText(trackMeter, object.start) + " " +
+                    (name.find(' ') == std::string::npos ? name : quotedText(name)) +
+                    " len=" + lengthText(object.length, ppqn);
+                if (object.registerPitch != ChordObject::kDefaultRegister)
+                {
+                    chordText +=
+                        " register=" + pitchName(static_cast<std::uint8_t>(object.registerPitch));
+                }
+                if (object.inversion != 0)
+                {
+                    chordText += " inversion=" + std::to_string(object.inversion);
+                }
+                if (object.shape != ChordObject::Shape::None)
+                {
+                    chordText += " shape=" + std::string{toString(object.shape)};
+                }
+                if (object.nearest)
+                {
+                    chordText += " leading=nearest";
+                }
+                if (object.velocity != ChordObject::kDefaultVelocity)
+                {
+                    chordText += " vel=" + std::to_string(object.velocity);
+                }
+                if (object.muted)
+                {
+                    chordText += " " + std::string{kMuted};
+                }
+                line(2, chordText);
             }
             if (single)
             {

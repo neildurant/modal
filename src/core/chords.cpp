@@ -352,6 +352,17 @@ std::optional<Chord> chordOf(Classes classes, int bass)
 
 } // namespace
 
+Chord transposedChord(const Chord& chord, int semitones)
+{
+    const auto moved = [&](int pitchClass) { return ((pitchClass + semitones) % 12 + 12) % 12; };
+    const auto root = moved(chord.root);
+    const auto bass = moved(chord.bass);
+    return makeChord(std::string{kNames[static_cast<std::size_t>(root)]}, chord.above,
+                     bass == root
+                         ? std::nullopt
+                         : std::optional{std::string{kNames[static_cast<std::size_t>(bass)]}});
+}
+
 std::optional<Chord> parseChord(std::string_view text)
 {
     while (!text.empty() && text.front() == ' ')

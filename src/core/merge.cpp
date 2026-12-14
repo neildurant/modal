@@ -44,11 +44,12 @@ Tick nearestTick(const TempoMap& tempo, std::chrono::nanoseconds time)
     return since > until ? before + 1 : before;
 }
 
-// What one source brings: its events and ramps, at ticks from the song's start.
+// What one source brings: its events, ramps and chord objects, at ticks from the song's start.
 struct Prepared
 {
     std::vector<Event> events;
     std::vector<ControllerRamp> ramps;
+    std::vector<ChordObject> chords;
 };
 
 std::variant<Prepared, MergeRefusal> prepare(const Song& song, const Track& source,
@@ -60,6 +61,8 @@ std::variant<Prepared, MergeRefusal> prepare(const Song& song, const Track& sour
     const auto ramps = song.ramps(id);
     Prepared prepared;
     prepared.ramps.assign(ramps.begin(), ramps.end());
+    const auto chords = song.chordObjects(id);
+    prepared.chords.assign(chords.begin(), chords.end());
     // What it performs, but for its ramps' points, as the ramps make them again.
     EventList performed;
     for (const auto& event : song.performedEvents(id).all())
@@ -231,6 +234,33 @@ std::variant<Prepared, MergeRefusal> prepare(const Song& song, const Track& sour
         ramp.start = *start;
         ramp.length = *end - *start;
     }
+    // A chord object as the source's settings play it: moved, transposed with its register, and
+    // offset in velocity.
+    const int semitones = source.transpose - target.transpose;
+    for (auto& object : prepared.chords)
+    {
+        const auto start = moved(object.start);
+        const auto end = moved(object.end());
+        if (!start || !end || *end <= *start)
+        {
+            return refuse(object.start, "The time offsets would move a chord out of the song");
+        }
+        const int registerPitch = object.registerPitch + semitones;
+        if (registerPitch < 0 || registerPitch > 127)
+        {
+            return refuse(object.start, "Transposing a chord " + outside);
+        }
+        object.start = *start;
+        object.length = *end - *start;
+        if (semitones != 0)
+        {
+            object.chord = transposedChord(object.chord, semitones);
+            object.registerPitch = registerPitch;
+        }
+        object.velocity = playbackVelocity(
+            playbackVelocity(static_cast<std::uint8_t>(object.velocity), source.velocityOffset),
+            -target.velocityOffset);
+    }
     return prepared;
 }
 
@@ -326,26 +356,46 @@ std::variant<Merged, MergeRefusal> mergeTracks(Song& song, std::span<const Track
             ramps.push_back(ramp);
         }
     }
+    // Nor a chord object another on the target, the target's or another source's.
+    std::vector<ChordObject> chords{song.chordObjects(target).begin(),
+                                    song.chordObjects(target).end()};
+    for (std::size_t i = 0; i < prepared.size(); ++i)
+    {
+        for (const auto& object : prepared[i].chords)
+        {
+            if (std::ranges::any_of(chords, [&](const ChordObject& other)
+                                    { return other.collides(object); }))
+            {
+                return refuse(sources[i], object.start,
+                              "Its chord would overlap one already on " + to->name);
+            }
+            chords.push_back(object);
+        }
+    }
 
     Song result = song;
     const auto edit = result.updateTrackContent(
         target,
-        [&](EventList& events, std::vector<ControllerRamp>& kept)
+        [&](EventList& events, std::vector<ControllerRamp>& kept,
+            std::vector<ChordObject>& keptChords)
         {
             for (auto& piece : prepared)
             {
                 merged.events += piece.events.size();
                 merged.ramps += piece.ramps.size();
+                merged.chords += piece.chords.size();
                 events = core::merged(events, std::move(piece.events));
                 kept.insert(kept.end(), piece.ramps.begin(), piece.ramps.end());
+                keptChords.insert(keptChords.end(), piece.chords.begin(), piece.chords.end());
             }
         });
     if (!edit.done())
     {
+        const std::string what = edit.chord ? "a chord" : "a ramp";
         return refuse(target, 0,
                       edit.refusal == Song::RampRefusal::CrossesSection
-                          ? "The time offsets would move a ramp across a section's start"
-                          : "The time offsets would move a ramp past the song's end");
+                          ? "The time offsets would move " + what + " across a section's start"
+                          : "The time offsets would move " + what + " past the song's end");
     }
     song = std::move(result);
     return merged;

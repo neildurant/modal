@@ -1233,7 +1233,8 @@ std::uint32_t bakeCompToTrack(Song& song, TrackId source, TrackId destination, T
         const auto* sourcePart = section.content(source);
         const auto in = played.startingIn(first, last);
         if (in.empty() && (had == nullptr || there.startingIn(first, last).empty()) &&
-            (sourcePart == nullptr || sourcePart->ramps.empty()))
+            (sourcePart == nullptr || (sourcePart->ramps.empty() && sourcePart->chords.empty())) &&
+            (had == nullptr || had->chords.empty()))
         {
             continue;
         }
@@ -1284,6 +1285,45 @@ std::uint32_t bakeCompToTrack(Song& song, TrackId source, TrackId destination, T
             take.colour = had->newTakeColour();
         }
         std::ranges::sort(part.ramps, {}, &ControllerRamp::start);
+        // Chord objects as ramps are: the source's in the range, cut to it, in place of the
+        // destination's there, which are cut to what's outside it.
+        const auto cutTo = [](ChordObject object, Tick from, Tick to) -> std::optional<ChordObject>
+        {
+            const auto start = std::max(object.start, from);
+            const auto end = std::min(object.end(), to);
+            if (start >= end)
+            {
+                return std::nullopt;
+            }
+            object.start = start;
+            object.length = end - start;
+            return object;
+        };
+        if (had != nullptr)
+        {
+            for (const auto& object : had->chords)
+            {
+                for (const auto& [a, b] :
+                     {std::pair{Tick{0}, first - start}, std::pair{last - start, section.length()}})
+                {
+                    if (auto piece = cutTo(object, a, b))
+                    {
+                        part.chords.push_back(*piece);
+                    }
+                }
+            }
+        }
+        if (sourcePart != nullptr)
+        {
+            for (const auto& object : sourcePart->chords)
+            {
+                if (auto piece = cutTo(object, first - start, last - start))
+                {
+                    part.chords.push_back(*piece);
+                }
+            }
+        }
+        std::ranges::sort(part.chords, {}, &ChordObject::start);
         part.takes = {std::move(take)};
         pieces.push_back({s, std::move(part)});
     }
