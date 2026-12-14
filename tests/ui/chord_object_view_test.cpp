@@ -378,3 +378,60 @@ TEST_CASE("a chord object's length and start are edited as a note's")
     t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
     CHECK(object().length == 2 * t.q);
 }
+
+TEST_CASE("Tab and Shift-Tab go to chord objects too, on their lowest notes")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    t.type(U"\t");
+    CHECK(t.view().cursor().tick == 2 * t.q); // the E4 note
+    t.type(U"\t");
+    CHECK(t.view().cursor().tick == 4 * t.q); // the F, from F4
+    CHECK(t.view().cursor().pitch == 65);
+    CHECK(t.view().currentChordObject() == 1);
+    t.ws.handle(Key::of(NamedKey::Tab, kShift), 0);
+    t.ws.handle(Key::of(NamedKey::Tab, kShift), 0);
+    CHECK(t.view().cursor().tick == 0); // the C, from C4
+    CHECK(t.view().cursor().pitch == 60);
+    CHECK(t.view().currentChordObject() == 0);
+}
+
+TEST_CASE("a led chord object keeps the cursor as it's transposed, and isn't moved an octave")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    t.document.edit("Lead the F", {},
+                    [&](core::Song& song)
+                    {
+                        auto f = song.chordObjects(id)[1];
+                        f.muted = false;
+                        f.nearest = true;
+                        song.replaceChordObject(id, 1, f);
+                    });
+    t.ws.refresh();
+    t.type(U"]b"); // on the F, led from C E G as C F A
+    REQUIRE(t.view().currentChordObject() == 1);
+    // Up a semitone at a time it re-voices nearest the C, jumping down now and then, and the
+    // cursor stays on it.
+    for (int i = 0; i < 12; ++i)
+    {
+        t.ws.handle(Key::typed(U'k', kAlt), 0);
+        CHECK(t.view().currentChordObject() == 1);
+    }
+    CHECK(core::chordText(t.document.song().chordObjects(id)[1].chord, nullptr) == "F");
+
+    const auto registerPitch = t.document.song().chordObjects(id)[1].registerPitch;
+    t.ws.handle(Key::typed(U'k', kAlt | kShift), 0);
+    CHECK(t.ws.message().starts_with("The F is led from the chord before it"));
+    CHECK(t.document.song().chordObjects(id)[1].registerPitch == registerPitch);
+}
+
+TEST_CASE("the leader then h and c asks for a chord, giving examples")
+{
+    Chords t;
+    t.type(U"]b]b,hc");
+    bool asked = false;
+    for (const auto& region : t.ws.frame())
+        for (const auto& run : region.text)
+            asked = asked || run.text.find(U"(Am7, G/B): ") != std::u32string::npos;
+    CHECK(asked);
+}

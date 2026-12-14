@@ -1762,6 +1762,8 @@ Step 6 of keys and chord objects (plan agreed 14 December 2026; design.md, Chord
 - **6c, `, h c`** (`:chord`), in the piano roll: over the selection or the cursor's bar, at the cursor's pitch, the object before offered.
 - **6d, the panel.** `e` on an object: Chord, Start, Length, Register, Inversion, Shape, Leading, Velocity, one undo step. Enter isn't bound in the piano roll's notes, so it isn't used here either (the plan had said `e` or Enter).
 
+**On trial (14 December 2026).** The chord objects themselves worked well. Changed after it: `, h c`'s question, which read as editing its span, now ends `(Am7, G/B): ` as other questions do; a chord led nearest that `Alt-k` re-voiced lower lost the cursor after a few steps, which now moves as far as its lowest note does and stays in it; `Alt-K`/`Alt-J` on a led chord, which changed its register with nothing heard, are refused, saying why; and `Tab`/`Shift-Tab` go to chord objects among the notes. To try again: those four.
+
 **Not yet, by plan:** Visual selections' operators leave chord objects alone (step 7, with the event list, arrangement, transposing and `, x C`); `d` over time and the arrangement's operators don't take them yet either.
 
 **To try.** A pitched track, in the piano roll:

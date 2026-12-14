@@ -4494,7 +4494,9 @@ std::optional<bool> PianoRollView::runNoteJump(std::string_view command, int cou
     }
     else if (command == "cursor-note-next" || command == "cursor-note-previous")
     {
-        // Every note's start, in time and then low to high, landing on its pitch.
+        // Every note's start, in time and then low to high, landing on its pitch; and each
+        // chord object's, on its lowest note, as they look and act as notes (asked for on
+        // trial, 14 December 2026).
         const auto id = trackId();
         if (!id)
         {
@@ -4508,7 +4510,18 @@ std::optional<bool> PianoRollView::runNoteJump(std::string_view command, int cou
                 starts.emplace_back(event.tick, note->pitch);
             }
         }
+        const auto objects = shownChordObjects();
+        const auto voicings = core::chordObjectVoicings(objects);
+        for (std::size_t i = 0; i < objects.size(); ++i)
+        {
+            if (!voicings[i].empty())
+            {
+                starts.emplace_back(objects[i].start,
+                                    static_cast<std::uint8_t>(voicings[i].front()));
+            }
+        }
         std::ranges::sort(starts);
+        starts.erase(std::ranges::unique(starts).begin(), starts.end());
         const std::pair here{time_, pitch_};
         std::ptrdiff_t at = 0;
         if (command == "cursor-note-next")
@@ -8261,6 +8274,24 @@ std::optional<bool> PianoRollView::runChordObject(std::string_view command, int 
         // stays where it was rather than jumping an octave; an octave moves the register alone.
         const bool octave = command.starts_with("move-octave-");
         const int by = (command.ends_with("up") ? n : -n) * (octave ? 12 : 1);
+        if (octave)
+        {
+            // Led from the chord before, its register doesn't place it, so an octave would
+            // change nothing heard (found on trial, 14 December 2026).
+            const auto objects = shownChordObjects();
+            const auto& object = objects[*index];
+            const bool led =
+                object.nearest && std::any_of(objects.begin(), objects.begin() + *index,
+                                              [](const core::ChordObject& o) { return !o.muted; });
+            if (led)
+            {
+                host_.refuse("The " + core::chordText(object.chord, keyAt(object.start)) +
+                                 " is led from the chord before it, which places it: turn its "
+                                 "Leading off (e) to move it an octave",
+                             MessageKind::Information);
+                return true;
+            }
+        }
         return changeChordObject(
             *index, octave ? "Move" : "Transpose",
             [&](core::ChordObject& object)
@@ -8280,7 +8311,7 @@ std::optional<bool> PianoRollView::runChordObject(std::string_view command, int 
                 }
                 return true;
             },
-            "chord object pitch " + key, by);
+            "chord object pitch " + key, true);
     }
     if (command == "note-lengthen" || command == "note-shorten" ||
         command == "note-lengthen-fine" || command == "note-shorten-fine")
@@ -8362,7 +8393,7 @@ std::optional<bool> PianoRollView::runChordObject(std::string_view command, int 
 
 bool PianoRollView::changeChordObject(std::size_t index, const std::string& title,
                                       const std::function<bool(core::ChordObject&)>& change,
-                                      const std::string& mergeKey, int pitchBy)
+                                      const std::string& mergeKey, bool follow)
 {
     const auto id = *trackId();
     if (const auto refusal = host_.eventEditRefusal(id))
@@ -8372,6 +8403,7 @@ bool PianoRollView::changeChordObject(std::size_t index, const std::string& titl
     }
     const auto& song = document_.song();
     const auto old = song.chordObjects(id)[index];
+    const auto before = core::chordObjectVoicings(song.chordObjects(id))[index];
     auto object = old;
     if (!change(object))
     {
@@ -8399,12 +8431,20 @@ bool PianoRollView::changeChordObject(std::size_t index, const std::string& titl
     // The cursor goes with it, staying in it as it's resized.
     moveTo(object.start == old.start ? std::clamp(time_, object.start, object.end() - 1)
                                      : time_ + (object.start - old.start));
-    if (pitchBy != 0)
+    if (follow)
     {
-        moveToPitch(pitch_ + pitchBy);
+        // By as far as its lowest note moved, which Leading can make other than the step, and
+        // then into it, so the next step finds it.
+        const auto objects = document_.song().chordObjects(id);
+        const auto after = core::chordObjectVoicings(objects)[tried.index];
+        if (!before.empty() && !after.empty())
+        {
+            moveToPitch(
+                std::clamp(pitch_ + after.front() - before.front(), after.front(), after.back()));
+        }
     }
     refresh();
-    if (pitchBy != 0 || object.velocity != old.velocity)
+    if (follow || object.velocity != old.velocity)
     {
         hearChordObject(tried.index);
     }

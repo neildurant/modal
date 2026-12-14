@@ -536,11 +536,12 @@ private:
     // keys act on it. Nothing for another command.
     std::optional<bool> runChordObject(std::string_view command, int count);
     // Changes one, as the change makes it, merging steps with the same key into one undo step;
-    // refused, saying why, where the song refuses it. The cursor goes with it, as far in time
-    // and pitch, and it's heard if its notes change.
+    // refused, saying why, where the song refuses it. The cursor goes with it in time, and with
+    // `follow` in pitch, as far as its lowest note moves, so it stays on it however Leading
+    // re-voices it; and it's heard if its notes change.
     bool changeChordObject(std::size_t index, const std::string& title,
                            const std::function<bool(core::ChordObject&)>& change,
-                           const std::string& mergeKey, int pitchBy = 0);
+                           const std::string& mergeKey, bool follow = false);
     // dd, yy and x: one into the register, its start at the register's, out of the song if
     // deleted.
     bool takeChordObject(std::size_t index, bool remove);

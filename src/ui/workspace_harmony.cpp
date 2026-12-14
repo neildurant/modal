@@ -216,8 +216,9 @@ CommandResult Workspace::chordCommand(std::string_view text)
     for (const auto& object : song.chordObjects(id))
         if (object.start < from)
             offered = core::chordText(object.chord, song.keyAt(object.start));
-    askValue("Chord for " + view().position(from) + " to " + view().position(to), offered,
-             [this, id, from, to, pitch](const std::string& answer)
+    askValue("Chord to play from " + view().position(from) + " to " + view().position(to) +
+                 " (Am7, G/B): ",
+             offered, [this, id, from, to, pitch](const std::string& answer)
              { report(makeChordObject(answer, id, from, to, pitch)); });
     return {true};
 }
