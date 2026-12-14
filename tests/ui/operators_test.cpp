@@ -1314,7 +1314,7 @@ TEST_CASE("The transform menu has velocity, chord voicing, controllers and pedal
     CHECK(keys() == std::vector<std::string>{"d", "i", "l", "m", "s", "t"});
     o.press(NamedKey::Escape);
     o.type(U"!ibC");
-    CHECK(keys() == std::vector<std::string>{"2", "3", "c", "j", "k", "o", "s"});
+    CHECK(keys() == std::vector<std::string>{"2", "3", "c", "j", "k", "n", "o", "s"});
     o.press(NamedKey::Escape);
 }
 
@@ -1524,6 +1524,82 @@ TEST_CASE("The voicing transforms move a chord's notes by octaves, each keeping 
     o.type(U"gr!!Ck");
     CHECK(o.ws.message() == "Voicing is for pitched notes, and Bass has a drum map");
     CHECK(chord() == Pitches{28, 31});
+}
+
+TEST_CASE("Voicing nearest leads each chord from the one before, by key, command and panel")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    Operating o{ppqn};
+    o.ws.setLineHandler([&](const std::string& line) { o.registry.runLine(line); });
+    const auto q = o.q;
+    const auto bar = 4 * q;
+    // C major in bar 1; F and G major in root position in bar 2.
+    auto song = o.document.song();
+    song.updateEvents(
+        song.tracks()[0]->id(),
+        [&](core::EventList& events)
+        {
+            events = {};
+            for (const auto& [tick, pitches] : {std::pair{core::Tick{0}, std::array{60, 64, 67}},
+                                                std::pair{bar, std::array{65, 69, 72}},
+                                                std::pair{bar + 2 * q, std::array{67, 71, 74}}})
+                for (const auto pitch : pitches)
+                    events.insert({tick, core::Note{static_cast<std::uint8_t>(pitch), 100, q}});
+        });
+    o.document.replace(std::move(song), std::nullopt);
+    o.ws.showSong();
+    const auto chord = [&](core::Tick at)
+    {
+        std::vector<int> pitches;
+        for (const auto& [tick, pitch] : o.notes())
+            if (tick == at)
+                pitches.push_back(pitch);
+        std::ranges::sort(pitches);
+        return pitches;
+    };
+    using Pitches = std::vector<int>;
+    // Bar 2 alone: F follows the C major before it, as C4 F4 A4, and G follows that as D4 G4 B4.
+    o.type(U"l!!Cn");
+    CHECK(chord(0) == Pitches{60, 64, 67});
+    CHECK(chord(bar) == Pitches{60, 65, 69});
+    CHECK(chord(bar + 2 * q) == Pitches{62, 67, 71});
+    o.type(U"u");
+    CHECK(o.ws.message().ends_with("nearest the one before"));
+    CHECK(chord(bar) == Pitches{65, 69, 72});
+    // In the panel: Lead nearest sets Inversion aside, Shape still applying.
+    o.type(U"!!Cs");
+    o.press(NamedKey::Tab);
+    o.press(NamedKey::Tab);
+    o.press(NamedKey::Up);
+    CHECK(chord(bar) == Pitches{60, 65, 69});
+    const auto dimmed = [&](std::u32string_view text)
+    {
+        for (const auto& region : o.ws.frame())
+            for (const auto& run : region.text)
+                if (run.text.find(text) != std::u32string::npos)
+                    return run.style.foreground == Role::Dim;
+        return false;
+    };
+    CHECK(dimmed(U"by chord"));
+    // Shape still applies: back to it, spread opens each chord, and none closes it again.
+    o.ws.handle(Key::of(NamedKey::Tab, kShift), 0);
+    o.press(NamedKey::Up);
+    o.press(NamedKey::Up);
+    CHECK(chord(bar) != Pitches{60, 65, 69});
+    o.press(NamedKey::Down);
+    o.press(NamedKey::Down);
+    CHECK(chord(bar) == Pitches{60, 65, 69});
+    o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+    o.type(U"u");
+    CHECK(o.ws.message().ends_with(", each nearest the one before"));
+    // At the : prompt; and inversions refused beside it.
+    o.type(U":voice lead=nearest shape=close");
+    o.press(NamedKey::Enter);
+    CHECK(chord(bar) == Pitches{60, 65, 69});
+    o.type(U"u:voice 1 lead=nearest");
+    o.press(NamedKey::Enter);
+    CHECK(o.ws.message() == "Inversion isn't used with lead=nearest; leave it out");
+    CHECK(chord(bar) == Pitches{65, 69, 72});
 }
 
 TEST_CASE("The voicing panel steps through inversions and shapes, heard at once, from the "

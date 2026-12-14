@@ -6,7 +6,9 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 11 December 2026, midday, on Windows, at the end of a session. **Where things stand:** milestone 13, the voicing transforms. Step 2, the `, x C` keys, was accepted on trial; asked for on it, step 2b, [the voicing panel](#the-voicing-panel-11-december-2026) (`, x C s`, `:voice`, spread moved to `o`), was accepted on trial the same day, found very usable for finding an inversion and shape. Both are pushed. Nothing is uncommitted but the user's own songs, `JoinPics/` and `font-sample.bmp`. The chord/key track stays paused at step 5 on the local branch `chord-track`. **Next:** step 3, nearest to the chord before, which may become a Shape in the panel. **Pending:** the manual, at step 4.
+Updated 14 December 2026, on Windows. **Where things stand:** milestone 13, the voicing transforms. CI had failed on `6397e39`, the last push of 11 December: GCC's Release build refused a `-Wmaybe-uninitialized` warning in `applyVoicing`, which Debug and the other compilers allowed; fixed in `a52b37e` by reading the amount once into plain values, CI (Linux and Windows) and the Manual workflow passing. Step 3, [Nearest](#voicing-nearest-14-december-2026), is built, committed locally and awaiting trial, not pushed. Nothing else is uncommitted but the user's own songs, `JoinPics/` and `font-sample.bmp`. The chord/key track stays paused at step 5 on the local branch `chord-track`. **Next:** Nearest's trial, then step 4, the grammar, README and manual. **Pending:** the manual, at step 4.
+
+Earlier: Updated 11 December 2026, midday, on Windows, at the end of a session. **Where things stand:** milestone 13, the voicing transforms. Step 2, the `, x C` keys, was accepted on trial; asked for on it, step 2b, [the voicing panel](#the-voicing-panel-11-december-2026) (`, x C s`, `:voice`, spread moved to `o`), was accepted on trial the same day, found very usable for finding an inversion and shape. Both are pushed. Nothing is uncommitted but the user's own songs, `JoinPics/` and `font-sample.bmp`. The chord/key track stays paused at step 5 on the local branch `chord-track`. **Next:** step 3, nearest to the chord before, which may become a Shape in the panel. **Pending:** the manual, at step 4.
 
 Earlier: updated 10 December 2026, evening, on Windows. **Where things stand:** milestone 13. The chord/key track is paused at step 5 ([decisions.md](decisions.md#voicing-first-10-december-2026)): steps 1 to 4 are pushed; step 5 (the chord row, `, h c`, `, h d`), built but untried, and the first, unbuilt code for step 7 (`, h f`) are parked on the local branch `chord-track` on Windows, not pushed. The voicing transforms come first ([design.md](design.md#midi-transforms)); step 1, [the voicings in the core](#voicings-in-the-core-10-december-2026), is done. Step 2, [the `, x C` group and the `:voice-` commands](#voicing-keys-10-december-2026), is built and awaiting trial, committed locally and not pushed. The manual is pending, for step 4. Nothing is uncommitted but the user's own songs, `JoinPics/` and `font-sample.bmp`.
 
@@ -1744,6 +1746,21 @@ Step 2 of the chord/key track. Liked on trial, but setting a key no longer fills
 **Tried:** `, h k` in the arrangement, on the section strip, over a selection and in the piano roll; `, h d`; a key's row in the conductor's list (`gc`); `vit` then `, h k` for the whole song, or `vie` on the section strip; inserting and splitting sections.
 
 **Checks:** `windows-msvc-debug` built, `modal_tests` run whole, 1,643 passing and two skipped MIDI tests (1,645); whole-tree formatting passed. CI (Linux and Windows) and the Manual workflow passed on `7a367da`. **Pending:** grammar, README and the manual at step 8, its figures unchanged as their songs have no keys.
+
+## Voicing nearest (14 December 2026)
+
+The voicing transforms' step 3 (plan agreed 14 December 2026; design.md, Voicing, Nearest; decisions.md, Nearest). In the core, `voicingDistance`, `nearestVoicing` and `voiceChordsNearest` (`transforms.hpp`): each chord's inversions up and down, shaped, moved by octaves, the one moving least from the chord before taken, ties to the chord as played and then the lower; the first chord led by the last chord of two notes or more before the range, among the part's unmuted notes outside it. In the UI, `, x C n` and `:voice-nearest`, and a Lead field (`off`, `nearest`) in the voicing panel and `:voice lead=`. Two new rules for any transform's settings: `TransformSetting::asideWhen` and `asideText` set a setting aside while another has a value, dimmed in the panel with its text, passed by with Tab, left out of the transform's text, and refused at the `:` prompt if given a value of its own (`settingSetAside`); and `prompted = false` keeps the `:` prompt from asking for a setting, so `:voice 1 shape=drop-2` still voices at once. The manual's transform reference regenerated.
+
+**Tests.** `transforms_test.cpp`: the distance; nearest voicings, with a tie, a drift back down, a shape, and too few notes; the chain from the chord before, past a melody note, with nothing before, and past a muted chord. `operators_test.cpp`: "Voicing nearest leads each chord from the one before, by key, command and panel"; the transform menu's keys gain `n`.
+
+**To try.** A track with a few bars of block chords in root position (C, F, G, C, say, or the chords of a song), with a chord before them:
+1. Select the bars after the first chord (`v`, or `2!!` on a bar), `, x C n`: each chord moves to the voicing nearest the one before, the first following the chord before the selection; play it. `u` undoes it in one step.
+2. The same with the first chord selected too: it stays as played, the rest following it.
+3. `, x C s` on the bars, Tab twice to Lead, Up for `nearest`: Inversion shows `by chord`, dimmed. Shift-Tab to Shape and step through it with a loop playing: the nearest drop-2, close and spread of each chord. Ctrl-Enter keeps; Escape leaves them as played.
+4. `:voice lead=nearest shape=drop-2` voices at once; `:voice 1 lead=nearest` is refused; `:voice 1 shape=close` still voices at once.
+5. A long progression: it shouldn't drift up or down the keyboard.
+
+**Checks:** `windows-msvc-debug` built; `ctest` all passing but the two skipped MIDI tests (1,671); whole-tree formatting passed. No local Linux build (WSL paused): the change adds struct fields and designated initialisers, so CI's GCC and Clang builds are to be watched when it's pushed.
 
 ## The voicing panel (11 December 2026)
 

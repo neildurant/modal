@@ -7,6 +7,11 @@
 #include <modal/ui/workspace.hpp>
 
 #include <algorithm>
+#include <cctype>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace modal::ui
@@ -333,16 +338,26 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
              .examples = "",
              .answer = "",
              .apply = &Workspace::applyVoicing},
-            // Both settings start afresh each time, from the notes as played, so stepping
+            {.name = "transform-voice-nearest",
+             .aliases = "voice-nearest",
+             .usage = "",
+             .description = "Voice each chord a range or object takes nearest the chord before "
+                            "it, by inversion and octave, starting from the chord before them",
+             .asks = Asks::Nothing,
+             .label = "",
+             .examples = "",
+             .answer = "",
+             .apply = &Workspace::applyVoicing},
+            // Every setting starts afresh each time, from the notes as played, so stepping
             // through voicings while the music plays always comes back to where it began
             // (decided 11 December 2026).
             {.name = "transform-voice",
              .aliases = "voice",
-             .usage = "[INVERSIONS] [shape=none|close|spread|drop-2|drop-3]",
+             .usage = "[INVERSIONS] [shape=none|close|spread|drop-2|drop-3] [lead=off|nearest]",
              .description =
                  "Voice each chord a range or object takes: inverted a number of times, up or "
-                 "down for a negative number, then shaped; asking both in the settings panel, "
-                 "heard as they change",
+                 "down for a negative number, then shaped, or each led nearest the chord before; "
+                 "asking in the settings panel, heard as they change",
              .asks = Asks::InTurn,
              .label = "Voice the chords of {}",
              .examples = "",
@@ -354,14 +369,24 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
                            .heading = "Inversion",
                            .least = -3,
                            .most = 3,
-                           .remembered = false},
+                           .remembered = false,
+                           .asideWhen = "lead=nearest",
+                           .asideText = "by chord"},
                           {.name = "shape",
                            .question = "shaped",
                            .answer = "none",
                            .form = "none|close|spread|drop-2|drop-3",
                            .values = {"none", "close", "spread", "drop-2", "drop-3"},
                            .heading = "Shape",
-                           .remembered = false}},
+                           .remembered = false},
+                          {.name = "lead",
+                           .question = "each led",
+                           .answer = "off",
+                           .form = "off|nearest",
+                           .values = {"off", "nearest"},
+                           .heading = "Lead",
+                           .remembered = false,
+                           .prompted = false}},
              .apply = &Workspace::applyVoicing},
             {.name = "transform-quantize",
              .aliases = "quantize quantise",
@@ -795,6 +820,24 @@ std::span<const TransformSetting> transformSettings(std::string_view command)
     const auto* spec = Workspace::findTransform(command);
     return spec != nullptr ? std::span<const TransformSetting>{spec->settings}
                            : std::span<const TransformSetting>{};
+}
+
+bool settingSetAside(const TransformSetting& setting,
+                     std::span<const std::pair<std::string, std::string>> answers)
+{
+    const auto equals = setting.asideWhen.find('=');
+    if (equals == std::string_view::npos)
+        return false;
+    const auto name = setting.asideWhen.substr(0, equals);
+    const auto value = setting.asideWhen.substr(equals + 1);
+    const auto same = [](char a, char b)
+    {
+        return std::tolower(static_cast<unsigned char>(a)) ==
+               std::tolower(static_cast<unsigned char>(b));
+    };
+    return std::ranges::any_of(
+        answers, [&](const auto& answer)
+        { return answer.first == name && std::ranges::equal(answer.second, value, same); });
 }
 
 } // namespace modal::ui

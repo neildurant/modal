@@ -164,7 +164,7 @@ private:
         for (std::size_t i = 0; i < settings.size(); ++i)
         {
             const auto* given = answerOf(i);
-            if (given == nullptr || given->empty())
+            if ((given == nullptr || given->empty()) && !settingSetAside(settings[i], answers_))
                 return settings[i].heading;
         }
         return std::nullopt;
@@ -221,6 +221,13 @@ Inspection TransformDraft::inspection() const
     for (std::size_t i = 0; i < settings.size(); ++i)
     {
         const auto* given = answerOf(i);
+        if (settingSetAside(settings[i], answers_))
+        {
+            // Dimmed, Tab passing it by, its own value kept for when it's used again.
+            result.fields.push_back({.heading = std::string{settings[i].heading},
+                                     .value = std::string{settings[i].asideText}});
+            continue;
+        }
         auto values = workspace_.settingValues(op_, i, &target_, answers_);
         const bool offers = !values.empty();
         const bool listed = settings[i].listed;

@@ -263,6 +263,20 @@ void Workspace::askSettings(const std::string& op, const OperatorTarget& target,
     // The first setting not yet given asked for, its default at Enter; an answer may give
     // others as NAME=VALUE, which aren't then asked for. Once all are given, done.
     const auto settings = transformSettings(op);
+    // A setting another sets aside, given all the same, would be quietly passed by.
+    for (const auto& setting : settings)
+    {
+        const auto given =
+            std::ranges::find(answers, std::string{setting.name}, &Answers::value_type::first);
+        if (given != answers.end() && given->second != setting.answer &&
+            settingSetAside(setting, answers))
+        {
+            refuse(std::string{setting.heading} + " isn't used with " +
+                       std::string{setting.asideWhen} + "; leave it out",
+                   MessageKind::Warning);
+            return;
+        }
+    }
     // With more than one still to answer, the settings panel shows them together (decided
     // 3 December 2026 for Quantise, 4 December 2026 for the rest), unless . is repeating what
     // one kept, which applies it again.
@@ -272,6 +286,8 @@ void Workspace::askSettings(const std::string& op, const OperatorTarget& target,
     for (const auto& setting : settings)
     {
         if (std::ranges::find(answers, setting.name, &Answers::value_type::first) != answers.end())
+            continue;
+        if (!setting.prompted || settingSetAside(setting, answers))
             continue;
         if (setting.target && !defaultAnswer(setting.answer, target, answers).empty())
             continue;
@@ -301,7 +317,8 @@ void Workspace::askSettings(const std::string& op, const OperatorTarget& target,
     for (std::size_t i = 0; i < settings.size(); ++i)
     {
         const std::string name{settings[i].name};
-        if (std::ranges::find(answers, name, &Answers::value_type::first) != answers.end())
+        if (std::ranges::find(answers, name, &Answers::value_type::first) != answers.end() ||
+            !settings[i].prompted || settingSetAside(settings[i], answers))
         {
             continue;
         }
@@ -400,7 +417,7 @@ std::string Workspace::settingsText(std::string_view op, const Answers& answers)
     {
         const auto given =
             std::ranges::find(answers, std::string{setting.name}, &Answers::value_type::first);
-        if (given == answers.end())
+        if (given == answers.end() || settingSetAside(setting, answers))
             continue;
         // One of its values in any case, as that value: Above as above.
         auto value = given->second;
@@ -1075,10 +1092,10 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
     const bool combined = name == "transform-voice";
     for (const auto& [option, given] : said.options)
     {
-        if (!combined || option != "shape")
+        if (!combined || (option != "shape" && option != "lead"))
         {
             refuse("Voicing takes no option " + option + "=" +
-                       (combined ? ", only shape=" : std::string{}),
+                       (combined ? ", only shape= and lead=" : std::string{}),
                    MessageKind::Warning);
             return true;
         }
@@ -1115,6 +1132,9 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
     int by = 1;
     std::string title;
     std::vector<core::VoicingStep> steps;
+    // Each chord led nearest the one before, its inversion chosen for it (decided 14 December
+    // 2026), rather than inverted as asked.
+    bool nearest = false;
     if (combined)
     {
         // Inverted, then shaped, as the settings panel asks them.
@@ -1126,11 +1146,25 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
                    MessageKind::Warning);
             return true;
         }
-        std::string shape = "none";
-        if (const auto given = std::ranges::find(said.options, std::string{"shape"},
+        const auto option = [&](const std::string& wanted, std::string otherwise)
+        {
+            const auto given = std::ranges::find(said.options, wanted,
                                                  &std::pair<std::string, std::string>::first);
-            given != said.options.end())
-            shape = lowerAscii(given->second);
+            return given != said.options.end() ? lowerAscii(given->second) : otherwise;
+        };
+        const auto shape = option("shape", "none");
+        const auto lead = option("lead", "off");
+        if (lead != "off" && lead != "nearest")
+        {
+            refuse("Not a lead: " + lead + "; type off or nearest", MessageKind::Warning);
+            return true;
+        }
+        nearest = lead == "nearest";
+        if (nearest && inversions != 0)
+        {
+            refuse("Inversion isn't used with lead=nearest; leave it out", MessageKind::Warning);
+            return true;
+        }
         std::vector<std::string> done;
         if (inversions != 0)
         {
@@ -1157,6 +1191,8 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
             done.emplace_back("closed");
         else if (shape != "none")
             done.push_back(shape);
+        if (nearest)
+            done.emplace_back("each nearest the one before");
         title = "Voice the chords in " + target.what;
         for (std::size_t n = 0; n < done.size(); ++n)
             title += (n == 0 ? ", " : " and ") + done[n];
@@ -1192,6 +1228,16 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
         }
         title = "Drop-" + std::to_string(by) + " the chords in " + target.what;
     }
+    else if (name == "transform-voice-nearest")
+    {
+        if (!said.amount.empty())
+        {
+            refuse("Voicing takes nothing more, not " + said.amount, MessageKind::Warning);
+            return true;
+        }
+        nearest = true;
+        title = "Voice each chord in " + target.what + " nearest the one before";
+    }
     else
     {
         if (!said.amount.empty())
@@ -1203,7 +1249,7 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
         title = (how == core::Voicing::Spread ? "Spread the chords in " : "Close the chords in ") +
                 target.what;
     }
-    if (!combined)
+    if (!combined && !nearest)
         steps.push_back({.how = how, .amount = by});
     const auto window = chordWindow_;
     const auto together = [&](core::Tick first, core::Tick tick)
@@ -1216,7 +1262,9 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
     changeEvents(title, target,
                  [&](const core::EventList& events, const auto& part)
                  {
-                     auto voiced = core::voiceChords(events, part.events, together, steps);
+                     auto voiced =
+                         nearest ? core::voiceChordsNearest(events, part.events, together, steps)
+                                 : core::voiceChords(events, part.events, together, steps);
                      left += voiced.left;
                      return std::move(voiced.events);
                  });

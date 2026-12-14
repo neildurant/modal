@@ -90,9 +90,22 @@ struct TransformSetting
     // Split's note, or where each use starts afresh, as a voicing from the notes as played.
     bool listed = false;
     bool remembered = true;
+    // Set aside while another setting has a value, as the voicing's Inversion while Lead
+    // chooses each chord's (decided 14 December 2026): `asideWhen` as NAME=VALUE, the panel
+    // showing `asideText` dimmed in its place, Tab passing it by and the transform not told it.
+    std::string_view asideWhen = {};
+    std::string_view asideText = {};
+    // Whether the : prompt asks for it where it isn't given; else it takes its answer, as the
+    // voicing's Lead, so `:voice 1 shape=drop-2` still voices at once (decided 14 December
+    // 2026). The settings panel shows it either way.
+    bool prompted = true;
 };
 
 std::span<const TransformSetting> transformSettings(std::string_view command);
+
+// Whether a setting is set aside by the answers given, as asideWhen says.
+bool settingSetAside(const TransformSetting& setting,
+                     std::span<const std::pair<std::string, std::string>> answers);
 
 // How the transform menu's quantise was answered: a grid (or each track's own), how far, the
 // swing, what's moved and the pedalling.

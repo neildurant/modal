@@ -438,6 +438,69 @@ TEST_CASE("voicing chords in several steps passes over chords too small for a dr
                                                note(q, 60, q), note(q, 64, q)});
 }
 
+TEST_CASE("the distance between voicings pairs notes in order, or each to the nearest")
+{
+    using V = std::vector<int>;
+    CHECK(voicingDistance(V{60, 64, 67}, V{60, 65, 69}) == 3);
+    // A triad to a dyad: 60 and 64 to 62, 67 to 69, then 62 to 60 or 64, 69 to 67.
+    CHECK(voicingDistance(V{60, 64, 67}, V{62, 69}) == 2 + 2 + 2 + 2 + 2);
+}
+
+TEST_CASE("the nearest voicing moves least from the chord before, by inversion and octave")
+{
+    using V = std::vector<int>;
+    using S = std::vector<VoicingStep>;
+    const auto of = [](V pitches, V before, S shape = {})
+    { return nearestVoicing(pitches, before, shape).value_or(V{}); };
+    // After C4 E4 G4: F A C as C4 F4 A4, and G B D as B3 D4 G4; each in the chord's own order.
+    CHECK(of({65, 69, 72}, {60, 64, 67}) == V{65, 69, 60});
+    CHECK(of({67, 71, 74}, {60, 64, 67}) == V{67, 59, 62});
+    // Two as near: the one nearer the chord as played. After C4 F#4, Eb A as played, not the
+    // A3 Eb4 below it.
+    CHECK(of({63, 69}, {60, 66}) == V{63, 69});
+    // An octave up from the chord before, it comes down.
+    CHECK(of({72, 76, 79}, {60, 64, 67}) == V{60, 64, 67});
+    // Shaped: after Cmaj7 in drop-2, G3 C4 E4 B4, Fmaj7's nearest drop-2 is F3 C4 E4 A4.
+    CHECK(of({65, 69, 72, 76}, {55, 60, 64, 71}, {{.how = Voicing::Drop, .amount = 2}}) ==
+          V{53, 69, 60, 64});
+    // Too few notes for the shape, or one note.
+    CHECK_FALSE(nearestVoicing(V{60, 64}, V{60, 64, 67}, S{{.how = Voicing::Drop, .amount = 3}}));
+    CHECK_FALSE(nearestVoicing(V{60}, V{60, 64, 67}, S{}));
+}
+
+TEST_CASE("voicing chords nearest each other starts from the chord before the notes taken")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const Tick q = ppqn.quarter();
+    const auto together = [](Tick first, Tick tick) { return tick - first <= 2; };
+    // C major, then F and G major in root position, a melody note between them.
+    auto list = listOf({note(0, 60, q), note(0, 64, q), note(0, 67, q), note(q, 65, q),
+                        note(q, 69, q), note(q, 72, q), note(q + q / 2, 84, q / 2),
+                        note(2 * q, 67, q), note(2 * q, 71, q), note(2 * q, 74, q)});
+    const std::vector<std::size_t> taken{3, 4, 5, 6, 7, 8, 9};
+    const auto led = voiceChordsNearest(list, taken, together, {});
+    CHECK(led.changed == 2);
+    CHECK(led.left == 0);
+    // F as C4 F4 A4 after the C major before them; G from that as D4 G4 B4, the nearer of two
+    // as near to the G as played; the melody note left alone.
+    CHECK(eventsOf(led.events) == std::vector{note(0, 60, q), note(0, 64, q), note(0, 67, q),
+                                              note(q, 65, q), note(q, 69, q), note(q, 60, q),
+                                              note(q + q / 2, 84, q / 2), note(2 * q, 67, q),
+                                              note(2 * q, 71, q), note(2 * q, 62, q)});
+
+    // With nothing before, the first chord leads as played.
+    const auto alone = listOf({note(q, 65, q), note(q, 69, q), note(q, 72, q), note(2 * q, 67, q),
+                               note(2 * q, 71, q), note(2 * q, 74, q)});
+    CHECK(voiceChordsNearest(alone, allOf(alone), together, {}).changed == 0);
+
+    // A muted chord before leads nothing.
+    for (std::size_t i = 0; i < 3; ++i)
+    {
+        list.setMuted(i, true);
+    }
+    CHECK(voiceChordsNearest(list, taken, together, {}).changed == 0);
+}
+
 TEST_CASE("voicing chords changes only their pitches, leaving single notes and those it can't "
           "voice")
 {

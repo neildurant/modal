@@ -8,6 +8,7 @@
 #include <charconv>
 #include <cmath>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <numeric>
 #include <string>
@@ -1550,6 +1551,28 @@ std::optional<std::vector<int>> voiced(std::span<const int> pitches,
     return to;
 }
 
+namespace
+{
+
+// The notes taken, those given a new pitch by index changed to it.
+Transformed withPitches(const EventList& events, std::span<const std::size_t> which,
+                        std::span<const std::pair<std::size_t, std::uint8_t>> to)
+{
+    auto notes = takenEvents(events, which);
+    for (std::size_t n = 0; n < which.size(); ++n)
+    {
+        const auto found =
+            std::ranges::find(to, which[n], &std::pair<std::size_t, std::uint8_t>::first);
+        if (found != to.end())
+        {
+            std::get<Note>(notes[n].data).pitch = found->second;
+        }
+    }
+    return finish(events, which, notes, false);
+}
+
+} // namespace
+
 Revoiced voiceChords(const EventList& events, std::span<const std::size_t> which,
                      const std::function<bool(Tick first, Tick tick)>& together, Voicing how,
                      int amount)
@@ -1597,17 +1620,180 @@ Revoiced voiceChords(const EventList& events, std::span<const std::size_t> which
             to.emplace_back(chord[n], static_cast<std::uint8_t>((*now)[n]));
         }
     }
-    auto notes = takenEvents(events, which);
-    for (std::size_t n = 0; n < which.size(); ++n)
+    return {.events = withPitches(events, which, to), .changed = changed, .left = left};
+}
+
+int voicingDistance(std::span<const int> from, std::span<const int> to)
+{
+    int distance = 0;
+    if (from.size() == to.size())
     {
-        const auto found =
-            std::ranges::find(to, which[n], &std::pair<std::size_t, std::uint8_t>::first);
-        if (found != to.end())
+        for (std::size_t n = 0; n < from.size(); ++n)
         {
-            std::get<Note>(notes[n].data).pitch = found->second;
+            distance += std::abs(from[n] - to[n]);
+        }
+        return distance;
+    }
+    const auto nearest = [](int pitch, std::span<const int> among)
+    {
+        int least = std::numeric_limits<int>::max();
+        for (const auto other : among)
+        {
+            least = std::min(least, std::abs(pitch - other));
+        }
+        return least;
+    };
+    for (const auto pitch : from)
+    {
+        distance += nearest(pitch, to);
+    }
+    for (const auto pitch : to)
+    {
+        distance += nearest(pitch, from);
+    }
+    return distance;
+}
+
+std::optional<std::vector<int>> nearestVoicing(std::span<const int> pitches,
+                                               std::span<const int> before,
+                                               std::span<const VoicingStep> shape)
+{
+    constexpr int octave = 12;
+    const auto count = static_cast<int>(pitches.size());
+    if (count < 2 || before.empty())
+    {
+        return std::nullopt;
+    }
+    const std::vector<int> played(pitches.begin(), pitches.end());
+    struct Best
+    {
+        std::vector<int> pitches; // in the chord's order
+        int distance = 0;
+        int fromPlayed = 0;
+        int sum = 0;
+    };
+    std::optional<Best> best;
+    for (int inversions = 1 - count; inversions < count; ++inversions)
+    {
+        std::vector<VoicingStep> steps;
+        if (inversions != 0)
+        {
+            steps.push_back({.how = inversions > 0 ? Voicing::InvertUp : Voicing::InvertDown,
+                             .amount = std::abs(inversions)});
+        }
+        steps.insert(steps.end(), shape.begin(), shape.end());
+        const auto shaped = voiced(pitches, steps);
+        if (!shaped)
+        {
+            continue;
+        }
+        const auto [low, high] = std::ranges::minmax(*shaped);
+        // Every octave the shape fits in, within 0-127.
+        for (int by = -low / octave; high + by * octave <= 127; ++by)
+        {
+            Best candidate{.pitches = *shaped};
+            for (auto& pitch : candidate.pitches)
+            {
+                pitch += by * octave;
+                candidate.sum += pitch;
+            }
+            auto sorted = candidate.pitches;
+            std::ranges::sort(sorted);
+            candidate.distance = voicingDistance(before, sorted);
+            candidate.fromPlayed = voicingDistance(played, sorted);
+            if (!best || std::tie(candidate.distance, candidate.fromPlayed, candidate.sum) <
+                             std::tie(best->distance, best->fromPlayed, best->sum))
+            {
+                best = std::move(candidate);
+            }
         }
     }
-    return {.events = finish(events, which, notes, false), .changed = changed, .left = left};
+    if (!best)
+    {
+        return std::nullopt;
+    }
+    return std::move(best->pitches);
+}
+
+Revoiced voiceChordsNearest(const EventList& events, std::span<const std::size_t> which,
+                            const std::function<bool(Tick first, Tick tick)>& together,
+                            std::span<const VoicingStep> shape)
+{
+    const auto chords = chordsOf(events, which, together);
+    const auto pitchesOf = [&](std::span<const std::size_t> chord)
+    {
+        std::vector<int> pitches;
+        for (const auto i : chord)
+        {
+            pitches.push_back(std::get<Note>(events[i].data).pitch);
+        }
+        return pitches;
+    };
+    // The last chord before the first taken, from the part's unmuted notes outside them.
+    std::vector<int> before;
+    if (!chords.empty())
+    {
+        const auto start = chordStart(events, chords.front());
+        std::vector<std::size_t> taken(which.begin(), which.end());
+        std::ranges::sort(taken);
+        std::vector<std::size_t> earlier;
+        for (std::size_t i = 0; i < events.size(); ++i)
+        {
+            if (std::holds_alternative<Note>(events[i].data) && !events[i].muted &&
+                events[i].tick < start && !std::ranges::binary_search(taken, i))
+            {
+                earlier.push_back(i);
+            }
+        }
+        const auto found = chordsOf(events, earlier, together);
+        for (auto chord = found.rbegin(); chord != found.rend(); ++chord)
+        {
+            if (chord->size() >= 2)
+            {
+                before = pitchesOf(*chord);
+                break;
+            }
+        }
+    }
+    std::vector<std::pair<std::size_t, std::uint8_t>> to;
+    std::size_t changed = 0;
+    std::size_t left = 0;
+    for (const auto& chord : chords)
+    {
+        const auto tooFew = [&](const VoicingStep& step)
+        {
+            return step.how == Voicing::Drop &&
+                   chord.size() < static_cast<std::size_t>(step.amount);
+        };
+        if (chord.size() < 2)
+        {
+            continue;
+        }
+        const auto pitches = pitchesOf(chord);
+        if (std::ranges::any_of(shape, tooFew))
+        {
+            before = pitches;
+            continue;
+        }
+        const auto now = nearestVoicing(pitches, before.empty() ? pitches : before, shape);
+        if (!now)
+        {
+            ++left;
+            before = pitches;
+            continue;
+        }
+        if (*now != pitches)
+        {
+            ++changed;
+        }
+        for (std::size_t n = 0; n < chord.size(); ++n)
+        {
+            to.emplace_back(chord[n], static_cast<std::uint8_t>((*now)[n]));
+        }
+        before = *now;
+        std::ranges::sort(before);
+    }
+    return {.events = withPitches(events, which, to), .changed = changed, .left = left};
 }
 
 std::optional<VelocityRamp> parseVelocityRange(std::string_view text, bool percentages)

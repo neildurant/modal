@@ -436,6 +436,28 @@ Revoiced voiceChords(const EventList& events, std::span<const std::size_t> which
                      const std::function<bool(Tick first, Tick tick)>& together,
                      std::span<const VoicingStep> steps);
 
+// How far one chord's notes move to another's, each lowest first (decided 14 December 2026):
+// with as many notes in each, the semitones between the lowest and the lowest, the next and the
+// next, and so on; else, from each note to the other chord's nearest, both ways.
+int voicingDistance(std::span<const int> from, std::span<const int> to);
+
+// A first form of voice-leading (decided 14 December 2026): of the chord's voicings, each of its
+// inversions up or down, shaped by the steps and moved by octaves, the one moving least from the
+// chord before (lowest first), as voicingDistance() measures it; where two move as little, the
+// one nearer the chord as played, then the lower. Each note's new pitch, in the chord's order;
+// none where no voicing fits 0-127 or the chord has too few notes for its shape.
+std::optional<std::vector<int>> nearestVoicing(std::span<const int> pitches,
+                                               std::span<const int> before,
+                                               std::span<const VoicingStep> shape);
+
+// Each chord voiced nearest the one before it: the first from the last chord before the notes
+// taken, among the part's unmuted notes and outside them, or else from itself as played; each
+// after from the chord before as it now plays, voiced or left. Notes on their own are passed
+// over and lead nothing.
+Revoiced voiceChordsNearest(const EventList& events, std::span<const std::size_t> which,
+                            const std::function<bool(Tick first, Tick tick)>& together,
+                            std::span<const VoicingStep> shape);
+
 // Two numbers with a dash between, each 1 to 127 (20-110), or percentages up to 1000
 // (80%-120%) where percentages are allowed; none if the text isn't one.
 std::optional<VelocityRamp> parseVelocityRange(std::string_view text, bool percentages);
