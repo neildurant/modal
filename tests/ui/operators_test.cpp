@@ -1566,7 +1566,7 @@ TEST_CASE("Voicing nearest leads each chord from the one before, by key, command
     o.type(U"u");
     CHECK(o.ws.message().ends_with("nearest the one before"));
     CHECK(chord(bar) == Pitches{65, 69, 72});
-    // In the panel: Lead nearest sets Inversion aside, Shape still applying.
+    // In the panel: Leading nearest sets Inversion aside, Shape still applying.
     o.type(U"!!Cs");
     o.press(NamedKey::Tab);
     o.press(NamedKey::Tab);
@@ -1593,12 +1593,12 @@ TEST_CASE("Voicing nearest leads each chord from the one before, by key, command
     o.type(U"u");
     CHECK(o.ws.message().ends_with(", each nearest the one before"));
     // At the : prompt; and inversions refused beside it.
-    o.type(U":voice lead=nearest shape=close");
+    o.type(U":voice leading=nearest shape=close");
     o.press(NamedKey::Enter);
     CHECK(chord(bar) == Pitches{60, 65, 69});
-    o.type(U"u:voice 1 lead=nearest");
+    o.type(U"u:voice 1 leading=nearest");
     o.press(NamedKey::Enter);
-    CHECK(o.ws.message() == "Inversion isn't used with lead=nearest; leave it out");
+    CHECK(o.ws.message() == "Inversion isn't used with leading=nearest; leave it out");
     CHECK(chord(bar) == Pitches{65, 69, 72});
 }
 

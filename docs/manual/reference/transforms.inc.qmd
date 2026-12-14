@@ -231,7 +231,7 @@ Voice each chord a range or object takes nearest the chord before it, by inversi
 
 Voice each chord a range or object takes: inverted a number of times, up or down for a negative number, then shaped, or each led nearest the chord before; asking in the settings panel, heard as they change.
 
-**Syntax:** `` :voice [INVERSIONS] [shape=none|close|spread|drop-2|drop-3] [lead=off|nearest] ``.
+**Syntax:** `` :voice [INVERSIONS] [shape=none|close|spread|drop-2|drop-3] [leading=off|nearest] ``.
 
 **Choose before a target:** `` , x C s ``.
 
@@ -239,7 +239,7 @@ Voice each chord a range or object takes: inverted a number of times, up or down
 | --- | --- | --- |
 | first argument | `` 0 `` | `` times, -1 down `` |
 | `` shape `` | `` none `` | `` none / close / spread / drop-2 / drop-3 `` |
-| `` lead `` | `` off `` | `` off / nearest `` |
+| `` leading `` | `` off `` | `` off / nearest `` |
 
 ## :quantize {#ref-transform-quantize}
 

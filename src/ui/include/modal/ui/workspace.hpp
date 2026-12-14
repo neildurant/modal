@@ -90,13 +90,13 @@ struct TransformSetting
     // Split's note, or where each use starts afresh, as a voicing from the notes as played.
     bool listed = false;
     bool remembered = true;
-    // Set aside while another setting has a value, as the voicing's Inversion while Lead
+    // Set aside while another setting has a value, as the voicing's Inversion while Leading
     // chooses each chord's (decided 14 December 2026): `asideWhen` as NAME=VALUE, the panel
     // showing `asideText` dimmed in its place, Tab passing it by and the transform not told it.
     std::string_view asideWhen = {};
     std::string_view asideText = {};
     // Whether the : prompt asks for it where it isn't given; else it takes its answer, as the
-    // voicing's Lead, so `:voice 1 shape=drop-2` still voices at once (decided 14 December
+    // voicing's Leading, so `:voice 1 shape=drop-2` still voices at once (decided 14 December
     // 2026). The settings panel shows it either way.
     bool prompted = true;
 };

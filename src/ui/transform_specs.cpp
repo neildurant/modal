@@ -353,7 +353,7 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
             // (decided 11 December 2026).
             {.name = "transform-voice",
              .aliases = "voice",
-             .usage = "[INVERSIONS] [shape=none|close|spread|drop-2|drop-3] [lead=off|nearest]",
+             .usage = "[INVERSIONS] [shape=none|close|spread|drop-2|drop-3] [leading=off|nearest]",
              .description =
                  "Voice each chord a range or object takes: inverted a number of times, up or "
                  "down for a negative number, then shaped, or each led nearest the chord before; "
@@ -370,7 +370,7 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
                            .least = -3,
                            .most = 3,
                            .remembered = false,
-                           .asideWhen = "lead=nearest",
+                           .asideWhen = "leading=nearest",
                            .asideText = "by chord"},
                           {.name = "shape",
                            .question = "shaped",
@@ -379,12 +379,12 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
                            .values = {"none", "close", "spread", "drop-2", "drop-3"},
                            .heading = "Shape",
                            .remembered = false},
-                          {.name = "lead",
-                           .question = "each led",
+                          {.name = "leading",
+                           .question = "voice leading",
                            .answer = "off",
                            .form = "off|nearest",
                            .values = {"off", "nearest"},
-                           .heading = "Lead",
+                           .heading = "Leading",
                            .remembered = false,
                            .prompted = false}},
              .apply = &Workspace::applyVoicing},

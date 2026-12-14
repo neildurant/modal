@@ -1092,10 +1092,10 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
     const bool combined = name == "transform-voice";
     for (const auto& [option, given] : said.options)
     {
-        if (!combined || (option != "shape" && option != "lead"))
+        if (!combined || (option != "shape" && option != "leading"))
         {
             refuse("Voicing takes no option " + option + "=" +
-                       (combined ? ", only shape= and lead=" : std::string{}),
+                       (combined ? ", only shape= and leading=" : std::string{}),
                    MessageKind::Warning);
             return true;
         }
@@ -1153,16 +1153,16 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
             return given != said.options.end() ? lowerAscii(given->second) : otherwise;
         };
         const auto shape = option("shape", "none");
-        const auto lead = option("lead", "off");
-        if (lead != "off" && lead != "nearest")
+        const auto leading = option("leading", "off");
+        if (leading != "off" && leading != "nearest")
         {
-            refuse("Not a lead: " + lead + "; type off or nearest", MessageKind::Warning);
+            refuse("Not a leading: " + leading + "; type off or nearest", MessageKind::Warning);
             return true;
         }
-        nearest = lead == "nearest";
+        nearest = leading == "nearest";
         if (nearest && inversions != 0)
         {
-            refuse("Inversion isn't used with lead=nearest; leave it out", MessageKind::Warning);
+            refuse("Inversion isn't used with leading=nearest; leave it out", MessageKind::Warning);
             return true;
         }
         std::vector<std::string> done;
