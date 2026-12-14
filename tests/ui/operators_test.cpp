@@ -1821,8 +1821,8 @@ TEST_CASE("Transforms in a key ask for it, the last offered again, the tonics sh
     CHECK(o.ws.mode() == Mode::CommandLine);
     o.type(U"D lyd");
     o.press(NamedKey::Tab);
-    CHECK(line() == U"D lydian ");
-    o.press(NamedKey::Backspace);
+    // Lydian, first of it and its altered modes.
+    CHECK(line() == U"D lydian");
     for (int i = 0; i < 6; ++i)
     {
         o.press(NamedKey::Backspace);
@@ -2001,7 +2001,7 @@ TEST_CASE("The search prompt says what a search can look for, and Tab completes 
     CHECK(line() == U"vel>90 outside ");
     o.type(U"D lyd");
     o.press(NamedKey::Tab);
-    CHECK(line() == U"vel>90 outside D lydian ");
+    CHECK(line() == U"vel>90 outside D lydian");
 }
 
 TEST_CASE("The key question offers the key the notes fit best, and Tab the best few")

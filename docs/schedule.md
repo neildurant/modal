@@ -450,6 +450,7 @@ Deliver in this order, building on linear recording:
     - [ ] **To do** — Step 8: `, h b` baking chord objects into notes, and `, h f` finding them in notes played. Trial.
     - [ ] **To do** — Step 9: transposing keys with notes: the question, and `, h t`. Trial.
     - [ ] **To do** — Step 10: grammar, README and the manual, with a figure of the key strip and chord objects. Review.
+- [ ] **To do** — Altered dominants: `7alt` chord objects with a chosen set of alterations, chosen with Leading too (asked for and placed here, after chord objects, 14 December 2026). See [design.md](design.md#chord-objects).
 - [ ] **To do** — Your own chord names, defined by their notes, for showing, reading and finding chords (asked for and placed here 10 December 2026). See [design.md](design.md#keys-and-chords).
 - [ ] **To do** — Text phrase entry: type a phrase in a compact, ABC-like syntax at the command line or in a prompt, e.g. `c4 d e f | g2 g`, and have it inserted at the cursor in the current grid and key.
 - [ ] **To do** — Chords by name: type Em9 or G/B to insert a voicing at the cursor, with the voicing style configurable (close, open, drop-2).

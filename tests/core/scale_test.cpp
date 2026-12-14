@@ -118,6 +118,41 @@ TEST_CASE("a key spells its scale's notes as written in it, and other black note
     CHECK(pitchClassName(1, nullptr) == "C#");
 }
 
+TEST_CASE("the melodic minor's modes are built in, with the signature of the mode each alters")
+{
+    const auto notes = [](std::string_view text)
+    {
+        const auto key = parseKey(text, builtInScales());
+        REQUIRE(key);
+        std::string all;
+        for (const int step : key->scale.steps)
+            all += (all.empty() ? "" : " ") + pitchClassName((key->tonic + step) % 12, &*key);
+        return all;
+    };
+    CHECK(notes("C melodic-minor") == "C D Eb F G A B");
+    CHECK(notes("D dorian-b2") == "D Eb F G A B C");
+    CHECK(notes("Eb lydian-augmented") == "Eb F G A B C D");
+    CHECK(notes("F lydian-dominant") == "F G A B C D Eb");
+    CHECK(notes("G mixolydian-b6") == "G A B C D Eb F");
+    CHECK(notes("A locrian-#2") == "A B C D Eb F G");
+    CHECK(notes("B altered") == "B C D Eb F G A");
+    CHECK(notes("C altered") == "C Db Eb Fb Gb Ab Bb");
+    CHECK(notes("C lydian-dominant") == "C D E F# G A Bb");
+    for (const auto* alias :
+         {"C super-locrian", "C phrygian-#6", "C lydian-#5", "C overtone", "C lydian-b7",
+          "C aeolian-dominant", "C half-diminished", "C jazz-minor"})
+    {
+        CAPTURE(alias);
+        CHECK(parseKey(alias, builtInScales()));
+    }
+    // Their signatures: C altered's is C locrian's five flats, its Fb an accidental.
+    const auto signature = [](std::string_view text)
+    { return keySignature(*parseKey(text, builtInScales())).value().sharps; };
+    CHECK(signature("C altered") == -5);
+    CHECK(signature("C lydian-dominant") == 1);
+    CHECK(signature("A locrian-#2") == -2);
+}
+
 TEST_CASE("a pitch named in any key reads back as itself")
 {
     const Key sharpest = *parseKey("C# major", builtInScales());

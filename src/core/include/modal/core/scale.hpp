@@ -25,7 +25,8 @@ struct Scale
 };
 
 // The scales built in (decided November 2026): major and minor, harmonic and melodic minor, the
-// modes, the pentatonics, blues, whole tone and the two diminished scales.
+// modes, the pentatonics, blues, whole tone and the two diminished scales; and the melodic
+// minor's modes (added 14 December 2026).
 std::span<const Scale> builtInScales();
 
 // A scale's degrees as written in a modalrc's scale command: 1 b2 3 4 5 b6 b7, each 1 to 7

@@ -50,16 +50,24 @@ std::vector<std::string_view> words(std::string_view text)
 
 std::span<const Scale> builtInScales()
 {
-    static const std::array<Scale, 15> kScales{{
+    static const std::array<Scale, 21> kScales{{
         {"major", {0, 2, 4, 5, 7, 9, 11}, "ionian"},
         {"minor", {0, 2, 3, 5, 7, 8, 10}, "aeolian"},
         {"harmonic-minor", {0, 2, 3, 5, 7, 8, 11}},
-        {"melodic-minor", {0, 2, 3, 5, 7, 9, 11}},
+        {"melodic-minor", {0, 2, 3, 5, 7, 9, 11}, "jazz-minor"},
         {"dorian", {0, 2, 3, 5, 7, 9, 10}},
         {"phrygian", {0, 1, 3, 5, 7, 8, 10}},
         {"lydian", {0, 2, 4, 6, 7, 9, 11}},
         {"mixolydian", {0, 2, 4, 5, 7, 9, 10}},
         {"locrian", {0, 1, 3, 5, 6, 8, 10}},
+        // The melodic minor's other modes, named as the mode each alters (added 14 December
+        // 2026), after the modes so each plain mode is offered first.
+        {"dorian-b2", {0, 1, 3, 5, 7, 9, 10}, "phrygian-#6"},
+        {"lydian-augmented", {0, 2, 4, 6, 8, 9, 11}, "lydian-#5"},
+        {"lydian-dominant", {0, 2, 4, 6, 7, 9, 10}, "lydian-b7 overtone"},
+        {"mixolydian-b6", {0, 2, 4, 5, 7, 8, 10}, "aeolian-dominant"},
+        {"locrian-#2", {0, 2, 3, 5, 6, 8, 10}, "half-diminished"},
+        {"altered", {0, 1, 3, 4, 6, 8, 10}, "super-locrian"},
         {"major-pentatonic", {0, 2, 4, 7, 9}, "pentatonic"},
         {"minor-pentatonic", {0, 3, 5, 7, 10}},
         {"blues", {0, 3, 5, 6, 7, 10}},
@@ -125,7 +133,7 @@ struct Signed
     std::string_view scale;
     int sharps;
 };
-constexpr std::array<Signed, 12> kSigned{{
+constexpr std::array<Signed, 18> kSigned{{
     {"major", 0},
     {"minor", -3},
     {"dorian", -2},
@@ -135,6 +143,15 @@ constexpr std::array<Signed, 12> kSigned{{
     {"locrian", -5},
     {"harmonic-minor", -3},
     {"melodic-minor", -3},
+    // The melodic minor's other modes by the mode each alters, its altered note an accidental
+    // (decided 14 December 2026), as the parent melodic minor's can be far from the tonic's:
+    // C altered is Db melodic minor.
+    {"dorian-b2", -2},
+    {"lydian-augmented", 1},
+    {"lydian-dominant", 1},
+    {"mixolydian-b6", -1},
+    {"locrian-#2", -5},
+    {"altered", -5},
     {"major-pentatonic", 0},
     {"minor-pentatonic", -3},
     {"blues", -3},
