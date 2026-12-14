@@ -559,8 +559,14 @@ void inspectorValue(Region& region, const InspectorField& field, std::u32string 
         // A control, as a typed field is: its value and arrow on one field.
         if (!edited && field.editable)
             addField(region, x, y, columns, cell);
+        // The one being edited lit as the cursor while its list is closed, as a typed field's
+        // value is, so it stands out from the others' fields (decided on trial, 14 December
+        // 2026, as the selection's tint read as less than an unfocused field); with its list
+        // open, the list shows where it is.
+        const bool open = edited && editor->list() != nullptr;
         region.text.push_back({x, y, std::move(text),
-                               edited           ? Style{Role::Text, Role::Selection, kPlain}
+                               open             ? Style{Role::Text, Role::Selection, kPlain}
+                               : edited         ? Style{Role::CursorText, Role::Cursor, kPlain}
                                : field.warning  ? Style{Role::Warning, Role::Panel, kPlain}
                                : field.editable ? Style{Role::Text, Role::Panel, kPlain}
                                                 : Style{Role::Dim, Role::Panel, kPlain}});

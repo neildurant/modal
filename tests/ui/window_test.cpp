@@ -1176,6 +1176,21 @@ TEST_CASE("a sample of chord objects", "[.sample]")
         window->draw(view.frame(), *builtInTheme(theme));
         CHECK(window->saveFrame(base + "-chords-" + theme + ".bmp"));
     }
+    // Its panel, on Leading: the field being edited lit as the cursor, its list closed; then
+    // Shape's list open.
+    type(U"e");
+    for (int i = 0; i < 6; ++i)
+    {
+        view.handle(Key::of(NamedKey::Tab), 0);
+    }
+    window->draw(view.frame(), *builtInTheme("darker"));
+    CHECK(window->saveFrame(base + "-chords-panel.bmp"));
+    view.handle(Key::of(NamedKey::Tab, kShift), 0);
+    view.handle(Key::of(NamedKey::Enter), 0);
+    window->draw(view.frame(), *builtInTheme("darker"));
+    CHECK(window->saveFrame(base + "-chords-panel-list.bmp"));
+    view.handle(Key::of(NamedKey::Escape), 0);
+    view.handle(Key::of(NamedKey::Escape), 0);
     // A Visual selection across the end of the Am7 and into the Fmaj7/A, then by rows.
     type(U"llllllvllllllll");
     for (const auto* theme : {"dark", "light"})
