@@ -7,6 +7,7 @@ add_library(modal_ui STATIC
     block_glyphs.cpp
     cell_grid.cpp
     choice_list.cpp
+    chord_object_fields.cpp
     command_line.cpp
     commands.cpp
     completion.cpp

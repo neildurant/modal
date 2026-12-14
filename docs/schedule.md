@@ -445,7 +445,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 3: the song's key filled in where a transform asks for one, and notes and chords spelled to suit the key. Accepted on trial 10 December 2026. See [status.md](status.md#using-the-key-10-december-2026).
     - [x] **Done** — Step 4: chords in the core: a chord as its notes, one table for showing, reading and naming, saved with the song. Tests. Internal. See [status.md](status.md#chords-in-the-core-10-december-2026).
     - [x] **Done** — Step 5: chord objects in the core: in tracks' sections, the notes they play, Leading between them, baking, the song file and MIDI export; the song-wide chords taken out. Tests. Internal. See [status.md](status.md#chord-objects-in-the-core-14-december-2026).
-    - [ ] **To do** — Step 6: chord objects in the piano roll and playback: drawn framed with their symbols, `, h c`, moving, deleting and yanking, the inspector and panel. Trial.
+    - [ ] **Doing** — Step 6: chord objects in the piano roll and playback: drawn framed with their symbols, `, h c`, moving, deleting and yanking, the inspector and panel. Trial.
     - [ ] **To do** — Step 7: chord objects everywhere else: the event list, the arrangement, range operators, transposing, and `, x C` on them. Trial.
     - [ ] **To do** — Step 8: `, h b` baking chord objects into notes, and `, h f` finding them in notes played. Trial.
     - [ ] **To do** — Step 9: transposing keys with notes: the question, and `, h t`. Trial.

@@ -1114,6 +1114,89 @@ TEST_CASE("a sample of the key strip", "[.sample]")
     }
 }
 
+TEST_CASE("a sample of chord objects", "[.sample]")
+{
+    // A new track holding chord objects in the intro's first bars: C, Am7 led nearest it,
+    // Fmaj7/A inverted and spread as drop-2, a muted G7, and a short Bm7b5 whose symbol is cut
+    // short; the cursor on the Am7. And the Pad's notes beside one, where they overlap.
+    auto window = offscreen(1000, 900);
+    const char* path = std::getenv("MODAL_SAMPLE_BMP");
+    std::string base = path != nullptr ? path : "sample.bmp";
+    base = base.substr(0, base.rfind('.'));
+    modal::core::Document document{demoSong()};
+    document.edit("Chord objects", {},
+                  [](modal::core::Song& song)
+                  {
+                      using modal::core::ChordObject;
+                      const auto bar = [&](int n) { return song.meter().barStart(n); };
+                      const auto chord = [&](std::string_view name, modal::core::Tick start,
+                                             modal::core::Tick length)
+                      {
+                          ChordObject object;
+                          object.start = start;
+                          object.length = length;
+                          object.chord = *modal::core::parseChord(name);
+                          return object;
+                      };
+                      const auto id = song.addTrack("Chords");
+                      song.addChordObject(id, chord("C", bar(1), bar(2) - bar(1)));
+                      auto am = chord("Am7", bar(2), bar(3) - bar(2));
+                      am.nearest = true;
+                      song.addChordObject(id, am);
+                      auto f = chord("Fmaj7/A", bar(3), (bar(4) - bar(3)) / 2);
+                      f.inversion = 1;
+                      f.shape = ChordObject::Shape::Drop2;
+                      f.velocity = 70;
+                      song.addChordObject(id, f);
+                      auto g = chord("G7", f.end(), bar(4) - f.end());
+                      g.muted = true;
+                      song.addChordObject(id, g);
+                      song.addChordObject(id, chord("Bm7b5", bar(4), song.ppqn().quarter() / 2));
+                      const auto pad = song.tracks()[5]->id();
+                      song.addChordObject(pad, chord("Em9", bar(1), bar(3) - bar(1)));
+                  });
+    CommandRegistry registry;
+    Workspace view{registry, document};
+    view.resize(window->pixelWidth(), window->pixelHeight(), window->cellSize());
+    const auto type = [&](std::u32string_view keys)
+    {
+        for (const char32_t key : keys)
+        {
+            view.handle(Key::typed(key), 0);
+        }
+    };
+    type(U"gr");
+    for (std::size_t i = 1; i < document.song().tracks().size(); ++i)
+    {
+        view.handle(Key::of(NamedKey::PageDown, kCtrl), 0);
+    }
+    type(U"]bkkkkkkkkk");
+    for (const auto* theme : {"dark", "light"})
+    {
+        window->draw(view.frame(), *builtInTheme(theme));
+        CHECK(window->saveFrame(base + "-chords-" + theme + ".bmp"));
+    }
+    // A Visual selection across the end of the Am7 and into the Fmaj7/A, then by rows.
+    type(U"llllllvllllllll");
+    for (const auto* theme : {"dark", "light"})
+    {
+        window->draw(view.frame(), *builtInTheme(theme));
+        CHECK(window->saveFrame(base + "-chords-visual-" + theme + ".bmp"));
+    }
+    view.handle(Key::of(NamedKey::Escape), 0);
+    type(U"llllllVllllllllkkkk");
+    window->draw(view.frame(), *builtInTheme("dark"));
+    CHECK(window->saveFrame(base + "-chords-rows.bmp"));
+    view.handle(Key::of(NamedKey::Escape), 0);
+    // The Pad, its notes and an Em9 over them.
+    for (std::size_t i = 6; i < document.song().tracks().size(); ++i)
+    {
+        view.handle(Key::of(NamedKey::PageUp, kCtrl), 0);
+    }
+    window->draw(view.frame(), *builtInTheme("dark"));
+    CHECK(window->saveFrame(base + "-chords-pad.bmp"));
+}
+
 TEST_CASE("a sample of an armed punch range", "[.sample]")
 {
     auto window = offscreen(1000, 600);

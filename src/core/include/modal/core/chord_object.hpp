@@ -73,6 +73,10 @@ std::vector<int> baseVoicing(const Chord& chord, int registerPitch);
 // as the voicing transforms make them. Where they can't be made in 0-127, its base voicing.
 std::vector<int> chordObjectPitches(const ChordObject& object, std::span<const int> before);
 
+// Each object's pitches, lowest first, in their order: what chordObjectNotes plays for each, and
+// for a muted one what it would play, led from the unmuted one before, so it can be shown.
+std::vector<std::vector<int>> chordObjectVoicings(std::span<const ChordObject> objects);
+
 // The notes chord objects play, in order of start, at their own ticks: each unmuted object's,
 // held for its length at its velocity, each led from the unmuted one before where it's nearest.
 std::vector<Event> chordObjectNotes(std::span<const ChordObject> objects);

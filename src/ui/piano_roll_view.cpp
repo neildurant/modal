@@ -7,6 +7,7 @@
 #include <modal/ui/bar.hpp>
 #include <modal/ui/bar_lines.hpp>
 #include <modal/ui/cell_grid.hpp>
+#include <modal/ui/chord_object_fields.hpp>
 #include <modal/ui/event_edit.hpp>
 #include <modal/ui/event_register.hpp>
 #include <modal/ui/event_text.hpp>
@@ -277,14 +278,18 @@ std::string noteText(const core::Track& track)
            std::to_string(track.noteVelocity);
 }
 
-constexpr std::uint8_t kBand = 80;           // the opacity of the crosshair's row and column
-constexpr std::uint8_t kBlackKeys = 64;      // and of the black keys' rows, just apart
-constexpr std::uint8_t kFaint = 96;          // and of labels' lines, as in the arrangement
-constexpr std::uint8_t kJoinLine = 200;      // a join between takes, in its incoming take's colour
-constexpr std::uint8_t kDimmed = 150;        // and of the shade over a note's part outside a range
-constexpr std::uint8_t kHeldLine = 110;      // and of the line a controller's values hold along
-constexpr std::uint8_t kControllerBar = 160; // and of a controller's events' bars
-constexpr std::uint8_t kMutedNote = 140;     // and of a muted note or event, in grey
+constexpr std::uint8_t kBand = 80;            // the opacity of the crosshair's row and column
+constexpr std::uint8_t kBlackKeys = 64;       // and of the black keys' rows, just apart
+constexpr std::uint8_t kFaint = 96;           // and of labels' lines, as in the arrangement
+constexpr std::uint8_t kJoinLine = 200;       // a join between takes, in its incoming take's colour
+constexpr std::uint8_t kDimmed = 150;         // and of the shade over a note's part outside a range
+constexpr std::uint8_t kHeldLine = 110;       // and of the line a controller's values hold along
+constexpr std::uint8_t kControllerBar = 160;  // and of a controller's events' bars
+constexpr std::uint8_t kMutedNote = 140;      // and of a muted note or event, in grey
+constexpr std::uint8_t kRampTint = 36;        // and of a ramp's span
+constexpr std::uint8_t kCurrentRampTint = 64; // and of the one the cursor's in
+constexpr std::uint8_t kRampCurve = 200;      // and of its curve
+constexpr std::uint8_t kChordObjectTint = 16; // and inside a chord object's frame, in grey
 
 bool isBlackKey(int pitch)
 {
@@ -446,6 +451,13 @@ std::span<const core::ControllerRamp> PianoRollView::shownRamps() const
     if (editedTake())
         return {};
     return document_.song().ramps(*trackId());
+}
+
+std::span<const core::ChordObject> PianoRollView::shownChordObjects() const
+{
+    if (editedTake())
+        return {};
+    return document_.song().chordObjects(*trackId());
 }
 
 std::vector<core::ControllerRamp> PianoRollView::laneRamps() const
@@ -5520,6 +5532,14 @@ Inspection PianoRollView::inspection() const
         return result;
     }
     Inspection result;
+    if (const auto object = currentChordObject())
+    {
+        const auto objects = shownChordObjects();
+        const auto voicings = core::chordObjectVoicings(objects);
+        const auto& chosen = objects[*object];
+        return chordObjectInspection(chosen, voicings[*object], m, song.ppqn(),
+                                     keyAt(chosen.start));
+    }
     if (const auto index = currentNote())
     {
         const auto eventRead = targetEvents();
@@ -6123,6 +6143,97 @@ void PianoRollView::addRegions(Frame& frame) const
             }
         }
     }
+    // Chord objects (agreed 14 December 2026): the notes each makes, in the accent colour as a
+    // ramp's are, as made rather than played, framed together over its time with a light tint,
+    // and its symbol in the row above its highest note, all under the track's own notes, which
+    // it can overlap; the one the cursor's on as the current note is, framed in the cursor's
+    // colour. A muted one in grey.
+    if (trackId())
+    {
+        const auto objects = shownChordObjects();
+        const auto voicings = core::chordObjectVoicings(objects);
+        const auto here = currentChordObject();
+        const int inset = std::max(h / 8, 1);
+        const int t = std::max(lineWidth, 1);
+        for (std::size_t i = 0; i < objects.size(); ++i)
+        {
+            const auto& object = objects[i];
+            const auto& voiced = voicings[i];
+            if (object.end() <= p.start || object.start >= p.end || voiced.empty())
+            {
+                continue;
+            }
+            const bool onIt = here == i;
+            const auto role = onIt ? Role::NoteSelected : object.muted ? Role::Dim : Role::Accent;
+            const int x0 = scale.toX(std::max(object.start, p.start));
+            const int x1 = scale.toX(std::min(object.end(), p.end));
+            const int objectWidth = std::max(x1 - x0 - 1, 1);
+            const auto velocity = static_cast<std::uint8_t>(object.velocity);
+            for (const int pitch : voiced)
+            {
+                if (!shown(pitch))
+                {
+                    continue;
+                }
+                const int y = rowOf(pitch) * h + inset;
+                const int start = object.start >= p.start
+                                      ? std::min(objectWidth, std::max(cell_.width / 2, 2))
+                                      : 0;
+                notes.under.push_back({{x0, y, start, h - 2 * inset},
+                                       role,
+                                       object.muted ? kMutedNote : velocityAlpha(velocity)});
+                notes.under.push_back({{x0 + start, y, objectWidth - start, h - 2 * inset},
+                                       role,
+                                       object.muted ? kMutedNote : bodyAlpha(velocity)});
+            }
+            // The frame, from the highest note's row to the lowest's, cut where it leaves the
+            // rows shown.
+            const int topRowShown = std::max(rowOf(voiced.back()), 0);
+            const int bottomRowShown = std::min(rowOf(voiced.front()), rows - 1);
+            if (bottomRowShown < topRowShown)
+            {
+                continue;
+            }
+            const auto frameRole = onIt ? Role::Cursor : role;
+            const Rect box{x0, topRowShown * h, objectWidth,
+                           (bottomRowShown - topRowShown + 1) * h};
+            // Inside, a faint neutral tint, apart from a Visual selection's (chosen from renders,
+            // 14 December 2026), or the current note's colour for the one the cursor's on.
+            notes.under.push_back({box, onIt ? Role::Cursor : Role::Text,
+                                   onIt ? kCurrentRampTint : kChordObjectTint});
+            const bool topEdge = rowOf(voiced.back()) >= 0;
+            const bool bottomEdge = rowOf(voiced.front()) < rows;
+            if (topEdge)
+                notes.over.push_back({{box.x, box.y, box.width, t}, frameRole, 255});
+            if (bottomEdge)
+                notes.over.push_back(
+                    {{box.x, box.y + box.height - t, box.width, t}, frameRole, 255});
+            if (object.start >= p.start)
+                notes.over.push_back({{box.x, box.y, t, box.height}, frameRole, 255});
+            if (object.end() <= p.end)
+                notes.over.push_back(
+                    {{box.x + box.width - t, box.y, t, box.height}, frameRole, 255});
+            // Its symbol above it, or at the top where its highest note is above the rows shown,
+            // cut short where it would run past its end.
+            auto symbol = decodeUtf8(core::chordText(object.chord, keyAt(object.start)));
+            const int room = std::max((objectWidth - cell_.width / 2) / cell_.width, 0);
+            if (static_cast<int>(symbol.size()) > room)
+            {
+                symbol.resize(static_cast<std::size_t>(room));
+                if (!symbol.empty())
+                    symbol.back() = U'…';
+            }
+            const int symbolRow = topEdge ? std::max(rowOf(voiced.back()) - 1, 0) : 0;
+            if (!symbol.empty())
+            {
+                notes.text.push_back({x0 + cell_.width / 4,
+                                      symbolRow * h,
+                                      std::move(symbol),
+                                      {onIt ? Role::Cursor : role, Role::Background, kBold}});
+            }
+        }
+    }
+
     if (const auto id = trackId())
     {
         const auto eventRead = targetEvents();
@@ -7248,10 +7359,6 @@ void PianoRollView::stopPlayhead(std::optional<core::Tick> cursorTo)
 namespace
 {
 
-constexpr std::uint8_t kRampTint = 36;        // the opacity of a ramp's span
-constexpr std::uint8_t kCurrentRampTint = 64; // and of the one the cursor's in
-constexpr std::uint8_t kRampCurve = 200;      // and of its curve
-
 bool sameStream(const core::Lane& a, const core::Lane& b)
 {
     return a.kind == b.kind &&
@@ -7297,6 +7404,29 @@ std::optional<std::size_t> PianoRollView::currentRamp() const
         if (sameStream(ramps[i].lane, shown) && ramps[i].start <= time_ && time_ <= ramps[i].end())
         {
             return i;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<std::size_t> PianoRollView::currentChordObject() const
+{
+    if (inLane_ || !trackId() || currentNote())
+    {
+        return std::nullopt;
+    }
+    const auto objects = shownChordObjects();
+    for (std::size_t i = 0; i < objects.size(); ++i)
+    {
+        if (objects[i].start <= time_ && time_ < objects[i].end())
+        {
+            const auto voicings = core::chordObjectVoicings(objects);
+            const auto& pitches = voicings[i];
+            if (!pitches.empty() && pitches.front() <= pitch_ && pitch_ <= pitches.back())
+            {
+                return i;
+            }
+            return std::nullopt; // two never overlap, so no other is here
         }
     }
     return std::nullopt;

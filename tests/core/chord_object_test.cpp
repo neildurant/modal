@@ -155,6 +155,13 @@ TEST_CASE("a chord object with leading nearest moves least from the one before")
         std::ranges::sort(g);
         CHECK(muted == 0);
         CHECK(g == std::vector{59, 62, 67}); // from C E G
+
+        // Shown as it would play, led from the C before it, without leading the G.
+        const auto voicings = chordObjectVoicings(chain);
+        REQUIRE(voicings.size() == 3);
+        CHECK(voicings[0] == std::vector{60, 64, 67});
+        CHECK(voicings[1] == std::vector{60, 65, 69});
+        CHECK(voicings[2] == std::vector{59, 62, 67});
     }
 }
 

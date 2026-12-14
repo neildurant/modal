@@ -135,24 +135,39 @@ std::vector<int> chordObjectPitches(const ChordObject& object, std::span<const i
     return *pitches;
 }
 
-std::vector<Event> chordObjectNotes(std::span<const ChordObject> objects)
+std::vector<std::vector<int>> chordObjectVoicings(std::span<const ChordObject> objects)
 {
-    std::vector<Event> notes;
+    std::vector<std::vector<int>> voicings;
+    voicings.reserve(objects.size());
     std::vector<int> before;
     for (const auto& object : objects)
     {
+        voicings.push_back(chordObjectPitches(object, before));
+        if (!object.muted)
+        {
+            before = voicings.back();
+        }
+    }
+    return voicings;
+}
+
+std::vector<Event> chordObjectNotes(std::span<const ChordObject> objects)
+{
+    std::vector<Event> notes;
+    const auto voicings = chordObjectVoicings(objects);
+    for (std::size_t i = 0; i < objects.size(); ++i)
+    {
+        const auto& object = objects[i];
         if (object.muted)
         {
             continue;
         }
-        auto pitches = chordObjectPitches(object, before);
-        for (const int pitch : pitches)
+        for (const int pitch : voicings[i])
         {
             notes.push_back(
                 {object.start, Note{static_cast<std::uint8_t>(pitch),
                                     static_cast<std::uint8_t>(object.velocity), object.length}});
         }
-        before = std::move(pitches);
     }
     return notes;
 }

@@ -257,6 +257,10 @@ public:
     // its start to its end, by its index in laneRamps(); and whether a ramp's draft is open in
     // the inspector.
     std::optional<std::size_t> currentRamp() const;
+    // The chord object the cursor's on (agreed 14 December 2026): in its time and between its
+    // lowest and highest notes, in the notes rather than the lane, where no note is current, as
+    // a note is the more particular; by its index in shownChordObjects().
+    std::optional<std::size_t> currentChordObject() const;
     // What the inspector shows: the current note, the lane's event or ramp, or an open draft.
     Inspection inspection() const;
     bool draftingRamp() const { return rampDraft_.has_value(); }
@@ -286,6 +290,9 @@ private:
     // The ramps the lane draws and edits: the track's as shown, or in the tempo lane the song's
     // tempo ramps, From and To in the lane's values.
     std::vector<core::ControllerRamp> laneRamps() const;
+    // The track's chord objects, as shown: none on a take, as they belong to the part, as ramps
+    // do.
+    std::span<const core::ChordObject> shownChordObjects() const;
     // Where the track's events a query matches are, in order: a note at its time and pitch,
     // and others at their time and the cursor's pitch, which going to one keeps.
     std::vector<std::pair<core::Tick, std::uint8_t>>
