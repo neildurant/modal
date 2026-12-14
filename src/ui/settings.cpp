@@ -183,8 +183,8 @@ Settings::Settings()
                   true),
           setting("notenames", "Whether wide piano-roll notes show their names", true),
           setting("scalerows",
-                  "Whether the piano roll shades the rows outside the key's scale, rather than "
-                  "the black keys', marking its tonic",
+                  "Whether the piano roll tints the rows in the key's scale, its tonic's more, "
+                  "rather than shading the black keys'",
                   false),
           setting("rewind",
                   "Whether the play-from marker, which Space plays from, stays put when "

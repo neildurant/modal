@@ -799,7 +799,7 @@ constexpr std::array kSharedCommands{
                 .description = "Tint, or stop tinting, the arrangement's bars where a track has a "
                                "meter of its own"},
     CommandInfo{.name = "scale-rows-toggle",
-                .description = "Shade the piano roll's rows outside the key's scale, or the "
+                .description = "Tint the piano roll's rows in the key's scale, or shade the "
                                "black keys'"},
     CommandInfo{.name = "note-names-toggle",
                 .description = "Show or hide names inside piano-roll notes"},

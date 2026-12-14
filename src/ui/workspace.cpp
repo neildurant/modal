@@ -2582,9 +2582,9 @@ std::optional<bool> Workspace::runToggleCommand(std::string_view command)
             scaleRows_ = !scaleRows_;
         // Saying so where there's no key to show, as nothing would change.
         const bool keyed = !document_.song().keys().empty();
-        setMessage(!scaleRows_ ? "Rows shaded as the black keys"
-                   : keyed     ? "Rows outside the key's scale shaded, its tonic marked"
-                               : "Rows outside the key's scale shaded, once the song has a key "
+        setMessage(!scaleRows_ ? "Rows marked as the black keys"
+                   : keyed     ? "Rows in the key's scale tinted, its tonic's more"
+                               : "Rows in the key's scale tinted, once the song has a key "
                                  "(, h k sets one)",
                    MessageKind::Information);
         return true;

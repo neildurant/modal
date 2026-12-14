@@ -2780,12 +2780,12 @@ TEST_CASE("drum-map rows have room for names and the inspector keeps their full 
                               }));
 }
 
-TEST_CASE("zs shades the rows outside the key's scale, marking its tonic, by the key in each span")
+TEST_CASE("zs tints the rows in the key's scale, its tonic's more, by the key in each span")
 {
     Rolling r;
     const auto& t = r.t;
-    // The notes' region, and the rows of it shaded, as one for each row and span.
-    const auto shaded = [&](Role role)
+    // The rows of the notes' region with a shape of a role and opacity, one for each row and span.
+    const auto rows = [&](Role role, std::uint8_t alpha)
     {
         std::vector<Rect> found;
         const auto frame = r.ws.frame();
@@ -2799,22 +2799,26 @@ TEST_CASE("zs shades the rows outside the key's scale, marking its tonic, by the
         REQUIRE(notes != nullptr);
         for (const auto& shape : notes->under)
         {
-            if (shape.role == role && shape.rect.height == kCell.height &&
-                shape.alpha == (role == Role::Panel ? 64 : 28))
+            if (shape.role == role && shape.alpha == alpha && shape.rect.height == kCell.height)
                 found.push_back(shape.rect);
         }
         return found;
     };
     const auto at = [](const std::vector<Rect>& rects, int y, int x = 0)
     { return std::ranges::any_of(rects, [&](Rect s) { return s.y == y && s.x == x; }); };
+    constexpr std::uint8_t kBlack = 64;
+    constexpr std::uint8_t kScale = 22;
+    constexpr std::uint8_t kTonic = 56;
 
-    // Off, or with no key, the black keys' rows.
-    CHECK(shaded(Role::Accent).empty());
+    // Off, or with no key, the black keys' rows shaded.
+    const auto blackKeys = rows(Role::Panel, kBlack);
+    REQUIRE_FALSE(blackKeys.empty());
     r.type(U"zs");
     CHECK(r.ws.message().find("once the song has a key") != std::string::npos);
-    CHECK(shaded(Role::Accent).empty());
+    CHECK(rows(Role::Accent, kTonic).empty());
+    CHECK(rows(Role::Panel, kBlack) == blackKeys);
     r.type(U"zs");
-    CHECK(r.ws.message() == "Rows shaded as the black keys");
+    CHECK(r.ws.message() == "Rows marked as the black keys");
 
     r.document.edit("Key", {},
                     [&](core::Song& song)
@@ -2823,22 +2827,20 @@ TEST_CASE("zs shades the rows outside the key's scale, marking its tonic, by the
                         song.setKey(t.bar(3), core::parseKey("Eb major", core::builtInScales()));
                     });
     r.ws.refresh();
-    const auto blackKeys = shaded(Role::Panel);
     r.type(U"zs");
-    CHECK(r.ws.message() == "Rows outside the key's scale shaded, its tonic marked");
-    const auto outside = shaded(Role::Panel);
-    const auto tonics = shaded(Role::Accent);
-    REQUIRE_FALSE(tonics.empty());
-    // In D major, from the left: the D's row marked; the C#'s below it, a black key, isn't
-    // shaded, and the D#'s above it is.
+    CHECK(r.ws.message() == "Rows in the key's scale tinted, its tonic's more");
+    CHECK(rows(Role::Panel, kBlack).empty());
+    const auto scale = rows(Role::Accent, kScale);
+    const auto tonics = rows(Role::Accent, kTonic);
+    // In D major, from the left: the D's row is the tonic's; the C#'s below it, a black key,
+    // is in the scale, and the D#'s above it isn't.
     const auto d = std::ranges::find_if(tonics, [](Rect s) { return s.x == 0; });
     REQUIRE(d != tonics.end());
-    CHECK(at(blackKeys, d->y + kCell.height));
-    CHECK_FALSE(at(outside, d->y + kCell.height));
-    CHECK(at(outside, d->y - kCell.height));
-    // From bar 3, Eb major: the D's row is in it and the Eb's above it is its tonic.
+    CHECK(at(scale, d->y + kCell.height));
+    CHECK_FALSE(at(scale, d->y - kCell.height));
+    // From bar 3, Eb major: the Eb's row is its tonic's, the D's below in it, the C#'s not.
     const auto eb = std::ranges::find_if(tonics, [](Rect s) { return s.x > 0; });
     REQUIRE(eb != tonics.end());
-    CHECK_FALSE(at(outside, eb->y + kCell.height, eb->x));
-    CHECK(at(outside, eb->y + 2 * kCell.height, eb->x)); // C#
+    CHECK(at(scale, eb->y + kCell.height, eb->x));
+    CHECK_FALSE(at(scale, eb->y + 2 * kCell.height, eb->x));
 }

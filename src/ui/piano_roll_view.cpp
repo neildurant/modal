@@ -290,7 +290,8 @@ constexpr std::uint8_t kRampTint = 36;        // and of a ramp's span
 constexpr std::uint8_t kCurrentRampTint = 64; // and of the one the cursor's in
 constexpr std::uint8_t kRampCurve = 200;      // and of its curve
 constexpr std::uint8_t kChordObjectTint = 16; // and inside a chord object's frame, in grey
-constexpr std::uint8_t kTonicTint = 28;       // and of the tonic's rows, with scalerows on
+constexpr std::uint8_t kScaleTint = 22;       // and of the scale's rows, with scalerows on
+constexpr std::uint8_t kTonicTint = 56;       // and of its tonic's
 
 // What a put puts, for its message and undo title: its events, and its ramps and chord objects
 // where there are any, "3 events and a chord object", or the events alone, if there's nothing
@@ -5978,8 +5979,10 @@ void PianoRollView::addRegions(Frame& frame) const
     }
     auto keyboard =
         gridRegion(keys, {main.x, notesTop, keyWidth, notesHeight}, cell_, Role::Background);
-    // The rows shaded across a span: those outside the key's scale, its tonic's marked, with
-    // scalerows on where there's a key (agreed 14 December 2026); otherwise the black keys'.
+    // The rows marked across a span: with scalerows on where there's a key (agreed 14 December
+    // 2026), the scale's tinted in the accent colour, its tonic's more, and the others left
+    // plain, as shading reads as lighter in a dark theme and darker in a light one, where a
+    // colour reads alike (decided on trial, 14 December 2026); otherwise the black keys' shaded.
     const auto shadeRows = [&](Region& region, int x, int w, const core::Key* key, bool keyboard)
     {
         const bool byScale = host_.scaleRows() && key != nullptr;
@@ -5988,10 +5991,17 @@ void PianoRollView::addRegions(Frame& frame) const
             const int pitch = pitchAt(row);
             if (keyboard && pitch == pitch_)
                 continue;
-            if (byScale ? !key->holds(pitch) : isBlackKey(pitch))
-                region.under.push_back({{x, row * h, w, h}, Role::Panel, kBlackKeys});
-            else if (byScale && (pitch - key->tonic) % 12 == 0)
-                region.under.push_back({{x, row * h, w, h}, Role::Accent, kTonicTint});
+            if (!byScale)
+            {
+                if (isBlackKey(pitch))
+                    region.under.push_back({{x, row * h, w, h}, Role::Panel, kBlackKeys});
+            }
+            else if (key->holds(pitch))
+            {
+                const bool tonic = (pitch - key->tonic) % 12 == 0;
+                region.under.push_back(
+                    {{x, row * h, w, h}, Role::Accent, tonic ? kTonicTint : kScaleTint});
+            }
         }
     };
     shadeRows(keyboard, 0, keyWidth, keyAt(time_), true);
