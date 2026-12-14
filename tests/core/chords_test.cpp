@@ -110,8 +110,19 @@ TEST_CASE("a chord is read as a root, a name or another for it, and a bass")
     CHECK(shown("G/B") == "G/B");
     for (const auto* text : {"FMaj7", "Fmaj7", "FM7", "FMAJ7", "F△7", "FΔ"})
         CHECK(shown(text) == "FMaj7");
-    for (const auto* text : {"Bm7b5", "Bø", "Bø7", "B-7b5", "Bm7(b5)"})
+    for (const auto* text : {"Bm7b5", "Bø", "Bø7", "B-7b5", "Bm7(b5)", "Bm7-5", "Bm7(-5)", "B-7-5"})
         CHECK(shown(text) == "Bm7b5");
+    // Altered degrees with - and + after a number; first, - and + are minor and augmented.
+    for (const auto* text : {"C+", "C+5", "Caug", "C(#5)"})
+        CHECK(shown(text) == "Caug");
+    for (const auto* text : {"C7#5", "C7+5", "C7(+5)", "C+7", "Caug7"})
+        CHECK(shown(text) == "C7#5");
+    CHECK(shown("C7-5") == "C7b5");
+    CHECK(shown("C7-9") == "C7b9");
+    CHECK(shown("C7+9") == "C7#9");
+    CHECK(shown("C9+11") == "C9#11");
+    CHECK(shown("CMaj7+5") == "CMaj7#5");
+    CHECK(shown("C-7") == "Cm7");
     CHECK(shown("Am") == "Am");
     CHECK(shown("AM") == "A");
     CHECK(shown("A-") == "Am");

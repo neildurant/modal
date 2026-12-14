@@ -151,7 +151,7 @@ const std::vector<Quality>& qualities()
         Row{"", "1 3 5", "maj major M"},
         Row{"m", "1 b3 5", "min minor mi -"},
         Row{"dim", "1 b3 b5", "° o mb5"},
-        Row{"aug", "1 3 #5", "+ #5"},
+        Row{"aug", "1 3 #5", "+ #5 +5"},
         Row{"sus2", "1 2 5"},
         Row{"sus4", "1 4 5"},
         Row{"6", "1 3 5 6", "maj6 M6"},
@@ -245,6 +245,17 @@ const Quality* readQuality(std::string_view text)
     if (plain.empty())
     {
         return nullptr;
+    }
+    // An altered degree after a number written with - and +, m7-5 for m7b5 and 7+5 for 7#5, as
+    // lead sheets also write them (asked for on trial, 14 December 2026). A - or + first is
+    // minor or augmented, as in -7 and +7, so only one after a digit is read this way.
+    for (std::size_t i = 1; i + 1 < plain.size(); ++i)
+    {
+        const auto digit = [](char c) { return c >= '0' && c <= '9'; };
+        if ((plain[i] == '-' || plain[i] == '+') && digit(plain[i - 1]) && digit(plain[i + 1]))
+        {
+            plain[i] = plain[i] == '-' ? 'b' : '#';
+        }
     }
     if (const auto* match = find(plain, exactly))
     {
