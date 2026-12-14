@@ -226,7 +226,7 @@ chords drop-2. Inverting twice is `.` again, or `:voice-invert 2`; a
 negative number inverts down. A chord whose new voicing would take a note
 beyond the MIDI range, or onto another of its notes, is left as it is, and the
 message row says how many were. A chord with too few notes for its shape, such
-as a triad for drop-3, which needs four, is passed over.
+as two notes for drop-3, which needs three, is passed over.
 
 To choose a voicing by ear, `, x C s`, or `:voice`, opens a settings panel.
 **Inversion** goes from three down to three up, and **Shape** is none, close,
