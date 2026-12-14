@@ -406,10 +406,12 @@ CommandResult Workspace::putAsTake()
         onto.push_back(tracks[first + i]->id());
     std::size_t events = 0;
     bool ramps = false;
+    bool chords = false;
     for (std::size_t i = 0; i < count; ++i)
     {
         events += reg.tracks[i].size();
         ramps = ramps || (i < reg.ramps.size() && !reg.ramps[i].empty());
+        chords = chords || (i < reg.chords.size() && !reg.chords[i].empty());
     }
     const auto before = song.nextTakeId();
     document_.edit("Put as a take", view().place(),
@@ -439,7 +441,10 @@ CommandResult Workspace::putAsTake()
         count == 1 ? trackName(now, onto.front()) : std::to_string(count) + " tracks";
     return {true, "Put " + std::to_string(events) + (events == 1 ? " event" : " events") + " as " +
                       takes + " on " + names + ", " + barsText(now, from, to) +
-                      (ramps ? "; ramps left out, as they're the part's" : "")};
+                      (ramps && chords ? "; ramps and chord objects left out, as they're the part's"
+                       : ramps         ? "; ramps left out, as they're the part's"
+                       : chords        ? "; chord objects left out, as they're the part's"
+                                       : "")};
 }
 
 bool Workspace::moveTakeBar(int direction)

@@ -1056,7 +1056,8 @@ TEST_CASE("whole tracks don't go into a take, though , t p still puts them as ne
     INFO(put + ": " + p.ws.message());
     CHECK(tracks() == before);
     CHECK(p.document.version() == version);
-    CHECK(p.ws.message() == "Only one track's events, without ramps, go into a take");
+    CHECK(p.ws.message() ==
+          "Only one track's events, without ramps or chord objects, go into a take");
 
     // Asked for by name, new tracks don't touch the take (agreed 30 November 2026).
     p.type(U",tp");

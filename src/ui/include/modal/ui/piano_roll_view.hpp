@@ -529,6 +529,38 @@ private:
     bool retimeRamp(std::size_t index, std::string_view command, int n);
     void addRamps(const LaneDrawing& d) const;
 
+    // A chord object's commands (agreed 14 December 2026), with the cursor on one and nothing
+    // selected, in place of the current note's: x deletes it into the register, the moves move
+    // it in time, Alt-k and Alt-j transpose its symbol a semitone with its register and Alt-K
+    // and Alt-J move its register an octave, = - + _ move its end, and the mute and velocity
+    // keys act on it. Nothing for another command.
+    std::optional<bool> runChordObject(std::string_view command, int count);
+    // Changes one, as the change makes it, merging steps with the same key into one undo step;
+    // refused, saying why, where the song refuses it. The cursor goes with it, as far in time
+    // and pitch, and it's heard if its notes change.
+    bool changeChordObject(std::size_t index, const std::string& title,
+                           const std::function<bool(core::ChordObject&)>& change,
+                           const std::string& mergeKey, int pitchBy = 0);
+    // dd, yy and x: one into the register, its start at the register's, out of the song if
+    // deleted.
+    bool takeChordObject(std::size_t index, bool remove);
+    // Plays the notes one makes, together.
+    void hearChordObject(std::size_t index) const;
+    // e on one: its settings in the inspector panel, each change made at once and
+    // heard, all one undo step, Escape putting it back as it was.
+    struct ChordDraft
+    {
+        core::TrackId track;
+        std::size_t index; // in the track's chord objects
+    };
+    std::optional<ChordDraft> chordDraft_;
+    bool openChordObject(std::size_t index);
+    std::optional<core::ChordObject> draftChordObject() const;
+    std::optional<std::string> setChordField(const std::string& heading, const std::string& text);
+    std::optional<std::string> stepChordField(const std::string& heading, int steps);
+    std::optional<std::string> applyChordObject(const core::ChordObject& object, bool heard);
+    void chordFinished(bool kept);
+
     // The commands run in the notes area, and in the lane, moves in time.
     std::optional<bool> runNotes(std::string_view command, int count);
     // Its parts, each returning nothing for a command that isn't its own.

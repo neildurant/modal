@@ -38,6 +38,8 @@ struct EventRegister
     // Controller ramps taken with the events, for each track as tracks has them, their starts
     // from the register's start (decided 17 November 2026).
     std::vector<std::vector<core::ControllerRamp>> ramps = {};
+    // And chord objects (agreed 14 December 2026), as ramps are.
+    std::vector<std::vector<core::ChordObject>> chords = {};
 
     // Taken as whole bars (yy, dd, ab, as, it, ie, the arrangement's bars), each track's bars
     // over it, from its start, which a put keeps where the destination's differ (decided
@@ -53,7 +55,8 @@ struct EventRegister
     {
         return wholeTracks.empty() && sections.empty() &&
                std::ranges::all_of(tracks, [](const auto& events) { return events.empty(); }) &&
-               std::ranges::all_of(ramps, [](const auto& each) { return each.empty(); });
+               std::ranges::all_of(ramps, [](const auto& each) { return each.empty(); }) &&
+               std::ranges::all_of(chords, [](const auto& each) { return each.empty(); });
     }
 
     friend bool operator==(const EventRegister&, const EventRegister&) = default;
@@ -70,9 +73,9 @@ enum class Taken : std::uint8_t
 // How a put of the register lands where it's edited, decided from the register, the edit
 // target and the kind of put alone, so keys, the prompt and the palette agree (decided 30
 // November 2026): its events go in, whole tracks go in as new tracks, or it's refused, saying
-// why. Into a take, only one track's events, without ramps, over what's there, as inserting
-// would move the song's time (agreed 29 November 2026). Where the events land, and whether
-// they fit there, is for the view putting them.
+// why. Into a take, only one track's events, without ramps or chord objects, over what's there, as
+// inserting would move the song's time (agreed 29 November 2026). Where the events land, and
+// whether they fit there, is for the view putting them.
 enum class PutKind : std::uint8_t
 {
     Merge,  // p, over what's there
@@ -109,9 +112,10 @@ struct Put
     std::size_t events = 0;
     std::size_t tracks = 0;
     std::size_t ramps = 0;
-    // A ramp that couldn't go where it would, and the track it was for, the song left as it
-    // was on that track; puts are tried on a copy first, to refuse the whole.
-    std::optional<core::Song::RampEdit> refused = std::nullopt;
+    std::size_t chords = 0;
+    // A ramp or chord object that couldn't go where it would, and the track it was for, the
+    // song left as it was on that track; puts are tried on a copy first, to refuse the whole.
+    std::optional<core::Song::ContentEdit> refused = std::nullopt;
     core::TrackId refusedTrack{0};
 };
 Put putRegister(core::Song& song, const EventRegister& reg, std::size_t firstTrack, core::Tick at);
@@ -171,16 +175,21 @@ std::optional<RampCut> rampCut(const core::Song& song, std::size_t first, std::s
                                core::Tick from, core::Tick to);
 std::string rampCutText(const core::Song& song, const RampCut& cut);
 
-// Why a ramp couldn't go where it would, in words.
+// Why a ramp, or a chord object, couldn't go where it would, in words.
 std::string rampRefusalText(const core::Song::RampEdit& edit);
+std::string chordRefusalText(const core::Song::RampEdit& edit);
+std::string contentRefusalText(const core::Song::ContentEdit& edit);
 // Why putting a register at a time, or inserting it there (the section growing by some bars
-// first), would be refused for the ramps, tried on a copy of the song: an insertion inside a
-// ramp, or a ramp that wouldn't be allowed where it would go.
-std::optional<std::string> rampPutRefusal(const core::Song& song, const EventRegister& reg,
-                                          std::size_t firstTrack, core::Tick at, bool insert,
-                                          std::int64_t bars);
-// How many ramps a register holds.
+// first), would be refused for the ramps or chord objects, tried on a copy of the song: an
+// insertion inside a ramp, or a ramp or chord object that wouldn't be allowed where it would go.
+std::optional<std::string> contentPutRefusal(const core::Song& song, const EventRegister& reg,
+                                             std::size_t firstTrack, core::Tick at, bool insert,
+                                             std::int64_t bars);
+// How many ramps a register holds, and how many chord objects.
 std::size_t rampCount(const EventRegister& reg);
+std::size_t chordCount(const EventRegister& reg);
+// How many of the register's tracks it holds anything for: events, ramps or chord objects.
+std::size_t registerWidth(const EventRegister& reg);
 
 // Where a register put at a time goes, for the message after a put (decided November 2026):
 // "bar 3" for one taken as bars, else its position, "3:2:120".

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Harmony group (decided 10 December 2026): , h k sets the key from the cursor on, or over
-// the selection, and , h d deletes the key change here.
+// the selection, , h d deletes the key change here, and , h c makes a chord object.
 
+#include <modal/core/chords.hpp>
 #include <modal/core/scale.hpp>
+#include <modal/ui/event_register.hpp>
 #include <modal/ui/workspace.hpp>
 
 #include <algorithm>
@@ -183,6 +185,72 @@ CommandResult Workspace::deleteHarmony()
         said += " at " + view().position(first.tick) + ", leaving " +
                 keyName(document_.song().keyAt(first.tick));
     return {true, std::move(said), false};
+}
+
+CommandResult Workspace::chordCommand(std::string_view text)
+{
+    const auto& song = document_.song();
+    const auto here = view().cursor();
+    const auto* track = here.track ? song.track(*here.track) : nullptr;
+    if (track == nullptr)
+        return CommandResult::error("A chord object goes on a track");
+    if (track->drumMap)
+        return CommandResult::error("Chord objects are for pitched tracks, and " + track->name +
+                                    " has a drum map");
+    if (const auto target = view().editTarget(); target && target->take)
+        return CommandResult::error(
+            "Chord objects belong to the part, not a take: make them on the comp");
+    const auto span = harmonySelection();
+    if (selection_ && (!span || span->first >= span->second))
+        return CommandResult::error("The selection has no time in the song for a chord");
+    const auto& meter = meterHere();
+    const auto bar = meter.toBarBeatTick(here.tick).bar;
+    const auto [from, to] = span ? *span : std::pair{meter.barStart(bar), meter.barStart(bar + 1)};
+    const int pitch = here.pitch ? int{*here.pitch} : core::ChordObject::kDefaultRegister;
+    const auto id = *here.track;
+    if (text.find_first_not_of(' ') != std::string_view::npos)
+        return makeChordObject(text, id, from, to, pitch);
+
+    // The chord object before it on the track offered, so one can be repeated with Enter.
+    std::string offered = lastChord_;
+    for (const auto& object : song.chordObjects(id))
+        if (object.start < from)
+            offered = core::chordText(object.chord, song.keyAt(object.start));
+    askValue("Chord for " + view().position(from) + " to " + view().position(to), offered,
+             [this, id, from, to, pitch](const std::string& answer)
+             { report(makeChordObject(answer, id, from, to, pitch)); });
+    return {true};
+}
+
+CommandResult Workspace::makeChordObject(std::string_view text, core::TrackId track,
+                                         core::Tick from, core::Tick to, int registerPitch)
+{
+    while (!text.empty() && text.front() == ' ')
+        text.remove_prefix(1);
+    while (!text.empty() && text.back() == ' ')
+        text.remove_suffix(1);
+    const auto chord = core::parseChord(text);
+    if (!chord)
+        return CommandResult::error("Not a chord: " + std::string{text} +
+                                    "; type its name, as Am7 or G/B, or its notes from the root, "
+                                    "as C(1 3 4)");
+    core::ChordObject object;
+    object.start = from;
+    object.length = to - from;
+    object.chord = *chord;
+    object.registerPitch = registerPitch;
+    auto tried = document_.song();
+    const auto made = tried.addChordObject(track, object);
+    if (!made.done())
+        return CommandResult::error(chordRefusalText(made));
+    const auto name = core::chordText(*chord, tried.keyAt(from));
+    lastChord_ = std::string{text};
+    document_.edit("Make the " + name + " chord object", view().place(),
+                   [&](core::Song& song) { song.addChordObject(track, object); });
+    endVisual();
+    refresh();
+    return {true, "Made the " + name + ", " + view().position(from) + " to " + view().position(to),
+            false};
 }
 
 } // namespace modal::ui

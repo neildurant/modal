@@ -646,6 +646,8 @@ private:
             portControl_.change(table);
     }
     void auditionClick(bool downbeat) override;
+    void auditionChord(core::TrackId track, std::span<const core::Note> notes,
+                       core::Tick tick) override;
     // A song's click, as auditionClick plays the song's own: a draft's, before it's kept.
     void auditionClick(const core::Song& song, bool downbeat);
     void auditionNote(core::TrackId track, const core::Event& note) override;
@@ -1068,6 +1070,13 @@ private:
     CommandResult keyCommand(std::string_view text);
     CommandResult setKey(std::string_view text, core::Tick from, std::optional<core::Tick> to);
     CommandResult deleteHarmony();
+    // , h c and :chord [SYMBOL] (agreed 14 December 2026): a chord object on the cursor's track
+    // over the selection's time or the cursor's bar, its register the cursor's pitch, as typed
+    // or asked for, the chord object before it offered.
+    CommandResult chordCommand(std::string_view text);
+    CommandResult makeChordObject(std::string_view text, core::TrackId track, core::Tick from,
+                                  core::Tick to, int registerPitch);
+    std::string lastChord_; // the last made, offered where there's none before
     // The selection's time, whole bars at its end in the event list, whose rows are places.
     std::optional<std::pair<core::Tick, core::Tick>> harmonySelection() const;
     CommandResult moveLabel(std::size_t index, core::Tick to);

@@ -4,13 +4,48 @@
 #include <modal/core/pitch.hpp>
 #include <modal/ui/chord_object_fields.hpp>
 #include <modal/ui/event_text.hpp>
+#include <modal/ui/ramp_fields.hpp>
 #include <modal/ui/view_parts.hpp>
 
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <cstdlib>
 #include <string>
 #include <utility>
 
 namespace modal::ui
 {
+
+namespace
+{
+
+constexpr std::array kShapes{core::ChordObject::Shape::None, core::ChordObject::Shape::Close,
+                             core::ChordObject::Shape::Spread, core::ChordObject::Shape::Drop2,
+                             core::ChordObject::Shape::Drop3};
+
+std::string_view trimmed(std::string_view text)
+{
+    while (!text.empty() && text.front() == ' ')
+        text.remove_prefix(1);
+    while (!text.empty() && text.back() == ' ')
+        text.remove_suffix(1);
+    return text;
+}
+
+// Moves the chord by semitones with its register, as Alt-k does; false if the register would
+// leave 0-127.
+bool transpose(core::ChordObject& object, int semitones)
+{
+    const int to = object.registerPitch + semitones;
+    if (to < 0 || to > 127)
+        return false;
+    object.registerPitch = to;
+    object.chord = core::transposedChord(object.chord, semitones);
+    return true;
+}
+
+} // namespace
 
 Inspection chordObjectInspection(const core::ChordObject& object, std::span<const int> pitches,
                                  const core::MeterMap& meter, core::Ppqn ppqn, const core::Key* key)
@@ -29,7 +64,10 @@ Inspection chordObjectInspection(const core::ChordObject& object, std::span<cons
     add("Register", core::pitchName(static_cast<std::uint8_t>(object.registerPitch), key));
     add("Inversion", (object.inversion > 0 ? "+" : "") + std::to_string(object.inversion));
     add("Shape", std::string{core::toString(object.shape)});
+    for (const auto shape : kShapes)
+        result.fields.back().choices.emplace_back(core::toString(shape));
     add("Leading", object.nearest ? "nearest" : "off");
+    result.fields.back().choices = {"off", "nearest"};
     add("Velocity", std::to_string(object.velocity));
     std::string notes;
     for (const int pitch : pitches)
@@ -39,6 +77,110 @@ Inspection chordObjectInspection(const core::ChordObject& object, std::span<cons
     }
     add("Notes", notes, false);
     return result;
+}
+
+std::optional<std::string> setChordObjectField(core::ChordObject& object, std::string_view heading,
+                                               std::string_view text)
+{
+    text = trimmed(text);
+    if (heading == "Chord")
+    {
+        const auto chord = core::parseChord(text);
+        if (!chord)
+            return "Not a chord: " + std::string{text} + "; type its name, as Am7 or G/B";
+        object.chord = *chord;
+        return std::nullopt;
+    }
+    if (heading == "Register")
+    {
+        if (const auto pitch = core::parsePitch(text))
+        {
+            object.registerPitch = *pitch;
+            return std::nullopt;
+        }
+        const auto change = valueChange(text, 0, 127);
+        if (!change || text.empty() || (text.front() != '+' && text.front() != '-'))
+            return std::string{"A register is a note, as G#2, or a change in semitones, as +5"};
+        const int to = (*change)(object.registerPitch);
+        if (to < 0 || to > 127)
+            return std::string{"That would take it out of range"};
+        object.registerPitch = to;
+        return std::nullopt;
+    }
+    if (heading == "Inversion")
+    {
+        // As it's shown, +1 or -2, a number rather than a change, as it's so small.
+        auto digits = text.starts_with('+') ? text.substr(1) : text;
+        int to = 0;
+        const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), to);
+        if (digits.empty() || error != std::errc{} || end != digits.data() + digits.size() ||
+            std::abs(to) > core::ChordObject::kMaxInversion)
+            return std::string{"An inversion is a number from -3 to 3"};
+        object.inversion = to;
+        return std::nullopt;
+    }
+    if (heading == "Shape")
+    {
+        const auto shape = core::parseChordShape(text);
+        if (!shape)
+            return std::string{"A shape is none, close, spread, drop-2 or drop-3"};
+        object.shape = *shape;
+        return std::nullopt;
+    }
+    if (heading == "Leading")
+    {
+        if (text != "off" && text != "nearest")
+            return std::string{"Leading is off or nearest"};
+        object.nearest = text == "nearest";
+        return std::nullopt;
+    }
+    if (heading == "Velocity")
+    {
+        const auto change = valueChange(text, 1, 127);
+        if (!change)
+            return std::string{"A velocity is 1 to 127, or a change, as +10 or 80%"};
+        object.velocity = std::clamp((*change)(object.velocity), 1, 127);
+        return std::nullopt;
+    }
+    return "Can't set " + std::string{heading};
+}
+
+bool stepChordObjectField(core::ChordObject& object, std::string_view heading, int steps)
+{
+    const auto old = object;
+    if (heading == "Chord")
+    {
+        if (!transpose(object, steps))
+            return false;
+    }
+    else if (heading == "Register")
+    {
+        object.registerPitch = std::clamp(object.registerPitch + steps, 0, 127);
+    }
+    else if (heading == "Inversion")
+    {
+        object.inversion = std::clamp(object.inversion + steps, -core::ChordObject::kMaxInversion,
+                                      core::ChordObject::kMaxInversion);
+    }
+    else if (heading == "Shape")
+    {
+        const auto at = std::ranges::find(kShapes, object.shape) - kShapes.begin();
+        const auto count = static_cast<long>(kShapes.size());
+        object.shape = kShapes[static_cast<std::size_t>(((at + steps) % count + count) % count)];
+    }
+    else if (heading == "Leading")
+    {
+        object.nearest = (steps % 2 != 0) != object.nearest;
+    }
+    else if (heading == "Velocity")
+    {
+        object.velocity = std::clamp(object.velocity + steps, 1, 127);
+    }
+    else
+    {
+        return false;
+    }
+    return !(object == old);
 }
 
 } // namespace modal::ui

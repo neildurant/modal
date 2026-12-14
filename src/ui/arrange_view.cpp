@@ -1058,8 +1058,8 @@ bool ArrangeView::put(bool insert, bool ending)
         (ending ? ", ending at " + putPlace(m, bar, true) : " at " + putPlace(m, at, true)) +
         keptBarsText(document_.song(), reg, track, at);
     if (const auto why =
-            rampPutRefusal(document_.song(), reg, track, at, insert,
-                           insert ? barsToInsert(document_.song(), reg, track, at) : 0))
+            contentPutRefusal(document_.song(), reg, track, at, insert,
+                              insert ? barsToInsert(document_.song(), reg, track, at) : 0))
     {
         host_.refuse(*why);
         return true;

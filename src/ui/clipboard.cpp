@@ -25,10 +25,10 @@ constexpr std::string_view kTracks = "tracks";
 
 core::Song eventsSong(const EventRegister& reg, core::Ppqn ppqn)
 {
-    // One section of 4/4, whole bars long enough for every event, note end and ramp, each
-    // track with the bars it was taken with as its own meter.
+    // One section of 4/4, whole bars long enough for every event, note end, ramp and chord
+    // object, each track with the bars it was taken with as its own meter.
     core::Tick end = std::max<core::Tick>(registerSpan(reg), 1);
-    const auto count = std::max(reg.tracks.size(), reg.ramps.size());
+    const auto count = registerWidth(reg);
     for (std::size_t i = 0; i < count; ++i)
     {
         for (const auto& event : i < reg.tracks.size() ? reg.tracks[i] : std::vector<core::Event>{})
@@ -40,6 +40,11 @@ core::Song eventsSong(const EventRegister& reg, core::Ppqn ppqn)
              i < reg.ramps.size() ? reg.ramps[i] : std::vector<core::ControllerRamp>{})
         {
             end = std::max(end, ramp.end() + 1);
+        }
+        for (const auto& chord :
+             i < reg.chords.size() ? reg.chords[i] : std::vector<core::ChordObject>{})
+        {
+            end = std::max(end, chord.end());
         }
     }
     const core::MeterMap conductor{ppqn};
@@ -64,6 +69,10 @@ core::Song eventsSong(const EventRegister& reg, core::Ppqn ppqn)
         if (i < reg.ramps.size())
         {
             content.ramps = reg.ramps[i];
+        }
+        if (i < reg.chords.size())
+        {
+            content.chords = reg.chords[i];
         }
         if (i < reg.meters.size())
         {
@@ -330,6 +339,8 @@ ClipboardRead readClipboard(std::string_view text, core::Ppqn ppqn)
         reg.tracks.emplace_back(events.begin(), events.end());
         const auto ramps = song.ramps(id);
         reg.ramps.emplace_back(ramps.begin(), ramps.end());
+        const auto chords = song.chordObjects(id);
+        reg.chords.emplace_back(chords.begin(), chords.end());
     }
     // Each track's bars over the copy, as taking them keeps them.
     const auto length = registerSpan(reg);

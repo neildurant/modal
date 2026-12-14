@@ -666,7 +666,7 @@ TEST_CASE("taking time out and putting it back carries ramps with the events the
 
     // Put over what's there, a ramp landing on another is refused, the song as it was.
     const auto before = song;
-    CHECK(rampPutRefusal(song, takeEvents(song, 0, 0, 0, 4 * q), 0, 4 * q + q / 2, false, 0)
+    CHECK(contentPutRefusal(song, takeEvents(song, 0, 0, 0, 4 * q), 0, 4 * q + q / 2, false, 0)
               .value_or("") == "A ramp would touch or overlap another of its controller there");
     CHECK(song == before);
 }

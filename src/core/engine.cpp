@@ -109,9 +109,10 @@ bool Engine::panic()
 }
 
 bool Engine::audition(DestinationId destination, std::uint8_t channel, std::uint8_t pitch,
-                      std::uint8_t velocity, nanoseconds length)
+                      std::uint8_t velocity, nanoseconds length, bool together)
 {
     Command command{Command::Kind::Audition};
+    command.together = together;
     command.destination = destination;
     command.note = {static_cast<std::uint8_t>(0x90 | (channel & 0x0F)),
                     static_cast<std::uint8_t>(pitch & 0x7F),
@@ -135,11 +136,11 @@ bool Engine::send(DestinationId destination, std::span<const std::uint8_t> messa
 
 void Engine::endAudition(nanoseconds now) noexcept
 {
-    if (auditioned_)
+    for (std::size_t i = 0; i < auditionedCount_; ++i)
     {
-        sink_.send(auditioned_->destination, auditioned_->off, now);
-        auditioned_.reset();
+        sink_.send(auditioned_[i].destination, auditioned_[i].off, now);
     }
+    auditionedCount_ = 0;
 }
 
 std::optional<std::uint64_t> Engine::resetInputs()
@@ -297,16 +298,16 @@ EngineWake Engine::step() noexcept
 
     const auto sendTime = clock_.now();
     scheduler_.sendDue(sendTime);
-    if (auditioned_ && sendTime >= auditioned_->due)
+    if (auditionedCount_ > 0 && sendTime >= auditionDue_)
     {
         endAudition(sendTime);
     }
     publishStatus(sendTime);
 
     auto next = scheduler_.nextWakeTime();
-    if (auditioned_)
+    if (auditionedCount_ > 0)
     {
-        next = std::min(next.value_or(nanoseconds::max()), auditioned_->due);
+        next = std::min(next.value_or(nanoseconds::max()), auditionDue_);
     }
     return {std::min(sendTime + kMaxSleep, next.value_or(nanoseconds::max())), next};
 }
@@ -343,12 +344,16 @@ bool Engine::carryOut(const Command& command, nanoseconds now) noexcept
         currentPlay_ = 0;
         return true;
     case Command::Kind::Audition:
-        endAudition(now);
+        if (!command.together || auditionedCount_ == auditioned_.size())
+        {
+            endAudition(now);
+        }
         sink_.send(command.destination, command.note, now);
-        auditioned_ = Auditioned{
+        auditioned_[auditionedCount_++] = Auditioned{
             command.destination,
-            {static_cast<std::uint8_t>(0x80 | (command.note[0] & 0x0F)), command.note[1], 0},
-            now + command.length};
+            {static_cast<std::uint8_t>(0x80 | (command.note[0] & 0x0F)), command.note[1], 0}};
+        // A chord's notes end together, when the last to join is due.
+        auditionDue_ = now + command.length;
         return true;
     case Command::Kind::Send:
         sink_.send(command.destination, std::span{command.note.data(), command.size}, now);

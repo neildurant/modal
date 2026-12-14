@@ -1002,3 +1002,38 @@ TEST_CASE("an auditioned note sounds now and ends after its length, or as the ne
     CHECK(std::ranges::any_of(sink.sent, [](const Sent& sent)
                               { return sent.bytes == std::vector<std::uint8_t>{0x89, 77, 0}; }));
 }
+
+TEST_CASE("auditioned notes together sound as a chord, ending together")
+{
+    RecordingSink sink;
+    FakeClock clock;
+    Engine engine{sink, clock};
+    REQUIRE(engine.audition(DestinationId{3}, 0, 50, 90, 1s));
+    REQUIRE(engine.audition(DestinationId{3}, 0, 60, 90, 1s));
+    REQUIRE(engine.audition(DestinationId{3}, 0, 64, 90, 1s, true));
+    REQUIRE(engine.audition(DestinationId{3}, 0, 67, 90, 1s, true));
+    engine.step();
+    // The first ended as the chord started, which keeps its three notes.
+    REQUIRE(sink.sent.size() == 5);
+    CHECK(sink.sent[1].bytes == std::vector<std::uint8_t>{0x80, 50, 0});
+    CHECK(sink.sent[2].bytes == std::vector<std::uint8_t>{0x90, 60, 90});
+    CHECK(sink.sent[4].bytes == std::vector<std::uint8_t>{0x90, 67, 90});
+    runUntil(engine, clock, clock.time + 1100ms);
+    REQUIRE(sink.sent.size() == 8);
+    for (std::size_t i = 5; i < 8; ++i)
+    {
+        CHECK(sink.sent[i].bytes[0] == 0x80);
+    }
+
+    SECTION("a new note not together ends the chord")
+    {
+        sink.sent.clear();
+        REQUIRE(engine.audition(DestinationId{3}, 0, 60, 90, 1s));
+        REQUIRE(engine.audition(DestinationId{3}, 0, 64, 90, 1s, true));
+        REQUIRE(engine.audition(DestinationId{3}, 0, 72, 90, 1s));
+        engine.step();
+        REQUIRE(sink.sent.size() == 5);
+        CHECK(sink.sent[2].bytes == std::vector<std::uint8_t>{0x80, 60, 0});
+        CHECK(sink.sent[3].bytes == std::vector<std::uint8_t>{0x80, 64, 0});
+    }
+}

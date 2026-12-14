@@ -291,6 +291,26 @@ constexpr std::uint8_t kCurrentRampTint = 64; // and of the one the cursor's in
 constexpr std::uint8_t kRampCurve = 200;      // and of its curve
 constexpr std::uint8_t kChordObjectTint = 16; // and inside a chord object's frame, in grey
 
+// What a put puts, for its message and undo title: its events, and its ramps and chord objects
+// where there are any, "3 events and a chord object", or the events alone, if there's nothing
+// else, however few.
+std::string putWhat(std::size_t events, std::size_t ramps, std::size_t chords)
+{
+    const auto counted = [](std::size_t n, std::string_view one, std::string_view many)
+    { return n == 1 ? "a " + std::string{one} : std::to_string(n) + " " + std::string{many}; };
+    std::vector<std::string> parts;
+    if (events > 0 || (ramps == 0 && chords == 0))
+        parts.push_back(eventCount(events));
+    if (ramps > 0)
+        parts.push_back(counted(ramps, "ramp", "ramps"));
+    if (chords > 0)
+        parts.push_back(counted(chords, "chord object", "chord objects"));
+    std::string text;
+    for (std::size_t i = 0; i < parts.size(); ++i)
+        text += (i == 0 ? "" : i + 1 == parts.size() ? " and " : ", ") + parts[i];
+    return text;
+}
+
 bool isBlackKey(int pitch)
 {
     const int key = pitch % 12;
@@ -1150,6 +1170,24 @@ bool PianoRollView::put(bool insert, bool ending, bool atPitch)
                 }
             }
         }
+        // Chord objects transposed as far, their registers with them.
+        for (auto& chords : moved.chords)
+        {
+            for (auto& chord : chords)
+            {
+                const int to = chord.registerPitch + by;
+                if (to < 0 || to > 127)
+                {
+                    host_.refuse("The " + core::chordText(chord.chord, keyAt(time_)) +
+                                     " would go out of range, " +
+                                     (by > 0 ? "above G9" : "below C-1"),
+                                 MessageKind::Warning);
+                    return true;
+                }
+                chord.chord = core::transposedChord(chord.chord, by);
+                chord.registerPitch = to;
+            }
+        }
     }
     // Ramps put in a ramp's lane become its controller's, keeping their values; between a
     // 0 to 127 controller and pitch bend that's refused, as either mapping would be a guess
@@ -1250,27 +1288,23 @@ bool PianoRollView::put(bool insert, bool ending, bool atPitch)
             ++total;
         }
     }
-    if (const auto why = rampPutRefusal(song, reg, track_, at, insert,
-                                        insert ? barsToInsert(song, reg, track_, at) : 0))
+    if (const auto why = contentPutRefusal(song, reg, track_, at, insert,
+                                           insert ? barsToInsert(song, reg, track_, at) : 0))
     {
         host_.refuse(*why, MessageKind::Warning);
         return true;
     }
-    const auto ramps = rampCount(reg);
+    const auto what = putWhat(total, rampCount(reg), chordCount(reg));
     const auto where =
-        reg.tracks.size() > 1 ? trackName() + " and the tracks after it" : trackName();
-    const auto said = "Put " + eventCount(total) +
-                      (ramps == 0   ? std::string{}
-                       : ramps == 1 ? std::string{" and a ramp"}
-                                    : " and " + std::to_string(ramps) + " ramps") +
-                      " in " + where +
+        registerWidth(reg) > 1 ? trackName() + " and the tracks after it" : trackName();
+    const auto said = "Put " + what + " in " + where +
                       (ending ? ", ending at " + putPlace(m, bar, reg.bars)
                               : " at " + putPlace(m, at, reg.bars)) +
                       (atPitch && here ? ", from " + pitchNameAt(*here, at) : std::string{}) +
                       keptBarsText(song, reg, track_, at);
     if (!insert)
     {
-        document_.edit("Put " + eventCount(total) + " in " + where, place(),
+        document_.edit("Put " + what + " in " + where, place(),
                        [&](core::Song& s) { putRegister(s, reg, track_, at); });
         refresh();
         host_.setMessage(said + ", over what's there", MessageKind::Information);
@@ -1278,7 +1312,7 @@ bool PianoRollView::put(bool insert, bool ending, bool atPitch)
     }
     const auto bars = barsToInsert(song, reg, track_, at);
     const auto section = song.sectionAt(at);
-    const auto title = "Insert " + eventCount(total) + " in " + where;
+    const auto title = "Insert " + what + " in " + where;
     const auto moving =
         said + ", moving the rest of " + song.sections()[section]->name() + " later";
     const auto insertIt = [this, reg, bars, section, title, moving, at, track = track_]
@@ -1335,6 +1369,17 @@ std::optional<bool> PianoRollView::runTyping(std::string_view command)
         }
         laneChooser_->run(command);
         return true;
+    }
+    if (chordDraft_)
+    {
+        // A chord object's settings, as a ramp's draft is.
+        return editor_.run(command, host_,
+                           {.inspection = [this] { return inspection(); },
+                            .set = [this](const std::string& heading, const std::string& text)
+                            { return setChordField(heading, text); },
+                            .step = [this](const std::string& heading, int steps)
+                            { return stepChordField(heading, steps); },
+                            .finished = [this](bool kept) { chordFinished(kept); }});
     }
     if (rampDraft_)
     {
@@ -4256,6 +4301,10 @@ std::optional<bool> PianoRollView::runNotes(std::string_view command, int count)
     {
         return done;
     }
+    if (const auto done = runChordObject(command, count))
+    {
+        return done;
+    }
     return runNoteEdit(command, count);
 }
 
@@ -4979,6 +5028,12 @@ bool PianoRollView::operate(std::string_view op, std::string_view motion, int co
                      MessageKind::Information);
         return true;
     }
+    // dd and yy on a chord object take it, as x does, as they do a ramp.
+    if (const auto object =
+            motion == "operator-line" && !selecting() ? currentChordObject() : std::nullopt)
+    {
+        return takeChordObject(*object, op == "operator-delete");
+    }
     if (motion == "operator-line" || motion == "object-bar-contents" || motion == "object-bar")
     {
         return operateOnBars(op, count, motion == "object-bar");
@@ -5532,7 +5587,8 @@ Inspection PianoRollView::inspection() const
         return result;
     }
     Inspection result;
-    if (const auto object = currentChordObject())
+    if (const auto object = chordDraft_ ? std::optional{chordDraft_->index} : currentChordObject();
+        object && *object < shownChordObjects().size())
     {
         const auto objects = shownChordObjects();
         const auto voicings = core::chordObjectVoicings(objects);
@@ -6152,7 +6208,7 @@ void PianoRollView::addRegions(Frame& frame) const
     {
         const auto objects = shownChordObjects();
         const auto voicings = core::chordObjectVoicings(objects);
-        const auto here = currentChordObject();
+        const auto here = chordDraft_ ? std::optional{chordDraft_->index} : currentChordObject();
         const int inset = std::max(h / 8, 1);
         const int t = std::max(lineWidth, 1);
         for (std::size_t i = 0; i < objects.size(); ++i)
@@ -7710,6 +7766,7 @@ void PianoRollView::cancelEditing()
         host_.stopTyping();
     }
     rampDraft_.reset();
+    chordDraft_.reset();
     refresh();
 }
 
@@ -8137,6 +8194,418 @@ void PianoRollView::addRamps(const LaneDrawing& d) const
                 {{d.scale.toX(tick), d.y(value) - dot / 2, dot, dot}, role, kRampCurve});
         }
     }
+}
+
+std::optional<bool> PianoRollView::runChordObject(std::string_view command, int count)
+{
+    const auto index = selecting() ? std::nullopt : currentChordObject();
+    if (!index)
+    {
+        return std::nullopt;
+    }
+    const int n = std::max(count, 1);
+    const auto& m = meter();
+    const auto key = std::to_string(trackId()->value) + " " + std::to_string(*index);
+    const auto retime =
+        [&](const std::string& title, const std::function<core::Tick(core::Tick)>& to)
+    {
+        return changeChordObject(
+            *index, title,
+            [&](core::ChordObject& object)
+            {
+                object.start = to(object.start);
+                return true;
+            },
+            "chord object timing " + key);
+    };
+    if (command == "event-delete")
+    {
+        return takeChordObject(*index, true);
+    }
+    if (command == "inspector-edit")
+    {
+        return openChordObject(*index);
+    }
+    if (command == "move-left" || command == "move-right")
+    {
+        return retime("Move",
+                      [&](core::Tick start)
+                      {
+                          for (int i = 0; i < n; ++i)
+                              start = command == "move-left" ? gridBefore(start) : gridAfter(start);
+                          return start;
+                      });
+    }
+    if (command == "move-left-fine" || command == "move-right-fine")
+    {
+        return retime("Nudge",
+                      [&](core::Tick start)
+                      {
+                          return std::max<core::Tick>(
+                              nudged(start, command == "move-left-fine" ? -n : n), 0);
+                      });
+    }
+    if (command == "move-bar-next" || command == "move-bar-previous")
+    {
+        return retime("Move",
+                      [&](core::Tick start)
+                      {
+                          return sameInBar(m, start, command == "move-bar-next" ? n : -n,
+                                           offsetInBar(m, start));
+                      });
+    }
+    if (command.starts_with("move-up") || command.starts_with("move-down") ||
+        command.starts_with("move-octave-"))
+    {
+        // A semitone transposes the chord, F becoming F#, its register going with it so it
+        // stays where it was rather than jumping an octave; an octave moves the register alone.
+        const bool octave = command.starts_with("move-octave-");
+        const int by = (command.ends_with("up") ? n : -n) * (octave ? 12 : 1);
+        return changeChordObject(
+            *index, octave ? "Move" : "Transpose",
+            [&](core::ChordObject& object)
+            {
+                const int to = object.registerPitch + by;
+                if (to < 0 || to > 127)
+                {
+                    host_.refuse("Its register would go out of range, " +
+                                     std::string{by > 0 ? "above G9" : "below C-1"},
+                                 MessageKind::Warning);
+                    return false;
+                }
+                object.registerPitch = to;
+                if (!octave)
+                {
+                    object.chord = core::transposedChord(object.chord, by);
+                }
+                return true;
+            },
+            "chord object pitch " + key, by);
+    }
+    if (command == "note-lengthen" || command == "note-shorten" ||
+        command == "note-lengthen-fine" || command == "note-shorten-fine")
+    {
+        // The end to the grid steps either side, or a nudge, never shorter than one.
+        const bool longer = command.starts_with("note-lengthen");
+        const bool fine = command.ends_with("-fine");
+        return changeChordObject(
+            *index, longer ? "Lengthen" : "Shorten",
+            [&](core::ChordObject& object)
+            {
+                auto end = object.end();
+                if (fine)
+                {
+                    end = std::max(nudged(end, longer ? n : -n), nudged(object.start, 1));
+                }
+                else
+                {
+                    for (int i = 0; i < n; ++i)
+                        end = longer ? gridAfter(end) : gridBefore(end);
+                    end = std::max(end, object.start + gridTicks());
+                }
+                if (!longer && end >= object.end())
+                {
+                    host_.refuse(fine ? "A chord object can't be shortened below a nudge"
+                                      : "A chord object can't be shortened below a grid step",
+                                 MessageKind::Warning);
+                    return false;
+                }
+                object.length = end - object.start;
+                return true;
+            },
+            "chord object timing " + key);
+    }
+    if (command == "note-mute-toggle" || command == "note-mute" || command == "note-unmute")
+    {
+        const auto& object = shownChordObjects()[*index];
+        const bool mute =
+            command == "note-mute" || (command == "note-mute-toggle" && !object.muted);
+        if (mute == object.muted)
+        {
+            host_.setMessage(mute ? "It's already muted" : "It isn't muted",
+                             MessageKind::Information);
+            return true;
+        }
+        const auto name = core::chordText(object.chord, keyAt(object.start));
+        if (changeChordObject(*index, mute ? "Mute" : "Unmute",
+                              [&](core::ChordObject& changed)
+                              {
+                                  changed.muted = mute;
+                                  return true;
+                              },
+                              {}))
+        {
+            host_.setMessage((mute ? "Muted the " : "Unmuted the ") + name,
+                             MessageKind::Information);
+        }
+        return true;
+    }
+    if (command == "velocity-up" || command == "velocity-down")
+    {
+        const auto by = command == "velocity-up" ? n : -n;
+        return changeChordObject(
+            *index, "Velocity",
+            [&](core::ChordObject& object)
+            {
+                const int to = std::clamp(object.velocity + by, 1, 127);
+                if (to == object.velocity)
+                {
+                    return false;
+                }
+                object.velocity = to;
+                return true;
+            },
+            "chord object velocity " + key);
+    }
+    return std::nullopt;
+}
+
+bool PianoRollView::changeChordObject(std::size_t index, const std::string& title,
+                                      const std::function<bool(core::ChordObject&)>& change,
+                                      const std::string& mergeKey, int pitchBy)
+{
+    const auto id = *trackId();
+    if (const auto refusal = host_.eventEditRefusal(id))
+    {
+        host_.refuse(*refusal);
+        return true;
+    }
+    const auto& song = document_.song();
+    const auto old = song.chordObjects(id)[index];
+    auto object = old;
+    if (!change(object))
+    {
+        return false;
+    }
+    if (object.start < 0)
+    {
+        host_.refuse("It would start before the song", MessageKind::Warning);
+        return true;
+    }
+    auto trial = song;
+    const auto tried = trial.replaceChordObject(id, index, object);
+    if (!tried.done())
+    {
+        host_.refuse(chordRefusalText(tried), MessageKind::Warning);
+        return true;
+    }
+    const auto name = core::chordText(object.chord, keyAt(object.start));
+    const auto edited = [&](core::Song& s) { s.replaceChordObject(id, index, object); };
+    const auto fullTitle = title + " the " + name + " in " + trackName();
+    if (mergeKey.empty())
+        document_.edit(fullTitle, place(), edited);
+    else
+        document_.edit(fullTitle, place(), edited, mergeKey);
+    // The cursor goes with it, staying in it as it's resized.
+    moveTo(object.start == old.start ? std::clamp(time_, object.start, object.end() - 1)
+                                     : time_ + (object.start - old.start));
+    if (pitchBy != 0)
+    {
+        moveToPitch(pitch_ + pitchBy);
+    }
+    refresh();
+    if (pitchBy != 0 || object.velocity != old.velocity)
+    {
+        hearChordObject(tried.index);
+    }
+    return true;
+}
+
+bool PianoRollView::takeChordObject(std::size_t index, bool remove)
+{
+    const auto id = *trackId();
+    if (remove)
+    {
+        if (const auto refusal = host_.eventEditRefusal(id))
+        {
+            host_.refuse(*refusal);
+            return true;
+        }
+    }
+    auto object = shownChordObjects()[index];
+    const auto name = core::chordText(object.chord, keyAt(object.start));
+    auto& reg = host_.eventRegister();
+    reg = EventRegister{};
+    host_.took(remove ? Taken::Delete : Taken::Yank);
+    reg.tracks.emplace_back();
+    reg.span = object.length;
+    reg.pitch = pitch_;
+    object.start = 0;
+    reg.chords.push_back({object});
+    if (!remove)
+    {
+        host_.setMessage("Yanked the " + name, MessageKind::Information);
+        return true;
+    }
+    document_.edit("Delete the " + name + " in " + trackName(), place(),
+                   [&](core::Song& s) { s.removeChordObject(id, index); });
+    refresh();
+    host_.setMessage("Deleted the " + name, MessageKind::Information);
+    return true;
+}
+
+void PianoRollView::hearChordObject(std::size_t index) const
+{
+    const auto objects = shownChordObjects();
+    if (index >= objects.size() || objects[index].muted)
+    {
+        return;
+    }
+    const auto& object = objects[index];
+    std::vector<core::Note> notes;
+    for (const int pitch : core::chordObjectVoicings(objects)[index])
+    {
+        notes.push_back({static_cast<std::uint8_t>(pitch),
+                         static_cast<std::uint8_t>(object.velocity), object.length});
+    }
+    host_.auditionChord(*trackId(), notes, object.start);
+}
+
+bool PianoRollView::openChordObject(std::size_t index)
+{
+    const auto id = *trackId();
+    if (const auto refusal = host_.eventEditRefusal(id))
+    {
+        host_.refuse(*refusal);
+        return true;
+    }
+    chordDraft_ = ChordDraft{id, index};
+    if (!editor_.openPanel(inspection(), document_, place()))
+    {
+        chordDraft_.reset();
+        return false;
+    }
+    host_.startTyping();
+    refresh();
+    return true;
+}
+
+std::optional<core::ChordObject> PianoRollView::draftChordObject() const
+{
+    if (!chordDraft_ || !document_.song().track(chordDraft_->track))
+    {
+        return std::nullopt;
+    }
+    const auto objects = document_.song().chordObjects(chordDraft_->track);
+    return chordDraft_->index < objects.size() ? std::optional{objects[chordDraft_->index]}
+                                               : std::nullopt;
+}
+
+std::optional<std::string> PianoRollView::setChordField(const std::string& heading,
+                                                        const std::string& text)
+{
+    auto object = draftChordObject();
+    if (!object)
+    {
+        return std::string{"There's no chord object here"};
+    }
+    const auto& m = meter();
+    if (heading == "Start" || heading == "Length")
+    {
+        // As a note's are typed: a position, or a length as bars:beats:ticks or a note value.
+        const core::Event as{object->start, core::Note{60, 100, object->length}};
+        const auto changed =
+            setInspectorField(as, heading == "Start" ? "Position" : "Length", text, m);
+        if (const auto* why = std::get_if<std::string>(&changed))
+        {
+            return *why;
+        }
+        const auto& event = std::get<core::Event>(changed);
+        object->start = event.tick;
+        object->length = std::get<core::Note>(event.data).duration;
+        return applyChordObject(*object, false);
+    }
+    if (auto why = setChordObjectField(*object, heading, text))
+    {
+        return why;
+    }
+    return applyChordObject(*object, true);
+}
+
+std::optional<std::string> PianoRollView::stepChordField(const std::string& heading, int steps)
+{
+    auto object = draftChordObject();
+    if (!object)
+    {
+        return std::nullopt;
+    }
+    if (heading == "Start" || heading == "Length")
+    {
+        // A grid step: the start moving it whole, the length moving its end.
+        const auto by = steps * gridTicks();
+        if (heading == "Start")
+        {
+            object->start = std::max<core::Tick>(object->start + by, 0);
+        }
+        else if (object->length + by <= 0)
+        {
+            return std::string{"A chord object has to end after it starts"};
+        }
+        else
+        {
+            object->length += by;
+        }
+        return applyChordObject(*object, false);
+    }
+    if (!stepChordObjectField(*object, heading, steps))
+    {
+        return std::nullopt;
+    }
+    return applyChordObject(*object, true);
+}
+
+std::optional<std::string> PianoRollView::applyChordObject(const core::ChordObject& object,
+                                                           bool heard)
+{
+    // Each change made at once, to see and hear, the panel's group making them one undo step.
+    const auto id = chordDraft_->track;
+    auto song = document_.song();
+    const auto changed = song.replaceChordObject(id, chordDraft_->index, object);
+    if (!changed.done())
+    {
+        return chordRefusalText(changed);
+    }
+    if (const auto refusal = host_.eventEditRefusal(id))
+    {
+        return *refusal;
+    }
+    const auto old = *draftChordObject();
+    document_.edit(
+        "Change the " + core::chordText(old.chord, keyAt(old.start)) + " in " + trackName(),
+        place(), [&](core::Song& s) { s.replaceChordObject(id, chordDraft_->index, object); });
+    if (auto why = document_.takeRefusal())
+    {
+        return why;
+    }
+    chordDraft_->index = changed.index;
+    if (time_ < object.start || time_ >= object.end())
+    {
+        moveTo(std::clamp(time_, object.start, object.end() - 1));
+    }
+    refresh();
+    if (heard)
+    {
+        hearChordObject(changed.index);
+    }
+    return std::nullopt;
+}
+
+void PianoRollView::chordFinished(bool kept)
+{
+    const auto draft = chordDraft_;
+    chordDraft_.reset();
+    refresh();
+    if (!draft)
+    {
+        return;
+    }
+    const auto objects = document_.song().chordObjects(draft->track);
+    const auto name = draft->index < objects.size()
+                          ? "the " + core::chordText(objects[draft->index].chord,
+                                                     keyAt(objects[draft->index].start))
+                          : std::string{"the chord object"};
+    host_.setMessage(kept ? "Kept " + name + "'s changes" : "The chord object is as it was",
+                     MessageKind::Information);
 }
 
 } // namespace modal::ui

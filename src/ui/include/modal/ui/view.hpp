@@ -297,6 +297,8 @@ public:
     virtual void auditionClick(bool) {}
     // Plays a note of a track, as one is added or moved to a new pitch, if audition is on.
     virtual void auditionNote(core::TrackId, const core::Event&) {}
+    // Plays notes of a track together, as a chord object's, as one is moved or re-voiced.
+    virtual void auditionChord(core::TrackId, std::span<const core::Note>, core::Tick) {}
     virtual void changePorts(const PortTable&) {}
     virtual void lookForPorts() {}
     // Opens the current track's map chooser, shared with :drum-map in other track views.

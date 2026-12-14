@@ -137,11 +137,13 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                         return {sayWhereFor(name)};
                     return tempoStrip(call.arguments);
                 }
-                if (name == "key" || name == "harmony-delete")
+                if (name == "key" || name == "harmony-delete" || name == "chord")
                 {
                     if (!offered(name))
                         return {sayWhereFor(name)};
-                    return name == "key" ? keyCommand(call.arguments) : deleteHarmony();
+                    return name == "key"     ? keyCommand(call.arguments)
+                           : name == "chord" ? chordCommand(call.arguments)
+                                             : deleteHarmony();
                 }
                 if (name == "tempo-scale")
                 {
@@ -981,6 +983,16 @@ void Workspace::auditionNote(core::TrackId track, const core::Event& note)
     {
         (void)player_->auditionNote(document_.song(), track, note.tick, *played);
     }
+}
+
+void Workspace::auditionChord(core::TrackId track, std::span<const core::Note> notes,
+                              core::Tick tick)
+{
+    if (!audition_ || player_ == nullptr || player_->playing() || player_->stopping())
+    {
+        return;
+    }
+    (void)player_->auditionChord(document_.song(), track, tick, notes);
 }
 
 bool Workspace::takesCharacter(std::string_view command) const

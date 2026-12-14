@@ -245,6 +245,16 @@ bool Player::auditionClick(const Song& song, bool downbeat)
 
 bool Player::auditionNote(const Song& song, TrackId track, Tick tick, const Note& note)
 {
+    return auditionChord(song, track, tick, std::span{&note, 1});
+}
+
+bool Player::auditionChord(const Song& song, TrackId track, Tick tick, std::span<const Note> notes)
+{
+    if (notes.empty())
+    {
+        return false;
+    }
+    const auto& note = notes.front();
     const auto* found = song.track(track);
     if (found == nullptr || !found->hasValidSettings(song.ppqn()))
     {
@@ -258,10 +268,23 @@ bool Player::auditionNote(const Song& song, TrackId track, Tick tick, const Note
     }
     const auto& tempo = song.tempo();
     const auto heard = tempo.toTime(tick + std::max(note.duration, Tick{1})) - tempo.toTime(tick);
-    return engine_.audition(
-        *destination, static_cast<std::uint8_t>(found->channel - 1), *pitch,
-        playbackVelocity(note.velocity, found->velocityOffset),
-        std::clamp<std::chrono::nanoseconds>(heard, kMinAudition, kMaxAudition));
+    const auto length = std::clamp<std::chrono::nanoseconds>(heard, kMinAudition, kMaxAudition);
+    const auto channel = static_cast<std::uint8_t>(found->channel - 1);
+    if (!engine_.audition(*destination, channel, *pitch,
+                          playbackVelocity(note.velocity, found->velocityOffset), length))
+    {
+        return false;
+    }
+    for (std::size_t i = 1; i < notes.size() && i < Engine::kMaxAuditioned; ++i)
+    {
+        if (const auto other = playbackPitch(notes[i].pitch, found->transpose))
+        {
+            (void)engine_.audition(*destination, channel, *other,
+                                   playbackVelocity(notes[i].velocity, found->velocityOffset),
+                                   length, true);
+        }
+    }
+    return true;
 }
 
 bool Player::sendValue(const Song& song, TrackId track, const EventData& data)

@@ -846,6 +846,13 @@ constexpr std::array kSharedCommands{
                 .where = onlyIn(
                     {Where::Tracks, Where::Strip, Where::PianoRoll, Where::EventList, Where::Lane}),
                 .choices = {Choices::Key, Choices::Key}},
+    CommandInfo{.name = "chord",
+                .description = "Make a chord object on this track over the selection or this "
+                               "bar, at the cursor's pitch: as given (Am7, G/B), or asking",
+                .usage = "[CHORD]",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
+                .range = true,
+                .where = onlyIn({Where::PianoRoll})},
     CommandInfo{.name = "harmony-delete",
                 .description = "Delete the key change at the cursor, in this bar in the "
                                "arrangement, or every one in a selection",

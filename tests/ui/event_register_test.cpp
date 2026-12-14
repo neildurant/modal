@@ -39,7 +39,8 @@ TEST_CASE("a put's register decides whether events or new tracks go in, or why n
     const core::EditTarget comp{id};
     const core::EditTarget take{id, core::TakeRef{1, 2}};
     const std::optional<core::EditTarget> none;
-    const auto oneTrack = refused("Only one track's events, without ramps, go into a take");
+    const auto oneTrack =
+        refused("Only one track's events, without ramps or chord objects, go into a take");
 
     // Nothing, or sections, go nowhere but the strip, wherever the put is.
     for (const auto& target : {none, std::optional{comp}, std::optional{take}})

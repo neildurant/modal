@@ -54,6 +54,7 @@ struct Chords
         , document{keys(ppqn)}
     {
         registry.add(windowCommands());
+        ws.setLineHandler([&](const std::string& line) { said = registry.runLine(line).message; });
         ws.resize(140 * kCell.width, 35 * kCell.height, kCell);
         ws.show(ViewKind::Arrangement);
         type(U"gr"); // on bar 1, at the E4, the middle of the track's notes
@@ -81,6 +82,13 @@ struct Chords
         return std::nullopt;
     }
 
+    // Tabs round the panel's fields to one.
+    void goTo(std::string_view heading)
+    {
+        for (int i = 0; i < 12 && view().inspectorEditor().heading() != heading; ++i)
+            type(U"\t");
+    }
+
     bool shows(std::u32string_view text)
     {
         for (const auto& region : ws.frame())
@@ -91,6 +99,7 @@ struct Chords
     }
 
     core::Tick q;
+    std::string said; // by the last command typed at the : prompt
     core::Document document;
     CommandRegistry registry;
     Workspace ws{registry, document};
@@ -144,4 +153,228 @@ TEST_CASE("the cursor is on a chord object between its lowest and highest notes"
         CHECK(t.view().inspection().muted);
         CHECK(t.field("Notes") == "F4 A4 C5"); // as it would play, F nearest C4
     }
+}
+
+TEST_CASE("x deletes a chord object into the register, and p puts it back")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    t.type(U"x");
+    CHECK(t.ws.message() == "Deleted the C");
+    REQUIRE(t.document.song().chordObjects(id).size() == 1);
+    REQUIRE(t.ws.registerArea().chords.size() == 1);
+    CHECK(t.ws.registerArea().chords[0][0].start == 0);
+    t.type(U"p");
+    CHECK(t.ws.message().starts_with("Put a chord object in Keys at "));
+    REQUIRE(t.document.song().chordObjects(id).size() == 2);
+    CHECK(t.document.song().chordObjects(id)[0] == chordObject("C", 0, 4 * t.q));
+    t.type(U"u");
+    CHECK(t.document.song().chordObjects(id).size() == 1);
+
+    SECTION("dd deletes it too, and yy yanks it")
+    {
+        t.type(U"uyy");
+        CHECK(t.ws.message() == "Yanked the C");
+        CHECK(t.document.song().chordObjects(id).size() == 2);
+        t.type(U"dd");
+        CHECK(t.ws.message() == "Deleted the C");
+        CHECK(t.document.song().chordObjects(id).size() == 1);
+    }
+
+    SECTION("put where it would overlap another, it's refused")
+    {
+        t.type(U"]b");
+        t.type(U"p");
+        CHECK(t.ws.message() == "A chord object would overlap another there");
+        CHECK(t.document.song().chordObjects(id).size() == 1);
+    }
+
+    SECTION("Alt-p puts it at the cursor's pitch, transposed")
+    {
+        t.type(U"kk"); // from E4 to F#4
+        t.ws.handle(Key::typed(U'p', kAlt), 0);
+        const auto put = t.document.song().chordObjects(id)[0];
+        CHECK(core::chordText(put.chord, nullptr) == "D");
+        CHECK(put.registerPitch == 62);
+    }
+}
+
+TEST_CASE("a chord object moves and resizes as a note does, whole")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto object = [&] { return t.document.song().chordObjects(id)[0]; };
+    const auto alt = [&](char32_t key, Modifiers more = kNoModifiers)
+    { t.ws.handle(Key::typed(key, kAlt | more), 0); };
+
+    // Running into the F after it is refused, as it is for a note.
+    alt(U'l');
+    CHECK(t.ws.message() == "A chord object would overlap another there");
+    CHECK(object().start == 0);
+    t.type(U"=");
+    CHECK(t.ws.message() == "A chord object would overlap another there");
+
+    t.type(U"-"); // a grid step shorter
+    const auto step = 4 * t.q - object().length;
+    CHECK(step > 0);
+    alt(U'l');
+    CHECK(object().start == step);
+    CHECK(t.view().cursor().tick == step); // the cursor goes with it
+    CHECK(t.view().currentChordObject() == 0);
+
+    SECTION("a semitone transposes its symbol, and its register goes with it")
+    {
+        alt(U'k');
+        CHECK(core::chordText(object().chord, nullptr) == "Db");
+        CHECK(object().registerPitch == 61);
+        CHECK(t.view().cursor().pitch == 65); // still on it, as Db F Ab
+        alt(U'j', kShift);                    // an octave down: the register alone
+        CHECK(core::chordText(object().chord, nullptr) == "Db");
+        CHECK(object().registerPitch == 49);
+        CHECK(t.view().currentChordObject() == 0);
+        // The steps one after another undo together.
+        t.type(U"u");
+        CHECK(object().registerPitch == 60);
+        CHECK(core::chordText(object().chord, nullptr) == "C");
+    }
+
+    SECTION("muting and velocity")
+    {
+        t.type(U"M");
+        CHECK(object().muted);
+        CHECK(t.ws.message() == "Muted the C");
+        t.type(U"M");
+        CHECK_FALSE(object().muted);
+        t.ws.handle(Key::typed(U'a', kCtrl), 0);
+        t.ws.handle(Key::typed(U'a', kCtrl), 0);
+        CHECK(object().velocity == 102);
+        t.type(U"u");
+        CHECK(object().velocity == 100);
+    }
+}
+
+TEST_CASE("the leader then h and c makes a chord object over the bar, at the cursor's pitch")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    t.type(U"]b]bk"); // bar 3, at F4
+    t.type(U",hc");
+    // The chord object before it is offered.
+    t.type(U"\n");
+    REQUIRE(t.document.song().chordObjects(id).size() == 3);
+    auto made = t.document.song().chordObjects(id)[2];
+    CHECK(core::chordText(made.chord, nullptr) == "F");
+    CHECK(made.start == 8 * t.q);
+    CHECK(made.length == 4 * t.q);
+    CHECK(made.registerPitch == 65);
+    CHECK(t.ws.message().starts_with("Made the F, "));
+    CHECK(t.view().currentChordObject() == 2);
+
+    SECTION("as typed, replacing the one offered")
+    {
+        t.type(U"u,hc");
+        for (int i = 0; i < 4; ++i)
+            t.ws.handle(Key::of(NamedKey::Backspace), 0);
+        t.type(U"Am7\n");
+        made = t.document.song().chordObjects(id)[2];
+        CHECK(core::chordText(made.chord, nullptr) == "Am7");
+    }
+
+    SECTION("over a selection")
+    {
+        t.type(U"u]bvll,hc");
+        for (int i = 0; i < 4; ++i)
+            t.ws.handle(Key::of(NamedKey::Backspace), 0);
+        t.type(U"G/B\n");
+        made = t.document.song().chordObjects(id)[2];
+        CHECK(made.start == 12 * t.q);
+        CHECK(made.length > 0);
+        CHECK(made.length < 4 * t.q);
+    }
+
+    SECTION("refused where it would overlap another, or isn't a chord")
+    {
+        t.type(U"[b,hc\n");
+        CHECK(t.ws.message() == "A chord object would overlap another there");
+        t.type(U"]b:chord Hm\n");
+        CHECK(t.said.starts_with("Not a chord: Hm"));
+        t.type(U":chord Em\n");
+        CHECK(t.said == "A chord object would overlap another there");
+        CHECK(t.document.song().chordObjects(id).size() == 3);
+    }
+}
+
+TEST_CASE("a chord object isn't made on a track with a drum map")
+{
+    Chords t;
+    const auto id = t.document.song().tracks()[0]->id();
+    t.document.edit("Drums", {}, [&](core::Song& song)
+                    { song.updateTrack(id, [](core::Track& track) { track.drumMap.emplace(); }); });
+    t.type(U"]b]b:chord C\n");
+    CHECK(t.said == "Chord objects are for pitched tracks, and Keys has a drum map");
+    CHECK(t.document.song().chordObjects(id).size() == 2);
+}
+
+TEST_CASE("e edits a chord object's settings in the inspector, as one undo step")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto object = [&] { return t.document.song().chordObjects(id)[0]; };
+    const auto up = [&] { t.ws.handle(Key::of(NamedKey::Up), 0); };
+    t.type(U"e");
+    REQUIRE(t.ws.mode() == Mode::CommandLine);
+    t.type(U"Dm\t"); // Chord, then on to Start
+    CHECK(core::chordText(object().chord, nullptr) == "Dm");
+    t.type(U"\t\t"); // past Length to Register
+    up();
+    CHECK(object().registerPitch == 61);
+    t.type(U"\t-1\t"); // Inversion
+    CHECK(object().inversion == -1);
+    t.ws.handle(Key::of(NamedKey::Down), 0); // Shape, down its list
+    CHECK(object().shape == core::ChordObject::Shape::Close);
+    t.type(U"\t");
+    up(); // Leading
+    CHECK(object().nearest);
+    t.type(U"\t70\t"); // Velocity
+    CHECK(object().velocity == 70);
+
+    SECTION("kept, it undoes in one step")
+    {
+        t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+        CHECK(t.ws.message() == "Kept the Dm's changes");
+        CHECK(t.ws.mode() == Mode::Normal);
+        t.type(U"u");
+        CHECK(object() == chordObject("C", 0, 4 * t.q));
+    }
+
+    SECTION("cancelled, it's as it was")
+    {
+        t.type(U"\x1b");
+        CHECK(t.ws.message() == "The chord object is as it was");
+        CHECK(object() == chordObject("C", 0, 4 * t.q));
+    }
+
+    SECTION("a setting that doesn't make sense is refused")
+    {
+        t.goTo("Inversion");
+        t.type(U"4\t");
+        CHECK(object().inversion == -1);
+        CHECK(t.ws.message() == "An inversion is a number from -3 to 3");
+    }
+}
+
+TEST_CASE("a chord object's length and start are edited as a note's")
+{
+    Chords t;
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto object = [&] { return t.document.song().chordObjects(id)[0]; };
+    t.type(U"e\t\t1/2\n");
+    CHECK(object().length == 2 * t.q);
+    t.type(U"\t"); // Register
+    t.ws.handle(Key::of(NamedKey::Tab, kShift), 0);
+    t.ws.handle(Key::of(NamedKey::Tab, kShift), 0); // Start
+    t.ws.handle(Key::of(NamedKey::Up), 0);
+    CHECK(object().start > 0);
+    t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+    CHECK(object().length == 2 * t.q);
 }

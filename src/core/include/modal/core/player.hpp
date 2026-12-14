@@ -16,6 +16,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -208,6 +209,10 @@ public:
     static constexpr std::chrono::milliseconds kMinAudition{150};
     static constexpr std::chrono::milliseconds kMaxAudition{1000};
     [[nodiscard]] bool auditionNote(const Song& song, TrackId track, Tick tick, const Note& note);
+    // Plays several together, as a chord object's notes, ending any sounding first, as long
+    // as the first of them; as many as the engine holds at once.
+    [[nodiscard]] bool auditionChord(const Song& song, TrackId track, Tick tick,
+                                     std::span<const Note> notes);
 
     // Sends a track's controller, pitch bend or channel pressure value now, on its port and
     // channel, as cancelling a ramp's draft puts back the value at the play position. False

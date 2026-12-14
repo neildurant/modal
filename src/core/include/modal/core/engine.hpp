@@ -122,6 +122,7 @@ struct EngineCommand
     std::array<std::uint8_t, 3> note{};
     std::chrono::nanoseconds length{};
     std::uint8_t size = 3; // Send: how many of note's bytes the message is
+    bool together = false; // Audition: joining the notes sounding, as a chord's, not ending them
 };
 
 } // namespace detail
@@ -184,11 +185,14 @@ public:
     // held still end where they went.
     void setThru(bool on) { thruOn_.store(on, std::memory_order_relaxed); }
 
-    // Plays one note now, ending it after a length, as when trying the click's sound; one
-    // still sounding from before ends first. It's not playback, so stop doesn't end it early,
-    // but panic and quit do.
+    // Plays one note now, ending it after a length, as when trying the click's sound; those
+    // still sounding from before end first, unless it's together with them, as a chord's notes
+    // are, up to kMaxAuditioned at once. It's not playback, so stop doesn't end it early, but
+    // panic and quit do.
+    static constexpr std::size_t kMaxAuditioned = 16;
     [[nodiscard]] bool audition(DestinationId destination, std::uint8_t channel, std::uint8_t pitch,
-                                std::uint8_t velocity, std::chrono::nanoseconds length);
+                                std::uint8_t velocity, std::chrono::nanoseconds length,
+                                bool together = false);
 
     // Sends one short message now, of two or three bytes, such as a controller's value, as
     // cancelling a ramp's draft puts back the value playing (decided 17 November 2026).
@@ -305,14 +309,16 @@ private:
     ThruSink thruSink_{*this};
     Thru thru_{thruSink_};
     std::optional<Command> pending_; // a Play waiting for its snapshot
-    // The auditioned note still sounding: where, its note-off, and when that's due.
+    // The auditioned notes still sounding: where, each one's note-off, and when they're due,
+    // together, as a chord's.
     struct Auditioned
     {
         DestinationId destination;
         std::array<std::uint8_t, 3> off;
-        std::chrono::nanoseconds due;
     };
-    std::optional<Auditioned> auditioned_;
+    std::array<Auditioned, kMaxAuditioned> auditioned_{};
+    std::size_t auditionedCount_ = 0;
+    std::chrono::nanoseconds auditionDue_{};
     void endAudition(std::chrono::nanoseconds now) noexcept;
     std::uint64_t currentPlay_ = 0; // 0 while stopped
     std::uint64_t loopChange_ = 0;  // the last setLoop request carried out

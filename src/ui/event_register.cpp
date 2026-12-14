@@ -19,13 +19,13 @@ std::variant<PutAs, PutRefusal> putAs(const EventRegister& reg,
     if (!reg.sections.empty())
         return PutRefusal{"The register holds sections: put them on the section strip", true};
     const bool intoTake = target && target->take;
-    const PutRefusal oneTrack{"Only one track's events, without ramps, go into a take"};
+    const PutRefusal oneTrack{
+        "Only one track's events, without ramps or chord objects, go into a take"};
     if (!reg.wholeTracks.empty())
         return intoTake ? std::variant<PutAs, PutRefusal>{oneTrack} : PutAs::NewTracks;
     if (intoTake && kind == PutKind::Insert)
         return PutRefusal{"Not while editing a take"};
-    if (intoTake && (reg.tracks.size() != 1 || std::ranges::any_of(reg.ramps, [](const auto& ramps)
-                                                                   { return !ramps.empty(); })))
+    if (intoTake && (reg.tracks.size() != 1 || rampCount(reg) > 0 || chordCount(reg) > 0))
         return oneTrack;
     return PutAs::Events;
 }
@@ -33,15 +33,15 @@ std::variant<PutAs, PutRefusal> putAs(const EventRegister& reg,
 Put putRegister(core::Song& song, const EventRegister& reg, std::size_t firstTrack, core::Tick at)
 {
     // Into each track's own events, so what goes under a ramp is kept beneath it, with the
-    // register's ramps.
+    // register's ramps and chord objects.
     Put put;
     const auto tracks = song.tracks();
-    for (std::size_t i = 0;
-         i < std::max(reg.tracks.size(), reg.ramps.size()) && firstTrack + i < tracks.size(); ++i)
+    for (std::size_t i = 0; i < registerWidth(reg) && firstTrack + i < tracks.size(); ++i)
     {
         auto added = i < reg.tracks.size() ? reg.tracks[i] : std::vector<core::Event>{};
         auto ramps = i < reg.ramps.size() ? reg.ramps[i] : std::vector<core::ControllerRamp>{};
-        if (added.empty() && ramps.empty())
+        auto chords = i < reg.chords.size() ? reg.chords[i] : std::vector<core::ChordObject>{};
+        if (added.empty() && ramps.empty() && chords.empty())
         {
             continue;
         }
@@ -53,14 +53,21 @@ Put putRegister(core::Song& song, const EventRegister& reg, std::size_t firstTra
         {
             ramp.start += at;
         }
+        for (auto& chord : chords)
+        {
+            chord.start += at;
+        }
         const auto id = tracks[firstTrack + i]->id();
         const auto count = added.size();
         const auto done = song.updateTrackContent(
             id,
-            [&](core::EventList& source, std::vector<core::ControllerRamp>& kept)
+            [&](core::EventList& source, std::vector<core::ControllerRamp>& kept,
+                std::vector<core::ChordObject>& keptChords)
             {
                 source = core::merged(source, std::move(added));
                 std::ranges::copy(ramps, std::back_inserter(kept));
+                std::ranges::copy(chords, std::back_inserter(keptChords));
+                std::ranges::sort(keptChords, {}, &core::ChordObject::start);
             });
         if (!done.done())
         {
@@ -70,6 +77,7 @@ Put putRegister(core::Song& song, const EventRegister& reg, std::size_t firstTra
         }
         put.events += count;
         put.ramps += ramps.size();
+        put.chords += chords.size();
         ++put.tracks;
     }
     putBars(song, reg, firstTrack, at);
@@ -168,6 +176,48 @@ std::string rampRefusalText(const core::Song::RampEdit& edit)
     return "There's no ramp there";
 }
 
+std::string chordRefusalText(const core::Song::RampEdit& edit)
+{
+    using Refusal = core::Song::RampRefusal;
+    switch (edit.refusal)
+    {
+    case Refusal::Collides:
+        return "A chord object would overlap another there";
+    case Refusal::CrossesSection:
+        return "A chord object would run past its section's end";
+    case Refusal::PastEnd:
+        return "A chord object would run past the song's end";
+    case Refusal::Invalid:
+        return "A chord object wouldn't fit there";
+    case Refusal::NoTrack:
+    case Refusal::NoRamp:
+    case Refusal::None:
+        break;
+    }
+    return "There's no chord object there";
+}
+
+std::string contentRefusalText(const core::Song::ContentEdit& edit)
+{
+    const core::Song::RampEdit as{edit.refusal, edit.index};
+    return edit.chord ? chordRefusalText(as) : rampRefusalText(as);
+}
+
+std::size_t chordCount(const EventRegister& reg)
+{
+    std::size_t count = 0;
+    for (const auto& chords : reg.chords)
+    {
+        count += chords.size();
+    }
+    return count;
+}
+
+std::size_t registerWidth(const EventRegister& reg)
+{
+    return std::max({reg.tracks.size(), reg.ramps.size(), reg.chords.size()});
+}
+
 std::size_t rampCount(const EventRegister& reg)
 {
     std::size_t count = 0;
@@ -178,11 +228,11 @@ std::size_t rampCount(const EventRegister& reg)
     return count;
 }
 
-std::optional<std::string> rampPutRefusal(const core::Song& song, const EventRegister& reg,
-                                          std::size_t firstTrack, core::Tick at, bool insert,
-                                          std::int64_t bars)
+std::optional<std::string> contentPutRefusal(const core::Song& song, const EventRegister& reg,
+                                             std::size_t firstTrack, core::Tick at, bool insert,
+                                             std::int64_t bars)
 {
-    const auto width = std::max<std::size_t>(std::max(reg.tracks.size(), reg.ramps.size()), 1);
+    const auto width = std::max<std::size_t>(registerWidth(reg), 1);
     if (insert)
     {
         if (const auto cut = rampCut(song, firstTrack, firstTrack + width - 1, at))
@@ -190,7 +240,7 @@ std::optional<std::string> rampPutRefusal(const core::Song& song, const EventReg
             return rampCutText(song, *cut);
         }
     }
-    if (rampCount(reg) == 0)
+    if (rampCount(reg) == 0 && chordCount(reg) == 0)
     {
         return std::nullopt;
     }
@@ -208,7 +258,7 @@ std::optional<std::string> rampPutRefusal(const core::Song& song, const EventReg
     {
         put = putRegister(trial, reg, firstTrack, at);
     }
-    return put.refused ? std::optional{rampRefusalText(*put.refused)} : std::nullopt;
+    return put.refused ? std::optional{contentRefusalText(*put.refused)} : std::nullopt;
 }
 
 std::string rampCutText(const core::Song& song, const RampCut& cut)
@@ -346,6 +396,13 @@ core::Tick registerSpan(const EventRegister& reg)
                 std::max(span, event.tick + (note ? std::max<core::Tick>(note->duration, 1) : 1));
         }
     }
+    for (const auto& chords : reg.chords)
+    {
+        for (const auto& chord : chords)
+        {
+            span = std::max(span, chord.end());
+        }
+    }
     return span;
 }
 
@@ -357,8 +414,7 @@ std::int64_t barsToInsert(const core::Song& song, const EventRegister& reg, std:
     const auto span = registerSpan(reg);
     const auto tracks = song.tracks();
     core::Tick latest = -1;
-    for (std::size_t i = 0;
-         i < std::max(reg.tracks.size(), reg.ramps.size()) && firstTrack + i < tracks.size(); ++i)
+    for (std::size_t i = 0; i < registerWidth(reg) && firstTrack + i < tracks.size(); ++i)
     {
         for (const auto& event : i < reg.tracks.size() ? reg.tracks[i] : std::vector<core::Event>{})
         {
@@ -383,6 +439,21 @@ std::int64_t barsToInsert(const core::Song& song, const EventRegister& reg, std:
                 latest = std::max(latest, ramp.end() + span);
             }
         }
+        // And a chord object's, which mustn't run past it either.
+        if (i < reg.chords.size())
+        {
+            for (const auto& chord : reg.chords[i])
+            {
+                latest = std::max(latest, at + chord.end() - 1);
+            }
+        }
+        for (const auto& chord : song.chordObjects(tracks[firstTrack + i]->id()))
+        {
+            if (chord.start >= at && chord.start < end)
+            {
+                latest = std::max(latest, chord.end() - 1 + span);
+            }
+        }
     }
     // A bar at a time, in the meter the section ends in, until it reaches.
     const auto section = song.sectionAt(at);
@@ -400,33 +471,40 @@ Put rippleInsert(core::Song& song, const EventRegister& reg, std::size_t firstTr
     const auto end = sectionEndAt(song, at);
     const auto span = registerSpan(reg);
     const auto tracks = song.tracks();
-    for (std::size_t i = 0;
-         i < std::max(reg.tracks.size(), reg.ramps.size()) && firstTrack + i < tracks.size(); ++i)
+    for (std::size_t i = 0; i < registerWidth(reg) && firstTrack + i < tracks.size(); ++i)
     {
-        // The events and ramps from there to the section's end, together; callers refuse an
-        // insertion inside a ramp first.
-        song.updateTrackContent(
-            tracks[firstTrack + i]->id(),
-            [&](core::EventList& events, std::vector<core::ControllerRamp>& ramps)
-            {
-                core::EventList moved;
-                for (auto event : events.all())
-                {
-                    if (event.tick >= at && event.tick < end)
-                    {
-                        event.tick += span;
-                    }
-                    moved.insert(std::move(event));
-                }
-                events = std::move(moved);
-                for (auto& ramp : ramps)
-                {
-                    if (ramp.start >= at && ramp.start < end)
-                    {
-                        ramp.start += span;
-                    }
-                }
-            });
+        // The events, ramps and chord objects from there to the section's end, together;
+        // callers refuse an insertion inside a ramp first.
+        song.updateTrackContent(tracks[firstTrack + i]->id(),
+                                [&](core::EventList& events,
+                                    std::vector<core::ControllerRamp>& ramps,
+                                    std::vector<core::ChordObject>& chords)
+                                {
+                                    core::EventList moved;
+                                    for (auto event : events.all())
+                                    {
+                                        if (event.tick >= at && event.tick < end)
+                                        {
+                                            event.tick += span;
+                                        }
+                                        moved.insert(std::move(event));
+                                    }
+                                    events = std::move(moved);
+                                    for (auto& ramp : ramps)
+                                    {
+                                        if (ramp.start >= at && ramp.start < end)
+                                        {
+                                            ramp.start += span;
+                                        }
+                                    }
+                                    for (auto& chord : chords)
+                                    {
+                                        if (chord.start >= at && chord.start < end)
+                                        {
+                                            chord.start += span;
+                                        }
+                                    }
+                                });
     }
     return putRegister(song, reg, firstTrack, at);
 }
