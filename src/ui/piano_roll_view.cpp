@@ -8555,7 +8555,9 @@ void PianoRollView::hearChordObject(std::size_t index) const
     }
     const auto& object = objects[index];
     std::vector<core::Note> notes;
-    for (const int pitch : core::chordObjectVoicings(objects)[index])
+    // Kept whole: a range-for over an element of the temporary would outlive it.
+    const auto voicings = core::chordObjectVoicings(objects);
+    for (const int pitch : voicings[index])
     {
         notes.push_back({static_cast<std::uint8_t>(pitch),
                          static_cast<std::uint8_t>(object.velocity), object.length});
