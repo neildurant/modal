@@ -180,6 +180,66 @@ the order of notes in time, reversing the rhythmic pattern. These are useful
 ways to derive related material while keeping the source available through
 copying and undo.
 
+## Voicing chords
+
+A chord's **voicing** is how its notes are arranged: which note is at the
+bottom, and how far apart the others are. C–E–G and E–G–C are both C major,
+but they sound different, and the voicing chosen for each chord decides how
+smoothly a progression moves from one to the next. The voicing transforms
+rearrange the chords you have already played or written. They change only
+pitches: each note keeps its start, length and velocity, and moves only by
+whole octaves, so the chord stays the same chord.
+
+A chord here is a set of notes starting within `chordwindow` of the first, as
+for the other chord tools (see @sec-notes), so a loosely played chord counts.
+A note on its own is left alone, so a melody over the chords is untouched.
+
+- **Inversion** puts a different note at the bottom. Inverting C–E–G up
+  moves the lowest note above the top, giving E–G–C; inverting it again gives
+  G–C–E. Inverting down moves the top note below the bottom instead.
+- **Close** packs the notes into the octave above the lowest, as a hand
+  plays them without stretching: C–G–E–B, spread over two octaves, closes to
+  C–E–G–B.
+- **Spread** opens a chord out: every other note, from the second lowest, goes
+  up an octave, the bass staying where it is. C–E–G–B becomes C–G–E–B, a wider,
+  fuller sound.
+- **Drop-2** and **drop-3** take the second or third note from the top down an
+  octave. They are the standard voicings of jazz piano, guitar and big-band
+  writing. A close C–E–G–B with drop-2 becomes G–C–E–B, and with drop-3 E–C–G–B:
+  wider than close, but still comfortable under the fingers.
+- **Nearest** is a first form of **voice leading**: each chord takes the
+  inversion, in whichever octave, that moves least from the chord before.
+  Played in root position, each a little higher than the last, C, F and G
+  jump about: C–E–G, F–A–C, G–B–D. With Nearest, the C stays, the F becomes
+  C–F–A and the G becomes D–G–B, each note moving by a step or two, as a
+  pianist would play them. The first chord
+  follows the last one before the target; with none before it, it stays as
+  played. Where two voicings move equally little, Nearest takes the one
+  nearer the chord as played, so a long progression does not drift up or down
+  the keyboard.
+
+The voicings are in the transform menu's **C**hord voicing group, `, x C`:
+`k` inverts up and `j` down, as up and down elsewhere; `2` and `3` are drop-2
+and drop-3; `c` is close; `o` is spread, for an open voicing; and `n` is
+nearest. With `!` the range comes first: `!ib` then `C2` gives this bar's
+chords drop-2. Inverting twice is `.` again, or `:voice-invert 2`; a
+negative number inverts down. A chord whose new voicing would take a note
+beyond the MIDI range, or onto another of its notes, is left as it is, and the
+message row says how many were. A chord with too few notes for its shape, such
+as a triad for drop-3, which needs four, is passed over.
+
+To choose a voicing by ear, `, x C s`, or `:voice`, opens a settings panel.
+**Inversion** goes from three down to three up, and **Shape** is none, close,
+spread, drop-2 or drop-3, so drop-2 of a first inversion can be had. Each
+change is heard and drawn at once, worked out from the chords as they were
+played, so stepping back to 0 and none gives the original. **Leading** set
+to `nearest` leads each chord from the one before, as `n` does; Inversion
+then shows `by chord`, dimmed, because each chord's inversion is chosen for
+it, while Shape still applies, giving the nearest drop-2 of each chord. The
+panel remembers nothing: it opens on the chords as played each time.
+`:voice 1 shape=drop-2` or `:voice leading=nearest shape=close` voices at
+once, without the panel.
+
 ## Time, length and humanisation
 
 **Stretch** changes timing about the target's first event. A ratio of `2`

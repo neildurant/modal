@@ -127,6 +127,8 @@ after counts multiply.
 | `, x c s/l/i/m/d/t` | The same controller transforms from the transform menu |
 | `, c x` or `, x x` in a continuous lane | Reverse a complete, known held-value contour, then a time target |
 | `, x m` | Remap controllers, notes or program-change events, then a target |
+| `, x C k/j/2/3/c/o/n` | Voice chords: invert up / down, drop-2, drop-3, close, spread, nearest the one before, then a target |
+| `, x C s` | Voice chords by ear in the settings panel: Inversion, Shape, Leading |
 | `=` `-` `+` `_` on a ramp | Move its end by a grid step / nudge |
 | `, a r` | Make a tempo ramp over the selection, bar or section, or change the one here |
 | `, a R` | Bake the tempo ramp here into tempo changes |
