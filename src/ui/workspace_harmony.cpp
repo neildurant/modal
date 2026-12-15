@@ -361,6 +361,9 @@ CommandResult Workspace::makeChordObject(std::string_view text, core::TrackId tr
     object.length = to - from;
     object.chord = *chord;
     object.registerPitch = registerPitch;
+    // As a new note's: the track's default (decided 15 December 2026).
+    if (const auto* on = document_.song().track(track))
+        object.velocity = on->noteVelocity;
     auto tried = document_.song();
     const auto made = tried.addChordObject(track, object);
     if (!made.done())

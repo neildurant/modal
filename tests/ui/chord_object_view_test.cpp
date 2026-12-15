@@ -367,6 +367,7 @@ TEST_CASE("the leader then n twice takes a chord object's length and velocity fo
     t.type(U"]b]b:chord G\n");
     REQUIRE(t.document.song().chordObjects(id).size() == 3);
     CHECK(t.document.song().chordObjects(id)[2].length == 3 * t.q);
+    CHECK(t.document.song().chordObjects(id)[2].velocity == 70);
 
     // A note of the track's own comes first, as elsewhere.
     t.type(U"gg");
