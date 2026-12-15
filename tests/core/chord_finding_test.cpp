@@ -9,6 +9,7 @@
 #include <modal/core/transforms.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <initializer_list>
@@ -509,11 +510,14 @@ TEST_CASE("stabbed chords over a walking bass are found without it, as recorded"
             CHECK(p.found.inexact == 0);
         }
     }
-    // Taking the bass in finds each stab too.
+    // Taking the bass in keeps each stab whole, the bass joining where it adds a note to it.
     p.melody = ChordFinding::Line::Auto;
     p.bass = ChordFinding::Line::TakeIn;
     p.find();
-    CHECK(p.names().size() == 25);
+    CHECK(p.names() == Names{"C/E",   "C/E",   "C7/Bb",   "C/E", "C/E",   "C/E",  "C/E",
+                             "C7/Bb", "C/E",   "F",       "F",   "F7/Eb", "F",    "C/E",
+                             "C/E",   "C7/Bb", "C/E",     "C/E", "C/E",   "G7/F", "G7/F",
+                             "Em",    "F",     "CMaj7/E", "C/E"});
     CHECK(p.found.unnamed == 0);
 }
 
@@ -541,8 +545,9 @@ TEST_CASE("a bass line under chords is kept, or taken into them")
         p.play({58}, 4 * s, 4 * s);
         p.play({64, 67, 72}, 6 * s, s);
         p.find();
-        CHECK(p.names() == Names{"C", "C7/Bb"});
-        CHECK(p.left() == Pitches{72}); // doubling the first's bass
+        CHECK(p.names() == Names{"C/E", "C7/Bb"});
+        CHECK(p.left() == Pitches{48}); // doubled in the first
+        CHECK(p.times() == Ticks{2, 3, 6, 7});
         CHECK(p.found.inexact == 0);
         CHECK(p.found.unnamed == 0);
     }
@@ -552,6 +557,17 @@ TEST_CASE("a bass line under chords is kept, or taken into them")
         p.find();
         CHECK(p.names() == Names{"C/E", "C/E"});
         CHECK(p.left() == Pitches{36, 40});
+    }
+    SECTION("but not one struck as the chord ends")
+    {
+        p.events = {};
+        p.bass = ChordFinding::Line::TakeIn;
+        p.play({64, 67, 72}, 2 * s, s);
+        p.play({57}, 3 * s, 4 * s);
+        p.find();
+        CHECK(p.names() == Names{"C/E"});
+        CHECK(p.times() == Ticks{2, 3});
+        CHECK(p.left() == Pitches{57});
     }
     SECTION("taken in, without joining stabs over one note")
     {
@@ -570,10 +586,54 @@ TEST_CASE("a bass line under chords is kept, or taken into them")
         held.play({48, 60, 64, 67}, 0, 16 * held.s);
         held.find();
         CHECK(held.names() == Names{"C"});
-        CHECK(held.left() == Pitches{60}); // the octave doubled, which an object can't play
+        CHECK(held.left() == Pitches{48}); // the octave doubled, the one further off
         held.bass = ChordFinding::Line::Keep;
         held.find();
         CHECK(held.names() == Names{"C"});
         CHECK(held.left() == Pitches{48});
+    }
+}
+
+TEST_CASE("of a note doubled in another octave, the one nearer the chord's others is in it")
+{
+    Playing p{MODAL_ANY_PPQN()};
+    const auto s = p.s;
+    const auto played = [&] { return chordObjectPitches(p.found.objects.at(0), {}); };
+    SECTION("over a bass struck by itself")
+    {
+        p.bass = ChordFinding::Line::TakeIn;
+        const int low = GENERATE(48, 52, 55); // C, E and G, each doubled in the stab
+        p.play({low}, 0, 4 * s);
+        p.play({64, 67, 72}, 2 * s, s);
+        p.find();
+        CHECK(p.names() == Names{"C/E"});
+        CHECK(played() == Pitches{64, 67, 72});
+        CHECK(p.left() == Pitches{low});
+    }
+    SECTION("above it too")
+    {
+        p.play({48, 52, 55, 76}, 0, 8 * s);
+        p.find();
+        CHECK(played() == Pitches{48, 52, 55});
+        CHECK(p.left() == Pitches{76});
+    }
+    SECTION("struck again on each beat, one chord still, each bass note left")
+    {
+        for (Tick beat = 0; beat < 4; ++beat)
+        {
+            p.play({48, 60, 64, 67}, 4 * beat * s, 4 * s);
+        }
+        p.find();
+        CHECK(p.names() == Names{"C"});
+        CHECK(p.times() == Ticks{0, 16});
+        CHECK(p.left() == Pitches{48, 48, 48, 48});
+    }
+    SECTION("but a bass struck with the chord and near it is its own")
+    {
+        p.play({48, 55, 60, 64}, 0, 8 * s);
+        p.find();
+        CHECK(p.names() == Names{"C"});
+        CHECK(played() == Pitches{48, 55, 64});
+        CHECK(p.left() == Pitches{60});
     }
 }

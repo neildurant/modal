@@ -12,7 +12,6 @@
 #include <iterator>
 #include <limits>
 #include <optional>
-#include <tuple>
 #include <utility>
 #include <variant>
 
@@ -354,6 +353,11 @@ private:
     // The chord without a bass note taken into it, where with it the object would play pitches
     // that weren't played, and without it wouldn't.
     Named withoutBass(const Chord& chord, const Pool& notes) const;
+    // A chord with notes doubled in other octaves, which an object can't play, with only those
+    // of them that lie closest together.
+    Named closest(const Pool& notes) const;
+    // Either of those, where it's called for.
+    Named settled(Named found) const;
     std::vector<int> pitchesOf(const Pool& pool) const;
     bool takesBass(std::size_t n) const
     {
@@ -659,10 +663,102 @@ Finder::Named Finder::withoutBass(const Chord& chord, const Pool& notes) const
     return found && !adds(found->first, found->second) ? found : std::nullopt;
 }
 
+Finder::Named Finder::closest(const Pool& notes) const
+{
+    const auto pitches = pitchesOf(notes);
+    // Every way of taking one of each note, whatever its octave.
+    std::vector<std::vector<int>> ways{{}};
+    for (std::size_t wanted = 0; wanted < 12; ++wanted)
+    {
+        std::vector<std::vector<int>> more;
+        for (const int pitch : pitches)
+        {
+            if (classOf(pitch) == wanted)
+            {
+                for (auto way : ways)
+                {
+                    way.push_back(pitch);
+                    more.push_back(std::move(way));
+                }
+            }
+        }
+        if (!more.empty())
+        {
+            ways = std::move(more);
+        }
+    }
+    if (ways.size() < 2)
+    {
+        return std::nullopt;
+    }
+    // A bass struck with the rest and within an octave of them is the chord's own.
+    const auto lowest =
+        *std::ranges::min_element(notes, {}, [&](std::size_t n) { return played_[n].pitch; });
+    const bool ownBass =
+        pitches[1] - pitches[0] < 12 && std::ranges::any_of(
+                                            notes,
+                                            [&](std::size_t n)
+                                            {
+                                                return played_[n].pitch == pitches[1] &&
+                                                       played_[n].group == played_[lowest].group;
+                                            });
+    for (auto& way : ways)
+    {
+        std::ranges::sort(way);
+    }
+    if (ownBass)
+    {
+        std::erase_if(ways, [&](const auto& way) { return way.front() != pitches.front(); });
+    }
+    std::ranges::stable_sort(ways, {}, [](const auto& way) { return way.back() - way.front(); });
+    for (const auto& way : ways)
+    {
+        Pool taken;
+        std::ranges::copy_if(notes, std::back_inserter(taken), [&](std::size_t n)
+                             { return std::ranges::binary_search(way, played_[n].pitch); });
+        if (auto chord = named(played_, taken);
+            chord && chordObjectPitches(voicedNearest(*chord, way), {}) == way)
+        {
+            return std::pair{std::move(*chord), std::move(taken)};
+        }
+    }
+    return std::nullopt;
+}
+
+Finder::Named Finder::settled(Named found) const
+{
+    if (!found)
+    {
+        return found;
+    }
+    if (auto close = closest(found->second))
+    {
+        return close;
+    }
+    auto without = withoutBass(found->first, found->second);
+    return without ? without : found;
+}
+
 std::size_t Finder::look(std::size_t s)
 {
     const auto& in = stretches_[s];
-    const auto heard = hear(in);
+    auto heard = hear(in);
+    // A bass struck as a chord ends isn't under it.
+    const auto after = [&](std::size_t n)
+    {
+        const auto chord = [&](std::size_t other) { return played_[other].struck; };
+        return takesBass(n) && !played_[n].struck && std::ranges::any_of(heard.struck, chord) &&
+               std::ranges::none_of(heard.struck,
+                                    [&](std::size_t other)
+                                    {
+                                        const auto& note = played_[other];
+                                        return note.struck && 2 * (note.end - played_[n].start) >=
+                                                                  note.end - note.start;
+                                    });
+    };
+    Pool sounding;
+    std::ranges::remove_copy_if(heard.struck, std::back_inserter(sounding), after);
+    heard.struck = std::move(sounding);
     // The chord before, if it runs up to here; one never crosses into another section.
     const bool sectionStarts = std::ranges::binary_search(how_.sections, in.start);
     auto* const before =
@@ -673,12 +769,8 @@ std::size_t Finder::look(std::size_t s)
         before->lastStart = in.start;
         add(before->notes, notes);
     };
-    const auto take = [&](std::size_t last, Chord chord, Pool notes, bool broken = false)
+    const auto take = [&](std::size_t last, Chord chord, const Pool& notes, bool broken = false)
     {
-        if (auto without = withoutBass(chord, notes))
-        {
-            std::tie(chord, notes) = std::move(*without);
-        }
         runs_.push_back({.chord = std::move(chord),
                          .last = last,
                          .first = in.start,
@@ -690,9 +782,11 @@ std::size_t Finder::look(std::size_t s)
 
     auto held = heard.held;
     add(held, heard.pedalled);
+    // A bass held on alone doesn't hold the chord.
     const auto stillHeld =
         before != nullptr
-            ? std::ranges::count_if(held, [&](std::size_t n) { return holds(before->notes, n); })
+            ? std::ranges::count_if(held, [&](std::size_t n)
+                                    { return !takesBass(n) && holds(before->notes, n); })
             : 0;
     const auto struck = under(heard.struck);
     if (struck.empty() && stillHeld > 0)
@@ -714,7 +808,7 @@ std::size_t Finder::look(std::size_t s)
                                   : 0;
         auto moved = heard.held;
         add(moved, heard.struck);
-        if (auto found = keysHeld > 1 ? name(moved) : std::nullopt)
+        if (auto found = keysHeld > 1 ? settled(name(moved)) : std::nullopt)
         {
             if (sameChord(before->chord, found->first))
             {
@@ -772,6 +866,8 @@ std::size_t Finder::look(std::size_t s)
     {
         found = struckAlone(heard.struck);
     }
+    // Before it's compared with the one before, so that one struck again is the same.
+    found = settled(std::move(found));
     if (found)
     {
         if (before != nullptr && sameChord(before->chord, found->first) && !stabbed)
