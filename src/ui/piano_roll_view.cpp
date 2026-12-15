@@ -293,26 +293,6 @@ constexpr std::uint8_t kChordObjectTint = 16; // and inside a chord object's fra
 constexpr std::uint8_t kScaleTint = 22;       // and of the scale's rows, with scalerows on
 constexpr std::uint8_t kTonicTint = 56;       // and of its tonic's
 
-// What a put puts, for its message and undo title: its events, and its ramps and chord objects
-// where there are any, "3 events and a chord object", or the events alone, if there's nothing
-// else, however few.
-std::string putWhat(std::size_t events, std::size_t ramps, std::size_t chords)
-{
-    const auto counted = [](std::size_t n, std::string_view one, std::string_view many)
-    { return n == 1 ? "a " + std::string{one} : std::to_string(n) + " " + std::string{many}; };
-    std::vector<std::string> parts;
-    if (events > 0 || (ramps == 0 && chords == 0))
-        parts.push_back(eventCount(events));
-    if (ramps > 0)
-        parts.push_back(counted(ramps, "ramp", "ramps"));
-    if (chords > 0)
-        parts.push_back(counted(chords, "chord object", "chord objects"));
-    std::string text;
-    for (std::size_t i = 0; i < parts.size(); ++i)
-        text += (i == 0 ? "" : i + 1 == parts.size() ? " and " : ", ") + parts[i];
-    return text;
-}
-
 bool isBlackKey(int pitch)
 {
     const int key = pitch % 12;
@@ -8603,27 +8583,12 @@ std::optional<std::string> PianoRollView::setChordField(const std::string& headi
     {
         return std::string{"There's no chord object here"};
     }
-    const auto& m = meter();
-    if (heading == "Start" || heading == "Length")
-    {
-        // As a note's are typed: a position, or a length as bars:beats:ticks or a note value.
-        const core::Event as{object->start, core::Note{60, 100, object->length}};
-        const auto changed =
-            setInspectorField(as, heading == "Start" ? "Position" : "Length", text, m);
-        if (const auto* why = std::get_if<std::string>(&changed))
-        {
-            return *why;
-        }
-        const auto& event = std::get<core::Event>(changed);
-        object->start = event.tick;
-        object->length = std::get<core::Note>(event.data).duration;
-        return applyChordObject(*object, false);
-    }
-    if (auto why = setChordObjectField(*object, heading, text))
+    if (auto why = setChordObjectField(*object, heading, text, meter()))
     {
         return why;
     }
-    return applyChordObject(*object, true);
+    // Heard where its notes may have changed, not as it's moved.
+    return applyChordObject(*object, heading != "Start" && heading != "Length");
 }
 
 std::optional<std::string> PianoRollView::stepChordField(const std::string& heading, int steps)
@@ -8633,29 +8598,17 @@ std::optional<std::string> PianoRollView::stepChordField(const std::string& head
     {
         return std::nullopt;
     }
-    if (heading == "Start" || heading == "Length")
+    // By a grid step in time.
+    const auto stepped = stepChordObjectField(*object, heading, steps, gridTicks());
+    if (const auto* why = std::get_if<std::string>(&stepped))
     {
-        // A grid step: the start moving it whole, the length moving its end.
-        const auto by = steps * gridTicks();
-        if (heading == "Start")
-        {
-            object->start = std::max<core::Tick>(object->start + by, 0);
-        }
-        else if (object->length + by <= 0)
-        {
-            return std::string{"A chord object has to end after it starts"};
-        }
-        else
-        {
-            object->length += by;
-        }
-        return applyChordObject(*object, false);
+        return *why;
     }
-    if (!stepChordObjectField(*object, heading, steps))
+    if (!std::get<bool>(stepped))
     {
         return std::nullopt;
     }
-    return applyChordObject(*object, true);
+    return applyChordObject(*object, heading != "Start" && heading != "Length");
 }
 
 std::optional<std::string> PianoRollView::applyChordObject(const core::ChordObject& object,

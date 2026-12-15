@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <modal/core/chords.hpp>
 #include <modal/core/pitch.hpp>
 #include <modal/ui/event_list.hpp>
 
@@ -101,6 +102,11 @@ EventList::EventList(core::Song song, std::optional<core::TrackId> track)
     }
     if (track_)
     {
+        const auto chords = song_.chordObjects(*track_);
+        for (std::size_t i = 0; i < chords.size(); ++i)
+        {
+            add(RowKind::Chord, chords[i].start, i, false);
+        }
         const auto events = song_.events(*track_).all();
         for (std::size_t i = 0; i < events.size(); ++i)
         {
@@ -153,6 +159,19 @@ RowText EventList::text(std::size_t row) const
     case RowKind::End:
         set(Column::Event, "end");
         break;
+    case RowKind::Chord:
+    {
+        // Its symbol, spelled by the key where it starts, its velocity and its length, as a
+        // note's are shown.
+        const auto& object = song_.chordObjects(*track_)[r.index];
+        set(Column::Event, "chord");
+        set(Column::Data,
+            core::chordText(object.chord, core::spellingKey(song_, track_, object.start)));
+        set(Column::Value, std::to_string(object.velocity));
+        set(Column::Length,
+            lengthText(object.length, song_.ppqn(), meter().signatureAt(object.start)));
+        break;
+    }
     case RowKind::Event:
     {
         const auto& event = song_.events(*track_)[r.index];

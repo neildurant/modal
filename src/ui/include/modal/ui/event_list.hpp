@@ -25,6 +25,7 @@ enum class RowKind : std::uint8_t
     Tempo,
     Key,
     Label,
+    Chord, // one of the track's chord objects (agreed 15 December 2026)
     Event, // one of the track's events
     End,   // the end of the song, last
 };
@@ -33,7 +34,8 @@ struct EventRow
 {
     RowKind kind;
     core::Tick tick;   // from the song's start
-    std::size_t index; // the event's in the track's events, or the section's, change's or label's
+    std::size_t index; // the event's in the track's events, the chord object's in its chord
+                       // objects, or the section's, change's or label's
     bool dim;          // the conductor's, shown in a track's list to find the way by; it's
                        // changed only in the conductor's own list (decided in milestone 4)
 };
@@ -66,9 +68,10 @@ struct RowText
 
 // One track's event list, or the conductor's: a row for each of the track's events, with
 // the conductor's section starts, meter, tempo and key changes and labels among them, dimmed,
-// and the end of the song last (decided in milestone 4). The conductor's list has its own
-// rows, not dimmed, and no events. At the same tick, a section comes first, then meter,
-// tempo, key and labels, then events in the order they're sent. Meters are the track's own
+// and the end of the song last (decided in milestone 4), and a row for each of its chord
+// objects (agreed 15 December 2026). The conductor's list has its own rows, not dimmed, and no
+// events. At the same tick, a section comes first, then meter, tempo, key and labels, then
+// chord objects, then events in the order they're sent. Meters are the track's own
 // where it has them, and then not dimmed.
 class EventList
 {

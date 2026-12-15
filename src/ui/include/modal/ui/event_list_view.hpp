@@ -151,9 +151,11 @@ private:
     // ticks from it, and the bars' length.
     bool operateRows(std::string_view op, std::size_t from, std::size_t to,
                      std::optional<core::Tick> bar = std::nullopt, core::Tick span = 0);
-    // The same for some of the track's events, by index in order, the cursor going to a row.
+    // The same for some of the track's events, and of its chord objects, each by index in
+    // order, the cursor going to a row.
     bool operateEvents(std::string_view op, const std::vector<std::size_t>& taken, std::size_t row,
-                       std::optional<core::Tick> bar = std::nullopt, core::Tick span = 0);
+                       std::optional<core::Tick> bar = std::nullopt, core::Tick span = 0,
+                       const std::vector<std::size_t>& chords = {});
     // The notes of the chord holding the note on the cursor's row and as many chords after it
     // as the count says less one (ic), or none, saying so, if it isn't a note's.
     std::vector<std::size_t> chordHere(int count);
@@ -191,6 +193,11 @@ private:
     // pitch, and puts the cursor on it. Returns why not, or nothing.
     std::optional<std::string> replaceEvent(std::size_t row, const core::Event& changed,
                                             Column field);
+    // Sets or, with steps, steps a field of a chord object's row, by its heading in the
+    // inspector (Chord, Start, Length, Velocity and the others), as the piano roll does, and
+    // puts the cursor on it where it's gone. Returns why not, or nothing.
+    std::optional<std::string> changeChordRow(std::size_t row, std::string_view heading,
+                                              std::string_view text, int steps);
 
     // Changes the song as one undo step, made where the cursor is, and shows the change.
     bool edit(std::string title, const std::function<void(core::Song&)>& change);

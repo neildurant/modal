@@ -3,6 +3,7 @@
 #include <modal/core/chords.hpp>
 #include <modal/core/pitch.hpp>
 #include <modal/ui/chord_object_fields.hpp>
+#include <modal/ui/event_edit.hpp>
 #include <modal/ui/event_text.hpp>
 #include <modal/ui/ramp_fields.hpp>
 #include <modal/ui/view_parts.hpp>
@@ -80,9 +81,22 @@ Inspection chordObjectInspection(const core::ChordObject& object, std::span<cons
 }
 
 std::optional<std::string> setChordObjectField(core::ChordObject& object, std::string_view heading,
-                                               std::string_view text)
+                                               std::string_view text, const core::MeterMap& meter)
 {
     text = trimmed(text);
+    if (heading == "Start" || heading == "Length")
+    {
+        // As a note's are typed: a position, or a length as bars:beats:ticks or a note value.
+        const core::Event as{object.start, core::Note{60, 100, object.length}};
+        const auto changed =
+            setInspectorField(as, heading == "Start" ? "Position" : "Length", text, meter);
+        if (const auto* why = std::get_if<std::string>(&changed))
+            return *why;
+        const auto& event = std::get<core::Event>(changed);
+        object.start = event.tick;
+        object.length = std::get<core::Note>(event.data).duration;
+        return std::nullopt;
+    }
     if (heading == "Chord")
     {
         const auto chord = core::parseChord(text);
@@ -145,10 +159,22 @@ std::optional<std::string> setChordObjectField(core::ChordObject& object, std::s
     return "Can't set " + std::string{heading};
 }
 
-bool stepChordObjectField(core::ChordObject& object, std::string_view heading, int steps)
+std::variant<bool, std::string> stepChordObjectField(core::ChordObject& object,
+                                                     std::string_view heading, int steps,
+                                                     core::Tick timeStep)
 {
     const auto old = object;
-    if (heading == "Chord")
+    if (heading == "Start")
+    {
+        object.start = std::max<core::Tick>(object.start + steps * timeStep, 0);
+    }
+    else if (heading == "Length")
+    {
+        if (object.length + steps * timeStep <= 0)
+            return std::string{"A chord object has to end after it starts"};
+        object.length += steps * timeStep;
+    }
+    else if (heading == "Chord")
     {
         if (!transpose(object, steps))
             return false;

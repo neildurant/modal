@@ -11,6 +11,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <variant>
 
 namespace modal::ui
 {
@@ -22,16 +23,20 @@ Inspection chordObjectInspection(const core::ChordObject& object, std::span<cons
                                  const core::MeterMap& meter, core::Ppqn ppqn,
                                  const core::Key* key);
 
-// Sets Chord, Register, Inversion, Shape, Leading or Velocity from what's typed: a chord's name,
-// a note (G#2) or a change in semitones (+5), a number from -3 to 3 or a change (+1), a shape's
-// name, off or nearest, or a velocity or change (+10, 80%); why not if it can't be, the object
-// then left as it was. Start and Length are the view's, which knows the bars and grid.
+// Sets Chord, Start, Length, Register, Inversion, Shape, Leading or Velocity from what's typed:
+// a chord's name; a position or length as a note's are typed, in the bars of that meter; a note
+// (G#2) or a change in semitones (+5); a number from -3 to 3 or a change (+1); a shape's name;
+// off or nearest; or a velocity or change (+10, 80%). Why not if it can't be, the object then
+// left as it was.
 std::optional<std::string> setChordObjectField(core::ChordObject& object, std::string_view heading,
-                                               std::string_view text);
+                                               std::string_view text, const core::MeterMap& meter);
 
 // Steps one of them, as Up and Down do, within its range: the chord a semitone, its register
-// with it, as Alt-k does; the register a semitone; the shape and leading through their
-// choices. False if it isn't one of them or can go no further.
-bool stepChordObjectField(core::ChordObject& object, std::string_view heading, int steps);
+// with it, as Alt-k does; the start, moving it whole, and the length, moving its end, by a time
+// step; the register a semitone; the shape and leading through their choices. Why not where it
+// can't, or nothing; false (as nothing to do) where it isn't one of them or can go no further.
+std::variant<bool, std::string> stepChordObjectField(core::ChordObject& object,
+                                                     std::string_view heading, int steps,
+                                                     core::Tick timeStep);
 
 } // namespace modal::ui

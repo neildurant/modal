@@ -1961,6 +1961,23 @@ std::string eventCount(std::size_t events)
     return events == 1 ? std::string{"1 event"} : std::to_string(events) + " events";
 }
 
+std::string putWhat(std::size_t events, std::size_t ramps, std::size_t chords)
+{
+    const auto counted = [](std::size_t n, std::string_view one, std::string_view many)
+    { return n == 1 ? "a " + std::string{one} : std::to_string(n) + " " + std::string{many}; };
+    std::vector<std::string> parts;
+    if (events > 0 || (ramps == 0 && chords == 0))
+        parts.push_back(eventCount(events));
+    if (ramps > 0)
+        parts.push_back(counted(ramps, "ramp", "ramps"));
+    if (chords > 0)
+        parts.push_back(counted(chords, "chord object", "chord objects"));
+    std::string text;
+    for (std::size_t i = 0; i < parts.size(); ++i)
+        text += (i == 0 ? "" : i + 1 == parts.size() ? " and " : ", ") + parts[i];
+    return text;
+}
+
 std::string rampsLeftAlone(std::size_t ramps)
 {
     return ramps == 1 ? std::string{"a ramp left alone"}

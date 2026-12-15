@@ -466,3 +466,152 @@ TEST_CASE("a chord object moved onto a note keeps the cursor until another comma
     CHECK(t.view().currentNote());
     CHECK_FALSE(t.view().currentChordObject());
 }
+
+namespace
+{
+
+// The Keys track's event list, at its first row.
+struct Listed : Chords
+{
+    explicit Listed(core::Ppqn ppqn = core::kPpqn)
+        : Chords{ppqn}
+    {
+        ws.show(ViewKind::EventList);
+        type(U"gg");
+    }
+    const EventListView& list() const { return ws.eventList(); }
+    const EventRow& row() const { return list().list().rows()[list().row()]; }
+    std::string cell(Column column) const { return list().list().text(list().row())[column]; }
+    // To the row of a chord object.
+    void toChord(std::size_t index)
+    {
+        type(U"gg");
+        for (int i = 0; i < 20 && !(row().kind == RowKind::Chord && row().index == index); ++i)
+            type(U"j");
+        REQUIRE(row().kind == RowKind::Chord);
+        REQUIRE(row().index == index);
+    }
+    core::TrackId id() const { return document.song().tracks()[0]->id(); }
+    core::ChordObject object(std::size_t index) const
+    {
+        return document.song().chordObjects(id())[index];
+    }
+};
+
+} // namespace
+
+TEST_CASE("chord objects are rows of the event list, among the notes, in the accent colour")
+{
+    Listed t{MODAL_ANY_PPQN()};
+    std::vector<std::pair<std::string, std::string>> rows;
+    const auto& list = t.list().list();
+    for (std::size_t r = 0; r < list.rows().size(); ++r)
+    {
+        if (list.rows()[r].kind == RowKind::Chord || list.rows()[r].kind == RowKind::Event)
+        {
+            const auto data = list.text(r)[Column::Data];
+            rows.emplace_back(list.text(r)[Column::Event], data.substr(0, data.find(" (")));
+        }
+    }
+    using Rows = std::vector<std::pair<std::string, std::string>>;
+    CHECK(rows == Rows{{"chord", "C"}, {"note", "E4"}, {"chord", "F"}});
+    t.toChord(0);
+    CHECK(t.cell(Column::Value) == "100");
+    CHECK(t.cell(Column::Length) == t.list().list().text(t.list().row())[Column::Length]);
+    // The inspector shows it as the piano roll does.
+    bool shown = false;
+    for (const auto& region : t.ws.frame())
+        for (const auto& run : region.text)
+            shown = shown || run.text == U"Inversion";
+    CHECK(shown);
+    // ) stops on it as on a chord of notes.
+    t.type(U")");
+    CHECK(t.row().kind == RowKind::Event);
+    t.type(U")");
+    CHECK(t.row().kind == RowKind::Chord);
+    CHECK(t.row().index == 1);
+    // Switching to the piano roll lands on it.
+    t.ws.show(ViewKind::PianoRoll);
+    CHECK(t.view().currentChordObject() == 1);
+}
+
+TEST_CASE("a chord object's fields are edited in the event list as a note's are")
+{
+    Listed t{MODAL_ANY_PPQN()};
+    t.toChord(0);
+    // Its symbol, typed.
+    t.type(U"l"); // Position to Data
+    REQUIRE(t.list().field() == Column::Data);
+    t.type(U"\n");
+    REQUIRE(t.list().editingField());
+    t.ws.handle(Key::of(NamedKey::Backspace), 0);
+    t.type(U"Am7\n");
+    CHECK(core::chordText(t.object(0).chord, nullptr) == "Am7");
+    CHECK(t.cell(Column::Data) == "Am7");
+    t.type(U"\n");
+    t.ws.handle(Key::of(NamedKey::Backspace), 0);
+    t.ws.handle(Key::of(NamedKey::Backspace), 0);
+    t.ws.handle(Key::of(NamedKey::Backspace), 0);
+    t.type(U"Q\n");
+    CHECK(t.ws.message().starts_with("Not a chord: Q"));
+    t.ws.handle(Key::of(NamedKey::Escape), 0);
+    CHECK(core::chordText(t.object(0).chord, nullptr) == "Am7");
+
+    // Its velocity, stepped.
+    t.type(U"l");
+    REQUIRE(t.list().field() == Column::Value);
+    t.ws.handle(Key::typed(U'a', kCtrl), 0);
+    CHECK(t.object(0).velocity == 101);
+    // The F's start, stepped a beat at a time, the cursor going with it; the C fills bar 1,
+    // so it can't go back into it.
+    t.toChord(1);
+    while (t.list().field() != Column::Position)
+        t.type(U"h");
+    t.ws.handle(Key::typed(U'a', kCtrl), 0);
+    t.ws.handle(Key::typed(U'a', kCtrl), 0);
+    CHECK(t.object(1).start == 6 * t.q);
+    CHECK(t.row().kind == RowKind::Chord);
+    CHECK(t.row().index == 1);
+    t.type(U"u");
+    CHECK(t.object(1).start == 5 * t.q);
+    t.ws.handle(Key::typed(U'x', kCtrl), 0);
+    t.ws.handle(Key::typed(U'x', kCtrl), 0);
+    CHECK(t.ws.refused());
+    CHECK(t.object(1).start == 4 * t.q);
+}
+
+TEST_CASE("e opens a chord object's panel in the event list, and x, yy, p and M act on it")
+{
+    Listed t{MODAL_ANY_PPQN()};
+    t.toChord(0);
+    t.type(U"e");
+    REQUIRE(t.ws.mode() == Mode::CommandLine);
+    for (int i = 0; i < 5; ++i) // Chord, Start, Length, Register, Inversion, to Shape
+        t.ws.handle(Key::of(NamedKey::Tab), 0);
+    t.ws.handle(Key::of(NamedKey::Down), 0);
+    t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+    CHECK(t.object(0).shape == core::ChordObject::Shape::Close);
+    CHECK(t.ws.mode() == Mode::Normal);
+
+    t.type(U"M");
+    CHECK(t.object(0).muted);
+    t.type(U"M");
+
+    t.type(U"x");
+    REQUIRE(t.document.song().chordObjects(t.id()).size() == 1);
+    CHECK(t.object(0).chord == *core::parseChord("F"));
+    // Put back where it was, as a chord object with its settings.
+    t.type(U"gg");
+    t.type(U"p");
+    INFO(t.ws.message());
+    CHECK(t.ws.message().starts_with("Put a chord object in Keys"));
+    const auto objects = t.document.song().chordObjects(t.id());
+    REQUIRE(objects.size() == 2);
+    CHECK(objects[0].chord == *core::parseChord("C"));
+    CHECK(objects[0].start == 0);
+    CHECK(objects[0].shape == core::ChordObject::Shape::Close);
+
+    t.toChord(1);
+    t.type(U"yy");
+    CHECK(t.ws.message() == "Yanked the F");
+}

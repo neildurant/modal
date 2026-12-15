@@ -419,6 +419,10 @@ std::optional<std::string> describeTimeRange(std::string_view motion);
 
 // How many events, as words: "1 event", "3 events".
 std::string eventCount(std::size_t events);
+// What an edit takes or puts, for its message and undo title: its events, and its ramps and
+// chord objects where there are any, "3 events and a chord object", or the events alone if
+// there's nothing else, however few.
+std::string putWhat(std::size_t events, std::size_t ramps, std::size_t chords);
 // How many ramps an edit left alone: `a ramp left alone`, `2 ramps left alone`.
 std::string rampsLeftAlone(std::size_t ramps);
 

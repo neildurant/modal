@@ -375,7 +375,7 @@ TEST_CASE("M mutes a ramp as a whole, its points with it, from the lane or the e
     r.type(U"vG");
     r.type(U"M");
     CHECK(r.ramps().front().muted);
-    CHECK(r.document.latestStep()->title.ends_with(" and 1 ramp in Synth"));
+    CHECK(r.document.latestStep()->title.ends_with(" and a ramp in Synth"));
 }
 
 TEST_CASE("Ramping with , c r takes a lane selection's time, and needs a controller lane")

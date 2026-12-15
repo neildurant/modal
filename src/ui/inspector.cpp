@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <modal/core/chord_object.hpp>
 #include <modal/core/controllers.hpp>
 #include <modal/core/pitch.hpp>
+#include <modal/ui/chord_object_fields.hpp>
 #include <modal/ui/event_edit.hpp>
 #include <modal/ui/event_text.hpp>
 #include <modal/ui/inspector.hpp>
@@ -190,6 +192,15 @@ Inspection inspect(const EventList& list, std::size_t row)
         add("Song", barsText(meter.toBarBeatTick(std::max<core::Tick>(r.tick - 1, 0)).bar) + ", " +
                         songTime(song.tempo().toTime(r.tick)));
         return result;
+    case RowKind::Chord:
+    {
+        // As the piano roll shows one.
+        const auto id = *list.track();
+        const auto objects = song.chordObjects(id);
+        const auto voicings = core::chordObjectVoicings(objects);
+        return chordObjectInspection(objects[r.index], voicings[r.index], meter, song.ppqn(),
+                                     core::spellingKey(song, id, r.tick));
+    }
     case RowKind::Event:
         break;
     }

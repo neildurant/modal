@@ -1203,6 +1203,14 @@ TEST_CASE("a sample of chord objects", "[.sample]")
     window->draw(view.frame(), *builtInTheme("dark"));
     CHECK(window->saveFrame(base + "-chords-rows.bmp"));
     view.handle(Key::of(NamedKey::Escape), 0);
+    // The Chords track's event list, the cursor on the Am7's row.
+    view.show(ViewKind::EventList);
+    for (const auto* theme : {"dark", "light"})
+    {
+        window->draw(view.frame(), *builtInTheme(theme));
+        CHECK(window->saveFrame(base + "-chords-list-" + theme + ".bmp"));
+    }
+    view.show(ViewKind::PianoRoll);
     // The Pad, its notes and an Em9 over them.
     for (std::size_t i = 6; i < document.song().tracks().size(); ++i)
     {
