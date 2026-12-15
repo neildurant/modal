@@ -572,7 +572,8 @@ void PianoRollView::setGrid(core::NoteFraction grid)
 
 bool PianoRollView::editEvents(std::string title,
                                const std::function<void(core::EventList&)>& change,
-                               std::string_view mergeKey)
+                               std::string_view mergeKey,
+                               const std::function<void(core::Song&)>& also)
 {
     const auto id = trackId();
     if (!id)
@@ -598,6 +599,8 @@ bool PianoRollView::editEvents(std::string title,
         {
             core::updateTargetEvents(song, target,
                                      [&](core::EventList& events) { events = changed; });
+            if (also)
+                also(song);
         },
         mergeKey);
     refresh();
@@ -826,7 +829,33 @@ void PianoRollView::selectObject(std::string_view object, int count, Selection& 
 {
     // in and ic select what an operator takes with them, their notes and only those: a box of
     // their pitches over their starts (decided November 2026, so vind is dind); the other
-    // objects their time, on every pitch, as their operators take it.
+    // objects their time, on every pitch, as their operators take it. On a chord object, ic and
+    // ac select the box of its notes over its time, which an operator then takes it by.
+    if (object == "object-chord" || object == "object-chord-object")
+    {
+        if (const auto index = inLane_ ? std::nullopt : currentChordObject())
+        {
+            const auto objects = shownChordObjects();
+            const auto& chord = objects[*index];
+            const auto pitches = core::chordObjectVoicings(objects)[*index];
+            if (!pitches.empty())
+            {
+                const auto low = static_cast<std::uint8_t>(pitches.front());
+                const auto high = static_cast<std::uint8_t>(pitches.back());
+                selection.kind = SelectionKind::Box;
+                selection.anchor = SongCursor{trackId(), chord.start, low};
+                selection.span = std::pair{chord.start, chord.end()};
+                selection.starts = std::pair{chord.start, chord.start + 1};
+                setCursor(SongCursor{trackId(), chord.start, high});
+            }
+            return;
+        }
+        if (object == "object-chord-object")
+        {
+            host_.refuse("No chord object here", MessageKind::Warning);
+            return;
+        }
+    }
     if (object != "object-note" && object != "object-chord")
     {
         const auto span = objectSpan(object, count);
@@ -1066,7 +1095,8 @@ bool PianoRollView::addNote(int count, bool advance)
 }
 
 bool PianoRollView::operateOn(std::string_view op, const std::vector<std::size_t>& notes,
-                              core::Tick from, core::Tick span)
+                              core::Tick from, core::Tick span,
+                              const std::vector<std::size_t>& chords)
 {
     const auto eventRead = targetEvents();
     const auto& events = *eventRead;
@@ -1080,31 +1110,76 @@ bool PianoRollView::operateOn(std::string_view op, const std::vector<std::size_t
         event.tick -= from;
         taken.push_back(std::move(event));
     }
+    // The chord objects starting in the range go with its notes, as ramps do with a bar's.
+    const auto objects = shownChordObjects();
+    if (!chords.empty())
+    {
+        auto& takenChords = reg.chords.emplace_back();
+        for (const auto c : chords)
+        {
+            auto object = objects[c];
+            object.start -= from;
+            takenChords.push_back(object);
+        }
+    }
     reg.span = span;
     reg.pitch = cursor().pitch;
-    const auto what = notes.size() == 1
-                          ? pitchNameAt(std::get<core::Note>(events[notes.front()].data).pitch,
-                                        events[notes.front()].tick)
-                          : std::to_string(notes.size()) + " notes";
+    const auto noteText = notes.size() == 1
+                              ? pitchNameAt(std::get<core::Note>(events[notes.front()].data).pitch,
+                                            events[notes.front()].tick)
+                              : std::to_string(notes.size()) + " notes";
+    const auto chordText = chords.size() == 1
+                               ? "the " + core::chordText(objects[chords.front()].chord,
+                                                          keyAt(objects[chords.front()].start))
+                               : std::to_string(chords.size()) + " chord objects";
+    const auto what = chords.empty()  ? noteText
+                      : notes.empty() ? chordText
+                                      : noteText + " and " + chordText;
     if (op == "operator-yank")
     {
         host_.setMessage(what + " yanked", MessageKind::Information);
         return true;
     }
-    if (notes.empty())
+    if (notes.empty() && chords.empty())
     {
         host_.refuse("No notes there to delete", MessageKind::Information);
         return true;
     }
-    editEvents("Delete " + what + " in " + trackName(),
-               [&](core::EventList& list)
-               {
-                   for (auto it = notes.rbegin(); it != notes.rend(); ++it)
-                   {
-                       list.erase(*it);
-                   }
-               });
+    const auto id = *trackId();
+    editEvents(
+        "Delete " + what + " in " + trackName(),
+        [&](core::EventList& list)
+        {
+            for (auto it = notes.rbegin(); it != notes.rend(); ++it)
+            {
+                list.erase(*it);
+            }
+        },
+        {},
+        [&](core::Song& song)
+        {
+            for (auto it = chords.rbegin(); it != chords.rend(); ++it)
+                song.removeChordObject(id, *it);
+        });
     return true;
+}
+
+std::vector<std::size_t> PianoRollView::chordObjectsIn(core::Tick from, core::Tick to,
+                                                       bool selection) const
+{
+    std::vector<std::size_t> found;
+    const auto objects = shownChordObjects();
+    const auto voicings = core::chordObjectVoicings(objects);
+    for (std::size_t i = 0; i < objects.size(); ++i)
+    {
+        if (objects[i].start < from || objects[i].start >= to)
+            continue;
+        if (selection && (voicings[i].empty() ||
+                          !takes(objects[i].start, static_cast<std::uint8_t>(voicings[i].front()))))
+            continue;
+        found.push_back(i);
+    }
+    return found;
 }
 
 bool PianoRollView::put(bool insert, bool ending, bool atPitch)
@@ -5043,6 +5118,10 @@ bool PianoRollView::operate(std::string_view op, std::string_view motion, int co
     {
         return takeChordObject(*object, op == "operator-delete");
     }
+    if (const auto done = operateOnChordObject(op, motion))
+    {
+        return *done;
+    }
     if (motion == "operator-line" || motion == "object-bar-contents" || motion == "object-bar")
     {
         return operateOnBars(op, count, motion == "object-bar");
@@ -5069,7 +5148,7 @@ bool PianoRollView::operate(std::string_view op, std::string_view motion, int co
                     taken.push_back(i);
                 }
             }
-            return operateOn(op, taken, from, to - from);
+            return operateOn(op, taken, from, to - from, chordObjectsIn(from, to, true));
         }
         if (selectedPitches())
         {
@@ -5103,7 +5182,7 @@ bool PianoRollView::operate(std::string_view op, std::string_view motion, int co
         // it, and ie, the song as far as this track goes: the track's notes, from the start, taken
         // as bars.
         const auto end = document_.song().end();
-        const bool done = operateOn(op, notesIn(0, end), 0, end);
+        const bool done = operateOn(op, notesIn(0, end), 0, end, chordObjectsIn(0, end));
         host_.eventRegister().bars = true;
         return done;
     }
@@ -5112,8 +5191,8 @@ bool PianoRollView::operate(std::string_view op, std::string_view motion, int co
         // is: this section's notes and as many sections' after it as the count says less one,
         // taken as bars.
         const auto range = sectionsFrom(document_.song(), time_, count);
-        const bool done =
-            operateOn(op, notesIn(range.from, range.to), range.from, range.to - range.from);
+        const bool done = operateOn(op, notesIn(range.from, range.to), range.from,
+                                    range.to - range.from, chordObjectsIn(range.from, range.to));
         host_.eventRegister().bars = true;
         return done;
     }
@@ -5153,7 +5232,7 @@ bool PianoRollView::operate(std::string_view op, std::string_view motion, int co
     }
     const auto span = motion == "object-beat" ? objectSpan(motion, count) : timeSpan(motion, count);
     return span && operateOn(op, notesIn(span->first, span->second), span->first,
-                             span->second - span->first);
+                             span->second - span->first, chordObjectsIn(span->first, span->second));
 }
 
 bool PianoRollView::acrossPitches(std::string_view motion) const
@@ -5405,7 +5484,8 @@ bool PianoRollView::operateOnBars(std::string_view op, int count, bool time)
     auto to = std::min(m.barStart(bar + std::max(count, 1)), song.end());
     if (!time)
     {
-        const bool done = operateOn(op, notesIn(from, to), from, to - from);
+        const bool done =
+            operateOn(op, notesIn(from, to), from, to - from, chordObjectsIn(from, to));
         host_.eventRegister().bars = true;
         return done;
     }
@@ -8490,6 +8570,44 @@ bool PianoRollView::changeChordObject(std::size_t index, const std::string& titl
         hearChordObject(tried.index);
     }
     heldChord_ = tried.index;
+    return true;
+}
+
+std::optional<bool> PianoRollView::operateOnChordObject(std::string_view op,
+                                                        std::string_view motion)
+{
+    const bool whole = motion == "object-chord-object";
+    if (!whole && motion != "object-chord")
+    {
+        return std::nullopt;
+    }
+    const auto index = currentChordObject();
+    if (!index)
+    {
+        if (!whole)
+            return std::nullopt; // ic on notes, as before
+        host_.refuse("No chord object here", MessageKind::Warning);
+        return true;
+    }
+    if (whole)
+    {
+        return takeChordObject(*index, op == "operator-delete");
+    }
+    const auto objects = shownChordObjects();
+    const auto& object = objects[*index];
+    const auto name = core::chordText(object.chord, keyAt(object.start));
+    if (op != "operator-yank")
+    {
+        host_.refuse("The " + name + "'s notes are made by it: " + host_.keysOf("operator-delete") +
+                         "ac deletes it",
+                     MessageKind::Information);
+        return true;
+    }
+    const auto voicings = core::chordObjectVoicings(objects);
+    host_.eventRegister() = chordObjectNotes(object, voicings[*index]);
+    host_.eventRegister().pitch = pitch_;
+    host_.took(Taken::Yank);
+    host_.setMessage("Yanked the " + name + "'s notes", MessageKind::Information);
     return true;
 }
 

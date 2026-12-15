@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <modal/core/chord_object.hpp>
 #include <modal/core/event.hpp>
 #include <modal/core/meter_map.hpp>
 #include <modal/core/takes.hpp>
@@ -750,7 +751,11 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
         const auto& track = *tracks[topTrack + static_cast<std::size_t>(line)];
         const int y = trackLine(line) * cell_.height;
         const auto& events = song_.events(track.id());
-        const bool empty = events.empty();
+        // Chord objects count as the notes they play, starting where they start (agreed
+        // 15 December 2026), as a held note counts only in the bar where it starts.
+        const auto chords = song_.chordObjects(track.id());
+        const auto voicings = core::chordObjectVoicings(chords);
+        const bool empty = events.empty() && chords.empty();
         const auto& meter = meterOf(track);
         for (auto bar = meter.toBarBeatTick(leftTick_).bar;; ++bar)
         {
@@ -779,11 +784,19 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
             // shaded by what it holds, so grey is silent but not empty; one partly muted has a
             // grey band along its foot (decided 7 December 2026).
             const auto inBar = events.startingIn(start, barEnd);
-            const auto muted = static_cast<std::size_t>(
+            auto held = inBar.size();
+            auto muted = static_cast<std::size_t>(
                 std::ranges::count_if(inBar, [](const core::Event& e) { return e.muted; }));
-            const bool silent = track.mute || muted == inBar.size();
-            const auto level =
-                density(silent ? inBar.size() : inBar.size() - muted, barEnd - start, song_.ppqn());
+            for (std::size_t c = 0; c < chords.size(); ++c)
+            {
+                if (chords[c].start >= start && chords[c].start < barEnd)
+                {
+                    held += voicings[c].size();
+                    muted += chords[c].muted ? voicings[c].size() : 0;
+                }
+            }
+            const bool silent = track.mute || muted == held;
+            const auto level = density(silent ? held : held - muted, barEnd - start, song_.ppqn());
             if (level == 0)
             {
                 // Dim where it crosses the cursor's bar, as the empty tracks' dots are, since

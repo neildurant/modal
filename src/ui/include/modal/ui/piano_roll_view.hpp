@@ -391,9 +391,11 @@ private:
     void setGrid(core::NoteFraction grid);
     // The default note's length, or nothing to follow the grid, as an undo step, and said.
     void setDefaultLength(std::optional<core::NoteFraction> length);
-    // Changes the track's events as an undo step, merged as changeTrack's are.
+    // Changes the track's events as an undo step, merged as changeTrack's are, with anything
+    // else in the song changed with them in the same step.
     bool editEvents(std::string title, const std::function<void(core::EventList&)>& change,
-                    std::string_view mergeKey = {});
+                    std::string_view mergeKey = {},
+                    const std::function<void(core::Song&)>& also = {});
     // The note the cursor is on, or a message saying there's none to do something to.
     std::optional<std::size_t> noteHere(std::string_view what) const;
     // The notes of the chord holding the note under the cursor and as many chords after it as
@@ -410,7 +412,11 @@ private:
     // register at the cursor's time.
     bool addNote(int count, bool advance);
     bool operateOn(std::string_view op, const std::vector<std::size_t>& notes, core::Tick from,
-                   core::Tick span);
+                   core::Tick span, const std::vector<std::size_t>& chords = {});
+    // The chord objects shown starting in a time, by index; in a selection, those whose
+    // lowest note it holds too, as the cursor is on one there (agreed 15 December 2026).
+    std::vector<std::size_t> chordObjectsIn(core::Tick from, core::Tick to,
+                                            bool selection = false) const;
     bool put(bool insert, bool ending = false, bool atPitch = false);
     // Makes the current note what an inspector field set it to, or says why it can't be.
     std::optional<std::string> setNote(const std::string& heading, const core::Event& changed);
@@ -547,6 +553,10 @@ private:
     // dd, yy and x: one into the register, its start at the register's, out of the song if
     // deleted.
     bool takeChordObject(std::size_t index, bool remove);
+    // ic and ac on a chord object (agreed 15 December 2026): ac the object itself, d and y
+    // taking it; ic its notes, y yanking them as plain notes, as baking it into the register,
+    // and d refused, as they're made by it. Nothing done (none) where it isn't on one.
+    std::optional<bool> operateOnChordObject(std::string_view op, std::string_view motion);
     // Plays the notes one makes, together.
     void hearChordObject(std::size_t index) const;
     // e on one: its settings in the inspector panel, each change made at once and

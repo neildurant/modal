@@ -338,9 +338,15 @@ constexpr std::array kSharedCommands{
                 .object = true},
     CommandInfo{.name = "object-chord",
                 .description = "After an operator, the chord holding the note under the cursor "
-                               "(ic): the notes starting with it; or {count} chords from it",
+                               "(ic): the notes starting with it, or a chord object's notes; or "
+                               "{count} chords from it",
                 .modes = modeBit(Mode::OperatorPending) | modeBit(Mode::Visual),
                 .count = true,
+                .object = true},
+    CommandInfo{.name = "object-chord-object",
+                .description = "After an operator, the chord object under the cursor itself "
+                               "(ac), with its symbol and settings",
+                .modes = modeBit(Mode::OperatorPending) | modeBit(Mode::Visual),
                 .object = true},
     CommandInfo{.name = "object-track",
                 .description = "On a track, after an operator, this track's events (it), from "

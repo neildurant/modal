@@ -763,6 +763,39 @@ bool EventListView::operate(std::string_view op, std::string_view motion, int co
                MessageKind::Information);
         return true;
     }
+    // On a chord object's row, ac takes it and ic its notes, as in the piano roll (agreed
+    // 15 December 2026).
+    if (motion == "object-chord" || motion == "object-chord-object")
+    {
+        const auto& row = list_.rows()[row_];
+        if (row.kind == RowKind::Chord)
+        {
+            if (motion == "object-chord-object")
+                return operateEvents(op, {}, row_, std::nullopt, 0, {row.index});
+            const auto& song = document_.song();
+            const auto id = *list_.track();
+            const auto objects = song.chordObjects(id);
+            const auto& object = objects[row.index];
+            const auto name = core::chordText(object.chord, core::spellingKey(song, id, row.tick));
+            if (op != "operator-yank")
+            {
+                refuse("The " + name + "'s notes are made by it: " +
+                           host_.keysOf("operator-delete") + "ac deletes it",
+                       MessageKind::Information);
+                return true;
+            }
+            const auto voicings = core::chordObjectVoicings(objects);
+            host_.eventRegister() = chordObjectNotes(object, voicings[row.index]);
+            host_.took(Taken::Yank);
+            setMessage("Yanked the " + name + "'s notes", MessageKind::Information);
+            return true;
+        }
+        if (motion == "object-chord-object")
+        {
+            refuse("No chord object here", MessageKind::Warning);
+            return true;
+        }
+    }
     if (motion == "object-chord")
     {
         const auto chord = chordHere(count);

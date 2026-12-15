@@ -615,3 +615,143 @@ TEST_CASE("e opens a chord object's panel in the event list, and x, yy, p and M 
     t.type(U"yy");
     CHECK(t.ws.message() == "Yanked the F");
 }
+
+TEST_CASE("ranges take chord objects starting in them, with the notes")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto objects = [&] { return t.document.song().chordObjects(id); };
+    const auto notes = [&] { return t.document.song().events(id).all().size(); };
+
+    SECTION("dib takes bar 1's note and its C, and p puts them in bar 3")
+    {
+        t.type(U"dib");
+        CHECK(t.ws.message() == "");
+        REQUIRE(objects().size() == 1);
+        CHECK(notes() == 0);
+        CHECK(t.document.latestStep()->title == "Delete E4 and the C in Keys");
+        t.type(U"]b]b");
+        t.type(U"p");
+        REQUIRE(objects().size() == 2);
+        CHECK(objects()[1].start == 8 * t.q);
+        CHECK(objects()[1].chord == *core::parseChord("C"));
+        CHECK(notes() == 1);
+    }
+    SECTION("a Visual selection takes one whose lowest note it holds, a box by its pitches")
+    {
+        t.type(U"0vjjjj"); // from bar 1's start, at E4 down to C4, to its end
+        t.type(U"]bh");
+        t.type(U"y");
+        CHECK(t.ws.message() == "E4 and the C yanked");
+        t.type(U"\x1b");
+        // A box (Ctrl-v) from E4 up to F#4: not holding the C's lowest note.
+        t.type(U"kkkk0");
+        t.ws.handle(Key::typed(U'v', kCtrl), 0);
+        t.type(U"kk]bhy");
+        CHECK(t.ws.message() == "E4 yanked");
+    }
+    SECTION("dab takes bar 1 as time, the F closing up into it")
+    {
+        t.type(U"dab");
+        REQUIRE(objects().size() == 1);
+        CHECK(objects()[0].start == 0);
+        CHECK(objects()[0].chord == *core::parseChord("F"));
+        t.type(U"u");
+        REQUIRE(objects().size() == 2);
+    }
+    SECTION("one running into time taken out is shortened by it")
+    {
+        t.document.edit("Room", {},
+                        [&](core::Song& song)
+                        {
+                            song.removeChordObject(id, 1);
+                            auto c = song.chordObjects(id)[0];
+                            c.length = 6 * t.q;
+                            song.replaceChordObject(id, 0, c);
+                        });
+        t.ws.refresh();
+        t.type(U"]bdab"); // bar 2, as time
+        REQUIRE(objects().size() == 1);
+        CHECK(objects()[0].start == 0);
+        CHECK(objects()[0].length == 4 * t.q);
+    }
+}
+
+TEST_CASE("ac takes a chord object and ic its notes, which d leaves to dac")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    t.type(U"jjjj"); // to C4, in the C, under the E4 note's time
+    REQUIRE(t.view().currentChordObject() == 0);
+    t.type(U"yic");
+    CHECK(t.ws.message() == "Yanked the C's notes");
+    t.type(U"dic");
+    CHECK(t.ws.message().starts_with("The C's notes are made by it: dac deletes it"));
+    REQUIRE(t.document.song().chordObjects(id).size() == 2);
+    t.type(U"yac");
+    CHECK(t.ws.message() == "Yanked the C");
+
+    // The notes yic yanked put as plain notes, at the cursor's time.
+    t.type(U"yic]b]bp");
+    const auto events = t.document.song().events(id).all();
+    std::vector<int> put;
+    for (const auto& event : events)
+        if (event.tick == 8 * t.q)
+            put.push_back(std::get<core::Note>(event.data).pitch);
+    CHECK(put == std::vector<int>{60, 64, 67});
+    t.type(U"u");
+
+    // vac selects its notes over its time, which d then deletes it by.
+    t.type(U"[b[b");
+    REQUIRE(t.view().currentChordObject() == 0);
+    t.type(U"vac");
+    REQUIRE(t.ws.mode() == Mode::Visual);
+    t.type(U"d");
+    CHECK(t.document.song().chordObjects(id).size() == 1);
+    t.type(U"u");
+
+    t.type(U"dac");
+    CHECK(t.document.song().chordObjects(id).size() == 1);
+    // Off one, ac says so.
+    t.type(U"kkkkkkkkkkkk");
+    t.type(U"dac");
+    CHECK(t.ws.message() == "No chord object here");
+}
+
+TEST_CASE("in the event list ac takes a chord object's row and ic its notes")
+{
+    Listed t{MODAL_ANY_PPQN()};
+    t.toChord(1);
+    t.type(U"yic");
+    CHECK(t.ws.message() == "Yanked the F's notes");
+    t.type(U"dic");
+    CHECK(t.ws.message().starts_with("The F's notes are made by it"));
+    t.type(U"dac");
+    CHECK(t.document.song().chordObjects(t.id()).size() == 1);
+}
+
+TEST_CASE("the arrangement takes chord objects with a bar's events, and shades bars by them")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    t.ws.show(ViewKind::Arrangement);
+    // Bar 2 holds only the muted F: shaded grey, not drawn as an empty bar's line.
+    const auto emptyLines = [&]
+    {
+        std::size_t lines = 0;
+        for (const auto& region : t.ws.frame())
+            for (const auto& shape : region.under)
+                lines += shape.role == Role::BeatLine ? 1 : 0;
+        return lines;
+    };
+    const auto before = emptyLines();
+    t.document.edit("No F", {}, [&](core::Song& song) { song.removeChordObject(id, 1); });
+    t.ws.refresh();
+    CHECK(emptyLines() == before + 1);
+    t.type(U"u");
+
+    t.type(U"0yib");
+    CHECK(t.ws.message().ends_with("yanked (1 event and a chord object)"));
+    t.type(U"dib");
+    CHECK(t.document.song().chordObjects(id).size() == 1);
+}

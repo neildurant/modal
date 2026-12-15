@@ -304,49 +304,88 @@ EventRegister rippleDelete(core::Song& song, std::size_t first, std::size_t last
     for (auto i = first; i <= last && i < tracks.size(); ++i)
     {
         // Each track's own events and its ramps, a ramp inside the span going with it and those
-        // after it closing up as the events do; callers refuse a span through a ramp first.
+        // after it closing up as the events do; callers refuse a span through a ramp first. Its
+        // chord objects as its ramps, but one running into the span is shortened by the time
+        // taken out, as it can't be cut (decided 15 December 2026).
         auto& taken = removed.tracks.emplace_back();
         auto& takenRamps = removed.ramps.emplace_back();
-        song.updateTrackContent(
-            tracks[i]->id(),
-            [&](core::EventList& events, std::vector<core::ControllerRamp>& ramps)
-            {
-                core::EventList kept;
-                for (auto event : events.all())
-                {
-                    if (event.tick >= from && event.tick < to)
-                    {
-                        event.tick -= from;
-                        taken.push_back(std::move(event));
-                        continue;
-                    }
-                    if (event.tick >= to && event.tick < end)
-                    {
-                        event.tick -= to - from;
-                    }
-                    kept.insert(std::move(event));
-                }
-                events = std::move(kept);
-                std::vector<core::ControllerRamp> left;
-                for (auto ramp : ramps)
-                {
-                    if (ramp.start >= from && ramp.start < to)
-                    {
-                        ramp.start -= from;
-                        takenRamps.push_back(ramp);
-                        continue;
-                    }
-                    if (ramp.start >= to && ramp.start < end)
-                    {
-                        ramp.start -= to - from;
-                    }
-                    left.push_back(ramp);
-                }
-                ramps = std::move(left);
-            });
+        auto& takenChords = removed.chords.emplace_back();
+        song.updateTrackContent(tracks[i]->id(),
+                                [&](core::EventList& events,
+                                    std::vector<core::ControllerRamp>& ramps,
+                                    std::vector<core::ChordObject>& chords)
+                                {
+                                    core::EventList kept;
+                                    for (auto event : events.all())
+                                    {
+                                        if (event.tick >= from && event.tick < to)
+                                        {
+                                            event.tick -= from;
+                                            taken.push_back(std::move(event));
+                                            continue;
+                                        }
+                                        if (event.tick >= to && event.tick < end)
+                                        {
+                                            event.tick -= to - from;
+                                        }
+                                        kept.insert(std::move(event));
+                                    }
+                                    events = std::move(kept);
+                                    std::vector<core::ControllerRamp> left;
+                                    for (auto ramp : ramps)
+                                    {
+                                        if (ramp.start >= from && ramp.start < to)
+                                        {
+                                            ramp.start -= from;
+                                            takenRamps.push_back(ramp);
+                                            continue;
+                                        }
+                                        if (ramp.start >= to && ramp.start < end)
+                                        {
+                                            ramp.start -= to - from;
+                                        }
+                                        left.push_back(ramp);
+                                    }
+                                    ramps = std::move(left);
+                                    std::vector<core::ChordObject> keptChords;
+                                    for (auto object : chords)
+                                    {
+                                        if (object.start >= from && object.start < to)
+                                        {
+                                            object.start -= from;
+                                            takenChords.push_back(object);
+                                            continue;
+                                        }
+                                        if (object.start >= to && object.start < end)
+                                        {
+                                            object.start -= to - from;
+                                        }
+                                        else if (object.start < from && object.end() > from)
+                                        {
+                                            object.length -= std::min(object.end(), to) - from;
+                                        }
+                                        keptChords.push_back(object);
+                                    }
+                                    chords = std::move(keptChords);
+                                });
     }
     takeBars(removed, song, first, from);
     return removed;
+}
+
+EventRegister chordObjectNotes(const core::ChordObject& object, std::span<const int> pitches)
+{
+    EventRegister reg;
+    auto& taken = reg.tracks.emplace_back();
+    for (const int pitch : pitches)
+    {
+        core::Event note{0, core::Note{static_cast<std::uint8_t>(pitch),
+                                       static_cast<std::uint8_t>(object.velocity), object.length}};
+        note.muted = object.muted;
+        taken.push_back(note);
+    }
+    reg.span = object.length;
+    return reg;
 }
 
 EventRegister takeEvents(const core::Song& song, std::size_t first, std::size_t last,
@@ -372,6 +411,16 @@ EventRegister takeEvents(const core::Song& song, std::size_t first, std::size_t 
             {
                 ramp.start -= from;
                 ramps.push_back(ramp);
+            }
+        }
+        // And chord objects, as ramps: those starting in the span, whole.
+        auto& chords = taken.chords.emplace_back();
+        for (auto object : song.chordObjects(id))
+        {
+            if (object.start >= from && object.start < to)
+            {
+                object.start -= from;
+                chords.push_back(object);
             }
         }
     }

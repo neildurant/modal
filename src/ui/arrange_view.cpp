@@ -450,6 +450,7 @@ bool ArrangeView::deleteTime()
     EventRegister taken;
     taken.tracks.resize(area->bottom - area->top + 1);
     taken.ramps.resize(area->bottom - area->top + 1);
+    taken.chords.resize(area->bottom - area->top + 1);
     taken.span = area->to - area->from;
     taken.bars = true;
     edit("Delete " + what + ", closing the gap",
@@ -478,6 +479,12 @@ bool ArrangeView::deleteTime()
                      {
                          ramp.start += from - area->from;
                          taken.ramps[k].push_back(ramp);
+                     }
+                     for (auto object : k < part.chords.size() ? part.chords[k]
+                                                               : std::vector<core::ChordObject>{})
+                     {
+                         object.start += from - area->from;
+                         taken.chords[k].push_back(object);
                      }
                  }
              }
@@ -971,11 +978,16 @@ bool ArrangeView::operateOn(std::string_view op, const Area& given, bool time, s
     if (op == "operator-yank")
     {
         what[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(what[0])));
-        host_.setMessage(what + " yanked (" + eventCount(total) + ")", MessageKind::Information);
+        std::size_t chords = 0;
+        for (const auto& each : taken.chords)
+            chords += each.size();
+        host_.setMessage(what + " yanked (" + putWhat(total, 0, chords) + ")",
+                         MessageKind::Information);
         return true;
     }
     const auto ramps =
-        std::ranges::any_of(taken.ramps, [](const auto& each) { return !each.empty(); });
+        std::ranges::any_of(taken.ramps, [](const auto& each) { return !each.empty(); }) ||
+        std::ranges::any_of(taken.chords, [](const auto& each) { return !each.empty(); });
     if (total == 0 && !ramps)
     {
         host_.refuse("Nothing to delete in " + what, MessageKind::Information);
@@ -987,11 +999,16 @@ bool ArrangeView::operateOn(std::string_view op, const Area& given, bool time, s
              for (auto i = area.top; i <= area.bottom; ++i)
              {
                  // The ramps starting there go with the events, and the events they hid, as
-                 // yanking takes them; one cut through by the area was refused above.
+                 // yanking takes them; one cut through by the area was refused above. Chord
+                 // objects starting there too, as ramps.
                  s.updateTrackContent(
                      tracks[i]->id(),
-                     [&](core::EventList& events, std::vector<core::ControllerRamp>& kept)
+                     [&](core::EventList& events, std::vector<core::ControllerRamp>& kept,
+                         std::vector<core::ChordObject>& chords)
                      {
+                         std::erase_if(
+                             chords, [&](const core::ChordObject& object)
+                             { return object.start >= area.from && object.start < area.to; });
                          const auto inside = events.startingIn(area.from, area.to);
                          const auto first =
                              static_cast<std::size_t>(inside.data() - events.all().data());

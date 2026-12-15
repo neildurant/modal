@@ -131,7 +131,8 @@ An object is a whole thing at the cursor, named by its letter: `i` is its conten
 | `ib` | This bar's events | — |
 | `ab` | This bar as time: `dab` takes it out, closing up to the section's end (not in the event list) | — |
 | `in` | The note or event under the cursor | — |
-| `ic` | Its chord (piano roll, event list) | — |
+| `ic` | Its chord (piano roll, event list); on a chord object, its notes: `yic` yanks them as plain notes, and `dic` is refused | — |
+| `ac` | The chord object at the cursor itself, with its symbol and settings (piano roll, event list) | — |
 | `is` | This section's events on this track | This section's events on every track |
 | `as` | — | This section itself: `das` takes it out of the song |
 | `it` | This track's events (`2it` two tracks in the arrangement) | — |

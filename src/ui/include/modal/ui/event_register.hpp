@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <variant>
 #include <vector>
@@ -158,6 +159,11 @@ std::int64_t barsToInsert(const core::Song& song, const EventRegister& reg, std:
 // Inserts the register at a time: moves the events from there to the section's end later by
 // its span, on the tracks it goes onto, then puts it there as putRegister does.
 Put rippleInsert(core::Song& song, const EventRegister& reg, std::size_t firstTrack, core::Tick at);
+
+// A chord object's notes as plain notes, as a register holds them (yic, agreed 15 December
+// 2026): the pitches it plays, from its start, held for its length at its velocity, muted if
+// it is.
+EventRegister chordObjectNotes(const core::ChordObject& object, std::span<const int> pitches);
 
 // The events starting in a span of time on tracks (counting from 0, first to last), as a
 // register holds them, their ticks from its start, with its length.

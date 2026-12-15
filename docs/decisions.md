@@ -1257,3 +1257,7 @@ Asked for on trying chord objects. The melodic minor's modes are named as the mo
 ## Transposing chord objects in a key (15 December 2026)
 
 Agreed with step 7's plan. `, x T` on a chord object moves each of its chord tones along the key's scale and names the result (C up a third in C major is Em), rather than moving its root and keeping its quality (C to E), since transposing in a key is meant to keep everything in the key, and a sequence of diatonic chords moves this way. Where the moved notes make no standard name, the root moves along the scale with the quality kept, so the chord still has a name.
+
+## Chord objects in ranges (15 December 2026)
+
+Decided while building step 7b. A chord object is in a range when its start is, as a ramp is, so a range never takes part of one. In a Visual box it's taken when the box also holds its lowest note, the pitch the cursor lands on for one with `Tab` and from the event list. Taking time out closes up the chord objects after it, as it does notes; one that starts before the time taken out and runs into it is shortened by that time, rather than refused as a ramp cut through is, since a chord object has a length but no shape inside it to cut.
