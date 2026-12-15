@@ -1114,15 +1114,21 @@ TEST_CASE("a sample of the key strip", "[.sample]")
     }
 }
 
-TEST_CASE("a sample of finding chords", "[.sample]")
+TEST_CASE("a sample of finding chords", "[.sample][.manual-images]")
 {
     // Played unevenly, as by hand: two-handed chords under a melody (C, Am7, Dm7, G7, the last
     // pushed), then chords broken under the pedal, lifted a little late (C, F/A, G). As played,
     // then the panel finding them with the top line kept and taken in.
-    auto window = offscreen(1500, 900);
+    const char* manual = std::getenv("MODAL_MANUAL_IMAGES");
+    auto window = manual != nullptr ? offscreen(1200, 1080) : offscreen(1500, 900);
     const char* path = std::getenv("MODAL_SAMPLE_BMP");
     std::string base = path != nullptr ? path : "sample.bmp";
-    base = base.substr(0, base.rfind('.'));
+    base = base.substr(0, base.rfind('.')) + "-find-";
+    if (manual != nullptr)
+    {
+        std::filesystem::create_directories(utf8Path(manual));
+        base = utf8Text(utf8Path(manual) / "chords-");
+    }
     modal::core::Song song;
     const auto id = song.addTrack("Keys");
     const auto s = song.ppqn().quarter() / 4;
@@ -1186,12 +1192,31 @@ TEST_CASE("a sample of finding chords", "[.sample]")
     };
     const auto save = [&](const std::string& name)
     {
-        window->draw(view.frame(), *builtInTheme("darker"));
-        CHECK(window->saveFrame(base + "-find-" + name + ".bmp"));
+        window->draw(view.frame(), *builtInTheme(manual != nullptr ? kDefaultTheme : "darker"));
+        CHECK(window->saveFrame(base + name + ".bmp"));
     };
     type(U"gr");
+    const auto showAll = [&]
+    {
+        // The melody's highest note and the chords' lowest both in view.
+        for (const std::u32string_view pitch : {U"gpE5", U"gpG2"})
+        {
+            type(pitch);
+            view.handle(Key::of(NamedKey::Enter), 0);
+        }
+    };
+    if (manual != nullptr)
+        showAll();
     save("played");
     type(U"v7ib,hf");
+    if (manual != nullptr)
+    {
+        view.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+        type(U"gg");
+        showAll();
+        save("found");
+        return;
+    }
     save("under");
     view.handle(Key::of(NamedKey::Tab), 0);
     view.handle(Key::of(NamedKey::Up), 0);

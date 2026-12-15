@@ -19,7 +19,7 @@ The ongoing milestone plan, progress checkboxes and unscheduled ideas are in [do
 
 ## Building
 
-The [user manual](docs/manual/README.md) has ten explanatory chapters, reference
+The [user manual](docs/manual/README.md) has twelve explanatory chapters, reference
 appendices and an example song, built as both a website and a PDF with `just manual` or
 `cmake -P tools/build-manual.cmake`. It requires Quarto 1.11.9; the application
 build does not.
@@ -101,6 +101,8 @@ At the top of the ruler, above the tracks, is the section strip: `gs` (or `k` fr
 | `, x T` `i` `I` `x` | Pitch: transpose in a key by degrees, invert about a note (the first, at Enter), chromatically or in a key, and retrograde; a key is asked for each time (`D dorian`, `Eb`, `F#m`), the one the notes fit best offered at Enter and Tab listing the next best, Up for those before, Tab completing tonics and scales; `scale NAME 1 b2 3...` in your modalrc adds one; `:transpose-key +2 key=D dorian`. `/outside D dorian` finds the notes not in a key, `/inside` those in it |
 | `, x v` then `a` `b` `C` `E` | Chords: accent the top note (10), balance by pitch from bottom to top (`70-95`, or `95-70` for the bass), compress or expand within each chord (50%); `:chord-accent`, `:chord-balance`, `:chord-compress`, `:chord-expand` |
 | `, x C` | Chord voicing, each chord's notes moved by octaves: `k` `j` invert up and down, `2` `3` drop-2 and drop-3, `c` close, `o` spread (open), `n` each chord nearest the one before; `s` the settings panel, Inversion, Shape and Leading heard as they're stepped; `:voice-invert 2`, `:voice-drop 3`, `:voice-nearest`, `:voice 1 shape=drop-2` |
+| `, h k` `t` `d` | The song's keys, shown in a strip of the ruler: set one, transpose it, delete its change; notes are named by them, and transposing every pitched track asks whether the key moves too |
+| `, h c` `b` `f` | Chord objects, chords kept as a symbol (`Am7`, `G/B`) and a voicing: make one, bake them into notes, or find them in notes played |
 | `p`, `P` | Put what was yanked over what's there (`put-merge`), or put it in, moving the rest of the section later (`put-insert`); bars go to the start of the cursor's bar; in Visual mode, in place of the selection (`put-replace`); `Alt-p` and `Alt-P`, in the piano roll, put the same at the cursor's pitch too, the notes keeping their intervals to the pitch the cursor was on when they were taken; `:put-ending`, with no key, puts it so it ends at the cursor, or at its bar line for bars, as for a sweep ending on a downbeat. The status line says what was put and where |
 | `Alt-h` `Alt-l`, `Alt-k` `Alt-j` | Move the note a grid step, or a semitone (`Alt-K` `Alt-J` an octave, `Alt-{` `Alt-}` a bar) |
 | `Alt-H` `Alt-L`, `=` `-`, `+` `_` | Nudge it by 5 ms (`set nudge`); lengthen or shorten it to the grid, or by a nudge |

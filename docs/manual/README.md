@@ -59,6 +59,7 @@ and Typst packages that are not bundled with the pinned Quarto release.
 - `editing-language.qmd` teaches selection, operators, objects, ranges and scope.
 - `notes.qmd`, `arrangement.qmd` and `tracks-recording.qmd` develop note editing,
   song structure, track setup, transport and recording.
+- `harmony.qmd` explains the song's keys, chord objects and transposing with keys.
 - `performance.qmd` and `controllers.qmd` explain transforms, playback settings,
   lanes and pedalling.
 - `tempo.qmd` explains the tempo strip, tempo ramps, the tempo lane, and scaling

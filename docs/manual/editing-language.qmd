@@ -106,6 +106,7 @@ for track. The `i` prefix can be read as **in**: work on the contents.
 | --- | --- |
 | `in` | The note or event under the cursor |
 | `ic` | Its chord, in the piano roll or event list |
+| `ac` | The chord object there, a chord kept as a chord (@sec-chord-objects) |
 | `ib` | Events starting in this bar |
 | `is` | Events in this section on this track |
 | `it` | This track's events |

@@ -39,6 +39,7 @@ hint menus. A sequence written without spaces is typed one key at a time.
 | `g` then Up / Down, or `gk` / `gj` | Move up / down within the chord |
 | `gp` | Go to a pitch row by pitch, MIDI number or drum name |
 | `za`, `zF` | Toggle pitch folding, choose which rows and scope to show |
+| `zs`, `, T k` | Tint the rows in the key's scale |
 | `zP` | Toggle Always show for the current pitch in the drum map |
 | `:select pitch PITCH` | Select the pitch row across the track |
 | `zi`, `zo`, `z0` | Zoom in, out, reset |
@@ -69,7 +70,8 @@ or an object. In Visual mode the selection already supplies it.
 | Object | On a track | On the section strip |
 | --- | --- | --- |
 | `in` | Note or event under the cursor | — |
-| `ic` | Chord, in piano roll/event list | — |
+| `ic` | Chord, in piano roll/event list; a chord object's notes | — |
+| `ac` | The chord object itself, in piano roll/event list | — |
 | `ib` | This bar's event contents | — |
 | `ab` | This bar as time; not in event list | — |
 | `is` | This section's events on this track | Section's events on every track |
@@ -135,6 +137,22 @@ after counts multiply.
 | `, a s` | Scale the tempo (`95%`) or shift it (`+4`) over the selection, bar or section |
 | `, a t`, `, a d` | Thin crowded tempo changes; remove repeated ones |
 | `, a l` | Tempo strip hidden, small, large |
+
+## Keys and chord objects
+
+| Keys | Purpose |
+| --- | --- |
+| `, h k`, `:key D dorian`, `:key none` | Set the key from the cursor, over the strip's section or over the selection |
+| `, h d` | Delete the key change here, or those selected |
+| `, h t`, `:key-transpose 2` | Transpose all of the key here, the strip's section's keys, or the selection's, leaving the notes |
+| `, h c`, `:chord Am7` | Make a chord object in the piano roll, at the cursor or over the selection |
+| `, h b` | Bake the chord object here, or the bar's or selection's, into notes |
+| `, h f` | Find the chords in the bar's or selection's notes, in the settings panel |
+| Alt-Up / Alt-Down, with Shift | On a chord object: transpose it a semitone, move it an octave |
+| `e` on a chord object | Chord, Start, Length, Register, Inversion, Shape, Leading, Velocity |
+| `:transpose 2 harmony=yes` / `harmony=no` | Transpose with the keys, or leaving them, without being asked |
+
+@sec-keys-chords explains these.
 
 ## In an open inspector
 

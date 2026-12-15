@@ -290,6 +290,24 @@ Velocities stop at 1 and 127. Steps one after another on a note undo together, a
 
 **Audition:** the cursor landing on a note plays it, by any move but in Visual mode, as does adding one with `o` or `O` (the first, of several) or moving one note to a new pitch, for its length but from 150 ms to a second, on the track's port and channel; not while playing or recording. `, T a` turns it on and off (the `audition` setting), the status line saying `Audition off` while it is.
 
+## Keys and chords
+
+The `, h` group (Harmony), in the arrangement, its section strip, the piano roll and the event list; `, h c` is the piano roll's alone.
+
+| Keys | Does |
+| --- | --- |
+| `, h k` (`:key D dorian`, `:key none`) | Set the key from the cursor (the bar in the arrangement) to the next key change or the section's end; on the strip, the section's; over a selection, its time, the key before resuming after it |
+| `, h t` (`:key-transpose 2`) | Transpose the keys, leaving the notes: all of the key the cursor is in, from where it was set (in the arrangement, the first key in the bar); on the strip, the section's keys; over a selection, its time. The prompt names the key and its bars |
+| `, h d` (`:harmony-delete`) | Delete the key change at the cursor, the first in the bar or section in the arrangement, or every one in the selection |
+| `, h c` (`:chord Am7`) | Make a chord object over the selection, or at the cursor for the default note length, cut short by the next chord object or section; its register the cursor's pitch. The chord object before it is offered: Enter repeats it, a root typed (`A` to `G`) replaces it, and anything else is added to it. Refused on a track with a drum map, in a take, or over another |
+| `, h b` (`:chord-bake`) | Bake the chord object at the cursor, or those starting in the bar (on the strip, the section, every track) or the selection, into the notes they play |
+| `, h f` (`:chord-find`) | Find the chords in the bar's or the selection's notes and make them chord objects, in the settings panel: Timing, Melody, Bass, Original notes |
+| `zs` (`, T k`) | Tint the rows in the key's scale |
+
+**On a chord object** in the piano roll, with the cursor in its frame and no note of the track's own there, the current note's keys take the whole object: `x`, `Y`, `M`, `Alt-h` `Alt-l` and their nudges and bars, `=` `-` `+` `_`, `Ctrl-a` `Ctrl-x` and `, n n` as on a note; `Alt-k` `Alt-j` transpose its symbol a semitone, and `Alt-K` `Alt-J` move its register an octave, refused while Leading places it. `e` edits Chord, Start, Length, Register, Inversion, Shape, Leading and Velocity in the inspector, heard at once, one undo step. `ac` is the object and `ic` its notes. Operators on ranges and selections take the chord objects starting there: `d`, `y`, `p`, `>`, `<`, `t`, `T`, `, x t`, `, x T` and `, x x`; `, x C` changes their Inversion, Shape and Leading; the other transforms leave them, as does Visual `M` in the piano roll and the arrangement.
+
+**Transposing and the key.** `, x t` and `:transpose` by semitones ask whether to move the keys in the range too, where there are some and every track without a drum map that has notes or chord objects there is taken whole: `y` moves both as one undo step, `n` only the notes, Escape does nothing, and `.` repeats the answer. Otherwise the keys are left and the message says so, naming `, h t`. `harmony=yes` or `harmony=no` answers beforehand. Not asked for whole octaves, a single note or chord, `, x T`, `Alt-k` / `Alt-j`, or `>` and `<`, which only say the key was left.
+
 ## Sections
 
 - **On the strip:** `h` `l` go between sections; `x` and `Y` delete and yank one; `p` and `P` put after and before; `Alt-h` `Alt-l` (or `Alt-Left` `Alt-Right`) move one a place; `J` joins it with the next; `+` `-` lengthen and shorten it by a bar; `i` `a` insert one before and after; `c` renames it; `e` edits its name and length in the inspector; Enter plays from it.
@@ -333,6 +351,7 @@ The leader is `,` (the `leader` setting). Its groups:
 | `, b` | Bars on every track: `d` delete, `i` insert |
 | `, e` | Insert an event at the cursor, asking which |
 | `, k` | Takes: `o` keep only the playing take, `d` discard it |
+| `, h` | Harmony: `k` set the key, `t` transpose it, `d` delete the key change, `c` make a chord object, `b` bake chord objects into notes, `f` find the chords in notes (see Keys and chords) |
 | `, f` | Files: `f` open a file (`:e`), `o` switch to an open song (`:song-select`), `n` new song, `s` save, `S` save as, `c` close this song, `x` export MIDI, `i` import tracks from a file (`:track-import`), `r` recent songs (`:song-recent`), `t` the song's title (`:song-title`), `b` open a backup of the song's file as a new song (`:song-backups`) |
 | `, s` | Sections, on the cursor's section |
 | `, t` | Tracks: `a` add after, `i` add before, `d` delete, `r` rename, `m` mute, `s` solo, `c` chase, `q` quantise as it plays, `o` reorder, `f` freeze playback transforms, `g` merge into another track |

@@ -245,6 +245,8 @@ land at exactly the same tick. The chord inspector identifies its notes and
 velocities. `g` then Up or Down (or `gk` and `gj`) moves through its notes,
 while `(` and `)` navigate
 between chords. The `ic` object gives an operator the chord as a target.
+Chords can also be written by name and kept as chords; @sec-keys-chords is
+about those.
 
 The **event list** (`ge`) is useful when the grid conceals a distinction,
 such as two events very close in time or a controller beside a note. Each

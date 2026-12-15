@@ -4,6 +4,7 @@
 #include "support/playback.hpp"
 #include "support/ppqn.hpp"
 
+#include <modal/core/chords.hpp>
 #include <modal/core/document.hpp>
 #include <modal/core/player.hpp>
 #include <modal/core/song_file.hpp>
@@ -15,6 +16,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdlib>
 #include <filesystem>
@@ -24,6 +26,7 @@
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace
 {
@@ -93,6 +96,30 @@ struct Manual
     {
         type(U"gagg3Gvl,ar70");
         press(NamedKey::Enter);
+    }
+
+    void answer(std::u32string_view text)
+    {
+        type(text);
+        press(NamedKey::Enter);
+    }
+
+    // The keys and chords chapter's song in C major, a Chords track holding the progression over
+    // the bass line of Phrase, a bar each, every chord after the first led from the one before.
+    // Ends on the Am7 in the piano roll.
+    void progression()
+    {
+        answer(U"gsvie,hkC major");
+        type(U"gagg0jj,ta");
+        press(NamedKey::Escape);
+        answer(U":track-rename Chords");
+        answer(U"grgggpC4");
+        answer(U",n1,hcC");
+        answer(U"]b,hcAm7");
+        answer(U"]b,hcFmaj7");
+        answer(U"]b,hcG7");
+        type(U"ggv3]b,xCngg");
+        press(NamedKey::Tab);
     }
 
     // The takes chapter's join: a copy of the melody's take with bar 2 a minor third higher,
@@ -281,6 +308,126 @@ TEST_CASE("the manual's tutorial song and worked edits agree", "[manual]")
         CHECK(song.tempoRamps()[0].from == core::Tempo::fromBpm(90));
         CHECK(song.tempoRamps()[0].to == core::Tempo::fromBpm(63));
         CHECK(song.tempo().tempoAt(4 * bar) == core::Tempo::fromBpm(100));
+    }
+}
+
+TEST_CASE("the keys and chords chapter's progression, led, transposed and baked", "[manual]")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const auto bar = ppqn.whole();
+    Manual m{ppqn};
+    const auto original = m.document.song();
+    const auto melody = original.tracks()[0]->id();
+    m.progression();
+    const auto& song = m.document.song();
+    const auto chords = song.tracks()[2]->id();
+    const auto keyAt = [&](core::Tick tick)
+    {
+        const auto* key = song.keyAt(tick);
+        return key != nullptr ? key->text() : "none";
+    };
+    const auto names = [&]
+    {
+        std::string all;
+        for (const auto& object : song.chordObjects(chords))
+            all += core::chordText(object.chord, song.keyAt(object.start)) + " ";
+        return all;
+    };
+    const auto baked = [&]
+    {
+        // What each bar plays, lowest first.
+        m.type(U"grggv3]b,hb");
+        std::vector<std::vector<int>> bars(4);
+        for (const auto& event : song.events(chords).all())
+            bars[static_cast<std::size_t>(event.tick / bar)].push_back(
+                int{std::get<core::Note>(event.data).pitch});
+        for (auto& pitches : bars)
+            std::ranges::sort(pitches);
+        return bars;
+    };
+    CHECK(keyAt(0) == "C major");
+    CHECK(keyAt(4 * bar) == "C major");
+    CHECK(names() == "C Am7 FMaj7 G7 ");
+
+    SECTION("the symbols in the table are read, and plain sus refused")
+    {
+        for (const auto* symbol :
+             {"C", "Cm", "Cdim", "C+", "C7", "Cmaj7", "CM7", "Cm7", "Bm7b5", "B\xc3\xb8", "Em9",
+              "G13", "C7#9", "Csus2", "Csus4", "G/B", "G/A", "C(1 3 4)"})
+        {
+            INFO(symbol);
+            CHECK(core::parseChord(symbol));
+        }
+        CHECK_FALSE(core::parseChord("Csus"));
+    }
+    SECTION("a chord object deleted, and one bar of the whole song moved, then its key")
+    {
+        m.type(U"ggdac");
+        CHECK(names() == "Am7 FMaj7 G7 ");
+        m.type(U"u");
+        m.type(U"ga0v,xt");
+        m.answer(U"2"); // one bar of every track
+        CHECK(m.ws.message() == "Move the key too (C major to D major)? (y/n)");
+        m.type(U"n");
+        CHECK(names() == "D Am7 FMaj7 G7 ");
+        CHECK(keyAt(0) == "C major");
+        m.answer(U",ht-1");
+        CHECK(keyAt(0) == "B major");
+        CHECK(keyAt(4 * bar) == "C major");
+        m.answer(U",ht2");
+        CHECK(keyAt(0) == "Db major");
+        m.type(U",hd");
+        CHECK(keyAt(0) == "none");
+    }
+    SECTION("the key questions take a minor, and none")
+    {
+        m.answer(U":key Dm");
+        CHECK(keyAt(bar) == "D minor");
+        m.answer(U":key none");
+        CHECK(keyAt(bar) == "none");
+        CHECK(keyAt(0) == "C major");
+    }
+    SECTION("the voicings the text gives, as baked")
+    {
+        CHECK(baked() == std::vector<std::vector<int>>{
+                             {60, 64, 67}, {60, 64, 67, 69}, {60, 64, 65, 69}, {59, 62, 65, 67}});
+        CHECK(song.chordObjects(chords).empty());
+        m.type(U"u");
+        CHECK(names() == "C Am7 FMaj7 G7 ");
+    }
+    SECTION("a chord retyped, those after it led afresh")
+    {
+        m.type(U"e");
+        for (int i = 0; i < 3; ++i)
+            m.press(NamedKey::Backspace);
+        m.answer(U"Em");
+        m.press(NamedKey::Enter, kCtrl);
+        CHECK(names() == "C Em FMaj7 G7 ");
+    }
+    SECTION("one track leaves the key, and the whole song asks about it")
+    {
+        m.answer(U",xtib2");
+        CHECK(names() == "C Bm7 FMaj7 G7 ");
+        CHECK(m.ws.message() ==
+              "C major left as it is, as other tracks weren't transposed; ,ht moves it");
+        m.answer(U"ugags,xtie2");
+        CHECK(m.ws.message() == "Move the key too (C major to D major)? (y/n)");
+        m.type(U"y");
+        CHECK(names() == "D Bm7 GMaj7 A7 ");
+        CHECK(keyAt(0) == "D major");
+        CHECK(keyAt(4 * bar) == "D major");
+        CHECK(std::get<core::Note>(song.events(melody)[0].data).pitch == 62);
+        m.type(U"u");
+        CHECK(names() == "C Am7 FMaj7 G7 ");
+        CHECK(keyAt(0) == "C major");
+        CHECK(song.events(melody) == original.events(melody));
+    }
+    SECTION("along the key's scale, the chords staying in it")
+    {
+        m.type(U"ggv3]b,xT");
+        m.press(NamedKey::Enter);
+        m.answer(U"2");
+        CHECK(names() == "Em CMaj7 Am7 Bm7b5 ");
     }
 }
 
@@ -506,6 +653,15 @@ TEST_CASE("render the manual's worked examples offscreen", "[.manual-images]")
     tempo.press(NamedKey::Enter);
     window->draw(tempo.ws.frame(), theme);
     CHECK(window->saveFrame(utf8Text(directory / "tempo-ramp.bmp")));
+
+    // The keys and chords chapter's progression, in a song of its own, on the Am7.
+    Manual harmony{modal::core::kPpqn};
+    player.update(harmony.document.song());
+    harmony.ws.setPlayer(&player);
+    harmony.ws.resize(width, height, cell);
+    harmony.progression();
+    window->draw(harmony.ws.frame(), theme);
+    CHECK(window->saveFrame(utf8Text(directory / "chord-objects.bmp")));
 
     // Muting, in a song of its own: the melody's E4 in bar 2 muted in the piano roll, so its bar
     // is partly muted, and bars 3 and 4 of both tracks muted with a Ctrl-v box in the arrangement,

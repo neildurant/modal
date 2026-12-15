@@ -1,0 +1,336 @@
+# Keys and chords {#sec-keys-chords}
+
+A run of notes has a harmony behind it: a key it belongs to and chords that
+move through that key. Modal can work without knowing either. Telling it
+the key gives notes their proper names and lets a phrase move along a scale,
+and writing chords as chords, rather than as separate notes, lets you change
+the harmony in one step and hear the result.
+
+This chapter begins with the song's keys, then introduces **chord objects**,
+chords that stay chords, and finally looks at how both behave when music is
+transposed. Everything here is in the **H**armony group, `, h`.
+
+## The song's keys {#sec-keys}
+
+A **key** here is a tonic, the note the music comes home to, and a scale: `C major`,
+`Eb minor`, `D dorian`. Keys belong to the song rather than to a track, and
+they are stored in its sections, as tempo and meter are. Setting a key changes
+no notes and makes no sound. It is information that the rest of Modal uses:
+
+- **Names.** The black key between A and B is Bb in F major and A# in B major.
+  With a key set, the piano roll's keyboard, the names on notes and the chord
+  symbols use the spelling a musician would expect there. Without one, they use
+  sharps.
+- **Transposing and inverting in a key** offer the song's key first, so you
+  need only press Enter (@sec-transposing-keys).
+- **Scale rows.** `zs` tints the piano roll's rows that belong to the key, the
+  tonic's more strongly. While you write, the tinted rows show which notes are
+  in the scale.
+- **MIDI files** carry the key signature in and out. The format knows only
+  major and minor, so D dorian is exported as A minor, which has the same
+  signature.
+
+`, h k` (k for **k**ey) sets one. It asks for the key, listing those that
+best fit the notes it would cover; Enter takes the one offered. Type a tonic and
+a scale to choose for yourself. A tonic alone means major, `Dm` means D minor,
+and `none` says that the music is in no key.
+
+How far a key reaches follows from where you set it. From the cursor, it lasts
+to the next key change or to the end of the section, whichever is first. On a
+section in the section strip, it covers that section. Over a selection it
+covers just that time, and the key that was there before resumes afterwards.
+The message row says what it covered.
+
+A section never borrows a key from the one before it. This can surprise at
+first: setting C major in Phrase leaves Answer with no key. It means
+that a section moved or copied elsewhere always keeps its own key. To give the
+whole song one key, go to the section strip with `gs`, select everything with
+`vie`, then press `, h k`.
+
+Where the song has keys, the ruler gains a **key strip**: a band above the bar
+numbers with a block for each key, as long as the key lasts (@fig-chord-objects).
+`, h d` deletes the key change at the cursor, or in the arrangement the first
+in the cursor's bar. The key before it then runs on. Keys are also rows in the
+conductor's event list (`gc`), where they can be edited beside the tempo and
+meter changes.
+
+## Chords that stay chords {#sec-chord-objects}
+
+Three notes struck together are a chord to the ear, but to a sequencer they are
+three separate notes. Changing a C to an Am7 means finding and moving each one.
+
+A **chord object** keeps the chord itself: its symbol, where it sits on the
+keyboard and how its notes are arranged. Modal works out the notes from those and
+plays them, all held for the object's length. Change the symbol and the notes
+follow.
+
+![The Chords track over Phrase, which is in C major. The cursor is on the Am7. Each arrow shows a chord voiced to follow the one before it.](images/chord-objects.png){#fig-chord-objects fig-alt="The piano roll of a track named Chords over bars 1 to 4. A key strip above the bar numbers reads C major. Four framed chords each last a bar, labelled C, Am7, FMaj7 and G7, with arrows pointing from each to the next. The Am7 is highlighted as the current one, and the inspector shows its Chord, Start, Length, Register, Inversion, Shape, Leading, Velocity and Notes."}
+
+In the piano roll, a chord object's notes are drawn in the accent colour inside
+a thin frame, with its symbol above. They live on ordinary tracks, so a track
+can hold chord objects, notes or both: a melody can share a track with the
+chords under it. Each track has its own, because a pianist and a guitarist
+reading the same chord chart play it in different ways.
+
+Which to use depends on the job:
+
+| Chord objects suit | Ordinary notes suit |
+| --- | --- |
+| Sketching a progression and trying other chords | Broken chords, strums and rhythms |
+| Trying voicings while hearing them | Notes with their own velocities or lengths |
+| Held parts: pads, organ, slow strings | A performance you want to keep as played |
+
+Nothing is settled by the choice. Chord objects can be turned into notes when a
+part needs detail (@sec-chord-bake), and chords can often be found in notes you have
+already played (@sec-chord-find).
+
+## Making a chord object
+
+`, h c` (c for **c**hord) in the piano roll asks for a chord and makes it at the
+cursor. Two things are taken from where you are:
+
+- **Its length** is the track's default note length, so `, n 1` beforehand gives
+  chords of a whole bar in 4/4. It is cut short if another chord object or the
+  end of the section comes sooner. A selection gives its own length instead.
+- **Its register** is the cursor's pitch. This is the part of the keyboard where
+  the chord sits: its lowest note is placed as near as possible to the register.
+
+Once there is a chord object earlier in the track, the question offers its chord.
+Enter repeats it. Typing a new root, as in `Am7`, replaces it, while typing
+something that cannot start a chord adds to it: with `C` offered, `7` gives
+`C7` and `/E` gives `C/E`.
+
+Symbols are typed much as they are written on a chart:
+
+| Typed | Chord |
+| ---- | ------- |
+| `C`, `Cm`, `Cdim`, `C+` | Major, minor, diminished and augmented triads |
+| `C7`, `Cmaj7`, `CM7`, `Cm7` | Sevenths |
+| `Bm7b5`, `Bø` | Half-diminished |
+| `Em9`, `G13`, `C7#9` | Extended and altered chords |
+| `Csus2`, `Csus4` | Suspended chords; plain `sus` is refused, as it means different notes to different people |
+| `G/B`, `G/A` | A chord over a bass note, which need not belong to it |
+| `C(1 3 4)` | A chord with no standard name, by its notes counted from the root |
+
+Modal shows a chord in its own standard spelling, so `Cmaj7` appears as `CMaj7`.
+
+Chord objects cannot go on a track with a drum map, where pitches are
+instruments, and two cannot overlap on the same track.
+
+## Shaping a chord object
+
+With the cursor anywhere inside its frame, a chord object is the current thing,
+as a note would be, and the inspector shows its settings. A note of the
+track's own under the cursor comes first, so a melody inside the frame can
+still be edited.
+
+The keys you know from notes act on the whole object:
+
+| Keys | What they do to a chord object |
+| --- | --- |
+| Alt-Left / Alt-Right (or `Alt-h` / `Alt-l`) | Move it in time |
+| Alt-Up / Alt-Down (or `Alt-k` / `Alt-j`) | Transpose it a semitone, F becoming F# |
+| Alt-Shift-Up / Alt-Shift-Down (or `Alt-K` / `Alt-J`) | Move it an octave, the chord staying the same |
+| `=` / `-`, `+` / `_` | Move its end by a grid step, or by a nudge |
+| Ctrl-A / Ctrl-X | Step its velocity |
+| `M`, `x`, `Y` | Mute, delete or yank it |
+| `, n n` | Take its length and velocity as the track's default note |
+
+`e` edits it in the inspector. Each change is heard at once, with Up and Down
+stepping through values, so this is the place to choose a voicing by ear.
+Ctrl-Enter keeps the result as one undo step and Escape puts the chord back as it was.
+
+- **Chord** takes another symbol.
+- **Register** takes a note, such as `G3`, or a change in semitones.
+- **Inversion**, from three down to three up, and **Shape** (`close`, `spread`,
+  `drop-2`, `drop-3`) arrange the notes as described in @sec-voicing-chords.
+- **Leading** set to `nearest` chooses the inversion for you, so that the chord
+  moves as little as possible from the one before it.
+
+Leading is worth understanding, because it joins chords together. A led chord
+shows an arrow before its symbol, `→Am7`, and the chord it follows shows one
+after, `C→`. If you change the C, the Am7 may be voiced differently, since the
+nearest notes are now elsewhere. While a chord is led, its place comes from its
+neighbour, so moving it an octave is refused. The first chord on a track has
+nothing to follow and keeps its own register and inversion.
+
+The chord voicing transforms, `, x C`, work on chord objects too. There they
+change these settings instead of moving notes. `, x C n` over a selected
+progression turns Leading on for every chord that has one before it.
+
+## Chord objects among your edits
+
+Ranges and selections take chord objects along with notes. Deleting, yanking
+and putting bars, moving music in time, transposing and reversing all carry them.
+One belongs to the bar where it starts, as a note does. Transforms about touch,
+such as humanise or velocity ramps, leave them alone.
+
+Muting is different. In the piano roll and the arrangement, `M` over a range of
+time or a box mutes its notes but not its chord objects, which go on playing.
+Mute a chord object with `M` while the cursor is on it, in the piano roll or the
+event list.
+
+Two objects of the editing language deal with one directly:
+
+- `ac` is the chord object itself, symbol and settings included. `dac` deletes
+  it, and `yac` copies it to be put elsewhere as a chord object.
+- `ic` is the notes inside it. `yic` copies those as ordinary notes, which is a
+  quick way to write them out somewhere else. `dic` is refused, as the notes
+  cannot be removed while the chord remains.
+
+This is the usual difference between `a` and `i`, the thing and its contents. Away
+from a chord object, `ic` is still the notes struck together at the cursor.
+
+In the event list, a chord object is a row marked `chord`, whose fields
+are edited like a note's. In the arrangement it adds to its bar's shading.
+
+## Turning chord objects into notes {#sec-chord-bake}
+
+A chord object holds all its notes together. For a strummed rhythm, a broken
+chord or one note played louder, it must become notes. `, h b` (**b**ake)
+does this to the chord object at the cursor, or otherwise to those in the cursor's
+bar, or to all those in a selection. The notes sound the same as the object did, and
+from then on are yours to edit.
+
+Baking goes one way: the symbol and settings are gone, though undo
+brings them back. It is worth settling the harmony first. If you bake a chord that another
+is led from, that next chord keeps the voicing it had, and its Leading is turned off.
+
+Where a baked note would overlap a note of the same pitch already on the track, they
+are fitted together: the earlier one ends where the later begins, and if both start
+at once your own note stays. The message row says how many were fitted.
+
+## Finding chords in what you have played {#sec-chord-find}
+
+`, h f` (**f**ind) goes the other way. It looks at the notes in the cursor's
+bar, or in a selection, names the chords and makes chord objects of them.
+
+::: {.callout-note}
+## A useful start, not always the best route
+
+Finding chords works by rules of thumb: which notes belong together,
+which are passing, where one chord ends and the next begins. It does best with
+fairly clean playing, and it will sometimes be wrong. Music rarely has one right
+answer here, and two musicians may name the same bar differently. Treat the result as
+a first draft to correct. For a short or intricate passage, entering the
+chords yourself with `, h c` can be quicker.
+:::
+
+![A passage as played, a little unevenly: chords with a melody above.](images/chords-played.png){#fig-chords-played fig-alt="The piano roll of a track named Keys over bars 1 to 4, all in ordinary notes. Three and four note chords are held under a moving melody, their starts and ends slightly uneven, the last chord starting just before bar 4."}
+
+![The same passage after finding its chords. C, Am7, Dm7 and G7 are chord objects, and the melody is still notes.](images/chords-found.png){#fig-chords-found fig-alt="The same four bars with the held notes replaced by framed chord objects labelled C, Am7, Dm7 and G7, lined up with the grid, the G7 starting an eighth note before bar 4. The melody above remains as ordinary notes."}
+
+What it looks for is the harmony, not the performance. A chord struck on every
+beat becomes one long chord, so the rhythm of the playing is lost. Notes struck together
+or rolled quickly form a chord, as do broken chords held by the
+sustain pedal. A slower line is taken to be a tune and stays as notes. So do short
+passing notes, and any note that the chord found cannot play, so nothing you played
+simply disappears.
+
+The settings panel opens with the result already shown, and Space plays it.
+Change a setting and the result follows. The chord names appear on the message
+row.
+
+| Setting | Choices |
+| --- | ------------ |
+| **Timing** | `to grid` lines the chords up with the beat and grid. `as played` starts each where its first note was |
+| **Melody** | `auto` keeps the top line as notes where it moves on its own over the chords. `top line` always keeps it. `none` takes the top notes into the chords |
+| **Bass** | `auto` keeps a bass line that moves on its own under the chords, such as a walking bass. `bass line` always keeps it. `none` takes it into the chords where it adds to them |
+| **Original notes** | `replace` puts the chords in the notes' place. `mute` keeps the notes as well, muted, for comparing or going back to |
+
+Ctrl-Enter keeps the chords as one undo step, and Escape leaves the notes as they
+were. When the result is not what you hear, these are worth trying in turn:
+
+1. Set **Melody** and **Bass** by hand. Most wrong names come from a tune or a
+   bass note being taken for part of a chord, or the other way round.
+2. Select less. A few bars at a time, or a Ctrl-V box around only the chords'
+   pitches, leaves less to guess.
+3. Keep what is nearly right, then correct the odd symbol with `e`.
+
+## Transposing with keys {#sec-transposing-keys}
+
+There are two ways to transpose, and keys matter to each differently.
+
+**Along the scale,** `, x T` moves each note by steps of a key, so the music
+stays in the key. It offers the song's key. Chord objects move with the notes and
+are renamed to suit: in C major, two steps up takes C to Em and G7 to Bm7b5. The song's
+key does not change, as the music has not left it.
+
+**By semitones,** `, x t` moves everything by the same distance: C up two is D,
+and G7 is A7. This may be a change of key, or may be a single part moving
+against the others. Modal tells them apart by what you are transposing:
+
+- When *every* pitched track with notes in that time is being moved, it asks, for
+  example, `Move the key too (C major to D major)?` `y` moves the notes and the
+  key as one undo step. `n` moves only the notes. Escape cancels the
+  transposition altogether. `.` repeats your answer elsewhere without asking.
+- When another pitched track stays where it is, the key stays too, and the message
+  row says so.
+
+A pitched track is any without a drum map. Give a drum track its map
+(@sec-drum-maps), and its notes do not count here.
+
+The range you choose therefore matters. `, x t i b` takes the cursor's bar on
+*one* track: in a song with several parts, it transposes that part and leaves
+the key. To move one bar of the whole song, press `v` in the arrangement, which
+selects every track, then `, x t`. For the entire song, go to the section strip
+with `gs` and use `, x t i e`.
+
+A selection that includes drum tracks transposes their notes as well, changing
+which drums they play. A Ctrl-V box in the arrangement takes only the tracks it
+covers.
+
+Some transpositions never ask. Whole octaves leave the key as it is, and one
+note or chord says nothing about the key. `>` and `<` are meant to be quick, so
+they only remind you when a key was left behind.
+
+`, h t` (**t**ranspose) moves the key alone, for when the notes have already
+moved. It takes the whole of the key the cursor is in, from where it was set to where
+it ends. Because that may reach back before the cursor, the question names it:
+`Transpose C major, bars 1 to 4, by how many semitones`. On the section strip
+it takes all the section's keys, and with a selection only the time selected. The new
+key takes its usual name, so C major up a semitone becomes Db major, not C#.
+
+On the command line, `:transpose 2 harmony=yes` moves the keys without asking, and
+`harmony=no` leaves them.
+
+## A progression from start to finish
+
+The example song, First phrase, has a melody and a bass whose notes in Phrase
+are C, A, F and G, a bar each. That bass line already suggests a harmony, and the whole
+of this chapter can be seen in writing it out.
+
+**The key.** The tune uses only the notes of C major. On the section strip, `gsvie`
+selects both sections, and `, h k` with `C major` gives each of them the key.
+
+**The chords.** A third track, Chords, is added below the bass with `, t a`. In its
+piano roll, `, n 1` sets a default length of a whole note and `gp` with `C4` puts the cursor
+in the middle of the keyboard. `, h c` and `C` makes the first chord. `]b` moves to
+the next bar, where `, h c` and `Am7` makes the second, and `Fmaj7` and `G7` follow
+in the same way.
+
+**The voicing.** Each chord so far is in root position, so the hand would
+have to jump from one to the next. Selecting the four bars and pressing `, x C n` leads each
+from the one before, which is how they appear in @fig-chord-objects:
+
+| Chord | Notes | What moves |
+| --- | --- | --- |
+| C | C4 E4 G4 | |
+| Am7 | C4 E4 G4 A4 | The A is added above |
+| FMaj7 | C4 E4 F4 A4 | G falls to F |
+| G7 | B3 D4 F4 G4 | F stays, and the rest fall a step |
+
+None of those notes was placed by hand. If the Am7 seems too rich, `e` and `Em`
+tries another chord in its place, and the chords after it are led afresh.
+
+**The key of the song.** Suppose a singer wants it a tone higher. From the section strip,
+`, x t i e` and `2` takes every track, so Modal asks whether to move the key from C major
+to D major. After `y`, the progression reads D, Bm7, GMaj7, A7, with the
+melody, bass and key moved together. Had the same transposition been made with `i b` on the
+Chords track, only one of its chords would have moved, against a melody and bass
+still in C, and the key would rightly have stayed.
+
+**The notes.** Once the harmony is settled, selecting the four bars and pressing `, h b`
+turns the chords into fifteen notes. From here a pattern can be cut into them, a
+top note brought out or the timing loosened, with the tools of the rest of this
+book.
