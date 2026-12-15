@@ -28,9 +28,9 @@ constexpr std::string_view kTiming = "Timing";
 constexpr std::string_view kMelody = "Melody";
 constexpr std::string_view kNotes = "Original notes";
 
-// Each field's choices, the first with its setting on.
+// Each field's choices; of two, the first with its setting on.
 const std::vector<std::string> kTimings{"to grid", "as played"};
-const std::vector<std::string> kMelodies{"top line", "none"};
+const std::vector<std::string> kMelodies{"auto", "top line", "none"}; // as ChordFinding
 const std::vector<std::string> kOriginals{"replace", "mute"};
 
 std::string counted(std::size_t count, const std::string& one, const std::string& many)
@@ -61,46 +61,44 @@ public:
         Inspection result;
         result.kind = "Find chords · " + counted(total().objects, "chord", "chords");
         const auto add =
-            [&](std::string_view heading, const std::vector<std::string>& choices, bool first)
+            [&](std::string_view heading, const std::vector<std::string>& choices, std::size_t at)
         {
             result.fields.push_back({.heading = std::string{heading},
-                                     .value = choices[first ? 0 : 1],
+                                     .value = choices[at],
                                      .editable = true,
                                      .choices = choices});
         };
-        add(kTiming, kTimings, how_.toGrid);
-        add(kMelody, kMelodies, how_.keepTop);
-        add(kNotes, kOriginals, how_.replace);
+        add(kTiming, kTimings, how_.toGrid ? 0 : 1);
+        add(kMelody, kMelodies, static_cast<std::size_t>(how_.melody));
+        add(kNotes, kOriginals, how_.replace ? 0 : 1);
         return result;
     }
 
     std::optional<std::string> set(const std::string& heading, const std::string& text) override
     {
-        const auto choose = [&](const std::vector<std::string>& choices,
-                                bool& setting) -> std::optional<std::string>
+        const auto& choices = heading == kTiming   ? kTimings
+                              : heading == kMelody ? kMelodies
+                                                   : kOriginals;
+        const auto chosen = std::ranges::find(choices, text);
+        if (chosen == choices.end())
         {
-            const auto chosen = std::ranges::find(choices, text);
-            if (chosen == choices.end())
-                return heading + " is " + choices[0] + " or " + choices[1];
-            setting = chosen == choices.begin();
-            show();
-            return std::nullopt;
-        };
-        return heading == kTiming   ? choose(kTimings, how_.toGrid)
-               : heading == kMelody ? choose(kMelodies, how_.keepTop)
-               : heading == kNotes  ? choose(kOriginals, how_.replace)
-                                    : std::nullopt;
+            std::string named;
+            for (const auto& choice : choices)
+                named += (named.empty() ? "" : &choice == &choices.back() ? " or " : ", ") + choice;
+            return heading + " is " + named;
+        }
+        choose(heading, static_cast<std::size_t>(chosen - choices.begin()));
+        return std::nullopt;
     }
 
     std::optional<std::string> step(const std::string& heading, int steps) override
     {
-        if (steps % 2 == 0)
-            return std::nullopt;
-        auto& setting = heading == kTiming   ? how_.toGrid
-                        : heading == kMelody ? how_.keepTop
-                                             : how_.replace;
-        setting = !setting;
-        show();
+        const bool melody = heading == kMelody;
+        const int count = melody ? 3 : 2;
+        const int now = melody               ? static_cast<int>(how_.melody)
+                        : heading == kTiming ? (how_.toGrid ? 0 : 1)
+                                             : (how_.replace ? 0 : 1);
+        choose(heading, static_cast<std::size_t>(((now + steps) % count + count) % count));
         return std::nullopt;
     }
 
@@ -171,6 +169,18 @@ private:
         std::size_t unnamed = 0;
     };
 
+    // Sets a field to one of its choices, by its place among them.
+    void choose(std::string_view heading, std::size_t choice)
+    {
+        if (heading == kTiming)
+            how_.toGrid = choice == 0;
+        else if (heading == kMelody)
+            how_.melody = static_cast<core::ChordFinding::Melody>(choice);
+        else
+            how_.replace = choice == 0;
+        show();
+    }
+
     void look()
     {
         const auto& song = workspace_.document_.underlying();
@@ -192,7 +202,7 @@ private:
                 { return core::nearestGridLine(meter, tick, grid); };
                 how.shortest = grid;
             }
-            how.keepTop = how_.keepTop;
+            how.melody = how_.melody;
             found_.emplace_back(id, core::findChords(song.events(id), events, how));
         }
     }

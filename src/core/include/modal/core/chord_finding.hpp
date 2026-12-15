@@ -32,8 +32,16 @@ struct ChordFinding
     std::function<Tick(Tick)> snap = {};
     // The least length an object is given.
     Tick shortest = 1;
-    // The top line left as notes, a chord taking its note only where it makes none without it.
-    bool keepTop = true;
+    // The top line left as notes, a chord taking its note only where it makes none without it;
+    // or taken into the chords; or kept only where it moves by itself over a struck chord, as a
+    // melody does and the top of a run of plain chords doesn't.
+    enum class Melody
+    {
+        Auto,
+        Keep,
+        TakeIn,
+    };
+    Melody melody = Melody::Auto;
 };
 
 struct FoundChords

@@ -327,14 +327,14 @@ std::string withBass(const std::string& name, const Chord& chord, const std::str
     return chord.bass == chord.root ? name : name + "/" + bassName;
 }
 
-std::optional<Chord> chordOf(Classes classes, int bass)
+std::optional<Chord> chordOf(Classes classes, int bass, bool rarer = false)
 {
     if (classes.count() < 3)
     {
         return std::nullopt;
     }
     // Roots from the bass up, so the bass is tried first.
-    for (int step = 0; step < 12; ++step)
+    for (int step = 0; step < (rarer ? 1 : 12); ++step)
     {
         const int root = (bass + step) % 12;
         if (!classes[static_cast<std::size_t>(root)])
@@ -351,7 +351,7 @@ std::optional<Chord> chordOf(Classes classes, int bass)
         }
         for (const auto& quality : qualities())
         {
-            if (quality.finds && quality.classes == above)
+            if (quality.finds != rarer && quality.classes == above)
             {
                 return makeChord(std::string{kNames[static_cast<std::size_t>(root)]}, quality.above,
                                  std::string{kNames[static_cast<std::size_t>(bass)]});
@@ -477,7 +477,7 @@ std::string writtenChord(const Chord& chord)
                     chord, chord.bassName);
 }
 
-std::optional<Chord> findChord(std::span<const std::uint8_t> pitches)
+std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer)
 {
     if (pitches.empty())
     {
@@ -498,6 +498,13 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches)
     if (auto chord = chordOf(pitchClasses(sorted), bass))
     {
         return chord;
+    }
+    if (rarer)
+    {
+        if (auto chord = chordOf(pitchClasses(sorted), bass, true))
+        {
+            return chord;
+        }
     }
     // A melody note over a chord: the chord without it, if that changes what's there.
     const std::span<const std::uint8_t> below{sorted.data(), sorted.size() - 1};

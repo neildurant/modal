@@ -1227,34 +1227,34 @@ TEST_CASE("the leader then h and f finds the chords in notes, its panel saying h
     const auto before = t.document.song();
     t.type(U"]b]b");
 
-    SECTION("the bar's, kept as one undo step, the top line left")
+    SECTION("the bar's, kept as one undo step")
     {
         t.type(U",hf");
         REQUIRE(t.ws.mode() == Mode::CommandLine);
         CHECK(objects().size() == 3); // previewed
         t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
         REQUIRE(objects().size() == 3);
-        CHECK(core::chordText(objects()[2].chord, nullptr) == "Am");
+        CHECK(core::chordText(objects()[2].chord, nullptr) == "Am7");
         CHECK(objects()[2].start == 8 * t.q);
         CHECK(objects()[2].length == 4 * t.q);
         CHECK(objects()[2].velocity == 90);
-        CHECK(notes().size() == 5); // bar 1's E4, the G4 and bar 4's three
-        CHECK(t.ws.message() == "Found 1 chord in 3 notes");
+        CHECK(notes().size() == 4); // bar 1's E4 and bar 4's three
+        CHECK(t.ws.message() == "Found 1 chord in 4 notes");
         t.type(U"u");
         CHECK(t.document.song() == before);
     }
-    SECTION("with the top line in its chords, and the notes muted")
+    SECTION("with the top line kept, and the notes muted")
     {
         t.type(U",hf\t");
-        t.ws.handle(Key::of(NamedKey::Up), 0); // Melody
+        t.ws.handle(Key::of(NamedKey::Down), 0); // Melody, from auto
         t.type(U"\t");
         t.ws.handle(Key::of(NamedKey::Up), 0); // Original notes
         t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
         REQUIRE(objects().size() == 3);
-        CHECK(core::chordText(objects()[2].chord, nullptr) == "Am7");
+        CHECK(core::chordText(objects()[2].chord, nullptr) == "Am");
         CHECK(notes().size() == 8);
-        CHECK(std::ranges::count_if(notes(), &core::Event::muted) == 4);
-        CHECK(t.ws.message() == "Found 1 chord in 4 notes, now muted");
+        CHECK(std::ranges::count_if(notes(), &core::Event::muted) == 3);
+        CHECK(t.ws.message() == "Found 1 chord in 3 notes, now muted");
     }
     SECTION("as played")
     {

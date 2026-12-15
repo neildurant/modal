@@ -1301,3 +1301,13 @@ See [design.md](design.md#chord-objects).
 **Arrows on both ends of a lead.** `→Am7` says its voicing depends on the chord before, and `Dm7→` that another depends on it. The second matters more, as that's the chord whose change has effects elsewhere, so it's kept longest where a symbol is cut short. An arrow was chosen from renders over a hooked arrow and a dashed frame, which is hard to see between touching chords and can't be shown in the event list.
 
 **`, h c` at the cursor, for the default note length.** It took the cursor's whole bar, so a second chord in a bar was refused although the cursor was clear of the first. Chords changing faster than the bar are now made as notes are; a selection still gives any other length. Its velocity is the default note's too, and `, n n` takes both from a chord object, so the default note works alike for notes and chords, and can be set for a run of chords.
+
+## Finding chords in real playing (15 December 2026)
+
+After trying `, h f` on two unevenly played passages, now tests in `tests/core/chord_finding_test.cpp`. See [design.md](design.md#chord-objects).
+
+**A chord is struck, not just overlapped.** A low line of three notes between struck chords, each held into the next, was found as a chord. How soon the notes follow each other tells a rolled chord from a line better than whether they overlap, as a line is often played legato. A chord broken slowly without the pedal is left as notes by this.
+
+**Rests and pushes are kept.** A chord struck a second time, its notes spread by just more than `chordwindow`, wasn't seen as struck and ran into the first; a short rest was filled up to the next chord; and a chord slightly early went to the sixteenth before. The spread allowed now goes by the beat, the gap filled is judged as played rather than on the grid, and the middle note is snapped, towards a beat or half beat where it's between lines.
+
+**Melody `auto`.** Keeping the top line always took the highest note from every plain four-note chord, Am7 becoming Am and a G. A melody shows itself by moving over a chord, so it's kept where it does. `top line` still keeps it always, as for a hymn, whose melody moves with its chords.

@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <modal/core/chord_finding.hpp>
 #include <modal/core/chord_object.hpp>
 #include <modal/core/document.hpp>
 #include <modal/core/freeze.hpp>
@@ -1092,8 +1093,8 @@ private:
     CommandResult findChords();
     struct ChordFindingSettings
     {
-        bool toGrid = true;  // rather than as played
-        bool keepTop = true; // the top line left as notes
+        bool toGrid = true; // rather than as played
+        core::ChordFinding::Melody melody = core::ChordFinding::Melody::Auto;
         bool replace = true; // the notes used, rather than muting them
     };
     ChordFindingSettings lastChordFinding_; // as last kept, to start from
