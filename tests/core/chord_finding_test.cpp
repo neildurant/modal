@@ -103,6 +103,29 @@ struct Playing
         return result;
     }
 
+    // The pitches of notes taken that no chord then plays.
+    Pitches unplayed() const
+    {
+        Pitches result;
+        for (const auto i : found.used)
+        {
+            const auto& note = std::get<Note>(events[i].data);
+            if (std::ranges::none_of(found.objects,
+                                     [&](const ChordObject& object)
+                                     {
+                                         const auto pitches = chordObjectPitches(object, {});
+                                         return object.start < events[i].tick + note.duration &&
+                                                events[i].tick < object.end() &&
+                                                std::ranges::find(pitches, note.pitch) !=
+                                                    pitches.end();
+                                     }))
+            {
+                result.push_back(note.pitch);
+            }
+        }
+        return result;
+    }
+
     Tick s;
     MeterMap meter;
     std::vector<Tick> sections;
@@ -216,12 +239,12 @@ TEST_CASE("finding chords keeps the top line as notes, or takes it into them")
         CHECK(p.names() == Names{"Am7"});
         CHECK(p.left().empty());
     }
-    SECTION("a chord with no name stays whole, unless its highest is said to be no melody")
+    SECTION("notes making no chord are one and a note over it")
     {
         p.play({57, 60, 64, 67, 74}, 0, 16 * s);
         p.find();
-        CHECK(p.names().empty());
-        CHECK(p.left().size() == 5);
+        CHECK(p.names() == Names{"Am7"});
+        CHECK(p.left() == Pitches{74});
         p.melody = ChordFinding::Line::TakeIn;
         p.find();
         CHECK(p.names() == Names{"Am7"});
@@ -458,21 +481,40 @@ TEST_CASE("stabbed chords over a walking bass are found without it, as recorded"
                {64, 38399, 1479}, {72, 38455, 1384}, {71, 38461, 166},  {64, 40197, 374},
                {72, 40206, 520},  {67, 40212, 559},  {55, 43080, 700},  {48, 43749, 422}});
     p.find();
-    CHECK(p.names() == Names{"C/E", "C/E", "C/E", "C/E", "C/E", "C/E",     "C/E", "C/E",
-                             "C/E", "F",   "F",   "F",   "F",   "C/E",     "C/E", "C/E",
-                             "C/E", "C/E", "C/E", "Em",  "F",   "CMaj7/E", "C/E"});
-    CHECK(p.times() == Ticks{3,   4,   10,  11,  16,  18,  27,  28,  32,  33,  35,  36,
-                             42,  43,  50,  51,  58,  60,  62,  68,  74,  76,  82,  83,
-                             91,  92,  94,  96,  106, 107, 114, 115, 118, 119, 122, 124,
-                             126, 127, 152, 154, 156, 158, 160, 166, 168, 170});
-    // The bass, the note barely brushed after the third chord, and the one chord without a name,
-    // F G B C, each time whole.
+    CHECK(p.names() == Names{"C/E", "C/E",  "C/E",  "C/E", "C/E", "C/E",     "C/E", "C/E", "C/E",
+                             "F",   "F",    "F",    "F",   "C/E", "C/E",     "C/E", "C/E", "C/E",
+                             "C/E", "G7/F", "G7/F", "Em",  "F",   "CMaj7/E", "C/E"});
+    CHECK(p.times() == Ticks{3,   4,   10,  11,  16,  18,  27,  28,  32,  33,  35,  36,  42,
+                             43,  50,  51,  58,  60,  62,  68,  74,  76,  82,  83,  91,  92,
+                             94,  96,  106, 107, 114, 115, 118, 119, 122, 124, 126, 127, 132,
+                             142, 143, 144, 152, 154, 156, 158, 160, 166, 168, 170});
+    // The bass, the note barely brushed after the third chord, and the C over each G7/F.
     CHECK(p.left() == Pitches{48, 52, 55, 57, 58, 67, 57, 56, 55, 52, 48, 52, 55, 57,
                               58, 57, 55, 52, 53, 57, 60, 62, 63, 62, 60, 57, 48, 52,
-                              55, 57, 58, 57, 55, 52, 53, 55, 67, 72, 71, 65, 65, 72,
-                              71, 67, 67, 72, 71, 65, 67, 72, 71, 65, 55, 48});
+                              55, 57, 58, 57, 55, 52, 53, 55, 72, 72, 72, 72, 55, 48});
     CHECK(p.found.inexact == 0);
-    CHECK(p.found.unnamed == 1);
+    CHECK(p.found.unnamed == 0);
+
+    // Whatever the settings, each note is left or played by a chord.
+    for (const auto bass :
+         {ChordFinding::Line::Auto, ChordFinding::Line::Keep, ChordFinding::Line::TakeIn})
+    {
+        for (const auto melody :
+             {ChordFinding::Line::Auto, ChordFinding::Line::Keep, ChordFinding::Line::TakeIn})
+        {
+            p.bass = bass;
+            p.melody = melody;
+            p.find();
+            CHECK(p.unplayed() == Pitches{});
+            CHECK(p.found.inexact == 0);
+        }
+    }
+    // Taking the bass in finds each stab too.
+    p.melody = ChordFinding::Line::Auto;
+    p.bass = ChordFinding::Line::TakeIn;
+    p.find();
+    CHECK(p.names().size() == 25);
+    CHECK(p.found.unnamed == 0);
 }
 
 TEST_CASE("a bass line under chords is kept, or taken into them")
@@ -490,20 +532,45 @@ TEST_CASE("a bass line under chords is kept, or taken into them")
         CHECK(p.names() == Names{"C/E", "C/E"});
         CHECK(p.left() == Pitches{36, 40});
     }
-    SECTION("taken in")
+    SECTION("taken in, where an object reaches from it to the rest")
+    {
+        p.events = {};
+        p.bass = ChordFinding::Line::TakeIn;
+        p.play({48}, 0, 4 * s);
+        p.play({64, 67, 72}, 2 * s, s);
+        p.play({58}, 4 * s, 4 * s);
+        p.play({64, 67, 72}, 6 * s, s);
+        p.find();
+        CHECK(p.names() == Names{"C", "C7/Bb"});
+        CHECK(p.left() == Pitches{72}); // doubling the first's bass
+        CHECK(p.found.inexact == 0);
+        CHECK(p.found.unnamed == 0);
+    }
+    SECTION("kept from a chord that would play other notes with it")
     {
         p.bass = ChordFinding::Line::TakeIn;
         p.find();
-        REQUIRE_FALSE(p.names().empty());
-        CHECK(p.names().front() == "C");
-        CHECK(p.left().size() < 2);
+        CHECK(p.names() == Names{"C/E", "C/E"});
+        CHECK(p.left() == Pitches{36, 40});
+    }
+    SECTION("taken in, without joining stabs over one note")
+    {
+        p.events = {};
+        p.bass = ChordFinding::Line::TakeIn;
+        p.play({58}, 0, 4 * s);
+        p.play({64, 67, 72}, 0, s);
+        p.play({64, 67, 72}, 3 * s, s);
+        p.find();
+        CHECK(p.names() == Names{"C7/Bb", "C7/Bb"});
+        CHECK(p.times() == Ticks{0, 1, 3, 4});
     }
     SECTION("kept always, from a chord whole without it")
     {
         Playing held{MODAL_ANY_PPQN()};
         held.play({48, 60, 64, 67}, 0, 16 * held.s);
         held.find();
-        CHECK(held.left().empty());
+        CHECK(held.names() == Names{"C"});
+        CHECK(held.left() == Pitches{60}); // the octave doubled, which an object can't play
         held.bass = ChordFinding::Line::Keep;
         held.find();
         CHECK(held.names() == Names{"C"});

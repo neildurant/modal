@@ -50,7 +50,7 @@ struct FoundChords
 {
     std::vector<ChordObject> objects;
     std::vector<std::size_t> used; // the notes they take the place of, by index, rising
-    std::size_t inexact = 0;       // objects that don't play exactly the pitches played
+    std::size_t inexact = 0;       // objects playing other pitches than those played
     std::size_t unnamed = 0;       // places with three or more different notes but no known chord
 };
 

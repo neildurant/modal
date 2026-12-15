@@ -1314,4 +1314,6 @@ After trying `, h f` on two unevenly played passages, now tests in `tests/core/c
 
 **A bass line is kept as a melody is.** Asked for after stabs over a walking bass were found with bass notes in them. The bass shows itself as a melody does, by moving under a chord. A bass note isn't put into the chord's name either, as the object would then play it again. A third passage recorded is a test for it.
 
-**A chord with no name stays whole.** Leaving its top note out gave F G B C the name G7/F and left a C behind; only a melody's note is left out now, or the top one with Melody `none`.
+**No note is lost.** With Bass `none`, stabs over the walking bass lost notes: an object plays each of its chord's notes once, so C3 under E4 G4 C5 became C3 E4 G4, and the C5 went though nothing played it. Now a note goes only where an object plays it. The bass is still the one taken in, as the setting asks, and the note it doubles the one left.
+
+**A chord and an extra note.** F G B C has no name, and was first left whole as four notes rather than splitting it. As the note left out is now sure to stay, finding the chord in it is more use: G7/F with the C over it. The same goes for a stab struck as two bass notes overlap, named by itself.
