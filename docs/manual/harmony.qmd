@@ -57,7 +57,7 @@ meter changes.
 ## Chords that stay chords {#sec-chord-objects}
 
 Three notes struck together are a chord to the ear, but to a sequencer they are
-three separate notes. Changing a C to an Am7 means finding and moving each one.
+three separate notes. Changing a C to a Dm means finding and moving each one.
 
 A **chord object** keeps the chord itself: its symbol, where it sits on the
 keyboard and how its notes are arranged. Modal works out the notes from those and
@@ -95,10 +95,10 @@ cursor. Two things are taken from where you are:
 - **Its register** is the cursor's pitch. This is the part of the keyboard where
   the chord sits: its lowest note is placed as near as possible to the register.
 
-Once there is a chord object earlier in the track, the question offers its chord.
-Enter repeats it. Typing a new root, as in `Am7`, replaces it, while typing
-something that cannot start a chord adds to it: with `C` offered, `7` gives
-`C7` and `/E` gives `C/E`.
+If there is a previous chord on the track, that chord is the default when a new
+chord is being added. Enter repeats it. Typing a new root, as in `Am7`, replaces
+it, while typing something that cannot start a chord adds to it: with `C` as the
+default, `7` gives `C7` and `/E` gives `C/E`.
 
 Symbols are typed much as they are written on a chart:
 
