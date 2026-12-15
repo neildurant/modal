@@ -856,6 +856,14 @@ TEST_CASE("transposing a chord object moves its symbol and register, in a key al
         CHECK(std::get<core::Note>(events[0].data).pitch == 66);
         CHECK(t.document.latestStep()->title == "Transpose E4 and the C in Keys up 2 semitones");
     }
+    SECTION("with the quick operators too")
+    {
+        t.type(U"2>ib");
+        CHECK(name(0) == "D");
+        CHECK(object(0).registerPitch == 62);
+        t.type(U"2<ib");
+        CHECK(name(0) == "C");
+    }
     SECTION("in a key, each note along its scale, named again")
     {
         t.type(U"jjjj");

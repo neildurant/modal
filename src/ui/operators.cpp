@@ -209,24 +209,6 @@ std::optional<core::ControlStreams> controlStream(std::string_view given, bool a
     return std::nullopt;
 }
 
-// A number of semitones, up or down: 7, +12, -3.
-std::optional<int> semitones(std::string_view text)
-{
-    text = trimmed(text);
-    if (text.starts_with('+'))
-    {
-        text.remove_prefix(1);
-    }
-    int value = 0;
-    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
-    if (text.empty() || error != std::errc{} || end != text.data() + text.size() ||
-        std::abs(value) > 127)
-    {
-        return std::nullopt;
-    }
-    return value;
-}
-
 // The type a remapping's from says when typed in full: cc1, program 5 or C1; or nothing.
 std::string remapType(std::string_view given)
 {
@@ -935,6 +917,10 @@ CommandResult Workspace::transformLine(std::string_view name, std::string_view a
     {
         refuse("No notes there", MessageKind::Information);
         return {true};
+    }
+    if (!target->keySpan)
+    {
+        target->keySpan = keySpanOf(motion, count);
     }
     if (const auto range = view().cutRange(motion, count))
     {
@@ -1957,13 +1943,44 @@ bool Workspace::applyRetrograde(std::string_view /*name*/, const OperatorTarget&
         });
 }
 
+std::optional<int> Workspace::semitones(std::string_view text)
+{
+    text = trimmed(text);
+    if (text.starts_with('+'))
+    {
+        text.remove_prefix(1);
+    }
+    int value = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (text.empty() || error != std::errc{} || end != text.data() + text.size() ||
+        std::abs(value) > 127)
+    {
+        return std::nullopt;
+    }
+    return value;
+}
+
 bool Workspace::applyTranspose(std::string_view /*name*/, const OperatorTarget& target,
                                const std::string& text)
 {
-    const auto by = semitones(text);
+    const auto said = told(text, {});
+    auto keys = KeysToo::Ask;
+    for (const auto& [option, value] : said.options)
+    {
+        if (option != "harmony" || (value != "yes" && value != "no"))
+        {
+            refuse("Not an option: " + option + "=" + value +
+                       "; it takes harmony=yes or harmony=no",
+                   MessageKind::Warning);
+            return true;
+        }
+        keys = value == "yes" ? KeysToo::Yes : KeysToo::No;
+    }
+    const auto by = semitones(said.amount);
     if (!by)
     {
-        refuse("Not a number of semitones: " + text + "; type +12, -3 or 7", MessageKind::Warning);
+        refuse("Not a number of semitones: " + said.amount + "; type +12, -3 or 7",
+               MessageKind::Warning);
         return true;
     }
     if (*by == 0)
@@ -1971,24 +1988,220 @@ bool Workspace::applyTranspose(std::string_view /*name*/, const OperatorTarget& 
         setMessage("Transposing by 0 semitones changes nothing", MessageKind::Information);
         return true;
     }
-    return changeEvents(
-        "Transpose " + target.what + (*by > 0 ? " up " : " down ") +
-            times(std::abs(*by), "a semitone", "semitones"),
-        target, [by = *by](const core::EventList& events, const auto& part)
-        { return core::transpose(events, part.events, by); },
-        [this, by = *by](std::vector<core::ChordObject>& objects, const OperatorTarget::Part& part)
+    return transposeBy(target, *by, keys);
+}
+
+std::optional<std::pair<core::Tick, core::Tick>> Workspace::keySpanOf(std::string_view motion,
+                                                                      int count)
+{
+    if (motion == "object-note" || motion == "object-chord" || motion == "object-chord-object")
+    {
+        return std::nullopt;
+    }
+    if (motion == "visual")
+    {
+        return harmonySelection();
+    }
+    if (const auto range = view().cutRange(motion, count))
+    {
+        return std::pair{range->from, range->to};
+    }
+    if (where() != Where::EventList)
+    {
+        return view().objectSpan(motion, count);
+    }
+    // The event list's ranges are of rows, but these are of time.
+    const auto& song = songToChange();
+    const auto tick = view().cursor().tick;
+    if (motion == "object-track" || motion == "object-song")
+    {
+        return std::pair{core::Tick{0}, song.end()};
+    }
+    if (motion == "operator-line" || motion == "object-bar-contents")
+    {
+        const auto& meter = meterHere();
+        const auto bar = meter.toBarBeatTick(tick).bar;
+        return std::pair{meter.barStart(bar),
+                         std::min(meter.barStart(bar + std::max(count, 1)), song.end())};
+    }
+    if (isSectionObject(motion))
+    {
+        const auto range = sectionsFrom(song, tick, count);
+        return std::pair{range.from, range.to};
+    }
+    return std::nullopt;
+}
+
+Workspace::PitchedTaken Workspace::pitchedTaken(const OperatorTarget& target) const
+{
+    const auto [from, to] = *target.keySpan;
+    const auto& song = songToChange();
+    PitchedTaken taken;
+    for (const auto& track : song.tracks())
+    {
+        if (track->drumMap)
         {
-            for (const auto i : part.chords)
+            continue;
+        }
+        const auto id = track->id();
+        const auto part =
+            std::ranges::find(target.parts, core::EditTarget{id}, &OperatorTarget::Part::target);
+        // Cut at its edges first, a range of every pitch takes all that's left inside.
+        const bool whole = target.cut && !target.cut->pitches && !target.cut->displayed &&
+                           std::ranges::find(target.cut->targets, core::EditTarget{id}) !=
+                               target.cut->targets.end();
+        const auto count = [&](bool in)
+        {
+            in = whole || in;
+            taken.all = taken.all && in;
+            taken.any = taken.any || in;
+        };
+        std::vector<std::size_t> inPart;
+        if (part != target.parts.end())
+        {
+            inPart = part->events;
+            std::ranges::sort(inPart);
+        }
+        const auto& events = song.events(id);
+        for (std::size_t i = 0; i < events.size(); ++i)
+        {
+            if (events[i].isNote() && events[i].tick >= from && events[i].tick < to)
             {
-                if (!core::transposeChordObject(objects[i], by))
-                {
-                    refuse("That would take a chord object's register outside 0-127",
-                           MessageKind::Warning);
-                    return false;
-                }
+                count(std::ranges::binary_search(inPart, i));
             }
+        }
+        const auto objects = song.chordObjects(id);
+        for (std::size_t i = 0; i < objects.size(); ++i)
+        {
+            if (objects[i].start >= from && objects[i].start < to)
+            {
+                count(part != target.parts.end() &&
+                      std::ranges::find(part->chords, i) != part->chords.end());
+            }
+        }
+    }
+    return taken;
+}
+
+bool Workspace::transposeBy(const OperatorTarget& target, int semitones, KeysToo keys)
+{
+    const auto title = "Transpose " + target.what + (semitones > 0 ? " up " : " down ") +
+                       times(std::abs(semitones), "a semitone", "semitones");
+    const auto change = [this, target, title, semitones]
+    {
+        return changeEvents(
+            title, target, [&](const core::EventList& events, const auto& part)
+            { return core::transpose(events, part.events, semitones); },
+            [&](std::vector<core::ChordObject>& objects, const OperatorTarget::Part& part)
+            {
+                for (const auto i : part.chords)
+                {
+                    if (!core::transposeChordObject(objects[i], semitones))
+                    {
+                        refuse("That would take a chord object's register outside 0-127",
+                               MessageKind::Warning);
+                        return false;
+                    }
+                }
+                return true;
+            });
+    };
+    const auto before = songToChange();
+    // Octaves leave the key as it is, and there may be none.
+    const auto stretches = target.keySpan && semitones % 12 != 0
+                               ? before.keyStretches(target.keySpan->first, target.keySpan->second)
+                               : std::vector<core::Song::KeyStretch>{};
+    if (stretches.empty() || keys == KeysToo::No)
+    {
+        return change();
+    }
+    const auto withKeys = [this, target, title, semitones, change]
+    {
+        // The notes' change made first on a copy, so both are one step.
+        auto changed = songToChange();
+        {
+            const EditsInto into{*this, changed};
+            change();
+        }
+        if (changed == songToChange())
+        {
+            return true; // refused, having said why
+        }
+        changed.transposeKeys(target.keySpan->first, target.keySpan->second, semitones);
+        editSong(title + ", and the key", [&](core::Song& song) { song = changed; });
+        return true;
+    };
+    if (keys == KeysToo::Yes)
+    {
+        return withKeys();
+    }
+    const auto taken = pitchedTaken(target);
+    // A repeat does as was answered, rather than asking again.
+    const bool asks = keys == KeysToo::Ask && taken.any && taken.all;
+    if (asks && repeat_.replaying && repeat_.lastKeysToo)
+    {
+        return *repeat_.lastKeysToo ? withKeys() : change();
+    }
+    std::vector<core::Key> named;
+    for (const auto& stretch : stretches)
+    {
+        if (std::ranges::find(named, stretch.key) == named.end())
+        {
+            named.push_back(stretch.key);
+        }
+    }
+    if (asks && !repeat_.replaying)
+    {
+        // Tried first, so it isn't asked about notes that can't move.
+        auto tried = before;
+        {
+            const EditsInto into{*this, tried};
+            change();
+        }
+        if (tried == before)
+        {
             return true;
-        });
+        }
+        const auto answered = [this](bool too)
+        {
+            repeat_.changeKeysToo = too;
+            if (!repeat_.changeKeys.empty())
+            {
+                repeat_.changeKeys.pop_back(); // the answer's key, kept as the answer
+            }
+        };
+        std::string moves;
+        for (const auto& key : named)
+        {
+            moves += (moves.empty() ? "" : ", ") + key.text() + " to " +
+                     core::transposedKey(key, semitones).text();
+        }
+        ask(
+            named.size() == 1   ? "Move the key too (" + moves + ")?"
+            : named.size() == 2 ? "Move the keys too (" + moves + ")?"
+                                : "Move the " + std::to_string(named.size()) + " keys there too?",
+            [answered, withKeys]
+            {
+                answered(true);
+                withKeys();
+            },
+            [answered, change]
+            {
+                answered(false);
+                change();
+            });
+        return true;
+    }
+    const auto version = document_.version();
+    change();
+    if (taken.any && document_.version() != version)
+    {
+        setMessage((named.size() == 1 ? named.front().text() + " left as it is; "
+                                      : "The keys left as they are; ") +
+                       keysOf("key-transpose") + (named.size() == 1 ? " moves it" : " moves them"),
+                   MessageKind::Information);
+    }
+    return true;
 }
 
 bool Workspace::applyLift(std::string_view name, const OperatorTarget& target,
@@ -2067,6 +2280,10 @@ bool Workspace::transform(std::string_view op, int amount, std::string_view moti
         return true;
     }
     target->cut = cutting_;
+    if (!target->keySpan && motion != "preset")
+    {
+        target->keySpan = keySpanOf(motion, count);
+    }
     if (!target->span && motion != "preset")
     {
         if (const auto range = view().cutRange(motion, count))
@@ -2095,11 +2312,8 @@ bool Workspace::transform(std::string_view op, int amount, std::string_view moti
     if (op == "operator-transpose-up" || op == "operator-transpose-down")
     {
         const bool up = op == "operator-transpose-up";
-        const int by = up ? amount : -amount;
-        return changeEvents("Transpose " + target->what + (up ? " up " : " down ") +
-                                times(amount, "a semitone", "semitones"),
-                            *target, [by](const core::EventList& events, const auto& part)
-                            { return core::transpose(events, part.events, by); });
+        // Quick to use, so they don't stop to ask about the key (decided 15 December 2026).
+        return transposeBy(*target, up ? amount : -amount, KeysToo::Say);
     }
     if (op == "operator-shift-later" || op == "operator-shift-earlier")
     {

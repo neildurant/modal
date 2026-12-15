@@ -189,6 +189,93 @@ CommandResult Workspace::deleteHarmony()
     return {true, std::move(said), false};
 }
 
+std::optional<std::pair<core::Tick, core::Tick>> Workspace::keyHere() const
+{
+    const auto& song = document_.song();
+    if (selection_)
+        return harmonySelection();
+    if (where() == Where::Strip)
+        return tempoRampSpan();
+    // A change to what's there takes all of it, as Alt-k does a chord object, where setting a key
+    // starts at the cursor (decided 15 December 2026). A bar in the arrangement is in the first
+    // key it has.
+    const bool bar = where() == Where::Tracks;
+    const auto tick = view().cursor().tick;
+    const auto [from, to] = bar ? tempoRampSpan() : std::pair{tick, tick + 1};
+    const auto stretches = song.keyStretches(from, to);
+    if (stretches.empty())
+        return std::nullopt;
+    const auto at = stretches.front().from;
+    auto start = song.sectionStart(song.sectionAt(at));
+    for (const auto& change : song.keys())
+        if (change.tick <= at)
+            start = std::max(start, change.tick);
+    return std::pair{start, keyEnd(song, at)};
+}
+
+CommandResult Workspace::transposeKeysCommand(std::string_view text)
+{
+    const auto& song = document_.song();
+    const auto span = keyHere();
+    const auto stretches =
+        span ? song.keyStretches(span->first, span->second) : std::vector<core::Song::KeyStretch>{};
+    if (stretches.empty())
+        return CommandResult::error("There's no key " +
+                                    std::string{selection_ ? "in the selection" : "here"} + "; " +
+                                    keysOf("key") + " sets one");
+    const auto [from, to] = *span;
+    if (text.find_first_not_of(' ') != std::string_view::npos)
+        return transposeKeys(text, from, to);
+    const bool one = std::ranges::all_of(stretches, [&](const auto& each)
+                                         { return each.key == stretches.front().key; });
+    // Named with its time, as it can reach back before the cursor.
+    const auto& meter = song.meter();
+    const auto bars = [&]
+    {
+        const auto first = meter.toBarBeatTick(from).bar;
+        const auto last = meter.toBarBeatTick(to - 1).bar;
+        if (meter.barStart(first) != from || (meter.barStart(last + 1) != to && to != song.end()))
+            return view().position(from) + " to " + view().position(to);
+        return first == last ? "bar " + std::to_string(first)
+                             : "bars " + std::to_string(first) + " to " + std::to_string(last);
+    }();
+    askFor("Transpose " +
+               (one ? stretches.front().key.text()
+                    : "the " + std::to_string(stretches.size()) + " keys") +
+               ", " + bars + ", by how many semitones (+2, -3): ",
+           [this, from, to](const std::string& answer)
+           { report(transposeKeys(answer, from, to)); });
+    return {true};
+}
+
+CommandResult Workspace::transposeKeys(std::string_view text, core::Tick from, core::Tick to)
+{
+    const auto by = semitones(text);
+    if (!by)
+        return CommandResult::error("Not a number of semitones: " + std::string{text} +
+                                    "; type +2, -3 or 7");
+    if (*by % 12 == 0)
+        return {true, "That leaves a key as it is", false};
+    const auto stretches = document_.song().keyStretches(from, to);
+    const bool one = std::ranges::all_of(stretches, [&](const auto& each)
+                                         { return each.key == stretches.front().key; });
+    const auto what = one ? stretches.front().key.text() + " to " +
+                                core::transposedKey(stretches.front().key, *by).text()
+                          : std::to_string(stretches.size()) + " keys " +
+                                (*by > 0 ? "up " : "down ") + std::to_string(std::abs(*by)) +
+                                (std::abs(*by) == 1 ? " semitone" : " semitones");
+    document_.edit("Transpose " + what, view().place(),
+                   [&](core::Song& song) { song.transposeKeys(from, to, *by); });
+    endVisual();
+    layOut();
+    refresh();
+    const bool ends = to == document_.song().end();
+    return {true,
+            "Transposed " + what + " from " + view().position(from) +
+                (ends ? std::string{" to the end"} : " to " + view().position(to)),
+            false};
+}
+
 CommandResult Workspace::chordCommand(std::string_view text)
 {
     const auto& song = document_.song();

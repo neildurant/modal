@@ -55,10 +55,11 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
         return std::vector<TransformSpec>{
             {.name = "transform-transpose",
              .aliases = "transpose",
-             .usage = "[SEMITONES]",
+             .usage = "[SEMITONES] [harmony=yes|no]",
              .description = "Transpose the notes a range or object takes by a number of "
                             "semitones, asking how many (+12, -3); :transpose N those of the "
-                            "selection, or else of the cursor's bar",
+                            "selection, or else of the cursor's bar; asking whether the key "
+                            "moves too where every pitched track's notes do, or as harmony= says",
              .asks = Asks::Once,
              .label = "Transpose {} by how many semitones",
              .examples = "+12, -3",

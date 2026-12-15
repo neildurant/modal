@@ -728,6 +728,18 @@ public:
     // Sets the key, or none, over a span of time, the keys in it going and the key there before
     // resuming at its end. Returns false for an empty span or one outside the song.
     bool setKey(Tick from, Tick to, const std::optional<Key>& key);
+    // The stretches of one key each in a span of time, within the song and each within a section;
+    // none where there's no key.
+    struct KeyStretch
+    {
+        Tick from;
+        Tick to;
+        Key key;
+    };
+    std::vector<KeyStretch> keyStretches(Tick from, Tick to) const;
+    // Moves the keys in a span of time by semitones, a key running into it or on past it changing
+    // only within it. Returns false for an empty span or one outside the song, or with no key.
+    bool transposeKeys(Tick from, Tick to, int semitones);
     // Removes the key change at a tick, the key before it in its section going on, or none at
     // the section's start. Returns false if its section has none there.
     bool removeKey(Tick tick);

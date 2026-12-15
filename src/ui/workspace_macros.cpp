@@ -82,9 +82,11 @@ void Workspace::endChange()
         {
             repeat_.lastChange = std::move(repeat_.changeKeys);
             repeat_.lastSettings = repeat_.changeSettings;
+            repeat_.lastKeysToo = repeat_.changeKeysToo;
         }
         repeat_.changeKeys.clear();
         repeat_.changeSettings.reset();
+        repeat_.changeKeysToo.reset();
         repeat_.notAChange = false;
     }
 }
@@ -135,6 +137,8 @@ bool Workspace::playMacro(char32_t name, int count)
     const auto lastChange = repeat_.lastChange;
     const auto lastSettings = repeat_.lastSettings;
     const auto changeSettings = std::exchange(repeat_.changeSettings, std::nullopt);
+    const auto lastKeysToo = repeat_.lastKeysToo;
+    const auto changeKeysToo = std::exchange(repeat_.changeKeysToo, std::nullopt);
     const auto versionBefore = repeat_.versionBefore;
     const bool notAChange = std::exchange(repeat_.notAChange, false);
     const bool replaying = std::exchange(repeat_.replaying, false);
@@ -169,6 +173,8 @@ bool Workspace::playMacro(char32_t name, int count)
     repeat_.lastChange = lastChange;
     repeat_.lastSettings = lastSettings;
     repeat_.changeSettings = changeSettings;
+    repeat_.lastKeysToo = lastKeysToo;
+    repeat_.changeKeysToo = changeKeysToo;
     repeat_.versionBefore = versionBefore;
     repeat_.notAChange = notAChange;
     repeat_.replaying = replaying;

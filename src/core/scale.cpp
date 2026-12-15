@@ -439,6 +439,34 @@ std::vector<Key> suggestKeys(std::span<const Sounding> notes, std::span<const Sc
     return found;
 }
 
+Key transposedKey(const Key& key, int semitones)
+{
+    if (semitones % 12 == 0)
+    {
+        return key;
+    }
+    auto moved = key;
+    moved.tonic = ((key.tonic + semitones) % 12 + 12) % 12;
+    // One name or two, the second the flat's.
+    std::optional<int> fewest;
+    for (const auto name : tonicNames())
+    {
+        auto tried = moved;
+        tried.tonicName = name;
+        if (parseKey(name, builtInScales())->tonic != moved.tonic)
+        {
+            continue;
+        }
+        const int marks = std::abs(spelledSharps(tried));
+        if (!fewest || marks < *fewest || (marks == *fewest && semitones < 0))
+        {
+            fewest = marks;
+            moved.tonicName = name;
+        }
+    }
+    return moved;
+}
+
 std::span<const std::string_view> tonicNames()
 {
     static constexpr std::array<std::string_view, 17> kNames{"C",  "C#", "Db", "D",  "D#", "Eb",

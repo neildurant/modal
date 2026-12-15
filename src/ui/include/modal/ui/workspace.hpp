@@ -734,6 +734,28 @@ private:
                          const std::string& text);
     bool applyTranspose(std::string_view name, const OperatorTarget& target,
                         const std::string& text);
+    // A number of semitones, or degrees, up or down, as typed: 7, +12, -3.
+    static std::optional<int> semitones(std::string_view text);
+    // Transposes a target's notes and chord objects, and the keys there with them: where that's
+    // in doubt asking, or only saying they were left, as the quick operators do (agreed 10
+    // December 2026, the operators 15 December 2026).
+    enum class KeysToo : std::uint8_t
+    {
+        Ask,
+        Say,
+        Yes,
+        No,
+    };
+    bool transposeBy(const OperatorTarget& target, int semitones, KeysToo keys);
+    // Whether a target takes all the notes and chord objects of every track without a drum map
+    // in its stretch of time, or any of them.
+    struct PitchedTaken
+    {
+        bool all = true;
+        bool any = false;
+    };
+    PitchedTaken pitchedTaken(const OperatorTarget& target) const;
+    std::optional<std::pair<core::Tick, core::Tick>> keySpanOf(std::string_view motion, int count);
     bool applyLift(std::string_view name, const OperatorTarget& target, const std::string& text);
     bool applyLimit(std::string_view name, const OperatorTarget& target, const std::string& text);
     bool applyRamp(std::string_view name, const OperatorTarget& target, const std::string& text);
@@ -1079,6 +1101,11 @@ private:
     CommandResult keyCommand(std::string_view text);
     CommandResult setKey(std::string_view text, core::Tick from, std::optional<core::Tick> to);
     CommandResult deleteHarmony();
+    // , h t and :key-transpose [SEMITONES] (agreed 15 December 2026): moves the keys alone, all
+    // of the key the cursor is in, its section's on the strip, or those in the selection.
+    CommandResult transposeKeysCommand(std::string_view text);
+    CommandResult transposeKeys(std::string_view text, core::Tick from, core::Tick to);
+    std::optional<std::pair<core::Tick, core::Tick>> keyHere() const;
     // , h c and :chord [SYMBOL] (agreed 14 December 2026): a chord object on the cursor's track
     // over the selection's time or the cursor's bar, its register the cursor's pitch, as typed
     // or asked for, the chord object before it offered.
@@ -1240,6 +1267,10 @@ private:
         std::optional<SettingsRepeat> changeSettings;
         std::optional<SettingsRepeat> lastSettings;
         std::optional<SettingsRepeat> playbackSettings;
+        // The answer to whether a transposition moves the keys too, kept apart from the keys
+        // typed, as repeating it elsewhere may not ask.
+        std::optional<bool> changeKeysToo;
+        std::optional<bool> lastKeysToo;
         std::uint64_t versionBefore = 0;
         bool notAChange = false;
         bool replaying = false;

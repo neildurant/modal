@@ -579,6 +579,7 @@ std::optional<OperatorTarget> ArrangeView::targetIn(const Area& area, std::strin
         host_.refuse("Nothing there in " + result.what, MessageKind::Information);
         return std::nullopt;
     }
+    result.keySpan = std::pair{area.from, area.to};
     return result;
 }
 

@@ -2827,6 +2827,42 @@ bool Song::setKey(Tick from, Tick to, const std::optional<Key>& key)
     return true;
 }
 
+std::vector<Song::KeyStretch> Song::keyStretches(Tick from, Tick to) const
+{
+    std::vector<KeyStretch> stretches;
+    to = std::min(to, end());
+    for (auto at = std::max<Tick>(from, 0); at < to;)
+    {
+        auto next = std::min(to, starts_[sectionAt(at) + 1]);
+        const auto change = std::ranges::upper_bound(keys_, at, {}, &KeyChange::tick);
+        if (change != keys_.end())
+        {
+            next = std::min(next, change->tick);
+        }
+        if (const auto* key = keyAt(at))
+        {
+            stretches.push_back({at, next, *key});
+        }
+        at = next;
+    }
+    return stretches;
+}
+
+bool Song::transposeKeys(Tick from, Tick to, int semitones)
+{
+    if (from < 0 || from >= to || to > end())
+    {
+        return false;
+    }
+    // As they are before any is moved.
+    const auto stretches = keyStretches(from, to);
+    for (const auto& each : stretches)
+    {
+        setKey(each.from, each.to, transposedKey(each.key, semitones));
+    }
+    return !stretches.empty();
+}
+
 bool Song::removeKey(Tick tick)
 {
     if (tick < 0 || tick >= end())

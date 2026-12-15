@@ -223,6 +223,9 @@ struct OperatorTarget
     // The stretch of time it covers, where the view can say, for the pedalling tools, which act
     // on the time and not only the notes a range takes in the piano roll.
     std::optional<std::pair<core::Tick, core::Tick>> span = std::nullopt;
+    // The stretch of time chosen as time, whose keys may move with the notes transposed; none for
+    // a note or chord, which is only itself (decided 15 December 2026).
+    std::optional<std::pair<core::Tick, core::Tick>> keySpan = std::nullopt;
     // The active lane for controller timing transforms; other transforms keep their usual target.
     std::optional<core::Lane> controlLane = std::nullopt;
     // For a selection of a controller lane's events, which has no time of its own: where its

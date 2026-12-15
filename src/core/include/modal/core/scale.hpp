@@ -110,6 +110,11 @@ std::string pitchName(std::uint8_t pitch, const Key* key);
 // The major or minor key of a signature; none outside seven flats to seven sharps.
 std::optional<Key> keyOf(KeySignature signature);
 
+// A key moved by semitones, its scale kept (decided 15 December 2026): its tonic spelled with the
+// fewer sharps or flats in its signature, C major up one being Db major; where they're as many, F#
+// and Gb major, with sharps going up and flats going down. By octaves, as it was.
+Key transposedKey(const Key& key, int semitones);
+
 // The tonics as offered for typing: C, C#, Db, D and so on.
 std::span<const std::string_view> tonicNames();
 

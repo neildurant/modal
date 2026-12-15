@@ -310,3 +310,47 @@ TEST_CASE("keys are written to a MIDI file as signatures, those without one left
     CHECK(at(*back.song, 0) == "Eb major");
     CHECK(at(*back.song, 10 * bar) == "A minor");
 }
+
+TEST_CASE("a key moved keeps its scale and takes the name with fewer sharps or flats")
+{
+    const auto moved = [](std::string_view from, int by)
+    { return transposedKey(key(from), by).text(); };
+    CHECK(moved("C major", 2) == "D major");
+    CHECK(moved("C major", 1) == "Db major");
+    CHECK(moved("D minor", -1) == "C# minor");
+    CHECK(moved("G dorian", 1) == "G# dorian");
+    CHECK(moved("F major", 1) == "F# major"); // six sharps or six flats
+    CHECK(moved("G major", -1) == "Gb major");
+    CHECK(moved("C major", -13) == "B major");
+    CHECK(moved("C# major", 12) == "C# major");
+    CHECK(transposedKey(key("C major"), 3).tonic == 3);
+    const auto own = transposedKey(hijaz(), 2);
+    CHECK(own.text() == "E hijaz");
+    CHECK(own.scale == hijaz().scale);
+}
+
+TEST_CASE("the keys in a span are moved, each by itself, those around it staying")
+{
+    const auto ppqn = GENERATE(kPpqn, Ppqn{96});
+    const Tick bar = ppqn.whole();
+    auto song = threeSections(ppqn);
+    CHECK_FALSE(song.transposeKeys(0, 12 * bar, 2)); // none yet
+    song.setKey(0, 6 * bar, key("C major"));         // A, and half of B
+    song.setKey(2 * bar, 4 * bar, key("G major"));
+    const auto before = song;
+
+    CHECK(song.transposeKeys(bar, 5 * bar, 2));
+    CHECK(at(song, 0) == "C major");
+    CHECK(at(song, bar) == "D major");
+    CHECK(at(song, 2 * bar) == "A major");
+    CHECK(at(song, 4 * bar) == "D major");
+    CHECK(at(song, 5 * bar) == "C major");
+    CHECK(at(song, 6 * bar) == "none");
+    CHECK(at(song, 8 * bar) == "none");
+    CHECK(song.transposeKeys(bar, 5 * bar, -2));
+    CHECK(song == before);
+
+    CHECK_FALSE(song.transposeKeys(bar, bar, 2));
+    CHECK_FALSE(song.transposeKeys(8 * bar, 12 * bar, 2));
+    CHECK_FALSE(song.transposeKeys(0, 13 * bar, 2));
+}

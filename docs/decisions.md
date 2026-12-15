@@ -1319,3 +1319,13 @@ After trying `, h f` on two unevenly played passages, now tests in `tests/core/c
 **Of doubled notes, the nearest.** At first the bass was the one taken in, as the setting asks, and the stab's copy left. On trial that gave chords reaching far down for their bass with a note missing from the stab, so nearness decides instead: the copies that make the chord span least. A bass near the chord and struck with it is excepted, or a block chord in root position would lose its root from its name.
 
 **A chord and an extra note.** F G B C has no name, and was first left whole as four notes rather than splitting it. As the note left out is now sure to stay, finding the chord in it is more use: G7/F with the C over it. The same goes for a stab struck as two bass notes overlap, named by itself.
+
+## Transposing keys with notes (15 December 2026)
+
+Built to the design agreed on 10 December, with these settled first. See [design.md](design.md#keys-and-chords).
+
+**`>` and `<` don't ask.** The design exempted only `Alt-k` and `Alt-j`. But the operators are quick to use too, and in a song with one pitched track and a key set every `>>` would have stopped to ask. They say the key was left, and how to move it.
+
+**`, h t` takes the whole key.** From the cursor on, as `, h k` sets one, was considered, and so was the cursor's bar, as a transposition of notes takes. Looking at the commands there were, those adding something start at the cursor, while those changing something there, as `Alt-k` on a chord object, take all of it, which a key is. A key changed for one bar is rarely wanted, and a selection gives it. The rule is written in the design for later commands.
+
+**`>` and `<` left chord objects behind,** though the design had them move with the notes; they do now.

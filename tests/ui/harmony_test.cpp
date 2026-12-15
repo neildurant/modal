@@ -4,6 +4,7 @@
 
 #include "support/ppqn.hpp"
 
+#include <modal/core/chords.hpp>
 #include <modal/core/document.hpp>
 #include <modal/core/scale.hpp>
 #include <modal/ui/event_text.hpp>
@@ -12,8 +13,10 @@
 #include <modal/ui/workspace.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -472,4 +475,175 @@ TEST_CASE("the key strip takes a row of the ruler only where the song has keys")
     // Not in a window with no room for it.
     t.ws.resize(140 * kCell.width, 12 * kCell.height, kCell);
     CHECK(t.names().empty());
+}
+
+TEST_CASE("the leader then h and t transposes all of the key here, leaving the notes")
+{
+    Harmony t{MODAL_ANY_PPQN()};
+    t.type(U",ht");
+    CHECK(t.ws.message().starts_with("There's no key here"));
+    t.set(0, 8 * t.bar, "C major");
+    t.set(2 * t.bar, 4 * t.bar, "G major");
+    const auto notes = [&]
+    { return t.document.song().events(t.document.song().tracks()[0]->id()); };
+    const auto before = notes();
+
+    SECTION("from before the cursor to the next key")
+    {
+        t.type(U"l,ht"); // bar 2
+        CHECK(t.shows(U"Transpose C major, bars 1 to 2, by how many semitones"));
+        t.type(U"+2\n");
+        CHECK(t.at(0) == "D major");
+        CHECK(t.at(2 * t.bar) == "G major");
+        CHECK(t.at(4 * t.bar) == "C major"); // B's own
+        CHECK(notes() == before);
+        CHECK(t.ws.message() ==
+              "Transposed C major to D major from " + t.pos(1) + " to " + t.pos(3));
+        t.type(U"2l."); // bar 4, in the G
+        CHECK(t.at(2 * t.bar) == "A major");
+        t.type(U"uu");
+        CHECK(t.at(0) == "C major");
+    }
+    SECTION("at the cursor in the piano roll, as a command")
+    {
+        t.ws.show(ViewKind::PianoRoll);
+        t.type(U"4l:key-transpose -1\n");
+        CHECK(t.at(0) == "B major");
+        CHECK(t.at(2 * t.bar) == "G major");
+        t.type(U":key-transpose x\n");
+        CHECK(t.said.starts_with("Not a number of semitones: x"));
+    }
+    SECTION("every one in the section on the strip")
+    {
+        t.type(U"gs,ht");
+        CHECK(t.shows(U"Transpose the 2 keys, bars 1 to 4, by how many semitones"));
+        t.type(U"1\n");
+        CHECK(t.at(0) == "Db major");
+        CHECK(t.at(2 * t.bar) == "Ab major");
+        CHECK(t.at(4 * t.bar) == "C major");
+    }
+    SECTION("only the time selected")
+    {
+        t.type(U"4lvl,ht2\n"); // bars 5 and 6
+        CHECK(t.at(4 * t.bar) == "D major");
+        CHECK(t.at(6 * t.bar) == "C major");
+        CHECK(t.ws.mode() == Mode::Normal);
+    }
+}
+
+TEST_CASE("transposing every pitched track asks whether the key moves too")
+{
+    Harmony t{MODAL_ANY_PPQN()};
+    t.set(0, 4 * t.bar, "D minor");
+    const auto pitch = [&]
+    {
+        const auto& song = t.document.song();
+        return int{std::get<core::Note>(song.events(song.tracks()[0]->id())[0].data).pitch};
+    };
+    const std::string question = "Move the key too (D minor to E minor)? (y/n)";
+
+    SECTION("the drums not counting, the notes and the key one step")
+    {
+        t.type(U",xtib2\n");
+        CHECK(t.ws.message() == question);
+        CHECK(pitch() == 62); // until it's answered
+        t.type(U"y");
+        CHECK(pitch() == 64);
+        CHECK(t.at(0) == "E minor");
+        CHECK(t.at(t.bar) == "D minor"); // the bar's alone
+        t.type(U"u");
+        CHECK(pitch() == 62);
+        CHECK(t.at(0) == "D minor");
+    }
+    SECTION("no leaves it, and Escape does nothing")
+    {
+        t.type(U",xtib2\nn");
+        CHECK(pitch() == 64);
+        CHECK(t.at(0) == "D minor");
+        t.type(U"u,xtib2\n\x1b");
+        CHECK(pitch() == 62);
+        CHECK(t.at(0) == "D minor");
+    }
+    SECTION("repeated with . without asking, as answered")
+    {
+        t.type(U",xtib2\ny");
+        t.type(U"l.");
+        CHECK(t.at(t.bar) == "E minor");
+        CHECK(t.at(2 * t.bar) == "D minor");
+        CHECK(t.ws.mode() == Mode::Normal);
+        t.type(U"2l."); // bar 4 has no notes of the piano's, so only the drums move
+        CHECK(t.at(3 * t.bar) == "D minor");
+        CHECK(t.ws.mode() == Mode::Normal);
+    }
+    SECTION("as harmony= says")
+    {
+        t.type(U":transpose 2 harmony=yes\n");
+        CHECK(pitch() == 64);
+        CHECK(t.at(0) == "E minor");
+        t.type(U":transpose -2 harmony=no\n");
+        CHECK(pitch() == 62);
+        CHECK(t.at(0) == "E minor");
+        t.type(U":transpose 2 harmony=perhaps\n");
+        CHECK(pitch() == 62);
+        CHECK(t.ws.message().starts_with("Not an option: harmony=perhaps"));
+    }
+    SECTION("not for octaves, nor where there's no key")
+    {
+        t.type(U",xtib12\n");
+        CHECK(pitch() == 74);
+        CHECK(t.ws.message().empty());
+        t.type(U"u,hd,xtib2\n");
+        CHECK(pitch() == 64);
+        CHECK(t.ws.message().empty());
+    }
+    SECTION("not for the quick operator, which says it was left")
+    {
+        t.type(U">>");
+        CHECK(pitch() == 63);
+        CHECK(t.at(0) == "D minor");
+        CHECK(t.ws.message() == "D minor left as it is; ,ht moves it");
+    }
+    SECTION("not where another pitched track stays, a chord object counting")
+    {
+        t.document.edit("Pad", {},
+                        [&](core::Song& song)
+                        {
+                            core::ChordObject object;
+                            object.chord = *core::parseChord("Dm");
+                            object.length = t.bar;
+                            song.addChordObject(song.addTrack("Pad"), object);
+                        });
+        t.ws.refresh();
+        t.ws.show(ViewKind::PianoRoll);
+        t.type(U",xtib2\n");
+        CHECK(pitch() == 64);
+        CHECK(t.at(0) == "D minor");
+        CHECK(t.ws.message() == "D minor left as it is; ,ht moves it");
+    }
+    SECTION("nor for a note by itself, and nothing said of the key")
+    {
+        t.ws.show(ViewKind::PianoRoll);
+        t.type(U"gg");
+        t.ws.pianoRoll().setCursor(
+            {.track = t.document.song().tracks()[0]->id(), .tick = 0, .pitch = std::uint8_t{62}});
+        t.type(U",xtin2\n");
+        CHECK(pitch() == 64);
+        CHECK(t.ws.message().empty());
+    }
+    SECTION("in the piano roll and the event list too")
+    {
+        t.ws.show(GENERATE(ViewKind::PianoRoll, ViewKind::EventList));
+        t.type(U",xtib2\n");
+        CHECK(t.ws.message() == question);
+        t.type(U"y");
+        CHECK(pitch() == 64);
+        CHECK(t.at(0) == "E minor");
+        CHECK(t.at(t.bar) == "D minor");
+    }
+    SECTION("not asked about notes that can't move")
+    {
+        t.type(U",xtib100\n");
+        CHECK(t.ws.message().find("above G9") != std::string::npos);
+        CHECK(pitch() == 62);
+    }
 }

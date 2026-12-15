@@ -2,9 +2,9 @@
 
 ## :transpose {#ref-transform-transpose}
 
-Transpose the notes a range or object takes by a number of semitones, asking how many (+12, -3); :transpose N those of the selection, or else of the cursor's bar.
+Transpose the notes a range or object takes by a number of semitones, asking how many (+12, -3); :transpose N those of the selection, or else of the cursor's bar; asking whether the key moves too where every pitched track's notes do, or as harmony= says.
 
-**Syntax:** `` :transpose [SEMITONES] ``.
+**Syntax:** `` :transpose [SEMITONES] [harmony=yes|no] ``.
 
 **Choose before a target:** `` , x t ``.
 

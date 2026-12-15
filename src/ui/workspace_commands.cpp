@@ -882,6 +882,14 @@ constexpr std::array kSharedCommands{
                 .range = true,
                 .where = onlyIn({Where::Tracks, Where::Strip, Where::PianoRoll, Where::EventList,
                                  Where::Lane})},
+    CommandInfo{.name = "key-transpose",
+                .description = "Transpose the key here, all of it, or the selection's keys, by "
+                               "semitones, leaving the notes: as given (+2, -3), or asking",
+                .usage = "[SEMITONES]",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
+                .range = true,
+                .where = onlyIn({Where::Tracks, Where::Strip, Where::PianoRoll, Where::EventList,
+                                 Where::Lane})},
     CommandInfo{.name = "tempo-ramp",
                 .description = "Make a tempo ramp, an accelerando or ritardando, over the "
                                "selection or this bar, or change the one here",
