@@ -1265,3 +1265,15 @@ Decided while building step 7b. A chord object is in a range when its start is, 
 ## Transforms on chord objects (15 December 2026)
 
 Decided while building step 7c. A chord object's register moves with its symbol when it's transposed, by the same semitones or degrees, so it sounds where the notes taken with it go; past 0–127 the transform is refused rather than leaving the chord where it was while its notes moved. Retrograde mirrors chord objects and notes over the time they cover together, not each over its own, since a melody and the chords under it reversed separately would no longer line up.
+
+## Finding chords in notes (15 December 2026)
+
+Agreed before building `, h f`. See [design.md](design.md#chord-objects).
+
+**The harmony, not the performance.** A chord object has one start, length and velocity, while played chords are ragged, so finding keeps the harmony and tidies the rest. Dividing by the bar would miss changes within it, and by every change of notes would make too many chords; looking at each beat and joining beats alike lies between. The originals can be muted rather than replaced, as rhythm, looseness and wide voicings are lost.
+
+**The whole melody stays as notes.** Taking only the melody's notes that coincide with chords into the objects would break the line up and lose those notes' lengths and velocities, so the top line is kept whole. Whether a top note is melody or part of the chord can't be known from the notes, so it's a choice, with a Visual box for awkward passages.
+
+**No voices.** Storing a voice on each note was considered and left: it would reach into editing, recording, takes and files, and separate tracks already do much of it. The top line is worked out while finding and not kept.
+
+**Rules of thumb.** They will sometimes be wrong, which is accepted: it's a tool that helps often, not one that is always the best approach, and the manual is to say so.
