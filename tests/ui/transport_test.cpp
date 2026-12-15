@@ -623,6 +623,36 @@ TEST_CASE("without a player, the transport says there's nothing to play to")
     CHECK(p.ws.message() == "Nothing to play to");
 }
 
+TEST_CASE("playing with a settings panel open leaves the selection as it was")
+{
+    Playing p;
+    p.ws.setRewind(GENERATE(true, false));
+    const bool panel = GENERATE(true, false);
+    CAPTURE(p.ws.rewind(), panel);
+    p.type(U"grv4l");
+    REQUIRE(p.ws.mode() == Mode::Visual);
+    const auto& roll = p.ws.pianoRoll();
+    const auto selected = roll.selectionSpan();
+    REQUIRE(selected);
+    if (panel)
+    {
+        p.type(U",xq");
+    }
+    p.type(U" ");
+    REQUIRE(p.player.playing());
+    p.runFor(11s);
+    if (panel)
+    {
+        CHECK(roll.selectionSpan() == selected);
+    }
+    p.type(U" ");
+    p.runFor(1ms);
+    REQUIRE_FALSE(p.player.playing());
+    // Without one, it reaches to where playback stopped.
+    REQUIRE(roll.selectionSpan());
+    CHECK((roll.selectionSpan() == selected) == panel);
+}
+
 TEST_CASE("Shift-Space stops and goes back to where the cursor was when playback started")
 {
     Playing p;

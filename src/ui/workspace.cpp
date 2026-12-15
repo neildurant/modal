@@ -3817,9 +3817,9 @@ void Workspace::showPlayhead()
         // Until the engine starts, show where this play was asked to start.
         lastPlayhead_ = player_->position().value_or(
             player_->recording() ? player_->marker() : player_->startPosition());
-        view().showPlayhead(lastPlayhead_, !following_ || takeChoice_ ? Follow::None
-                                           : rewind_                  ? Follow::View
-                                                                      : Follow::Cursor);
+        view().showPlayhead(lastPlayhead_, !following_ || takeChoice_  ? Follow::None
+                                           : rewind_ || settingsDraft_ ? Follow::View
+                                                                       : Follow::Cursor);
     }
     else if (wasPlaying_)
     {
@@ -3827,8 +3827,14 @@ void Workspace::showPlayhead()
         // says only where the next play starts: the view staying and the cursor landing there,
         // without rewind where the engine says it stopped; but where the cursor was moved to
         // while playing, it stays; and with play-stop-back it goes back to where it was when
-        // playback started.
-        if (returning_ && playedFrom_)
+        // playback started. With a settings panel open the cursor stays, as Space is only to hear
+        // what the panel does, and moving it would change the selection (decided 15 December
+        // 2026).
+        if (settingsDraft_)
+        {
+            view().stopPlayhead(std::nullopt);
+        }
+        else if (returning_ && playedFrom_)
         {
             view().stopPlayhead(std::nullopt);
             view().setCursor(*playedFrom_);
