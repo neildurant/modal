@@ -23,11 +23,11 @@ struct ChordFinding
 {
     const MeterMap& meter;
     // Where the song's sections start, and its end last: an object stays within one.
-    std::span<const Tick> sections;
+    std::span<const Tick> sections = {};
     // The chord objects already there, in order, which are left alone and fitted round.
     std::span<const ChordObject> existing = {};
     // Whether a note at a tick is struck with one at an earlier tick (chordwindow).
-    std::function<bool(Tick first, Tick tick)> together;
+    std::function<bool(Tick first, Tick tick)> together = {};
     // Where an object starting or ending at a tick goes; nothing to leave it as played.
     std::function<Tick(Tick)> snap = {};
     // The least length an object is given.
