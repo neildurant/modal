@@ -2013,32 +2013,62 @@ bool Song::removeChordObject(TrackId id, std::size_t which)
     return true;
 }
 
-bool Song::bakeChordObject(TrackId id, std::size_t which)
+std::optional<Song::BakedChords> Song::bakeChordObjects(TrackId id,
+                                                        std::span<const std::size_t> which)
 {
     const auto index = indexOf(id);
-    if (index == tracks_.size() || which >= flattened_[index].chords.size())
+    if (index == tracks_.size() || which.empty() ||
+        std::ranges::any_of(which,
+                            [&](std::size_t i) { return i >= flattened_[index].chords.size(); }))
     {
-        return false;
+        return std::nullopt;
     }
-    auto chords = flattened_[index].chords;
-    // Its notes as it now sounds, led from the objects before it.
-    const auto notes = chordObjectNotes(std::span{chords}.first(which + 1));
-    const auto& object = chords[which];
-    EventList source = *flattened_[index].source;
-    if (!object.muted)
+    const auto chords = flattened_[index].chords;
+    const auto voicings = chordObjectVoicings(chords);
+    BakedChords done;
+    std::vector<ChordObject> left;
+    std::vector<Event> notes;
+    bool ledFromBaked = false; // whether the last one heard is baked
+    for (std::size_t c = 0; c < chords.size(); ++c)
     {
-        for (const auto& note : notes)
+        auto object = chords[c];
+        const bool baked = std::ranges::find(which, c) != which.end();
+        if (baked)
         {
-            if (note.tick == object.start)
+            ++done.objects;
+            for (const int pitch : voicings[c])
             {
-                source.insert(note);
+                notes.push_back({object.start,
+                                 Note{static_cast<std::uint8_t>(pitch),
+                                      static_cast<std::uint8_t>(object.velocity), object.length},
+                                 object.muted});
             }
         }
+        else
+        {
+            if (object.nearest && ledFromBaked)
+            {
+                if (const auto unled = unledAs(object, voicings[c]))
+                {
+                    object = *unled;
+                    ++done.unled;
+                }
+            }
+            left.push_back(object);
+        }
+        if (!chords[c].muted)
+        {
+            ledFromBaked = baked;
+        }
     }
-    chords.erase(chords.begin() + static_cast<std::ptrdiff_t>(which));
+    EventList source = *flattened_[index].source;
+    const auto put = insertBaked(source, std::move(notes));
+    done.notes = put.notes;
+    done.muted = put.muted;
+    done.fitted = put.fitted;
     setSource(index, std::move(source));
-    setChords(index, std::move(chords));
-    return true;
+    setChords(index, std::move(left));
+    return done;
 }
 
 Song::ContentEdit Song::updateTrackContent(

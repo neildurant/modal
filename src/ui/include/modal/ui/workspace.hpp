@@ -1084,6 +1084,9 @@ private:
     CommandResult chordCommand(std::string_view text);
     CommandResult makeChordObject(std::string_view text, core::TrackId track, core::Tick from,
                                   core::Tick to, int registerPitch);
+    // , h b and :chord-bake (agreed 15 December 2026): makes the chord object the cursor is on
+    // ordinary notes, or else those starting in its bar, or those a selection takes.
+    CommandResult bakeChords();
     std::string lastChord_; // the last made, offered where there's none before
     // The selection's time, whole bars at its end in the event list, whose rows are places.
     std::optional<std::pair<core::Tick, core::Tick>> harmonySelection() const;

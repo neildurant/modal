@@ -827,6 +827,11 @@ std::vector<std::size_t> EventListView::chordHere(int count)
     return chordNotes(song, song.events(*id), row.index, count, chordWindow_);
 }
 
+bool EventListView::onChordObject() const
+{
+    return row_ < list_.rows().size() && list_.rows()[row_].kind == RowKind::Chord;
+}
+
 std::optional<OperatorTarget> EventListView::target(std::string_view motion, int count)
 {
     // The track's events among the rows a range or object takes.

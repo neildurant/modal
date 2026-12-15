@@ -1277,3 +1277,15 @@ Agreed before building `, h f`. See [design.md](design.md#chord-objects).
 **No voices.** Storing a voice on each note was considered and left: it would reach into editing, recording, takes and files, and separate tracks already do much of it. The top line is worked out while finding and not kept.
 
 **Rules of thumb.** They will sometimes be wrong, which is accepted: it's a tool that helps often, not one that is always the best approach, and the manual is to say so.
+
+## Baking chord objects (15 December 2026)
+
+Agreed before building `, h b`. See [design.md](design.md#chord-objects).
+
+**The chord after keeps its voicing.** One led from a baked chord object would otherwise be led from an earlier one, or none, and change without being touched. Its voicing is kept by setting its Register and Inversion, which can make any voicing Leading chooses, and its Leading goes off, so it no longer follows the chords before it.
+
+**Muted notes from a muted one,** rather than none, so nothing is lost.
+
+**Fitted round the track's own notes.** The editor never makes notes of one pitch overlap. Refusing would be a nuisance, as a melody over chords often shares their pitches. `p`'s and overdubbing's rule is followed, except that at the same start the note already there stays: a baked chord's note replacing the melody's would lose its length and velocity. A muted note never shortens or replaces one that's heard, whichever it belongs to.
+
+**What Leading counts as before.** The last chord object before it on the track that isn't muted, however far back and in an earlier section too, ordinary notes between them ignored. A limit on the distance would change voicings suddenly at its edge, and following notes would let a melody's edit re-voice the chords.

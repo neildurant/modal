@@ -638,8 +638,20 @@ public:
     // Replaces one, by its index in chordObjects(id), as moving, resizing or re-voicing does.
     RampEdit replaceChordObject(TrackId id, std::size_t index, ChordObject object);
     bool removeChordObject(TrackId id, std::size_t index);
-    // Makes the notes a chord object plays ordinary ones, as it now voices them, and removes it.
-    bool bakeChordObject(TrackId id, std::size_t index);
+    // Makes the notes chord objects play ordinary ones, as they're now voiced, and removes the
+    // objects, all at once, by their indices in chordObjects(id). A muted one's notes are muted;
+    // notes meeting the track's own are fitted round them (see insertBaked); and an object left
+    // that was led from one baked keeps its voicing, its Leading turned off (see unledAs).
+    // Nothing, changing nothing, if there's no such track or object, or none are given.
+    struct BakedChords
+    {
+        std::size_t objects = 0;
+        std::size_t notes = 0;  // made, the muted ones among them
+        std::size_t muted = 0;  // of those, how many are muted
+        std::size_t fitted = 0; // how many met a note of the track's own
+        std::size_t unled = 0;  // the objects after them that had Leading turned off
+    };
+    std::optional<BakedChords> bakeChordObjects(TrackId id, std::span<const std::size_t> which);
     // What the track sounds: performedEvents() with its chord objects' notes, as playback, chase
     // and export hear it.
     const EventList& soundingEvents(TrackId id) const;

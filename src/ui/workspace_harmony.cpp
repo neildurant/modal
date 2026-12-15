@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Harmony group (decided 10 December 2026): , h k sets the key from the cursor on, or over
-// the selection, , h d deletes the key change here, and , h c makes a chord object.
+// the selection, , h d deletes the key change here, , h c makes a chord object and , h b bakes them
+// into notes.
 
 #include <modal/core/chords.hpp>
 #include <modal/core/scale.hpp>
@@ -9,6 +10,7 @@
 #include <modal/ui/workspace.hpp>
 
 #include <algorithm>
+#include <cstdlib>
 #include <string>
 #include <utility>
 #include <variant>
@@ -221,6 +223,114 @@ CommandResult Workspace::chordCommand(std::string_view text)
              offered, [this, id, from, to, pitch](const std::string& answer)
              { report(makeChordObject(answer, id, from, to, pitch)); });
     return {true};
+}
+
+CommandResult Workspace::bakeChords()
+{
+    const auto& song = document_.song();
+    if (const auto target = view().editTarget(); target && target->take)
+        return CommandResult::error("Chord objects belong to the part, not a take: bake them on "
+                                    "the comp");
+    const auto here = view().cursor();
+    const bool onOne =
+        !selection_ &&
+        ((where() == Where::PianoRoll && pianoRoll_->currentChordObject().has_value()) ||
+         (where() == Where::EventList && eventList_->onChordObject()));
+    // The chord objects taken, by track.
+    std::vector<std::pair<core::TrackId, std::vector<std::size_t>>> taken;
+    if (selection_ || onOne)
+    {
+        const auto target = view().target(selection_ ? "visual" : "object-chord-object", 1);
+        if (!target)
+            return {true, {}, false, true}; // which has said why
+        for (const auto& part : target->parts)
+            if (!part.chords.empty())
+                taken.emplace_back(part.target.track, part.chords);
+    }
+    else
+    {
+        // The bar's on the cursor's track, or on the strip its section's on every track.
+        const auto [from, to] = tempoRampSpan();
+        for (const auto& track : song.tracks())
+        {
+            if (where() != Where::Strip && here.track != track->id())
+                continue;
+            std::vector<std::size_t> which;
+            const auto objects = song.chordObjects(track->id());
+            for (std::size_t i = 0; i < objects.size(); ++i)
+                if (objects[i].start >= from && objects[i].start < to)
+                    which.push_back(i);
+            if (!which.empty())
+                taken.emplace_back(track->id(), std::move(which));
+        }
+    }
+    if (taken.empty())
+        return CommandResult::error(selection_ ? "No chord objects start in the selection"
+                                    : where() == Where::Strip
+                                        ? "No chord objects start in this section"
+                                        : "No chord objects start in this bar");
+    for (const auto& [track, which] : taken)
+        if (const auto refusal = recording_.eventEditRefusal(track))
+            return CommandResult::error(*refusal);
+
+    std::size_t count = 0;
+    for (const auto& [track, which] : taken)
+        count += which.size();
+    const auto& first = song.chordObjects(taken.front().first)[taken.front().second.front()];
+    const auto what =
+        count == 1
+            ? "the " + core::chordText(first.chord,
+                                       core::spellingKey(song, taken.front().first, first.start))
+            : std::to_string(count) + " chord objects";
+    core::Song::BakedChords total;
+    document_.edit("Bake " + what + " into notes", view().place(),
+                   [&](core::Song& edited)
+                   {
+                       total = {};
+                       for (const auto& [track, which] : taken)
+                       {
+                           const auto done = edited.bakeChordObjects(track, which);
+                           if (!done)
+                               continue;
+                           total.notes += done->notes;
+                           total.muted += done->muted;
+                           total.fitted += done->fitted;
+                           total.unled += done->unled;
+                       }
+                   });
+    if (auto why = document_.takeRefusal())
+        return CommandResult::error(std::move(*why));
+    endVisual();
+    layOut();
+    refresh();
+    if (onOne && where() == Where::PianoRoll && here.track && here.pitch)
+    {
+        // From between the chord's notes to the nearest of them, to edit next.
+        std::optional<int> nearest;
+        for (const auto& event : document_.song().events(*here.track).all())
+        {
+            const auto* note = std::get_if<core::Note>(&event.data);
+            if (note && event.tick <= here.tick && here.tick < event.tick + note->duration &&
+                (!nearest ||
+                 std::abs(note->pitch - *here.pitch) < std::abs(*nearest - *here.pitch)))
+                nearest = note->pitch;
+        }
+        if (nearest)
+            view().setCursor({here.track, here.tick, static_cast<std::uint8_t>(*nearest)});
+    }
+
+    auto said = "Baked " + what + " into " + std::to_string(total.notes) +
+                (total.notes == 1 ? " note" : " notes");
+    if (total.muted > 0)
+        said += total.muted == total.notes ? ", all muted"
+                                           : ", " + std::to_string(total.muted) + " of them muted";
+    if (total.fitted > 0)
+        said += "; " + std::to_string(total.fitted) + " fitted around notes already there";
+    if (total.unled > 0)
+        said += total.unled == 1 ? "; the chord after keeps its voicing, its Leading now off"
+                                 : "; the " + std::to_string(total.unled) +
+                                       " chords after keep their voicings, their Leading now off";
+    return {true, std::move(said), false};
 }
 
 CommandResult Workspace::makeChordObject(std::string_view text, core::TrackId track,

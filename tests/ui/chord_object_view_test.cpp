@@ -909,3 +909,82 @@ TEST_CASE("voicing a chord object sets its Inversion, Shape and Leading")
               "Voice the chords in the C in Keys, inverted up 3 times and closed");
     }
 }
+
+TEST_CASE("the leader then h and b bakes chord objects into notes")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto objects = [&] { return t.document.song().chordObjects(id).size(); };
+    const auto notes = [&] { return t.document.song().events(id).size(); };
+
+    SECTION("the one the cursor is on, leaving it on the nearest of the notes")
+    {
+        t.type(U"jj"); // D4, between the C's notes
+        REQUIRE(t.view().currentChordObject() == 0);
+        t.type(U",hb");
+        // The E4 of the C ends where the track's own starts on beat 3.
+        CHECK(t.ws.message() == "Baked the C into 3 notes; 1 fitted around notes already there");
+        CHECK(objects() == 1);
+        CHECK(notes() == 4);
+        CHECK(std::get<core::Note>(t.document.song().events(id)[1].data).duration == 2 * t.q);
+        CHECK(t.view().inspection().kind == "Note");
+        CHECK(t.document.latestStep()->title == "Bake the C into notes");
+        t.type(U"u");
+        CHECK(objects() == 2);
+        CHECK(notes() == 1);
+    }
+    SECTION("off one, those starting in the bar, a muted one into muted notes, and . repeats")
+    {
+        t.type(U"kkkkkkkk"); // above the C
+        REQUIRE_FALSE(t.view().currentChordObject());
+        t.type(U",hb");
+        CHECK(objects() == 1);
+        t.type(U"}.");
+        CHECK(objects() == 0);
+        CHECK(t.ws.message() == "Baked the F into 3 notes, all muted");
+        t.type(U",hb");
+        CHECK(t.ws.message() == "No chord objects start in this bar");
+    }
+    SECTION("a selection's, in one step")
+    {
+        t.type(U"vit,hb");
+        CHECK(objects() == 0);
+        CHECK(notes() == 7);
+        CHECK(t.ws.message() ==
+              "Baked 2 chord objects into 6 notes, 3 of them muted; 1 fitted around notes already "
+              "there");
+        t.type(U"u");
+        CHECK(objects() == 2);
+    }
+    SECTION("the chord after keeps its voicing")
+    {
+        t.document.edit("Led", {},
+                        [&](core::Song& song)
+                        {
+                            auto f = song.chordObjects(id)[1];
+                            f.muted = false;
+                            f.nearest = true;
+                            song.replaceChordObject(id, 1, f);
+                        });
+        t.ws.refresh();
+        t.type(U"jj,hb");
+        CHECK(t.ws.message().ends_with("; the chord after keeps its voicing, its Leading now off"));
+        CHECK_FALSE(t.document.song().chordObjects(id)[0].nearest);
+    }
+    SECTION("in the event list, the row's")
+    {
+        t.ws.show(ViewKind::EventList);
+        t.type(U"gg,hb");
+        CHECK(objects() == 1);
+        CHECK(t.document.latestStep()->title == "Bake the C into notes");
+    }
+    SECTION("in the arrangement, the bar's, or on the strip the section's")
+    {
+        t.ws.show(ViewKind::Arrangement);
+        t.type(U"0,hb");
+        CHECK(objects() == 1);
+        t.type(U"u");
+        t.type(U"kkk,hb");
+        CHECK(objects() == 0);
+    }
+}

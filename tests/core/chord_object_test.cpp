@@ -12,6 +12,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <array>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -227,15 +228,138 @@ TEST_CASE("chord objects sound on their track without being among the events edi
     SECTION("baked into notes as it sounds")
     {
         const auto before = song.soundingEvents(f.id);
-        REQUIRE(song.bakeChordObject(f.id, 1));
+        REQUIRE(song.bakeChordObjects(f.id, std::array{std::size_t{1}}));
         CHECK(song.chordObjects(f.id).size() == 1);
         CHECK(song.events(f.id).size() == 3);
         CHECK(song.soundingEvents(f.id) == before);
-        REQUIRE(song.bakeChordObject(f.id, 0));
+        REQUIRE(song.bakeChordObjects(f.id, std::array{std::size_t{0}}));
         CHECK(song.chordObjects(f.id).empty());
         CHECK(song.events(f.id) == before);
-        CHECK_FALSE(song.bakeChordObject(f.id, 0));
+        CHECK_FALSE(song.bakeChordObjects(f.id, std::array{std::size_t{0}}));
     }
+}
+
+TEST_CASE("baking chord objects keeps the voicing of one led from them, and mutes a muted one's")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Fixture f{ppqn};
+    auto& song = f.song;
+    REQUIRE(song.addChordObject(f.id, object("C", 0, f.bar)).done());
+    auto muted = object("Dm", f.bar, f.bar);
+    muted.muted = true;
+    REQUIRE(song.addChordObject(f.id, muted).done());
+    auto led = object("F", 2 * f.bar, f.bar);
+    led.nearest = true;
+    REQUIRE(song.addChordObject(f.id, led).done());
+    led.chord = chord("G7");
+    led.start = 4 * f.bar; // in the next section
+    REQUIRE(song.addChordObject(f.id, led).done());
+    const auto before = song.soundingEvents(f.id);
+
+    SECTION("the first, the next no longer led but the one after it still")
+    {
+        const auto done = song.bakeChordObjects(f.id, std::array{std::size_t{0}});
+        REQUIRE(done);
+        CHECK(done->objects == 1);
+        CHECK(done->notes == 3);
+        CHECK(done->muted == 0);
+        CHECK(done->fitted == 0);
+        CHECK(done->unled == 1);
+        CHECK(song.soundingEvents(f.id) == before);
+        REQUIRE(song.chordObjects(f.id).size() == 3);
+        CHECK_FALSE(song.chordObjects(f.id)[1].nearest);
+        CHECK(song.chordObjects(f.id)[2].nearest);
+    }
+    SECTION("several at once, a muted one into muted notes, which nothing was led from")
+    {
+        const auto done = song.bakeChordObjects(f.id, std::array{std::size_t{1}, std::size_t{2}});
+        REQUIRE(done);
+        CHECK(done->objects == 2);
+        CHECK(done->notes == 6);
+        CHECK(done->muted == 3);
+        CHECK(done->unled == 1);
+        REQUIRE(song.chordObjects(f.id).size() == 2);
+        CHECK_FALSE(song.chordObjects(f.id)[1].nearest);
+        std::vector<Event> heard;
+        for (const auto& event : song.soundingEvents(f.id).all())
+            if (!event.muted)
+                heard.push_back(event);
+        CHECK(std::ranges::equal(heard, before.all()));
+    }
+    SECTION("only the muted one, the next led as it was")
+    {
+        const auto done = song.bakeChordObjects(f.id, std::array{std::size_t{1}});
+        REQUIRE(done);
+        CHECK(done->unled == 0);
+        CHECK(song.chordObjects(f.id)[1].nearest);
+    }
+}
+
+TEST_CASE("any voicing a chord object is led to can be kept with Leading off")
+{
+    using Shape = ChordObject::Shape;
+    const auto shape = GENERATE(Shape::None, Shape::Close, Shape::Spread, Shape::Drop2);
+    const std::vector<std::vector<int>> befores{{48, 52, 55}, {60, 64, 67, 71}, {72, 79, 88}};
+    for (const std::string_view name : {"C", "F#m", "Bbmaj7", "Em9", "G/B", "G/A", "C13"})
+    {
+        for (const auto& before : befores)
+        {
+            auto led = object(name, 0, 1);
+            led.nearest = true;
+            led.shape = shape;
+            const auto played = pitches(led, before);
+            INFO(name << " before " << before.front());
+            const auto kept = unledAs(led, played);
+            REQUIRE(kept);
+            CHECK_FALSE(kept->nearest);
+            CHECK(kept->valid());
+            CHECK(pitches(*kept) == played);
+        }
+    }
+}
+
+TEST_CASE("baked notes are fitted round the track's own of their pitch")
+{
+    // A baked C4 from 10 to 20, and one of the track's own.
+    const auto note = [](Tick from, Tick to, bool muted = false)
+    { return Event{from, Note{60, 100, to - from}, muted}; };
+    const auto own = [](Tick from, Tick to, bool muted = false)
+    { return Event{from, Note{60, 50, to - from}, muted}; };
+    const auto fit = [](std::vector<Event> mine, Event baked)
+    {
+        EventList events;
+        for (auto& event : mine)
+            events.insert(event);
+        const auto done = insertBaked(events, {baked});
+        CHECK(done.fitted == 1);
+        return std::vector<Event>{events.all().begin(), events.all().end()};
+    };
+    using Events = std::vector<Event>;
+
+    // Whichever starts first ends where the other starts.
+    CHECK(fit({own(5, 30)}, note(10, 20)) == Events{own(5, 10), note(10, 20)});
+    CHECK(fit({own(15, 17)}, note(10, 20)) == Events{note(10, 15), own(15, 17)});
+    CHECK(fit({own(5, 12), own(15, 17)}, note(10, 20)) ==
+          Events{own(5, 10), note(10, 15), own(15, 17)});
+    // Together, the track's own stays.
+    CHECK(fit({own(10, 12)}, note(10, 20)) == Events{own(10, 12)});
+    CHECK(fit({own(10, 12, true)}, note(10, 20, true)) == Events{own(10, 12, true)});
+    // A muted baked note never changes one that's heard.
+    CHECK(fit({own(5, 30)}, note(10, 20, true)) == Events{own(5, 30)});
+    CHECK(fit({own(10, 12)}, note(10, 20, true)) == Events{own(10, 12)});
+    CHECK(fit({own(15, 17)}, note(10, 20, true)) == Events{note(10, 15, true), own(15, 17)});
+    // Nor does a muted note of the track's own change a baked one that's heard.
+    CHECK(fit({own(5, 30, true)}, note(10, 20)) == Events{own(5, 10, true), note(10, 20)});
+    CHECK(fit({own(10, 12, true)}, note(10, 20)) == Events{note(10, 20)});
+    CHECK(fit({own(15, 17, true)}, note(10, 20)) == Events{note(10, 20)});
+
+    // Touching, or at another pitch, they don't meet.
+    EventList apart;
+    apart.insert(own(5, 10));
+    apart.insert(own(20, 25));
+    apart.insert({10, Note{61, 50, 10}});
+    CHECK(insertBaked(apart, {note(10, 20)}).fitted == 0);
+    CHECK(apart.size() == 4);
 }
 
 TEST_CASE("a chord object is refused where it would overlap another or leave its section")

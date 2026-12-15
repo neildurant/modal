@@ -11,6 +11,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cstdint>
 #include <fstream>
 #include <iterator>
@@ -1142,4 +1143,23 @@ TEST_CASE("a take created from the comp holds what plays, silences included, kee
         const auto other = t.song.addTrack("Keys");
         CHECK(createTakeFromComp(t.song, 0, other, 0, t.bar) == 0);
     }
+}
+
+TEST_CASE("chord objects over a comp are baked into the takes playing, sounding the same")
+{
+    Takes t{MODAL_ANY_PPQN()};
+    for (const Tick start : {Tick{0}, 3 * t.bar})
+    {
+        ChordObject object;
+        object.start = start;
+        object.length = t.bar;
+        object.chord = *parseChord("D"); // touching none of the takes' pitches
+        REQUIRE(t.song.addChordObject(t.track, object).done());
+    }
+    const auto before = t.song.soundingEvents(t.track);
+    const auto takes = t.part().takes.size();
+    REQUIRE(t.song.bakeChordObjects(t.track, std::array{std::size_t{0}, std::size_t{1}}));
+    CHECK(t.song.chordObjects(t.track).empty());
+    CHECK(t.song.soundingEvents(t.track) == before);
+    CHECK(t.part().takes.size() == takes);
 }

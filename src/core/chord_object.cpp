@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <string>
 #include <utility>
+#include <variant>
 
 namespace modal::core
 {
@@ -170,6 +171,123 @@ std::vector<Event> chordObjectNotes(std::span<const ChordObject> objects)
         }
     }
     return notes;
+}
+
+namespace
+{
+
+Tick endOf(const Event& event)
+{
+    const auto* note = std::get_if<Note>(&event.data);
+    return event.tick + (note != nullptr ? note->duration : 0);
+}
+
+} // namespace
+
+std::optional<ChordObject> unledAs(ChordObject object, std::span<const int> pitches)
+{
+    object.nearest = false;
+    for (const int inversion : {0, 1, -1, 2, -2, 3, -3})
+    {
+        object.inversion = inversion;
+        const auto plays = [&](int registerPitch)
+        {
+            object.registerPitch = registerPitch;
+            return std::ranges::equal(chordObjectPitches(object, {}), pitches);
+        };
+        // Its own register where that does, and otherwise its bass's pitch.
+        if (plays(object.registerPitch))
+        {
+            return object;
+        }
+        const int own = object.registerPitch;
+        for (int at = 0; at < 128; ++at)
+        {
+            const auto base = baseVoicing(object.chord, at);
+            if (!base.empty() && base.front() == at && plays(at))
+            {
+                return object;
+            }
+        }
+        object.registerPitch = own;
+    }
+    return std::nullopt;
+}
+
+BakedNotes insertBaked(EventList& own, std::vector<Event> baked)
+{
+    std::vector<Event> kept{own.all().begin(), own.all().end()};
+    std::vector<bool> gone(kept.size(), false);
+    std::vector<Event> added;
+    BakedNotes done;
+    const auto until = [](Event& event, Tick tick)
+    { std::get<Note>(event.data).duration = tick - event.tick; };
+    for (auto& event : baked)
+    {
+        const int pitch = std::get<Note>(event.data).pitch;
+        std::vector<std::size_t> over;
+        for (std::size_t i = 0; i < kept.size() && kept[i].tick < endOf(event); ++i)
+        {
+            const auto* note = std::get_if<Note>(&kept[i].data);
+            if (note != nullptr && !gone[i] && note->pitch == pitch &&
+                (kept[i].tick == event.tick || endOf(kept[i]) > event.tick))
+            {
+                over.push_back(i);
+            }
+        }
+        if (over.empty())
+        {
+            added.push_back(std::move(event));
+            continue;
+        }
+        ++done.fitted;
+        // Left out before anything is cut to make room for it.
+        const bool dropped =
+            std::ranges::any_of(over,
+                                [&](std::size_t i)
+                                {
+                                    const bool sameHearing = kept[i].muted == event.muted;
+                                    return sameHearing ? kept[i].tick == event.tick
+                                                       : event.muted && kept[i].tick <= event.tick;
+                                });
+        if (dropped)
+        {
+            continue;
+        }
+        for (const auto i : over)
+        {
+            auto& other = kept[i];
+            if (other.tick < event.tick)
+            {
+                until(other, event.tick);
+            }
+            else if (other.muted && !event.muted)
+            {
+                gone[i] = true;
+            }
+            else if (other.tick < endOf(event))
+            {
+                until(event, other.tick);
+            }
+        }
+        added.push_back(std::move(event));
+    }
+    EventList result;
+    for (std::size_t i = 0; i < kept.size(); ++i)
+    {
+        if (!gone[i])
+        {
+            result.insert(std::move(kept[i]));
+        }
+    }
+    for (auto& event : added)
+    {
+        ++done.notes;
+        done.muted += event.muted ? 1 : 0;
+        result.insert(std::move(event));
+    }
+    own = std::move(result);
+    return done;
 }
 
 bool transposeChordObject(ChordObject& object, int semitones)

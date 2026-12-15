@@ -137,13 +137,15 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                         return {sayWhereFor(name)};
                     return tempoStrip(call.arguments);
                 }
-                if (name == "key" || name == "harmony-delete" || name == "chord")
+                if (name == "key" || name == "harmony-delete" || name == "chord" ||
+                    name == "chord-bake")
                 {
                     if (!offered(name))
                         return {sayWhereFor(name)};
-                    return name == "key"     ? keyCommand(call.arguments)
-                           : name == "chord" ? chordCommand(call.arguments)
-                                             : deleteHarmony();
+                    return name == "key"          ? keyCommand(call.arguments)
+                           : name == "chord"      ? chordCommand(call.arguments)
+                           : name == "chord-bake" ? bakeChords()
+                                                  : deleteHarmony();
                 }
                 if (name == "tempo-scale")
                 {

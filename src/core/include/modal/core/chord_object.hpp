@@ -5,7 +5,9 @@
 #include <modal/core/chords.hpp>
 #include <modal/core/event.hpp>
 #include <modal/core/tick.hpp>
+#include <modal/core/track.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -89,6 +91,24 @@ bool transposeChordObject(ChordObject& object, int semitones);
 // it, and its register by as many degrees; false, leaving it, where the register would leave
 // 0-127.
 bool transposeChordObjectInKey(ChordObject& object, const Key& key, int degrees);
+
+// The object with Leading off and the register and inversion that play these pitches, lowest
+// first, as it was led to them, so it keeps its voicing when what it was led from goes; none
+// where no inversion does.
+std::optional<ChordObject> unledAs(ChordObject object, std::span<const int> pitches);
+
+// Puts baked notes among a track's own, no two of one pitch overlapping (agreed 15 December
+// 2026): whichever starts first ends where the other starts, and at the same tick the track's
+// own stays and the baked one is left out, so a melody over the chords keeps its notes. Where
+// only one of the two is muted, the one heard is left whole: the muted one ends where it starts,
+// or is left out.
+struct BakedNotes
+{
+    std::size_t notes = 0;  // put in
+    std::size_t muted = 0;  // of those, how many are muted
+    std::size_t fitted = 0; // how many met one of the track's own, put in or left out
+};
+BakedNotes insertBaked(EventList& own, std::vector<Event> baked);
 
 // A shape's name in a song file and the :voice command, none, close, spread, drop-2 or drop-3;
 // and the shape of a name, in any case.

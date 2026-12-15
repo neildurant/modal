@@ -53,6 +53,8 @@ public:
     std::optional<bool> run(std::string_view command, int count) override;
     bool operate(std::string_view op, std::string_view motion, int count) override;
     std::optional<OperatorTarget> target(std::string_view motion, int count) override;
+    // Whether the cursor is on a chord object's row.
+    bool onChordObject() const;
     std::optional<std::string> describeRange(std::string_view op,
                                              std::string_view motion) const override;
     void addRegions(Frame& frame) const override;
