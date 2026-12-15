@@ -112,7 +112,8 @@ constexpr std::array kCommands{
     CommandInfo{.name = "grid-triplets",
                 .description = "Turn triplets in the track's grid on or off"},
     CommandInfo{.name = "default-note-set",
-                .description = "Take this note's length and velocity as the track's default note"},
+                .description = "Take this note's, or chord object's, length and velocity as the "
+                               "track's default note"},
     CommandInfo{.name = "default-length-1", .description = "Default note length 1/1 note"},
     CommandInfo{.name = "default-length-2", .description = "Default note length 1/2 note"},
     CommandInfo{.name = "default-length-4", .description = "Default note length 1/4 note"},
@@ -4988,14 +4989,26 @@ std::optional<bool> PianoRollView::runNoteEdit(std::string_view command, int cou
     }
     else if (command == "default-note-set")
     {
-        // The current note's length and velocity, as the track's default note.
+        // The current note's length and velocity, or the current chord object's, as the track's
+        // default note.
+        const auto object = currentChordObject();
         const auto index = currentNote();
-        if (!index)
+        if (!object && !index)
         {
             host_.refuse("No note here to take as the default", MessageKind::Warning);
             return true;
         }
-        const auto note = std::get<core::Note>((*targetEvents())[*index].data);
+        core::Note note;
+        if (object)
+        {
+            const auto& chosen = shownChordObjects()[*object];
+            note.duration = chosen.length;
+            note.velocity = static_cast<std::uint8_t>(chosen.velocity);
+        }
+        else
+        {
+            note = std::get<core::Note>((*targetEvents())[*index].data);
+        }
         const auto length =
             core::NoteFraction{std::max<core::Tick>(note.duration, 1), song.ppqn().whole()};
         changeTrack("Default note " + core::toString(length) + " v" +

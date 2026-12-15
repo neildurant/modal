@@ -345,6 +345,38 @@ TEST_CASE("the leader then h and c makes a chord object at the cursor, as long a
     }
 }
 
+TEST_CASE("the leader then n twice takes a chord object's length and velocity for new ones")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    t.document.edit("A shorter, quieter C", {},
+                    [&](core::Song& song)
+                    {
+                        auto c = song.chordObjects(id)[0];
+                        c.length = 3 * t.q;
+                        c.velocity = 70;
+                        song.replaceChordObject(id, 0, c);
+                    });
+    t.ws.refresh();
+    REQUIRE(t.view().currentChordObject() == 0);
+    t.type(U",nn");
+    const auto& track = *t.document.song().tracks()[0];
+    CHECK(track.noteLength == core::NoteFraction{3, 4});
+    CHECK(track.noteVelocity == 70);
+    CHECK(t.ws.message() == "Default note: 1/2., velocity 70");
+    t.type(U"]b]b:chord G\n");
+    REQUIRE(t.document.song().chordObjects(id).size() == 3);
+    CHECK(t.document.song().chordObjects(id)[2].length == 3 * t.q);
+
+    // A note of the track's own comes first, as elsewhere.
+    t.type(U"gg");
+    t.type(U"\t");
+    REQUIRE(t.view().inspection().kind == "Note");
+    t.type(U",nn");
+    CHECK(t.document.song().tracks()[0]->noteLength == core::NoteFraction{1, 4});
+    CHECK(t.document.song().tracks()[0]->noteVelocity == 90);
+}
+
 TEST_CASE("a chord object isn't made on a track with a drum map")
 {
     Chords t;

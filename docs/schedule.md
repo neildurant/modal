@@ -453,9 +453,10 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — 7d: `, x C` on chord objects sets their Inversion, Shape and Leading, and its panel.
     - [ ] **Doing** — Step 8: baking chord objects and finding them in notes played.
         - [x] **Done** — 8a: `, h b` baking chord objects into notes. Accepted on trial 15 December 2026, with the changes below asked for.
-        - [ ] **Doing** — Leading's arrows on chord objects' symbols, before one led and after one it's led from: built 15 December 2026, awaiting trial.
-        - [ ] **Doing** — Leading turned off for a chord object left first on its track: built 15 December 2026, awaiting trial.
-        - [ ] **Doing** — `, h c` at the cursor for the default note length, rather than the bar: built 15 December 2026, awaiting trial.
+        - [x] **Done** — Leading's arrows on chord objects' symbols, before one led and after one it's led from: accepted on trial 15 December 2026.
+        - [x] **Done** — Leading turned off for a chord object left first on its track: accepted on trial 15 December 2026.
+        - [x] **Done** — `, h c` at the cursor for the default note length, rather than the bar: accepted on trial 15 December 2026.
+        - [ ] **Doing** — `, n n` on a chord object takes its length and velocity as the default note: built 15 December 2026, awaiting trial.
         - [ ] **To do** — 8b: `, h f` finding chord objects in notes played (design agreed 15 December 2026). Trial.
     - [ ] **To do** — Step 9: transposing keys with notes: the question, and `, h t`. Trial.
     - [ ] **To do** — Step 10: grammar, README and the manual, with a figure of the key strip and chord objects: all of chord objects' manual, steps 6 to 9, written here once settled (agreed 15 December 2026), saying that finding chords goes by rules of thumb and isn't always the best approach. Review.
