@@ -1311,3 +1311,7 @@ After trying `, h f` on two unevenly played passages, now tests in `tests/core/c
 **Rests and pushes are kept.** A chord struck a second time, its notes spread by just more than `chordwindow`, wasn't seen as struck and ran into the first; a short rest was filled up to the next chord; and a chord slightly early went to the sixteenth before. The spread allowed now goes by the beat, the gap filled is judged as played rather than on the grid, and the middle note is snapped, towards a beat or half beat where it's between lines.
 
 **Melody `auto`.** Keeping the top line always took the highest note from every plain four-note chord, Am7 becoming Am and a G. A melody shows itself by moving over a chord, so it's kept where it does. `top line` still keeps it always, as for a hymn, whose melody moves with its chords.
+
+**A bass line is kept as a melody is.** Asked for after stabs over a walking bass were found with bass notes in them. The bass shows itself as a melody does, by moving under a chord. A bass note isn't put into the chord's name either, as the object would then play it again. A third passage recorded is a test for it.
+
+**A chord with no name stays whole.** Leaving its top note out gave F G B C the name G7/F and left a C behind; only a melody's note is left out now, or the top one with Melody `none`.

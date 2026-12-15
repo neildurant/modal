@@ -1247,7 +1247,7 @@ TEST_CASE("the leader then h and f finds the chords in notes, its panel saying h
     {
         t.type(U",hf\t");
         t.ws.handle(Key::of(NamedKey::Down), 0); // Melody, from auto
-        t.type(U"\t");
+        t.type(U"\t\t");
         t.ws.handle(Key::of(NamedKey::Up), 0); // Original notes
         t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
         REQUIRE(objects().size() == 3);

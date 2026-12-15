@@ -26,11 +26,13 @@ namespace
 
 constexpr std::string_view kTiming = "Timing";
 constexpr std::string_view kMelody = "Melody";
+constexpr std::string_view kBass = "Bass";
 constexpr std::string_view kNotes = "Original notes";
 
 // Each field's choices; of two, the first with its setting on.
 const std::vector<std::string> kTimings{"to grid", "as played"};
-const std::vector<std::string> kMelodies{"auto", "top line", "none"}; // as ChordFinding
+const std::vector<std::string> kMelodies{"auto", "top line", "none"}; // as ChordFinding::Line
+const std::vector<std::string> kBasses{"auto", "bass line", "none"};
 const std::vector<std::string> kOriginals{"replace", "mute"};
 
 std::string counted(std::size_t count, const std::string& one, const std::string& many)
@@ -70,6 +72,7 @@ public:
         };
         add(kTiming, kTimings, how_.toGrid ? 0 : 1);
         add(kMelody, kMelodies, static_cast<std::size_t>(how_.melody));
+        add(kBass, kBasses, static_cast<std::size_t>(how_.bass));
         add(kNotes, kOriginals, how_.replace ? 0 : 1);
         return result;
     }
@@ -78,6 +81,7 @@ public:
     {
         const auto& choices = heading == kTiming   ? kTimings
                               : heading == kMelody ? kMelodies
+                              : heading == kBass   ? kBasses
                                                    : kOriginals;
         const auto chosen = std::ranges::find(choices, text);
         if (chosen == choices.end())
@@ -93,9 +97,9 @@ public:
 
     std::optional<std::string> step(const std::string& heading, int steps) override
     {
-        const bool melody = heading == kMelody;
-        const int count = melody ? 3 : 2;
-        const int now = melody               ? static_cast<int>(how_.melody)
+        const int count = heading == kMelody || heading == kBass ? 3 : 2;
+        const int now = heading == kMelody   ? static_cast<int>(how_.melody)
+                        : heading == kBass   ? static_cast<int>(how_.bass)
                         : heading == kTiming ? (how_.toGrid ? 0 : 1)
                                              : (how_.replace ? 0 : 1);
         choose(heading, static_cast<std::size_t>(((now + steps) % count + count) % count));
@@ -175,7 +179,9 @@ private:
         if (heading == kTiming)
             how_.toGrid = choice == 0;
         else if (heading == kMelody)
-            how_.melody = static_cast<core::ChordFinding::Melody>(choice);
+            how_.melody = static_cast<core::ChordFinding::Line>(choice);
+        else if (heading == kBass)
+            how_.bass = static_cast<core::ChordFinding::Line>(choice);
         else
             how_.replace = choice == 0;
         show();
@@ -203,6 +209,7 @@ private:
                 how.shortest = grid;
             }
             how.melody = how_.melody;
+            how.bass = how_.bass;
             found_.emplace_back(id, core::findChords(song.events(id), events, how));
         }
     }

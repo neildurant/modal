@@ -64,6 +64,7 @@ struct Playing
         }
         how.shortest = s;
         how.melody = melody;
+        how.bass = bass;
         found = findChords(events, all, how);
     }
 
@@ -107,7 +108,8 @@ struct Playing
     std::vector<Tick> sections;
     EventList events;
     std::vector<ChordObject> existing;
-    ChordFinding::Melody melody = ChordFinding::Melody::Auto;
+    ChordFinding::Line melody = ChordFinding::Line::Auto;
+    ChordFinding::Line bass = ChordFinding::Line::Auto;
     bool asPlayed = false;
     FoundChords found;
 };
@@ -208,11 +210,22 @@ TEST_CASE("finding chords keeps the top line as notes, or takes it into them")
     }
     SECTION("taken in, its notes are part of the chords")
     {
-        p.melody = ChordFinding::Melody::TakeIn;
+        p.melody = ChordFinding::Line::TakeIn;
         p.play({57, 60, 64, 67}, 0, 16 * s);
         p.find();
         CHECK(p.names() == Names{"Am7"});
         CHECK(p.left().empty());
+    }
+    SECTION("a chord with no name stays whole, unless its highest is said to be no melody")
+    {
+        p.play({57, 60, 64, 67, 74}, 0, 16 * s);
+        p.find();
+        CHECK(p.names().empty());
+        CHECK(p.left().size() == 5);
+        p.melody = ChordFinding::Line::TakeIn;
+        p.find();
+        CHECK(p.names() == Names{"Am7"});
+        CHECK(p.left() == Pitches{74});
     }
     SECTION("plain chords have no melody to keep, unless it's asked for")
     {
@@ -222,7 +235,7 @@ TEST_CASE("finding chords keeps the top line as notes, or takes it into them")
     }
     SECTION("kept, a chord of four notes gives up its highest")
     {
-        p.melody = ChordFinding::Melody::Keep;
+        p.melody = ChordFinding::Line::Keep;
         p.play({57, 60, 64, 67}, 0, 16 * s);
         p.find();
         CHECK(p.names() == Names{"Am"});
@@ -234,7 +247,7 @@ TEST_CASE("short notes between beats don't change the chord found, and stay")
 {
     Playing p{MODAL_ANY_PPQN()};
     const auto s = p.s;
-    p.melody = ChordFinding::Melody::TakeIn;
+    p.melody = ChordFinding::Line::TakeIn;
     p.play({48, 55, 64}, 0, 16 * s);
     p.play({50}, 6 * s, 2 * s);
     p.find();
@@ -294,7 +307,7 @@ TEST_CASE("notes that make no known chord stay, and are counted")
 {
     Playing p{MODAL_ANY_PPQN()};
     const auto s = p.s;
-    p.melody = ChordFinding::Melody::TakeIn;
+    p.melody = ChordFinding::Line::TakeIn;
     p.play({60, 61, 62, 63}, 0, 8 * s);
     p.play({60, 67}, 16 * s, 8 * s);
     p.play({60}, 32 * s, 8 * s);
@@ -407,4 +420,93 @@ TEST_CASE("chords played unevenly, long then short, are found as recorded")
     CHECK(p.times() == Ticks{0, 8, 10, 14, 16, 24, 26, 29, 32, 40, 42, 44, 48, 56, 58, 62});
     CHECK(p.left().empty());
     CHECK(p.found.inexact == 0);
+}
+
+TEST_CASE("stabbed chords over a walking bass are found without it, as recorded")
+{
+    Playing p{kPpqn};
+    p.sections = {0, 192 * p.s};
+    record(p, {{48, 28, 965},     {72, 662, 265},    {67, 693, 231},    {64, 715, 224},
+               {52, 999, 941},    {55, 1974, 824},   {72, 2523, 193},   {64, 2539, 178},
+               {67, 2546, 156},   {57, 2832, 981},   {72, 3777, 710},   {67, 3797, 654},
+               {58, 3808, 995},   {64, 3808, 574},   {67, 4456, 114},   {57, 4778, 914},
+               {56, 5749, 115},   {55, 5753, 997},   {72, 6408, 219},   {64, 6427, 182},
+               {67, 6428, 194},   {52, 6670, 870},   {48, 7598, 1014},  {72, 7673, 237},
+               {64, 7682, 213},   {67, 7687, 237},   {72, 8339, 196},   {67, 8354, 190},
+               {64, 8368, 164},   {52, 8591, 929},   {55, 9542, 900},   {72, 10159, 208},
+               {67, 10170, 146},  {64, 10178, 144},  {57, 10454, 971},  {58, 11384, 966},
+               {72, 12032, 265},  {67, 12050, 252},  {64, 12070, 238},  {57, 12359, 916},
+               {55, 13331, 1000}, {72, 14038, 260},  {67, 14045, 215},  {64, 14055, 202},
+               {52, 14335, 954},  {69, 15013, 1346}, {72, 15032, 1357}, {65, 15051, 1329},
+               {53, 15366, 900},  {57, 16391, 842},  {60, 17313, 809},  {72, 17888, 268},
+               {69, 17910, 230},  {65, 17931, 206},  {62, 18188, 899},  {63, 19081, 950},
+               {72, 19725, 274},  {69, 19737, 230},  {65, 19768, 264},  {62, 20005, 1022},
+               {60, 21053, 1054}, {72, 21765, 382},  {69, 21766, 266},  {65, 21809, 250},
+               {57, 22057, 536},  {72, 22660, 283},  {64, 22661, 348},  {67, 22662, 308},
+               {48, 22763, 1161}, {52, 23861, 1067}, {55, 24877, 862},  {72, 25524, 255},
+               {64, 25525, 201},  {67, 25534, 175},  {57, 25766, 1060}, {58, 26787, 936},
+               {72, 27426, 250},  {67, 27439, 229},  {64, 27441, 239},  {57, 27726, 860},
+               {72, 28388, 227},  {67, 28414, 241},  {64, 28431, 200},  {55, 28687, 1015},
+               {72, 29355, 271},  {67, 29383, 300},  {64, 29387, 212},  {52, 29658, 988},
+               {72, 30308, 229},  {67, 30313, 219},  {64, 30345, 187},  {53, 30744, 589},
+               {55, 30746, 406},  {67, 31686, 475},  {72, 31706, 463},  {71, 31736, 425},
+               {65, 31741, 415},  {65, 32603, 683},  {72, 32606, 663},  {71, 32608, 657},
+               {67, 32622, 643},  {67, 33614, 369},  {72, 33623, 361},  {71, 33638, 331},
+               {65, 33669, 332},  {67, 34244, 282},  {72, 34246, 265},  {71, 34260, 246},
+               {65, 34318, 255},  {64, 36490, 518},  {67, 36493, 551},  {71, 36500, 554},
+               {72, 37407, 563},  {65, 37414, 568},  {69, 37417, 532},  {67, 38383, 1517},
+               {64, 38399, 1479}, {72, 38455, 1384}, {71, 38461, 166},  {64, 40197, 374},
+               {72, 40206, 520},  {67, 40212, 559},  {55, 43080, 700},  {48, 43749, 422}});
+    p.find();
+    CHECK(p.names() == Names{"C/E", "C/E", "C/E", "C/E", "C/E", "C/E",     "C/E", "C/E",
+                             "C/E", "F",   "F",   "F",   "F",   "C/E",     "C/E", "C/E",
+                             "C/E", "C/E", "C/E", "Em",  "F",   "CMaj7/E", "C/E"});
+    CHECK(p.times() == Ticks{3,   4,   10,  11,  16,  18,  27,  28,  32,  33,  35,  36,
+                             42,  43,  50,  51,  58,  60,  62,  68,  74,  76,  82,  83,
+                             91,  92,  94,  96,  106, 107, 114, 115, 118, 119, 122, 124,
+                             126, 127, 152, 154, 156, 158, 160, 166, 168, 170});
+    // The bass, the note barely brushed after the third chord, and the one chord without a name,
+    // F G B C, each time whole.
+    CHECK(p.left() == Pitches{48, 52, 55, 57, 58, 67, 57, 56, 55, 52, 48, 52, 55, 57,
+                              58, 57, 55, 52, 53, 57, 60, 62, 63, 62, 60, 57, 48, 52,
+                              55, 57, 58, 57, 55, 52, 53, 55, 67, 72, 71, 65, 65, 72,
+                              71, 67, 67, 72, 71, 65, 67, 72, 71, 65, 55, 48});
+    CHECK(p.found.inexact == 0);
+    CHECK(p.found.unnamed == 1);
+}
+
+TEST_CASE("a bass line under chords is kept, or taken into them")
+{
+    Playing p{MODAL_ANY_PPQN()};
+    const auto s = p.s;
+    p.play({36}, 0, 4 * s);
+    p.play({64, 67, 72}, 2 * s, s);
+    p.play({40}, 4 * s, 4 * s);
+    p.play({64, 67, 72}, 6 * s, s);
+
+    SECTION("by itself, as a walking bass is")
+    {
+        p.find();
+        CHECK(p.names() == Names{"C/E", "C/E"});
+        CHECK(p.left() == Pitches{36, 40});
+    }
+    SECTION("taken in")
+    {
+        p.bass = ChordFinding::Line::TakeIn;
+        p.find();
+        REQUIRE_FALSE(p.names().empty());
+        CHECK(p.names().front() == "C");
+        CHECK(p.left().size() < 2);
+    }
+    SECTION("kept always, from a chord whole without it")
+    {
+        Playing held{MODAL_ANY_PPQN()};
+        held.play({48, 60, 64, 67}, 0, 16 * held.s);
+        held.find();
+        CHECK(held.left().empty());
+        held.bass = ChordFinding::Line::Keep;
+        held.find();
+        CHECK(held.names() == Names{"C"});
+        CHECK(held.left() == Pitches{48});
+    }
 }

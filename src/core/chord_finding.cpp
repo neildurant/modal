@@ -8,6 +8,7 @@
 #include <bitset>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
 #include <iterator>
 #include <limits>
 #include <optional>
@@ -29,12 +30,15 @@ struct Played
     int pitch = 0;
     int velocity = 0;
     Tick start = 0;
-    Tick end = 0;        // where its key was let go
-    Tick heard = 0;      // or where the pedal was
-    Tick at = 0;         // where it counts from: the beat it's played slightly ahead of
-    bool struck = false; // with others making three different notes or more
-    bool paired = false; // or two
-    bool top = false;    // part of the top line
+    Tick end = 0;          // where its key was let go
+    Tick heard = 0;        // or where the pedal was
+    Tick at = 0;           // where it counts from: the beat it's played slightly ahead of
+    bool struck = false;   // with others making three different notes or more
+    bool paired = false;   // or two
+    bool top = false;      // part of the top line
+    bool bottom = false;   // or of the bottom one
+    bool bass = false;     // kept as a bass line's
+    std::size_t group = 0; // those struck together, by a number of their own
 };
 
 using Pool = std::vector<std::size_t>; // of notes, by their place among those played
@@ -169,8 +173,9 @@ std::vector<Played> notesPlayed(const EventList& events, std::span<const std::si
     return played;
 }
 
-// The top line: the notes without any above them for half their length or more.
-void markTop(std::vector<Played>& played)
+// The top and bottom lines: the notes without any above them, or below, for half their length or
+// more.
+void markLines(std::vector<Played>& played)
 {
     Tick longest = 0;
     for (const auto& note : played)
@@ -179,20 +184,24 @@ void markTop(std::vector<Played>& played)
     }
     for (auto& note : played)
     {
-        auto above = std::ranges::lower_bound(played, note.start - longest, {}, &Played::start);
-        Tick covered = 0;
-        Tick to = note.start;
-        for (; above != played.end() && above->start < note.end; ++above)
+        const auto outer = [&](auto beyond)
         {
-            if (above->pitch > note.pitch)
+            auto other = std::ranges::lower_bound(played, note.start - longest, {}, &Played::start);
+            Tick covered = 0;
+            Tick to = note.start;
+            for (; other != played.end() && other->start < note.end; ++other)
             {
-                const auto from = std::max(above->start, to);
-                const auto until = std::min(above->end, note.end);
-                covered += std::max<Tick>(until - from, 0);
-                to = std::max(to, until);
+                if (beyond(other->pitch, note.pitch))
+                {
+                    const auto until = std::min(other->end, note.end);
+                    covered += std::max<Tick>(until - std::max(other->start, to), 0);
+                    to = std::max(to, until);
+                }
             }
-        }
-        note.top = 2 * covered < note.end - note.start;
+            return 2 * covered < note.end - note.start;
+        };
+        note.top = outer(std::greater<>{});
+        note.bottom = outer(std::less<>{});
     }
 }
 
@@ -236,6 +245,7 @@ std::vector<Stretch> stretchesOf(std::vector<Played>& played, const ChordFinding
             auto& note = played[n];
             note.struck = struck;
             note.paired = paired;
+            note.group = first;
             if (early && note.heard > beatEnd)
             {
                 note.at = std::max(note.start, beatEnd);
@@ -290,10 +300,14 @@ public:
         {
             return;
         }
-        markTop(played_);
+        markLines(played_);
         stretches_ = stretchesOf(played_, how);
-        keepTop_ = how.melody == ChordFinding::Melody::Keep ||
-                   (how.melody == ChordFinding::Melody::Auto && hasMelody());
+        using Line = ChordFinding::Line;
+        if (how.bass == Line::Keep || (how.bass == Line::Auto && hasBass()))
+        {
+            markBass(how.bass == Line::Keep);
+        }
+        keepTop_ = how.melody == Line::Keep || (how.melody == Line::Auto && hasMelody());
         for (std::size_t s = 0; s < stretches_.size(); ++s)
         {
             s = look(s);
@@ -316,8 +330,14 @@ private:
 
     // Whether the top line has a note of its own over a struck chord.
     bool hasMelody() const;
+    // Whether the bottom line has one under a struck chord.
+    bool hasBass() const;
+    // Marks the bottom line's notes as a bass line's: those struck by themselves, and those
+    // struck with a chord that's whole without them, unless always, only where they're held for
+    // a different time from it.
+    void markBass(bool always);
     // Whether a note is one to name a chord from first: not in the top line, where that's kept.
-    bool under(std::size_t n) const { return !keepTop_ || !played_[n].top; }
+    bool under(std::size_t n) const { return !played_[n].bass && (!keepTop_ || !played_[n].top); }
     Pool under(const Pool& pool) const;
 
     Heard hear(const Stretch& in);
@@ -368,6 +388,66 @@ bool Finder::hasMelody() const
     return false;
 }
 
+bool Finder::hasBass() const
+{
+    for (std::size_t n = 0; n < played_.size(); ++n)
+    {
+        const auto& note = played_[n];
+        if (note.struck || !note.bottom)
+        {
+            continue;
+        }
+        // Those a little before it too, as notes are put in order of the beats they count from.
+        const auto over =
+            std::ranges::count_if(played_,
+                                  [&](const Played& other)
+                                  {
+                                      return other.struck && other.pitch > note.pitch &&
+                                             other.start > note.start && other.start < note.end;
+                                  });
+        if (over > 2)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void Finder::markBass(bool always)
+{
+    for (auto& note : played_)
+    {
+        if (!note.bottom)
+        {
+            continue;
+        }
+        if (!note.struck)
+        {
+            note.bass = true;
+            continue;
+        }
+        Pool rest;
+        std::vector<Tick> ends;
+        for (std::size_t n = 0; n < played_.size(); ++n)
+        {
+            const auto& other = played_[n];
+            if (other.struck && other.group == note.group && other.pitch > note.pitch)
+            {
+                rest.push_back(n);
+                ends.push_back(other.end);
+            }
+        }
+        if (classesOf(played_, rest).count() < 3)
+        {
+            continue;
+        }
+        std::ranges::sort(ends);
+        const auto beat =
+            how_.meter.signatureAt(note.start).beatLength().toTicks(how_.meter.ppqn());
+        note.bass = always || 4 * std::abs(note.end - ends[ends.size() / 2]) > beat;
+    }
+}
+
 Pool Finder::under(const Pool& pool) const
 {
     Pool result;
@@ -404,14 +484,24 @@ Finder::Heard Finder::hear(const Stretch& in)
 
 Finder::Named Finder::name(const Pool& pool) const
 {
-    for (const auto& tried : {under(pool), pool})
+    Pool chords;
+    std::ranges::copy_if(pool, std::back_inserter(chords),
+                         [&](std::size_t n) { return !played_[n].bass; });
+    for (const auto& tried : {under(chords), chords})
     {
         if (auto chord = named(played_, tried))
         {
             const auto classes = classesOf(*chord);
+            const auto in = [&](std::size_t n) { return classes.test(classOf(played_[n].pitch)); };
+            // With no melody seen, a note left out would be one of the chord's, struck with it.
+            if (how_.melody == ChordFinding::Line::Auto && !keepTop_ &&
+                std::ranges::any_of(tried,
+                                    [&](std::size_t n) { return played_[n].struck && !in(n); }))
+            {
+                continue;
+            }
             Pool notes;
-            std::ranges::copy_if(tried, std::back_inserter(notes), [&](std::size_t n)
-                                 { return classes.test(classOf(played_[n].pitch)); });
+            std::ranges::copy_if(tried, std::back_inserter(notes), in);
             return std::pair{std::move(*chord), std::move(notes)};
         }
     }
@@ -566,9 +656,20 @@ std::size_t Finder::look(std::size_t s)
         }
         return s;
     }
+    // Struck again off the beat after a rest, it's another, though on neighbouring beats it's one.
+    Tick ended = 0;
+    if (before != nullptr)
+    {
+        for (const auto n : before->notes)
+        {
+            ended = std::max(ended, played_[n].heard);
+        }
+    }
+    const bool stabbed =
+        how_.meter.beatAtOrAfter(in.start) != in.start && 5 * (in.start - ended) > in.beat;
     if (auto found = name(heard))
     {
-        if (before != nullptr && sameChord(before->chord, found->first))
+        if (before != nullptr && sameChord(before->chord, found->first) && !stabbed)
         {
             goOn(found->second);
         }
@@ -580,6 +681,7 @@ std::size_t Finder::look(std::size_t s)
     }
     // Part of the chord before struck again, or something moving against it.
     if (before != nullptr && !struck.empty() &&
+        (stillHeld > 0 || classesOf(played_, struck).count() > 1) &&
         (classesOf(played_, struck) & ~classesOf(before->chord)).none())
     {
         goOn(struck);
@@ -771,7 +873,8 @@ FoundChords Finder::found() const
                 std::ranges::binary_search(voiced, note.pitch) ||
                 // or, with no melody to keep, in another octave
                 (run.broken && !keepTop_ && classesOf(run.chord).test(classOf(note.pitch)));
-            if (again && (run.broken || under(n)) && note.start >= start && note.end <= end)
+            if (again && !note.bass && (run.broken || under(n)) && note.start >= start &&
+                note.end <= end)
             {
                 made[n] = true;
             }
@@ -779,11 +882,13 @@ FoundChords Finder::found() const
         }
         result.objects.push_back(std::move(object));
     }
-    // A note the objects leave mostly unheard, such as a long bass under chords not found, stays.
+    // A note the objects leave mostly unheard, such as a long bass under chords not found, stays,
+    // unless the bass is to be taken in.
     for (std::size_t n = 0; n < played_.size(); ++n)
     {
         const auto& note = played_[n];
-        if (made[n] && 2 * covered[n] >= note.end - note.start)
+        const bool taken = how_.bass == ChordFinding::Line::TakeIn && note.bottom;
+        if (made[n] && (taken || 2 * covered[n] >= note.end - note.start))
         {
             result.used.push_back(note.index);
         }

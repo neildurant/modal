@@ -1094,7 +1094,8 @@ private:
     struct ChordFindingSettings
     {
         bool toGrid = true; // rather than as played
-        core::ChordFinding::Melody melody = core::ChordFinding::Melody::Auto;
+        core::ChordFinding::Line melody = core::ChordFinding::Line::Auto;
+        core::ChordFinding::Line bass = core::ChordFinding::Line::Auto;
         bool replace = true; // the notes used, rather than muting them
     };
     ChordFindingSettings lastChordFinding_; // as last kept, to start from
