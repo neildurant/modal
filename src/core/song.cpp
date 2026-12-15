@@ -2071,6 +2071,19 @@ std::optional<Song::BakedChords> Song::bakeChordObjects(TrackId id,
     return done;
 }
 
+void Song::endLeadingFromNone()
+{
+    for (std::size_t t = 0; t < tracks_.size(); ++t)
+    {
+        if (!flattened_[t].chords.empty() && flattened_[t].chords.front().nearest)
+        {
+            auto chords = flattened_[t].chords;
+            chords.front().nearest = false;
+            setChords(t, std::move(chords));
+        }
+    }
+}
+
 Song::ContentEdit Song::updateTrackContent(
     TrackId id, const std::function<void(EventList& source, std::vector<ControllerRamp>& ramps,
                                          std::vector<ChordObject>& chords)>& edit)

@@ -295,6 +295,22 @@ TEST_CASE("baking chord objects keeps the voicing of one led from them, and mute
     }
 }
 
+TEST_CASE("a song file's first chord object is read with Leading off, the next keeping it")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Fixture f{ppqn};
+    for (int i = 0; i < 2; ++i)
+    {
+        auto made = object("C", i * f.bar, f.bar);
+        made.nearest = true;
+        REQUIRE(f.song.addChordObject(f.id, made).done());
+    }
+    const auto read = readSong(writeSong(f.song), ppqn);
+    REQUIRE(read.song);
+    CHECK_FALSE(read.song->chordObjects(f.id)[0].nearest);
+    CHECK(read.song->chordObjects(f.id)[1].nearest);
+}
+
 TEST_CASE("any voicing a chord object is led to can be kept with Leading off")
 {
     using Shape = ChordObject::Shape;

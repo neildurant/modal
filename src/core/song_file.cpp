@@ -3025,6 +3025,10 @@ SongReadResult readSong(std::string_view text, Ppqn ppqn)
         auto song = rescaled(*result.song, ppqn, result.error);
         result.song = std::move(song);
     }
+    if (result.song)
+    {
+        result.song->endLeadingFromNone();
+    }
     return result;
 }
 

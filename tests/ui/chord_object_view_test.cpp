@@ -917,15 +917,19 @@ TEST_CASE("voicing a chord object sets its Inversion, Shape and Leading")
         t.document.edit("Led", {},
                         [&](core::Song& song)
                         {
-                            auto object = song.chordObjects(id)[0];
-                            object.nearest = true;
-                            song.replaceChordObject(id, 0, object);
+                            auto f = song.chordObjects(id)[1];
+                            f.muted = false;
+                            f.nearest = true;
+                            song.replaceChordObject(id, 1, f);
                         });
         t.ws.refresh();
         // A led one isn't inverted, as Alt-k leaves it.
+        t.type(U"]b");
+        REQUIRE(t.view().currentChordObject() == 1);
         t.type(U",xCkac");
-        CHECK(c().inversion == 0);
-        CHECK(c().nearest);
+        CHECK(t.document.song().chordObjects(id)[1].inversion == 0);
+        CHECK(t.document.song().chordObjects(id)[1].nearest);
+        CHECK(t.ws.message().starts_with("Nothing changed in the F"));
     }
     SECTION("a range's notes are voiced, its chord objects set")
     {
@@ -1002,6 +1006,43 @@ TEST_CASE("Leading isn't turned on with no chord object before to lead from")
         t.ws.handle(Key::of(NamedKey::Up), 0);
         CHECK_FALSE(object(0).nearest);
         CHECK(t.ws.message() == "No chord object before this one to lead from");
+    }
+}
+
+TEST_CASE("a chord object left first on its track has its Leading turned off")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto objects = [&] { return t.document.song().chordObjects(id); };
+    t.document.edit("Lead the F", {},
+                    [&](core::Song& song)
+                    {
+                        auto f = song.chordObjects(id)[1];
+                        f.muted = false;
+                        f.nearest = true;
+                        song.replaceChordObject(id, 1, f);
+                    });
+    t.ws.refresh();
+    REQUIRE(t.view().currentChordObject() == 0);
+
+    SECTION("by deleting the one before, undone with it")
+    {
+        t.type(U"x");
+        REQUIRE(objects().size() == 1);
+        CHECK_FALSE(objects()[0].nearest);
+        t.type(U"]b");
+        for (int i = 0; i < 24 && !t.view().currentChordObject(); ++i)
+            t.type(U"k");
+        CHECK(t.field("Leading") == "off");
+        t.type(U"u");
+        REQUIRE(objects().size() == 2);
+        CHECK(objects()[1].nearest);
+    }
+    SECTION("but not by muting it, as it can be heard again")
+    {
+        t.type(U"M");
+        CHECK(objects()[0].muted);
+        CHECK(objects()[1].nearest);
     }
 }
 

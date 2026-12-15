@@ -185,6 +185,7 @@ bool Document::edit(std::string title, const EditPlace& place,
 {
     Song edited = song_;
     change(edited);
+    edited.endLeadingFromNone();
     // A punch or loop range the edit leaves nowhere goes with it, in the same undo step, so
     // undoing the edit brings it back (decided 25 November 2026).
     for (auto* range : {&edited.punch, &edited.loop})

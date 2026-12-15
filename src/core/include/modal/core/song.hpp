@@ -652,6 +652,11 @@ public:
         std::size_t unled = 0;  // the objects after them that had Leading turned off
     };
     std::optional<BakedChords> bakeChordObjects(TrackId id, std::span<const std::size_t> which);
+    // Turns Leading off for each track's first chord object, which has none before it to be led
+    // from (decided 15 December 2026). A document does it after every edit, and reading a song
+    // file does, so a setting never claims what isn't so. One after only muted ones keeps it, to
+    // be led again when they're unmuted.
+    void endLeadingFromNone();
     // What the track sounds: performedEvents() with its chord objects' notes, as playback, chase
     // and export hear it.
     const EventList& soundingEvents(TrackId id) const;
