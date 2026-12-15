@@ -1291,3 +1291,13 @@ Agreed before building `, h b`. See [design.md](design.md#chord-objects).
 **What Leading counts as before.** The last chord object before it on the track that isn't muted, however far back and in an earlier section too, ordinary notes between them ignored. A limit on the distance would change voicings suddenly at its edge, and following notes would let a melody's edit re-voice the chords.
 
 **No Leading with nothing to lead from.** Turned on for a track's first chord object, it did nothing but clear the Inversion, changing the chord for no gain, so it's refused there, and passed over in a selection.
+
+## Chord objects after the baking trial (15 December 2026)
+
+See [design.md](design.md#chord-objects).
+
+**Leading goes off for one left first.** Deleting the chord object a led one followed put it back in its own voicing while the inspector still said `nearest`, and once set to `off` it couldn't be set back. The setting now changes with the voicing, in the same undo step. Muting the one before doesn't turn it off, as muting is often for a moment, and unmuting leads it again.
+
+**Arrows on both ends of a lead.** `→Am7` says its voicing depends on the chord before, and `Dm7→` that another depends on it. The second matters more, as that's the chord whose change has effects elsewhere, so it's kept longest where a symbol is cut short. An arrow was chosen from renders over a hooked arrow and a dashed frame, which is hard to see between touching chords and can't be shown in the event list.
+
+**`, h c` at the cursor, for the default note length.** It took the cursor's whole bar, so a second chord in a bar was refused although the cursor was clear of the first. Chords changing faster than the bar are now made as notes are; a selection still gives any other length.
