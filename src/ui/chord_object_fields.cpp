@@ -155,6 +155,29 @@ std::optional<std::string> leadingRefusal(std::span<const core::ChordObject> obj
     return std::string{"No chord object before this one to lead from"};
 }
 
+std::u32string markedSymbol(std::u32string symbol, core::ChordLinks links, std::size_t room)
+{
+    // Room for a letter and an ellipsis, or the whole of a shorter symbol.
+    const auto least = std::min<std::size_t>(symbol.size(), 2);
+    const auto arrows = [&] { return (links.led ? 1U : 0U) + (links.leads ? 1U : 0U); };
+    if (least + arrows() > room)
+        links.led = false;
+    if (least + arrows() > room)
+        links.leads = false;
+    const std::size_t left = room - std::min<std::size_t>(arrows(), room);
+    if (symbol.size() > left)
+    {
+        symbol.resize(left);
+        if (!symbol.empty())
+            symbol.back() = U'…';
+    }
+    if (links.led)
+        symbol.insert(symbol.begin(), U'→');
+    if (links.leads)
+        symbol.push_back(U'→');
+    return symbol;
+}
+
 std::variant<bool, std::string> stepChordObjectField(core::ChordObject& object,
                                                      std::string_view heading, int steps,
                                                      core::Tick timeStep)

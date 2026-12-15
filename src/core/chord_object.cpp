@@ -190,6 +190,25 @@ bool hasChordBefore(std::span<const ChordObject> objects, std::size_t index)
                                [](const ChordObject& object) { return !object.muted; });
 }
 
+std::vector<ChordLinks> chordLinks(std::span<const ChordObject> objects)
+{
+    std::vector<ChordLinks> links(objects.size());
+    std::optional<std::size_t> before; // the last one heard, which the next is led from
+    for (std::size_t i = 0; i < objects.size(); ++i)
+    {
+        if (objects[i].nearest && before)
+        {
+            links[i].led = true;
+            links[*before].leads = true;
+        }
+        if (!objects[i].muted)
+        {
+            before = i;
+        }
+    }
+    return links;
+}
+
 std::optional<ChordObject> unledAs(ChordObject object, std::span<const int> pitches)
 {
     object.nearest = false;

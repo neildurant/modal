@@ -6364,6 +6364,7 @@ void PianoRollView::addRegions(Frame& frame) const
     {
         const auto objects = shownChordObjects();
         const auto voicings = core::chordObjectVoicings(objects);
+        const auto links = core::chordLinks(objects);
         const auto here = chordDraft_ ? std::optional{chordDraft_->index} : currentChordObject();
         const int inset = std::max(h / 8, 1);
         const int t = std::max(lineWidth, 1);
@@ -6427,14 +6428,10 @@ void PianoRollView::addRegions(Frame& frame) const
                     {{box.x + box.width - t, box.y, t, box.height}, frameRole, 255});
             // Its symbol above it, or at the top where its highest note is above the rows shown,
             // cut short where it would run past its end.
-            auto symbol = decodeUtf8(core::chordText(object.chord, keyAt(object.start)));
             const int room = std::max((objectWidth - cell_.width / 2) / cell_.width, 0);
-            if (static_cast<int>(symbol.size()) > room)
-            {
-                symbol.resize(static_cast<std::size_t>(room));
-                if (!symbol.empty())
-                    symbol.back() = U'…';
-            }
+            auto symbol =
+                markedSymbol(decodeUtf8(core::chordText(object.chord, keyAt(object.start))),
+                             links[i], static_cast<std::size_t>(room));
             const int symbolRow = topEdge ? std::max(rowOf(voiced.back()) - 1, 0) : 0;
             if (!symbol.empty())
             {

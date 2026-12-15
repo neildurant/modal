@@ -161,12 +161,16 @@ RowText EventList::text(std::size_t row) const
         break;
     case RowKind::Chord:
     {
-        // Its symbol, spelled by the key where it starts, its velocity and its length, as a
-        // note's are shown.
-        const auto& object = song_.chordObjects(*track_)[r.index];
+        // Its symbol, spelled by the key where it starts, with Leading's arrows as the piano
+        // roll shows them, its velocity and its length, as a note's are shown.
+        const auto objects = song_.chordObjects(*track_);
+        const auto& object = objects[r.index];
+        const auto links = core::chordLinks(objects)[r.index];
         set(Column::Event, "chord");
         set(Column::Data,
-            core::chordText(object.chord, core::spellingKey(song_, track_, object.start)));
+            (links.led ? "→" : "") +
+                core::chordText(object.chord, core::spellingKey(song_, track_, object.start)) +
+                (links.leads ? "→" : ""));
         set(Column::Value, std::to_string(object.velocity));
         set(Column::Length,
             lengthText(object.length, song_.ppqn(), meter().signatureAt(object.start)));

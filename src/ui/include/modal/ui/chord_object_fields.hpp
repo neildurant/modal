@@ -45,4 +45,10 @@ std::variant<bool, std::string> stepChordObjectField(core::ChordObject& object,
 std::optional<std::string> leadingRefusal(std::span<const core::ChordObject> objects,
                                           std::size_t index, const core::ChordObject& changed);
 
+// A chord object's symbol with arrows for Leading (agreed 15 December 2026): one before it where
+// its voicing follows the chord object before, and one after it where another's follows its own,
+// so changing it changes that one too. Cut short with an ellipsis to fit a room in cells, the
+// symbol giving way first, then the arrow before it, the arrow after being the one that warns.
+std::u32string markedSymbol(std::u32string symbol, core::ChordLinks links, std::size_t room);
+
 } // namespace modal::ui

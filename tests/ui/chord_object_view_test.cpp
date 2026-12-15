@@ -5,6 +5,7 @@
 #include "support/ppqn.hpp"
 
 #include <modal/core/document.hpp>
+#include <modal/ui/chord_object_fields.hpp>
 #include <modal/ui/window_commands.hpp>
 #include <modal/ui/workspace.hpp>
 
@@ -1044,6 +1045,45 @@ TEST_CASE("a chord object left first on its track has its Leading turned off")
         CHECK(objects()[0].muted);
         CHECK(objects()[1].nearest);
     }
+}
+
+TEST_CASE("arrows mark a chord object led from the one before, and the one it's led from")
+{
+    Chords t;
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto lead = [&](bool on)
+    {
+        t.document.edit("Lead the F", {},
+                        [&](core::Song& song)
+                        {
+                            auto f = song.chordObjects(id)[1];
+                            f.muted = false;
+                            f.nearest = on;
+                            song.replaceChordObject(id, 1, f);
+                        });
+        t.ws.refresh();
+    };
+    lead(false);
+    CHECK(t.shows(U"C"));
+    CHECK(t.shows(U"F"));
+    lead(true);
+    CHECK(t.shows(U"C→"));
+    CHECK(t.shows(U"→F"));
+    t.ws.show(ViewKind::EventList);
+    CHECK(t.shows(U"C→"));
+    CHECK(t.shows(U"→F"));
+}
+
+TEST_CASE("a symbol with arrows gives way to a small room, the arrow after it last")
+{
+    CHECK(markedSymbol(U"Am7", {.led = true, .leads = true}, 5) == U"→Am7→");
+    CHECK(markedSymbol(U"Am7", {.led = true, .leads = true}, 4) == U"→A…→");
+    CHECK(markedSymbol(U"Am7", {.led = true, .leads = true}, 3) == U"A…→");
+    CHECK(markedSymbol(U"Am7", {.led = true, .leads = true}, 2) == U"A…");
+    CHECK(markedSymbol(U"Am7", {.led = true, .leads = false}, 3) == U"→A…");
+    CHECK(markedSymbol(U"C", {.led = false, .leads = true}, 1) == U"C");
+    CHECK(markedSymbol(U"C", {.led = true, .leads = true}, 0).empty());
+    CHECK(markedSymbol(U"Am7", {}, 3) == U"Am7");
 }
 
 TEST_CASE("the leader then h and b bakes chord objects into notes")

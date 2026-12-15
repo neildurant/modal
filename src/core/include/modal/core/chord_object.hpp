@@ -96,6 +96,17 @@ bool transposeChordObjectInKey(ChordObject& object, const Key& key, int degrees)
 // led from: one that isn't muted, however far back.
 bool hasChordBefore(std::span<const ChordObject> objects, std::size_t index);
 
+// How each object is tied to the others by Leading, to mark where a voicing can change without
+// being touched (agreed 15 December 2026).
+struct ChordLinks
+{
+    bool led = false;   // its voicing follows the one before
+    bool leads = false; // another's voicing follows its own
+
+    friend bool operator==(const ChordLinks&, const ChordLinks&) = default;
+};
+std::vector<ChordLinks> chordLinks(std::span<const ChordObject> objects);
+
 // The object with Leading off and the register and inversion that play these pitches, lowest
 // first, as it was led to them, so it keeps its voicing when what it was led from goes; none
 // where no inversion does.

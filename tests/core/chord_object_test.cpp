@@ -295,6 +295,25 @@ TEST_CASE("baking chord objects keeps the voicing of one led from them, and mute
     }
 }
 
+TEST_CASE("chord objects are linked by Leading, past a muted one to the last heard")
+{
+    const auto led = [](std::string_view name, Tick start, bool muted = false)
+    {
+        auto made = object(name, start, 1);
+        made.nearest = true;
+        made.muted = muted;
+        return made;
+    };
+    const std::vector<ChordObject> objects{led("C", 0), led("F", 1, true), led("G", 2),
+                                           object("Am", 3, 1), object("Dm", 4, 1)};
+    CHECK(chordLinks(objects) == std::vector<ChordLinks>{{.led = false, .leads = true},
+                                                         {.led = true, .leads = false},
+                                                         {.led = true, .leads = false},
+                                                         {},
+                                                         {}});
+    CHECK(chordLinks({}).empty());
+}
+
 TEST_CASE("a song file's first chord object is read with Leading off, the next keeping it")
 {
     const auto ppqn = MODAL_ANY_PPQN();
