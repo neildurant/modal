@@ -374,6 +374,39 @@ Chord transposedChord(const Chord& chord, int semitones)
                          : std::optional{std::string{kNames[static_cast<std::size_t>(bass)]}});
 }
 
+Chord transposedChordInKey(const Chord& chord, const Key& key, int degrees)
+{
+    // Its notes from the root in one octave, each moved by degrees along the scale.
+    const auto moved = [&](int pitch)
+    {
+        const auto place = key.place(pitch);
+        return key.pitchOf(place.degree + degrees) + place.above;
+    };
+    const int root = 60 + chord.root;
+    const int newRoot = moved(root);
+    std::vector<int> intervals;
+    for (const int interval : chord.above)
+    {
+        int to = moved(root + interval) - newRoot;
+        while (to <= 0)
+            to += 12;
+        while (to > kHighest)
+            to -= 12;
+        intervals.push_back(to);
+    }
+    const auto named = std::ranges::find(qualities(), classesOf(intervals), &Quality::classes);
+    auto above = named != qualities().end() ? named->above : chord.above;
+    const auto rootClass = ((newRoot % 12) + 12) % 12;
+    std::optional<std::string> bass;
+    if (chord.bass != chord.root)
+    {
+        const auto bassClass = ((moved(60 + chord.bass) % 12) + 12) % 12;
+        if (bassClass != rootClass)
+            bass = pitchClassName(bassClass, &key);
+    }
+    return makeChord(pitchClassName(rootClass, &key), std::move(above), bass);
+}
+
 std::optional<Chord> parseChord(std::string_view text)
 {
     while (!text.empty() && text.front() == ' ')

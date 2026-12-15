@@ -81,6 +81,15 @@ std::vector<std::vector<int>> chordObjectVoicings(std::span<const ChordObject> o
 // held for its length at its velocity, each led from the unmuted one before where it's nearest.
 std::vector<Event> chordObjectNotes(std::span<const ChordObject> objects);
 
+// The object transposed by semitones, its symbol and its register together, as Alt-k and the
+// transforms move one; false, leaving it, where its register would leave 0-127.
+bool transposeChordObject(ChordObject& object, int semitones);
+
+// The object transposed along a key's scale by degrees: its symbol as transposedChordInKey moves
+// it, and its register by as many degrees; false, leaving it, where the register would leave
+// 0-127.
+bool transposeChordObjectInKey(ChordObject& object, const Key& key, int degrees);
+
 // A shape's name in a song file and the :voice command, none, close, spread, drop-2 or drop-3;
 // and the shape of a name, in any case.
 std::string_view toString(ChordObject::Shape shape);

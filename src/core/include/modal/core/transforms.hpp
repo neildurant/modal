@@ -14,6 +14,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -67,8 +68,10 @@ Transformed invertInKey(const EventList& events, std::span<const std::size_t> wh
 Transformed invert(const EventList& events, std::span<const std::size_t> which, int pivot);
 
 // The notes' order in time reversed, each starting as far before the last note's end as it
-// ended after the first note's start, so the rhythm is mirrored too.
-Transformed retrograde(const EventList& events, std::span<const std::size_t> which);
+// ended after the first note's start, so the rhythm is mirrored too; or mirrored in a given
+// stretch of time, as chord objects taken with them are, so together they keep their places.
+Transformed retrograde(const EventList& events, std::span<const std::size_t> which,
+                       std::optional<std::pair<Tick, Tick>> around = std::nullopt);
 
 Transformed shift(const EventList& events, std::span<const std::size_t> which, Tick by, Tick end,
                   bool notesOnly);

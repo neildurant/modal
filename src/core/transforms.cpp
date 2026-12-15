@@ -280,10 +280,16 @@ Transformed invert(const EventList& events, std::span<const std::size_t> which, 
     return repitched(events, which, [&](int pitch) { return 2 * pivot - pitch; });
 }
 
-Transformed retrograde(const EventList& events, std::span<const std::size_t> which)
+Transformed retrograde(const EventList& events, std::span<const std::size_t> which,
+                       std::optional<std::pair<Tick, Tick>> around)
 {
     std::optional<Tick> first;
     std::optional<Tick> last;
+    if (around)
+    {
+        first = around->first;
+        last = around->second;
+    }
     for (const auto i : which)
     {
         if (events[i].isNote())

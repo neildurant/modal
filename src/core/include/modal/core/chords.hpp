@@ -46,6 +46,13 @@ std::string chordText(const Chord& chord, const Key* key);
 // as lead sheets usually are (Db, Eb, F#, Ab and Bb), a bass that's one of its notes to suit it.
 Chord transposedChord(const Chord& chord, int semitones);
 
+// The chord moved along a key's scale by degrees (agreed 15 December 2026): each of its notes
+// moved as many degrees, keeping how far it is above or below the scale, and the result named,
+// so in C major C up two degrees is Em and G7 up two is Bm7b5, keeping it in the key; where the
+// notes moved make no standard name, its root is moved along the scale with its quality kept.
+// Its root and bass are spelled by the key.
+Chord transposedChordInKey(const Chord& chord, const Key& key, int degrees);
+
 // A chord as the song file has it, which parseChord() reads as exactly the same one: its standard
 // name if that means these notes, or else its notes as degrees.
 std::string writtenChord(const Chord& chord);

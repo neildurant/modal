@@ -755,3 +755,92 @@ TEST_CASE("the arrangement takes chord objects with a bar's events, and shades b
     t.type(U"dib");
     CHECK(t.document.song().chordObjects(id).size() == 1);
 }
+
+TEST_CASE("transposing a chord object moves its symbol and register, in a key along the scale")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto object = [&](std::size_t i) { return t.document.song().chordObjects(id)[i]; };
+    const auto name = [&](std::size_t i) { return core::chordText(object(i).chord, nullptr); };
+
+    SECTION("by semitones, with ac")
+    {
+        t.type(U"jjjj"); // C4, in the C
+        t.type(U",xtac2\n");
+        CHECK(name(0) == "D");
+        CHECK(object(0).registerPitch == 62);
+        CHECK(t.document.latestStep()->title == "Transpose the C in Keys up 2 semitones");
+    }
+    SECTION("a range takes the notes with the chord objects")
+    {
+        t.type(U",xtib2\n");
+        CHECK(name(0) == "D");
+        const auto& events = t.document.song().events(id).all();
+        REQUIRE(events.size() == 1);
+        CHECK(std::get<core::Note>(events[0].data).pitch == 66);
+        CHECK(t.document.latestStep()->title == "Transpose E4 and the C in Keys up 2 semitones");
+    }
+    SECTION("in a key, each note along its scale, named again")
+    {
+        t.type(U"jjjj");
+        t.type(U",xTac");
+        t.type(U"C major\n2\n");
+        CHECK(name(0) == "Em");
+        CHECK(object(0).registerPitch == 64);
+        // The F, alone in bar 2, up a degree is G.
+        t.type(U"]b,xTib");
+        t.type(U"\n1\n"); // the key it last had
+        CHECK(name(1) == "G");
+    }
+    SECTION("too high for a register is refused")
+    {
+        t.document.edit("High", {},
+                        [&](core::Song& song)
+                        {
+                            auto c = song.chordObjects(id)[0];
+                            c.registerPitch = 126;
+                            song.replaceChordObject(id, 0, c);
+                        });
+        t.ws.refresh();
+        t.type(U",xtib2\n");
+        CHECK(t.ws.message() == "That would take a chord object's register outside 0-127");
+        CHECK(name(0) == "C");
+    }
+}
+
+TEST_CASE("retrograde mirrors chord objects with the notes in the time they cover")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    t.type(U"0v]b]bh,xx");
+    const auto objects = t.document.song().chordObjects(id);
+    REQUIRE(objects.size() == 2);
+    CHECK(objects[0].start == 0);
+    CHECK(objects[0].chord == *core::parseChord("F"));
+    CHECK(objects[0].muted);
+    CHECK(objects[1].start == 4 * t.q);
+    CHECK(objects[1].chord == *core::parseChord("C"));
+    const auto& events = t.document.song().events(id).all();
+    REQUIRE(events.size() == 1);
+    CHECK(events[0].tick == 5 * t.q);
+    t.type(U"u");
+    CHECK(t.document.song().chordObjects(id)[0].chord == *core::parseChord("C"));
+}
+
+TEST_CASE("the event list's transforms take its chord object rows")
+{
+    Listed t{MODAL_ANY_PPQN()};
+    t.toChord(0);
+    t.type(U",xtac-1\n");
+    CHECK(core::chordText(t.document.song().chordObjects(t.id())[0].chord, nullptr) == "B");
+}
+
+TEST_CASE("the arrangement's transforms take the chord objects in a bar")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    t.ws.show(ViewKind::Arrangement);
+    t.type(U"0,xtib2\n");
+    CHECK(core::chordText(t.document.song().chordObjects(id)[0].chord, nullptr) == "D");
+    CHECK(std::get<core::Note>(t.document.song().events(id).all()[0].data).pitch == 66);
+}

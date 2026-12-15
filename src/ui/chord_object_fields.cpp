@@ -34,18 +34,6 @@ std::string_view trimmed(std::string_view text)
     return text;
 }
 
-// Moves the chord by semitones with its register, as Alt-k does; false if the register would
-// leave 0-127.
-bool transpose(core::ChordObject& object, int semitones)
-{
-    const int to = object.registerPitch + semitones;
-    if (to < 0 || to > 127)
-        return false;
-    object.registerPitch = to;
-    object.chord = core::transposedChord(object.chord, semitones);
-    return true;
-}
-
 } // namespace
 
 Inspection chordObjectInspection(const core::ChordObject& object, std::span<const int> pitches,
@@ -176,7 +164,7 @@ std::variant<bool, std::string> stepChordObjectField(core::ChordObject& object,
     }
     else if (heading == "Chord")
     {
-        if (!transpose(object, steps))
+        if (!core::transposeChordObject(object, steps))
             return false;
     }
     else if (heading == "Register")

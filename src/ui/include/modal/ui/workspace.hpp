@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <modal/core/chord_object.hpp>
 #include <modal/core/document.hpp>
 #include <modal/core/freeze.hpp>
 #include <modal/core/merge.hpp>
@@ -744,7 +745,12 @@ private:
     std::string gridOf(const OperatorTarget& target) const;
     using EventsChange =
         std::function<core::Transformed(const core::EventList&, const OperatorTarget::Part&)>;
-    bool changeEvents(std::string title, const OperatorTarget& target, const EventsChange& change);
+    // A change to a part's chord objects, given all the track's and changing those the part
+    // takes; false where one can't be changed, having refused.
+    using ChordsChange =
+        std::function<bool(std::vector<core::ChordObject>&, const OperatorTarget::Part&)>;
+    bool changeEvents(std::string title, const OperatorTarget& target, const EventsChange& change,
+                      const ChordsChange& chords = {});
     // The song the transforms read: as it is under a settings draft's preview, which shows
     // the transform's own result, or else as shown.
     const core::Song& songToChange() const;

@@ -449,7 +449,7 @@ Deliver in this order, building on linear recording:
     - [ ] **Doing** — Step 7: chord objects everywhere else: the event list, the arrangement, range operators, transposing, and `, x C` on them; on a chord object, `ac` taking the object itself (`dac`, `yac`, `vac`) and `ic` its notes: `yic` yanks them as plain notes, `vic` selects its span, operators changing notes in place act on the object, and `dic` refuses, pointing to `dac`; off one, `ic` stays the notes struck together, and a note of the track's own at the cursor takes precedence (asked for and agreed on trial, 14 December 2026). Plan agreed 15 December 2026. Trial after 7d.
         - [ ] **Doing** — 7a: the event list: a row for each chord object, its inspector and panel, and the piano roll's keys on it. Built, committed locally; render checked; trial with 7d.
         - [ ] **Doing** — 7b: range operators and objects take chord objects (piano roll, event list, arrangement), the arrangement's shading, and `ac` / `ic`. Built, committed locally; trial with 7d.
-        - [ ] **To do** — 7c: transforms: transposing (`, x T` along the key's scale, renaming the chord), retrograde; inverting leaves them alone.
+        - [ ] **Doing** — 7c: built, committed locally; trial with 7d. Transforms: transposing (`, x T` along the key's scale, renaming the chord), retrograde; inverting leaves them alone.
         - [ ] **To do** — 7d: `, x C` on chord objects sets their Inversion, Shape and Leading, and its panel.
     - [ ] **To do** — Step 8: `, h b` baking chord objects into notes, and `, h f` finding them in notes played. Trial.
     - [ ] **To do** — Step 9: transposing keys with notes: the question, and `, h t`. Trial.

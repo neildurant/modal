@@ -208,6 +208,10 @@ struct OperatorTarget
     {
         core::EditTarget target;
         std::vector<std::size_t> events;
+        // The track's chord objects taken, by their indices in chordObjects(); only for the
+        // track's own events, not a take's. Transposing and retrograde change them, and the
+        // other transforms leave them alone (agreed 15 December 2026).
+        std::vector<std::size_t> chords = {};
     };
 
     std::vector<Part> parts;

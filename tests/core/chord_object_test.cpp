@@ -5,6 +5,7 @@
 #include <modal/core/chord_object.hpp>
 #include <modal/core/chords.hpp>
 #include <modal/core/merge.hpp>
+#include <modal/core/scale.hpp>
 #include <modal/core/song.hpp>
 #include <modal/core/song_file.hpp>
 
@@ -457,4 +458,35 @@ TEST_CASE("a track copied along time keeps its chord objects, cut at the song's 
     CHECK(chords[0].end() == 3 * f.bar);
     CHECK(chords[1].start == 3 * f.bar);
     CHECK(chords[1].end() == 4 * f.bar);
+}
+
+TEST_CASE("a chord transposed in a key moves each note along the scale and is named again")
+{
+    using namespace modal::core;
+    const auto key = *parseKey("C major", builtInScales());
+    const auto moved = [&](std::string_view name, int degrees)
+    { return chordText(transposedChordInKey(*parseChord(name), key, degrees), &key); };
+    CHECK(moved("C", 2) == "Em");
+    CHECK(moved("C", 1) == "Dm");
+    CHECK(moved("G7", 2) == "Bm7b5");
+    CHECK(moved("Am7", 1) == "Bm7b5");
+    CHECK(moved("CMaj7", 3) == "FMaj7");
+    CHECK(moved("Em", -2) == "C");
+    CHECK(moved("G/B", 1) == "Am/C");
+    // Notes making no standard name keep the quality, the root moving along the scale.
+    CHECK(moved("C(1 3 4)", 1) == "D(1 3 4)");
+    // In a minor key, spelled by it.
+    const auto eb = *parseKey("C minor", builtInScales());
+    CHECK(chordText(transposedChordInKey(*parseChord("Cm"), eb, 2), &eb) == "Eb");
+
+    // A chord object's register goes as many degrees.
+    ChordObject object;
+    object.chord = *parseChord("C");
+    object.registerPitch = 60;
+    REQUIRE(transposeChordObjectInKey(object, key, 2));
+    CHECK(object.registerPitch == 64);
+    CHECK(chordText(object.chord, &key) == "Em");
+    object.registerPitch = 127;
+    CHECK_FALSE(transposeChordObjectInKey(object, key, 1));
+    CHECK(object.registerPitch == 127);
 }

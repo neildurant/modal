@@ -565,7 +565,14 @@ std::optional<OperatorTarget> ArrangeView::targetIn(const Area& area, std::strin
         {
             part.events.push_back(first + k);
         }
-        any = any || !inside.empty();
+        // Its chord objects starting there too, as the range operators take them.
+        const auto objects = song.chordObjects(id);
+        for (std::size_t k = 0; k < objects.size(); ++k)
+        {
+            if (objects[k].start >= area.from && objects[k].start < area.to)
+                part.chords.push_back(k);
+        }
+        any = any || !inside.empty() || !part.chords.empty();
     }
     if (!any)
     {

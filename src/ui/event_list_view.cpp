@@ -845,6 +845,24 @@ std::optional<OperatorTarget> EventListView::target(std::string_view motion, int
     const auto id = *list_.track();
     OperatorTarget result{.parts = {{core::EditTarget{id}, {}}}, .what = {}, .notesOnly = false};
     auto& taken = result.parts.front().events;
+    // On a chord object's row, ac and ic both give the transforms the object.
+    if ((motion == "object-chord" || motion == "object-chord-object") &&
+        list_.rows()[row_].kind == RowKind::Chord)
+    {
+        const auto& song = document_.song();
+        const auto index = list_.rows()[row_].index;
+        const auto& object = song.chordObjects(id)[index];
+        result.parts.front().chords.push_back(index);
+        result.what = "the " +
+                      core::chordText(object.chord, core::spellingKey(song, id, object.start)) +
+                      " in " + trackName();
+        return result;
+    }
+    if (motion == "object-chord-object")
+    {
+        refuse("No chord object here", MessageKind::Warning);
+        return std::nullopt;
+    }
     const auto selected = motion == "visual" ? selectedChord() : std::nullopt;
     if (motion == "object-chord" || selected)
     {
@@ -862,20 +880,26 @@ std::optional<OperatorTarget> EventListView::target(std::string_view motion, int
         return std::nullopt;
     }
     const auto last = std::min(std::max(rows->from, rows->to), list_.rows().size() - 1);
+    auto& chords = result.parts.front().chords;
     for (auto r = std::min(rows->from, rows->to); r <= last; ++r)
     {
         if (list_.rows()[r].kind == RowKind::Event)
         {
             taken.push_back(list_.rows()[r].index);
         }
+        else if (list_.rows()[r].kind == RowKind::Chord)
+        {
+            chords.push_back(list_.rows()[r].index);
+        }
     }
-    if (taken.empty())
+    if (taken.empty() && chords.empty())
     {
         refuse("None of " + trackName() + "'s own events there", MessageKind::Information);
         return std::nullopt;
     }
     std::ranges::sort(taken);
-    result.what = eventCount(taken.size()) + " in " + trackName();
+    std::ranges::sort(chords);
+    result.what = putWhat(taken.size(), 0, chords.size()) + " in " + trackName();
     return result;
 }
 

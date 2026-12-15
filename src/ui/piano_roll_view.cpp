@@ -5355,6 +5355,24 @@ std::optional<OperatorTarget> PianoRollView::target(std::string_view motion, int
         }
         return result;
     }
+    // On a chord object, ac and ic both give the transforms the object, whose notes it makes.
+    if ((motion == "object-chord" || motion == "object-chord-object") && !inLane_)
+    {
+        if (const auto index = currentChordObject())
+        {
+            const auto objects = shownChordObjects();
+            result.parts.front().chords.push_back(*index);
+            result.what = "the " +
+                          core::chordText(objects[*index].chord, keyAt(objects[*index].start)) +
+                          " in " + trackName();
+            return result;
+        }
+        if (motion == "object-chord-object")
+        {
+            host_.refuse("No chord object here", MessageKind::Warning);
+            return std::nullopt;
+        }
+    }
     if (motion == "object-chord")
     {
         taken = chordHere(count);
@@ -5441,19 +5459,38 @@ std::optional<OperatorTarget> PianoRollView::target(std::string_view motion, int
             }
         }
     }
+    // The chord objects starting there, in a box those whose lowest note it holds, as the
+    // range operators take them.
+    auto& chords = result.parts.front().chords;
+    if (!inLane_)
+    {
+        chords = chordObjectsIn(span->first, span->second, motion == "visual");
+    }
     // A controller lane can contain useful data on a track with no notes at all; so can the
     // notes, for remapping a range's program changes, which the workspace sorts out.
-    if (notes == 0 && (velocityLane() || taken.empty()))
+    if (notes == 0 && chords.empty() && (velocityLane() || taken.empty()))
     {
         host_.refuse("No notes there", MessageKind::Information);
         return std::nullopt;
     }
-    result.noNotes = notes == 0 && !inLane_;
-    result.what = (notes == 0   ? laneTaking(taken.size())
-                   : notes == 1 ? pitchNameAt(std::get<core::Note>(events[*only].data).pitch,
-                                              events[*only].tick)
-                                : std::to_string(notes) + " notes") +
-                  " in " + trackName();
+    result.noNotes = notes == 0 && chords.empty() && !inLane_;
+    std::string what;
+    if (notes > 0 || chords.empty())
+    {
+        what = notes == 0 ? laneTaking(taken.size())
+               : notes == 1
+                   ? pitchNameAt(std::get<core::Note>(events[*only].data).pitch, events[*only].tick)
+                   : std::to_string(notes) + " notes";
+    }
+    if (!chords.empty())
+    {
+        const auto objects = shownChordObjects();
+        const auto& first = objects[chords.front()];
+        what += (what.empty() ? "" : " and ") +
+                (chords.size() == 1 ? "the " + core::chordText(first.chord, keyAt(first.start))
+                                    : std::to_string(chords.size()) + " chord objects");
+    }
+    result.what = what + " in " + trackName();
     return result;
 }
 

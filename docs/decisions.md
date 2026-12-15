@@ -1261,3 +1261,7 @@ Agreed with step 7's plan. `, x T` on a chord object moves each of its chord ton
 ## Chord objects in ranges (15 December 2026)
 
 Decided while building step 7b. A chord object is in a range when its start is, as a ramp is, so a range never takes part of one. In a Visual box it's taken when the box also holds its lowest note, the pitch the cursor lands on for one with `Tab` and from the event list. Taking time out closes up the chord objects after it, as it does notes; one that starts before the time taken out and runs into it is shortened by that time, rather than refused as a ramp cut through is, since a chord object has a length but no shape inside it to cut.
+
+## Transforms on chord objects (15 December 2026)
+
+Decided while building step 7c. A chord object's register moves with its symbol when it's transposed, by the same semitones or degrees, so it sounds where the notes taken with it go; past 0–127 the transform is refused rather than leaving the chord where it was while its notes moved. Retrograde mirrors chord objects and notes over the time they cover together, not each over its own, since a melody and the chords under it reversed separately would no longer line up.

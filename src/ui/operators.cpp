@@ -1435,10 +1435,26 @@ bool Workspace::applyKeyed(std::string_view op, const OperatorTarget& target, co
         refuse("Not a number of degrees: " + text + "; type +2, -3 or 7", MessageKind::Warning);
         return true;
     }
-    return changeEvents("Transpose " + target.what + (*by >= 0 ? " up " : " down ") +
-                            times(std::abs(*by), "a degree", "degrees") + " in " + key.text(),
-                        target, [&](const core::EventList& events, const auto& part)
-                        { return core::transposeInKey(events, part.events, key, *by); });
+    // A chord object's notes each move along the scale, and it's named again, so it stays in
+    // the key: C up two degrees in C major is Em (agreed 15 December 2026).
+    return changeEvents(
+        "Transpose " + target.what + (*by >= 0 ? " up " : " down ") +
+            times(std::abs(*by), "a degree", "degrees") + " in " + key.text(),
+        target, [&](const core::EventList& events, const auto& part)
+        { return core::transposeInKey(events, part.events, key, *by); },
+        [&](std::vector<core::ChordObject>& objects, const OperatorTarget::Part& part)
+        {
+            for (const auto i : part.chords)
+            {
+                if (!core::transposeChordObjectInKey(objects[i], key, *by))
+                {
+                    refuse("That would take a chord object's register outside 0-127",
+                           MessageKind::Warning);
+                    return false;
+                }
+            }
+            return true;
+        });
 }
 
 bool Workspace::applyTransform(std::string_view name, const OperatorTarget& target,
@@ -1783,9 +1799,40 @@ bool Workspace::applyRetrograde(std::string_view /*name*/, const OperatorTarget&
                                                                 *target.controlLane, from, to);
                             });
     }
-    return changeEvents("Retrograde " + target.what, target,
-                        [](const core::EventList& events, const auto& part)
-                        { return core::retrograde(events, part.events); });
+    // Notes and chord objects mirrored together in the time they cover between them.
+    const auto& song = songToChange();
+    const auto around = [&](const OperatorTarget::Part& part)
+    {
+        std::optional<std::pair<core::Tick, core::Tick>> span;
+        const auto widen = [&](core::Tick from, core::Tick to)
+        {
+            span = span ? std::pair{std::min(span->first, from), std::max(span->second, to)}
+                        : std::pair{from, to};
+        };
+        if (!part.chords.empty() && !part.target.take)
+        {
+            const auto objects = song.chordObjects(part.target.track);
+            for (const auto i : part.chords)
+                widen(objects[i].start, objects[i].start + objects[i].length);
+            const auto events = core::targetEvents(song, part.target);
+            for (const auto i : part.events)
+            {
+                if (const auto* note = std::get_if<core::Note>(&(*events)[i].data))
+                    widen((*events)[i].tick, (*events)[i].tick + note->duration);
+            }
+        }
+        return span;
+    };
+    return changeEvents(
+        "Retrograde " + target.what, target, [&](const core::EventList& events, const auto& part)
+        { return core::retrograde(events, part.events, around(part)); },
+        [&](std::vector<core::ChordObject>& objects, const OperatorTarget::Part& part)
+        {
+            const auto span = *around(part);
+            for (const auto i : part.chords)
+                objects[i].start = span.first + span.second - objects[i].start - objects[i].length;
+            return true;
+        });
 }
 
 bool Workspace::applyTranspose(std::string_view /*name*/, const OperatorTarget& target,
@@ -1802,10 +1849,24 @@ bool Workspace::applyTranspose(std::string_view /*name*/, const OperatorTarget& 
         setMessage("Transposing by 0 semitones changes nothing", MessageKind::Information);
         return true;
     }
-    return changeEvents("Transpose " + target.what + (*by > 0 ? " up " : " down ") +
-                            times(std::abs(*by), "a semitone", "semitones"),
-                        target, [by = *by](const core::EventList& events, const auto& part)
-                        { return core::transpose(events, part.events, by); });
+    return changeEvents(
+        "Transpose " + target.what + (*by > 0 ? " up " : " down ") +
+            times(std::abs(*by), "a semitone", "semitones"),
+        target, [by = *by](const core::EventList& events, const auto& part)
+        { return core::transpose(events, part.events, by); },
+        [this, by = *by](std::vector<core::ChordObject>& objects, const OperatorTarget::Part& part)
+        {
+            for (const auto i : part.chords)
+            {
+                if (!core::transposeChordObject(objects[i], by))
+                {
+                    refuse("That would take a chord object's register outside 0-127",
+                           MessageKind::Warning);
+                    return false;
+                }
+            }
+            return true;
+        });
 }
 
 bool Workspace::applyLift(std::string_view name, const OperatorTarget& target,
@@ -3230,7 +3291,7 @@ bool Workspace::editSong(std::string title, const std::function<void(core::Song&
 }
 
 bool Workspace::changeEvents(std::string title, const OperatorTarget& target,
-                             const EventsChange& change)
+                             const EventsChange& change, const ChordsChange& chords)
 {
     for (const auto& part : target.parts)
     {
@@ -3327,6 +3388,49 @@ bool Workspace::changeEvents(std::string title, const OperatorTarget& target,
         }
         any = any || changed[i] != *core::targetEvents(song, target.parts[i].target);
     }
+    // The chord objects the parts take, changed with them, where the transform changes them.
+    std::vector<std::optional<std::vector<core::ChordObject>>> changedChords(target.parts.size());
+    for (std::size_t i = 0; chords && i < target.parts.size(); ++i)
+    {
+        const auto& part = target.parts[i];
+        if (part.chords.empty() || part.target.take)
+            continue;
+        const auto before = song.chordObjects(part.target.track);
+        std::vector<core::ChordObject> objects(before.begin(), before.end());
+        if (!chords(objects, part))
+            return true;
+        std::ranges::stable_sort(objects, {}, &core::ChordObject::start);
+        if (!std::ranges::equal(objects, before))
+        {
+            any = true;
+            changedChords[i] = std::move(objects);
+        }
+    }
+    const auto putChords = [&](core::Song& into)
+    {
+        for (std::size_t i = 0; i < changedChords.size(); ++i)
+        {
+            if (!changedChords[i])
+                continue;
+            const auto done = into.updateTrackContent(
+                target.parts[i].target.track,
+                [&](core::EventList&, std::vector<core::ControllerRamp>&,
+                    std::vector<core::ChordObject>& objects) { objects = *changedChords[i]; });
+            if (!done.done())
+                return false;
+        }
+        return true;
+    };
+    if (std::ranges::any_of(changedChords, [](const auto& each) { return each.has_value(); }))
+    {
+        // Mirrored across a section's start, one could reach into the next section.
+        auto trial = song;
+        if (!putChords(trial))
+        {
+            refuse("A chord object would cross a section's start there", MessageKind::Warning);
+            return true;
+        }
+    }
     const auto ramps = skipped == 1 ? std::string{"a ramp"} : std::to_string(skipped) + " ramps";
     if (!any)
     {
@@ -3343,6 +3447,7 @@ bool Workspace::changeEvents(std::string title, const OperatorTarget& target,
             core::updateTargetEvents(edited, target.parts[i].target,
                                      [&](core::EventList& events) { events = changed[i]; });
         }
+        putChords(edited);
     };
     if (!editSong(std::move(title), apply))
         return true;

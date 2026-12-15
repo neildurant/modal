@@ -172,6 +172,27 @@ std::vector<Event> chordObjectNotes(std::span<const ChordObject> objects)
     return notes;
 }
 
+bool transposeChordObject(ChordObject& object, int semitones)
+{
+    const int to = object.registerPitch + semitones;
+    if (to < 0 || to > 127)
+        return false;
+    object.registerPitch = to;
+    object.chord = transposedChord(object.chord, semitones);
+    return true;
+}
+
+bool transposeChordObjectInKey(ChordObject& object, const Key& key, int degrees)
+{
+    const auto place = key.place(object.registerPitch);
+    const int to = key.pitchOf(place.degree + degrees) + place.above;
+    if (to < 0 || to > 127)
+        return false;
+    object.registerPitch = to;
+    object.chord = transposedChordInKey(object.chord, key, degrees);
+    return true;
+}
+
 std::string_view toString(ChordObject::Shape shape)
 {
     for (const auto& [which, name] : kShapeNames)
