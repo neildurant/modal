@@ -24,6 +24,7 @@ public:
     void open(std::u32string text);
     // Starts with a value in it, as a reference: a digit typed first takes its place, and
     // anything else, as +10 after it, goes on after it (decided 15 November 2026, after use).
+    // After a chord it's a root that takes its place, and m7 or /E that goes on.
     void openValue(std::u32string text);
     bool replaceable() const { return replaceable_; }
 

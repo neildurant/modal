@@ -33,7 +33,12 @@ void CommandLine::openValue(std::u32string text)
 
 void CommandLine::insert(char32_t character)
 {
-    if (std::exchange(replaceable_, false) && character >= U'0' && character <= U'9')
+    // A chord's root starts another chord, as a digit does another number.
+    const auto isRoot = [](char32_t c) { return c >= U'A' && c <= U'G'; };
+    const bool starts = !text_.empty() && isRoot(text_.front())
+                            ? isRoot(character)
+                            : character >= U'0' && character <= U'9';
+    if (std::exchange(replaceable_, false) && starts)
     {
         text_.clear();
         cursor_ = 0;

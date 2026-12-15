@@ -512,6 +512,28 @@ TEST_CASE("the leader then h and c asks for a chord, giving examples")
     CHECK(asked);
 }
 
+TEST_CASE("the chord offered gives way to another typed, or is added to")
+{
+    Chords t;
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto made = [&](std::u32string_view typed)
+    {
+        const auto before = t.document.song().chordObjects(id);
+        t.type(U"]b]b,hc");
+        t.type(typed);
+        t.type(U"\n");
+        const auto after = t.document.song().chordObjects(id);
+        REQUIRE(after.size() == before.size() + 1);
+        return core::chordText(after.back().chord, nullptr);
+    };
+    const auto offered = core::chordText(t.document.song().chordObjects(id).back().chord, nullptr);
+    CHECK(made(U"Am7") == "Am7");
+    t.type(U"u[b[b");
+    CHECK(made(U"") == offered);
+    t.type(U"u[b[b");
+    CHECK(made(U"7") == offered + "7");
+}
+
 TEST_CASE("a chord object moved onto a note keeps the cursor until another command")
 {
     Chords t{MODAL_ANY_PPQN()};
