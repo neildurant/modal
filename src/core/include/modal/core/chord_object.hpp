@@ -92,6 +92,10 @@ bool transposeChordObject(ChordObject& object, int semitones);
 // 0-127.
 bool transposeChordObjectInKey(ChordObject& object, const Key& key, int degrees);
 
+// Whether an object, by its index among its track's in order of start, has one before it to be
+// led from: one that isn't muted, however far back.
+bool hasChordBefore(std::span<const ChordObject> objects, std::size_t index);
+
 // The object with Leading off and the register and inversion that play these pitches, lowest
 // first, as it was led to them, so it keeps its voicing when what it was led from goes; none
 // where no inversion does.

@@ -333,8 +333,8 @@ TEST_CASE("e edits a chord object's settings in the inspector, as one undo step"
     t.ws.handle(Key::of(NamedKey::Down), 0); // Shape, down its list
     CHECK(object().shape == core::ChordObject::Shape::Close);
     t.type(U"\t");
-    up(); // Leading
-    CHECK(object().nearest);
+    up(); // Leading, with no chord object before it to lead from
+    CHECK_FALSE(object().nearest);
     t.type(U"\t70\t"); // Velocity
     CHECK(object().velocity == 70);
 
@@ -874,8 +874,14 @@ TEST_CASE("voicing a chord object sets its Inversion, Shape and Leading")
         CHECK(c().shape == core::ChordObject::Shape::Drop2);
         t.type(U",xCoac");
         CHECK(c().shape == core::ChordObject::Shape::Spread);
-        t.type(U",xCnac");
-        CHECK(c().nearest);
+        t.document.edit("Led", {},
+                        [&](core::Song& song)
+                        {
+                            auto object = song.chordObjects(id)[0];
+                            object.nearest = true;
+                            song.replaceChordObject(id, 0, object);
+                        });
+        t.ws.refresh();
         // A led one isn't inverted, as Alt-k leaves it.
         t.type(U",xCkac");
         CHECK(c().inversion == 0);
@@ -907,6 +913,55 @@ TEST_CASE("voicing a chord object sets its Inversion, Shape and Leading")
         CHECK(c().shape == core::ChordObject::Shape::Close);
         CHECK(t.document.latestStep()->title ==
               "Voice the chords in the C in Keys, inverted up 3 times and closed");
+    }
+}
+
+TEST_CASE("Leading isn't turned on with no chord object before to lead from")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto object = [&](std::size_t i) { return t.document.song().chordObjects(id)[i]; };
+    t.document.edit("Both heard, the C inverted", {},
+                    [&](core::Song& song)
+                    {
+                        auto c = song.chordObjects(id)[0];
+                        c.inversion = 1;
+                        song.replaceChordObject(id, 0, c);
+                        auto f = song.chordObjects(id)[1];
+                        f.muted = false;
+                        f.inversion = 1;
+                        song.replaceChordObject(id, 1, f);
+                    });
+    t.ws.refresh();
+
+    SECTION("by , x C n, the first keeping its inversion and the rest led")
+    {
+        t.type(U"vit,xCn");
+        CHECK_FALSE(object(0).nearest);
+        CHECK(object(0).inversion == 1);
+        CHECK(object(1).nearest);
+        CHECK(object(1).inversion == 0);
+        CHECK(t.ws.message().ends_with("; no chord object before the first to lead it from"));
+    }
+    SECTION("but with one before, its panel turns it on")
+    {
+        t.type(U"}kkk"); // in bar 2's F, A4 C5 F5 once inverted, or near it
+        for (int i = 0; i < 24 && t.view().currentChordObject() != 1; ++i)
+            t.type(U"k");
+        REQUIRE(t.view().currentChordObject() == 1);
+        t.type(U"e");
+        t.goTo("Leading");
+        t.ws.handle(Key::of(NamedKey::Up), 0);
+        CHECK(object(1).nearest);
+    }
+    SECTION("in its panel, saying why")
+    {
+        REQUIRE(t.view().currentChordObject() == 0);
+        t.type(U"e");
+        t.goTo("Leading");
+        t.ws.handle(Key::of(NamedKey::Up), 0);
+        CHECK_FALSE(object(0).nearest);
+        CHECK(t.ws.message() == "No chord object before this one to lead from");
     }
 }
 

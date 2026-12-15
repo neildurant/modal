@@ -1303,15 +1303,21 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
     // is, as far as an inversion goes, and leaving a led one, as Alt-k does, and a shape or
     // leading set. Those left are counted.
     std::size_t objectsLeft = 0;
+    // One with none before it to lead from isn't led, keeping its inversion (decided 15 December
+    // 2026).
+    std::size_t unled = 0;
     const auto voiceObjects =
         [&](std::vector<core::ChordObject>& objects, const OperatorTarget::Part& part)
     {
         for (const auto i : part.chords)
         {
             auto& object = objects[i];
+            const bool first = nearest && !object.nearest && !core::hasChordBefore(objects, i);
+            unled += first ? 1 : 0;
             if (combined)
             {
-                object.inversion = 0;
+                if (!first)
+                    object.inversion = 0;
                 object.shape = core::ChordObject::Shape::None;
                 for (const auto& step : steps)
                 {
@@ -1327,7 +1333,11 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
                         object.shape = step.amount == 3 ? core::ChordObject::Shape::Drop3
                                                         : core::ChordObject::Shape::Drop2;
                 }
-                object.nearest = nearest;
+                object.nearest = nearest && !first;
+            }
+            else if (first)
+            {
+                continue;
             }
             else if (nearest)
             {
@@ -1363,7 +1373,7 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
             return std::move(voiced.events);
         },
         voiceObjects);
-    if ((left > 0 || objectsLeft > 0) && messageKind() != MessageKind::Warning)
+    if ((left > 0 || objectsLeft > 0 || unled > 0) && messageKind() != MessageKind::Warning)
     {
         auto message = document_.version() != version ? title : "Nothing changed in " + target.what;
         if (left > 0)
@@ -1381,6 +1391,11 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
                        ", led nearest the one before or inverted as far as an inversion goes (" +
                        std::to_string(core::ChordObject::kMaxInversion) + ")";
         }
+        if (unled > 0)
+            message += unled == 1
+                           ? std::string{"; no chord object before the first to lead it from"}
+                           : "; " + std::to_string(unled) +
+                                 " chord objects have none before them to lead them from";
         setMessage(message, MessageKind::Information);
     }
     return true;

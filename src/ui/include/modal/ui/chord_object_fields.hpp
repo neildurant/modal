@@ -39,4 +39,10 @@ std::variant<bool, std::string> stepChordObjectField(core::ChordObject& object,
                                                      std::string_view heading, int steps,
                                                      core::Tick timeStep);
 
+// Why an object, by its index among its track's, can't be changed so: its Leading turned on with
+// no chord object before it to lead from, where it would do nothing but lose its inversion
+// (decided 15 December 2026).
+std::optional<std::string> leadingRefusal(std::span<const core::ChordObject> objects,
+                                          std::size_t index, const core::ChordObject& changed);
+
 } // namespace modal::ui

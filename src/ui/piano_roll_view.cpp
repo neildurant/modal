@@ -8478,9 +8478,7 @@ std::optional<bool> PianoRollView::runChordObject(std::string_view command, int 
             // change nothing heard (found on trial, 14 December 2026).
             const auto objects = shownChordObjects();
             const auto& object = objects[*index];
-            const bool led =
-                object.nearest && std::any_of(objects.begin(), objects.begin() + *index,
-                                              [](const core::ChordObject& o) { return !o.muted; });
+            const bool led = object.nearest && core::hasChordBefore(objects, *index);
             if (led)
             {
                 host_.refuse("The " + core::chordText(object.chord, keyAt(object.start)) +
@@ -8812,6 +8810,10 @@ std::optional<std::string> PianoRollView::applyChordObject(const core::ChordObje
     // Each change made at once, to see and hear, the panel's group making them one undo step.
     const auto id = chordDraft_->track;
     auto song = document_.song();
+    if (auto why = leadingRefusal(song.chordObjects(id), chordDraft_->index, object))
+    {
+        return why;
+    }
     const auto changed = song.replaceChordObject(id, chordDraft_->index, object);
     if (!changed.done())
     {

@@ -147,6 +147,14 @@ std::optional<std::string> setChordObjectField(core::ChordObject& object, std::s
     return "Can't set " + std::string{heading};
 }
 
+std::optional<std::string> leadingRefusal(std::span<const core::ChordObject> objects,
+                                          std::size_t index, const core::ChordObject& changed)
+{
+    if (!changed.nearest || objects[index].nearest || core::hasChordBefore(objects, index))
+        return std::nullopt;
+    return std::string{"No chord object before this one to lead from"};
+}
+
 std::variant<bool, std::string> stepChordObjectField(core::ChordObject& object,
                                                      std::string_view heading, int steps,
                                                      core::Tick timeStep)

@@ -1289,3 +1289,5 @@ Agreed before building `, h b`. See [design.md](design.md#chord-objects).
 **Fitted round the track's own notes.** The editor never makes notes of one pitch overlap. Refusing would be a nuisance, as a melody over chords often shares their pitches. `p`'s and overdubbing's rule is followed, except that at the same start the note already there stays: a baked chord's note replacing the melody's would lose its length and velocity. A muted note never shortens or replaces one that's heard, whichever it belongs to.
 
 **What Leading counts as before.** The last chord object before it on the track that isn't muted, however far back and in an earlier section too, ordinary notes between them ignored. A limit on the distance would change voicings suddenly at its edge, and following notes would let a melody's edit re-voice the chords.
+
+**No Leading with nothing to lead from.** Turned on for a track's first chord object, it did nothing but clear the Inversion, changing the chord for no gain, so it's refused there, and passed over in a selection.

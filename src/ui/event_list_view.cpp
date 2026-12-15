@@ -1881,6 +1881,8 @@ std::optional<std::string> EventListView::changeChordRow(std::size_t row, std::s
     }
     if (object == old)
         return std::nullopt;
+    if (auto why = leadingRefusal(song.chordObjects(id), index, object))
+        return why;
     auto trial = song;
     const auto tried = trial.replaceChordObject(id, index, object);
     if (!tried.done())

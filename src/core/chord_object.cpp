@@ -184,6 +184,12 @@ Tick endOf(const Event& event)
 
 } // namespace
 
+bool hasChordBefore(std::span<const ChordObject> objects, std::size_t index)
+{
+    return std::ranges::any_of(objects.first(index),
+                               [](const ChordObject& object) { return !object.muted; });
+}
+
 std::optional<ChordObject> unledAs(ChordObject object, std::span<const int> pitches)
 {
     object.nearest = false;
