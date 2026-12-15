@@ -89,6 +89,13 @@ struct Chords
             type(U"\t");
     }
 
+    // Along the grid to a quarter note, counted from the song's start.
+    void goToBeat(int quarters)
+    {
+        for (int i = 0; i < 64 && view().cursor().tick != quarters * q; ++i)
+            type(view().cursor().tick < quarters * q ? U"l" : U"h");
+    }
+
     bool shows(std::u32string_view text)
     {
         for (const auto& region : ws.frame())
@@ -253,10 +260,17 @@ TEST_CASE("a chord object moves and resizes as a note does, whole")
     }
 }
 
-TEST_CASE("the leader then h and c makes a chord object over the bar, at the cursor's pitch")
+TEST_CASE("the leader then h and c makes a chord object at the cursor, as long as a new note")
 {
     Chords t{MODAL_ANY_PPQN()};
     const auto id = t.document.song().tracks()[0]->id();
+    t.document.edit("Half notes", {},
+                    [&](core::Song& song)
+                    {
+                        song.updateTrack(id, [](core::Track& track)
+                                         { track.noteLength = core::NoteFraction{1, 2}; });
+                    });
+    t.ws.refresh();
     t.type(U"]b]bk"); // bar 3, at F4
     t.type(U",hc");
     // The chord object before it is offered.
@@ -265,7 +279,7 @@ TEST_CASE("the leader then h and c makes a chord object over the bar, at the cur
     auto made = t.document.song().chordObjects(id)[2];
     CHECK(core::chordText(made.chord, nullptr) == "F");
     CHECK(made.start == 8 * t.q);
-    CHECK(made.length == 4 * t.q);
+    CHECK(made.length == 2 * t.q);
     CHECK(made.registerPitch == 65);
     CHECK(t.ws.message().starts_with("Made the F, "));
     CHECK(t.view().currentChordObject() == 2);
@@ -290,6 +304,32 @@ TEST_CASE("the leader then h and c makes a chord object over the bar, at the cur
         CHECK(made.start == 12 * t.q);
         CHECK(made.length > 0);
         CHECK(made.length < 4 * t.q);
+    }
+
+    SECTION("another after it in the bar")
+    {
+        t.goToBeat(10);
+        t.type(U":chord G\n");
+        REQUIRE(t.document.song().chordObjects(id).size() == 4);
+        made = t.document.song().chordObjects(id)[3];
+        CHECK(made.start == 10 * t.q);
+        CHECK(made.length == 2 * t.q);
+    }
+
+    SECTION("cut short where the next chord object or the section's end comes sooner")
+    {
+        t.document.edit("A section from bar 5", {},
+                        [&](core::Song& song) { song.splitSection(16 * t.q, "B"); });
+        t.ws.refresh();
+        t.goToBeat(15);
+        t.type(U":chord G\n");
+        REQUIRE(t.document.song().chordObjects(id).size() == 4);
+        CHECK(t.document.song().chordObjects(id)[3].length == t.q);
+        t.goToBeat(14);
+        t.type(U":chord D\n");
+        REQUIRE(t.document.song().chordObjects(id).size() == 5);
+        CHECK(t.document.song().chordObjects(id)[3].start == 14 * t.q);
+        CHECK(t.document.song().chordObjects(id)[3].length == t.q);
     }
 
     SECTION("refused where it would overlap another, or isn't a chord")

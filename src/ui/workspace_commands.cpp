@@ -856,8 +856,9 @@ constexpr std::array kSharedCommands{
                     {Where::Tracks, Where::Strip, Where::PianoRoll, Where::EventList, Where::Lane}),
                 .choices = {Choices::Key, Choices::Key}},
     CommandInfo{.name = "chord",
-                .description = "Make a chord object on this track over the selection or this "
-                               "bar, at the cursor's pitch: as given (Am7, G/B), or asking",
+                .description = "Make a chord object on this track over the selection, or at the "
+                               "cursor for the default note length, at the cursor's pitch: as "
+                               "given (Am7, G/B), or asking",
                 .usage = "[CHORD]",
                 .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
                 .range = true,

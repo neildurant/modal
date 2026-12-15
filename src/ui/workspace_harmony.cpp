@@ -205,9 +205,20 @@ CommandResult Workspace::chordCommand(std::string_view text)
     const auto span = harmonySelection();
     if (selection_ && (!span || span->first >= span->second))
         return CommandResult::error("The selection has no time in the song for a chord");
-    const auto& meter = meterHere();
-    const auto bar = meter.toBarBeatTick(here.tick).bar;
-    const auto [from, to] = span ? *span : std::pair{meter.barStart(bar), meter.barStart(bar + 1)};
+    // At the cursor for the track's default note length, as a note is, cut short where the next
+    // chord object or section starts (decided 15 December 2026).
+    const auto untilNext = [&]
+    {
+        const auto length = std::max<core::Tick>(track->defaultLength().toTicks(song.ppqn()), 1);
+        auto end = here.tick + length;
+        if (here.tick < song.end()) // past it, refused as leaving the song
+            end = std::min(end, song.sectionStart(song.sectionAt(here.tick) + 1));
+        for (const auto& object : song.chordObjects(*here.track))
+            if (object.start > here.tick)
+                end = std::min(end, object.start);
+        return end;
+    };
+    const auto [from, to] = span ? *span : std::pair{here.tick, untilNext()};
     const int pitch = here.pitch ? int{*here.pitch} : core::ChordObject::kDefaultRegister;
     const auto id = *here.track;
     if (text.find_first_not_of(' ') != std::string_view::npos)
