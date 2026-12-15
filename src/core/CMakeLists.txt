@@ -20,6 +20,7 @@ add_library(modal_core STATIC
     count_in.cpp
     document.cpp
     chords.cpp
+    chord_finding.cpp
     chord_object.cpp
     pitch.cpp
     ramp.cpp

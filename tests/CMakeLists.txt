@@ -27,6 +27,7 @@ add_executable(modal_tests
     core/recorder_test.cpp
     core/recording_session_test.cpp
     core/scale_test.cpp
+    core/chord_finding_test.cpp
     core/chord_object_test.cpp
     core/song_keys_test.cpp
     core/scheduler_test.cpp

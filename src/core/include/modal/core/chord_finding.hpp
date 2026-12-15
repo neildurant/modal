@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include <modal/core/chord_object.hpp>
+#include <modal/core/event.hpp>
+#include <modal/core/meter_map.hpp>
+#include <modal/core/tick.hpp>
+#include <modal/core/track.hpp>
+
+#include <cstddef>
+#include <functional>
+#include <span>
+#include <vector>
+
+namespace modal::core
+{
+
+// Finding the chords in notes played, to make them chord objects (agreed 15 December 2026). It
+// keeps the harmony rather than the performance, and goes by rules of thumb that will sometimes
+// be wrong.
+struct ChordFinding
+{
+    const MeterMap& meter;
+    // Where the song's sections start, and its end last: an object stays within one.
+    std::span<const Tick> sections;
+    // The chord objects already there, in order, which are left alone and fitted round.
+    std::span<const ChordObject> existing = {};
+    // Whether a note at a tick is struck with one at an earlier tick (chordwindow).
+    std::function<bool(Tick first, Tick tick)> together;
+    // Where an object starting or ending at a tick goes; nothing to leave it as played.
+    std::function<Tick(Tick)> snap = {};
+    // The least length an object is given.
+    Tick shortest = 1;
+    // The top line left as notes, a chord taking its note only where it makes none without it.
+    bool keepTop = true;
+};
+
+struct FoundChords
+{
+    std::vector<ChordObject> objects;
+    std::vector<std::size_t> used; // the notes they take the place of, by index, rising
+    std::size_t inexact = 0;       // objects that don't play exactly the pitches played
+    std::size_t unnamed = 0;       // places with three or more different notes but no known chord
+};
+
+// The chords in some of a track's events, by index, rising, the pedal read from all of them;
+// muted notes and those starting within an existing object are passed over.
+FoundChords findChords(const EventList& events, std::span<const std::size_t> which,
+                       const ChordFinding& how);
+
+// The chord object, at no time yet, whose Register, Inversion and Shape play nearest these
+// pitches, lowest first; with Leading off.
+ChordObject voicedNearest(const Chord& chord, std::span<const int> pitches);
+
+} // namespace modal::core
