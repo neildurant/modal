@@ -136,6 +136,28 @@ std::vector<int> chordObjectPitches(const ChordObject& object, std::span<const i
     return *pitches;
 }
 
+std::optional<Chord> nearestTensions(const ChordObject& object, std::span<const int> before)
+{
+    if (!object.chord.altered || before.empty())
+    {
+        return std::nullopt;
+    }
+    std::optional<Chord> best;
+    int least = 0;
+    for (const auto tensions : usualTensions())
+    {
+        auto tried = object;
+        tried.chord = withTensions(object.chord, tensions).value();
+        const int distance = voicingDistance(before, chordObjectPitches(tried, before));
+        if (!best || distance < least)
+        {
+            least = distance;
+            best = std::move(tried.chord);
+        }
+    }
+    return best;
+}
+
 std::vector<std::vector<int>> chordObjectVoicings(std::span<const ChordObject> objects)
 {
     std::vector<std::vector<int>> voicings;

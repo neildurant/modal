@@ -8,6 +8,7 @@
 #include <modal/core/scale.hpp>
 #include <modal/core/song.hpp>
 #include <modal/core/song_file.hpp>
+#include <modal/core/transforms.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -648,4 +649,65 @@ TEST_CASE("a chord transposed in a key moves each note along the scale and is na
     object.registerPitch = 127;
     CHECK_FALSE(transposeChordObjectInKey(object, key, 1));
     CHECK(object.registerPitch == 127);
+}
+
+TEST_CASE("an altered dominant's tensions are chosen to move least from the chord before")
+{
+    auto altered = object("G7alt", 0, 1);
+    altered.registerPitch = 55;
+    const auto chosen = [&](const std::vector<int>& before)
+    {
+        const auto found = nearestTensions(altered, before);
+        REQUIRE(found);
+        return tensionsText(*found);
+    };
+
+    SECTION("each pair, after the notes it plays itself")
+    {
+        for (const bool nearest : {false, true})
+            for (const auto pair : usualTensions())
+            {
+                INFO(pair);
+                altered.nearest = false;
+                altered.chord = *withTensions(altered.chord, pair);
+                const auto before = pitches(altered);
+                altered.nearest = nearest;
+                altered.chord = chord("G7alt(b5)"); // whatever it had
+                CHECK(chosen(before) == pair);
+            }
+    }
+    SECTION("with Leading on, none of the others is voiced nearer")
+    {
+        altered.nearest = true;
+        const std::vector<int> before{53, 57, 60, 62, 64}; // Dm9, as F A C D E
+        altered.chord = *nearestTensions(altered, before);
+        const auto best = voicingDistance(before, pitches(altered, before));
+        for (const auto pair : usualTensions())
+        {
+            auto other = altered;
+            other.chord = *withTensions(other.chord, pair);
+            CHECK(voicingDistance(before, pitches(other, before)) >= best);
+        }
+    }
+    SECTION("not without a chord before, nor for another chord")
+    {
+        CHECK_FALSE(nearestTensions(altered, {}));
+        CHECK_FALSE(nearestTensions(object("G7", 0, 1), std::vector<int>{60, 64, 67}));
+    }
+}
+
+TEST_CASE("an altered dominant is saved with its tensions, and transposed with them")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Fixture f{ppqn};
+    auto altered = object("G7alt(b9 #11)", 0, f.bar);
+    REQUIRE(f.song.addChordObject(f.id, altered).done());
+    const auto read = readSong(writeSong(f.song), ppqn);
+    INFO(read.error);
+    REQUIRE(read.song);
+    REQUIRE(read.song->chordObjects(f.id).size() == 1);
+    CHECK(read.song->chordObjects(f.id)[0] == altered);
+
+    CHECK(transposeChordObject(altered, 1));
+    CHECK(altered.chord == chord("Ab7alt(b9 #11)"));
 }

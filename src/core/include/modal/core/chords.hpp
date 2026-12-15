@@ -24,14 +24,29 @@ struct Chord
     std::vector<int> above;
     int bass = 0; // the root where there's no other
     std::string bassName = "C";
+    // An altered dominant, C7alt (agreed 15 December 2026): its name says only that its fifth and
+    // ninth are altered, so above holds the 3, the b7 and the tensions chosen for it.
+    bool altered = false;
 
     friend bool operator==(const Chord&, const Chord&) = default;
 };
 
 // A chord as typed: a root and a chord's name or another for it, FMaj7, Fmaj7, FM7 or F△7, then
 // perhaps a bass note, G/B; or its notes as degrees, C(1 3 4)/E. A bass note that's one of the
-// chord's is spelled as it, E/G# for E/Ab. None if it isn't one.
+// chord's is spelled as it, E/G# for E/Ab. C7alt or Calt may say its tensions, C7alt(b9 b13),
+// and otherwise has the first of the usual ones. None if it isn't one.
 std::optional<Chord> parseChord(std::string_view text);
+
+// The tensions an altered dominant usually has, a ninth and a fifth, the default first.
+std::span<const std::string_view> usualTensions();
+
+// An altered dominant's tensions, as #9 b13; empty for any other chord.
+std::string tensionsText(const Chord& chord);
+
+// The altered dominant with other tensions, from one to four of b5, #5, b9, #9, #11 and b13 in
+// any order; none where they aren't that, or two are the same note, b5 and #11 or #5 and b13, or
+// the chord isn't one.
+std::optional<Chord> withTensions(const Chord& chord, std::string_view tensions);
 
 // Whether text says there's no chord: N.C. or NC, in either case.
 bool isNoChord(std::string_view text);
@@ -49,12 +64,14 @@ Chord transposedChord(const Chord& chord, int semitones);
 // The chord moved along a key's scale by degrees (agreed 15 December 2026): each of its notes
 // moved as many degrees, keeping how far it is above or below the scale, and the result named,
 // so in C major C up two degrees is Em and G7 up two is Bm7b5, keeping it in the key; where the
-// notes moved make no standard name, its root is moved along the scale with its quality kept.
+// notes moved make no standard name, its root is moved along the scale with its quality kept, as
+// an altered dominant's always is, since moving its notes would undo its alterations.
 // Its root and bass are spelled by the key.
 Chord transposedChordInKey(const Chord& chord, const Key& key, int degrees);
 
 // A chord as the song file has it, which parseChord() reads as exactly the same one: its standard
-// name if that means these notes, or else its notes as degrees.
+// name if that means these notes, or else its notes as degrees; an altered dominant with its
+// tensions, unless they're the default.
 std::string writtenChord(const Chord& chord);
 
 // The chord some notes make (decided 15 November 2026). Its root and quality come from the notes'

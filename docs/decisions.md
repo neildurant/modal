@@ -1335,3 +1335,11 @@ Built to the design agreed on 10 December, with these settled first. See [design
 ## Muting chord objects in a selection (15 December 2026)
 
 **`M` over a selection mutes its chord objects too.** Visual `M` in the piano roll and the arrangement took only events, so bars muted went on sounding their chords, while deleting, moving and transposing the same selection took them, and the event list's `M` already did. They're muted together, and unmuted only where all of them, notes and chord objects, are muted. A selection of a search's matches still mutes only those, as a search finds notes.
+
+## Altered dominants (15 December 2026)
+
+See [design.md](design.md#chord-objects).
+
+**Tensions are chosen once, not followed.** The first plan had `nearest` among the values of Tensions, choosing once and then showing what it chose. But Leading's own value is `nearest`, and it keeps following, so one word in one panel would have meant two things. Making both follow was considered: but tensions are the chord's notes, its harmony, where Leading and the other voicing settings only move the same notes between octaves. A melody written over a b9 would clash if an edit to an earlier chord made it a #9. So choosing is a command, `, x C t`, as a setting stays in force and a command acts once.
+
+**The four usual pairs are what it chooses from,** a ninth and a fifth each. They all have as many notes, so how far they move can be compared; with fewer tensions a chord would seem nearer for having less in it.

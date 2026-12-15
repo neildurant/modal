@@ -99,16 +99,22 @@ std::optional<std::vector<int>> parseNotes(std::string_view text)
     return above;
 }
 
-std::string notesText(std::span<const int> above)
+// A degree's name by its semitones above the root, from 0 to kHighest.
+std::string_view degreeName(int semitones)
 {
     constexpr std::array<std::string_view, kHighest + 1> kDegrees{
         "1",  "b2", "2",  "b3", "3",  "4",   "b5", "5",   "b6", "6",   "b7", "7", "8",
         "b9", "9",  "#9", "10", "11", "#11", "12", "b13", "13", "b14", "14", "15"};
-    std::string text{kDegrees[0]};
+    return kDegrees[static_cast<std::size_t>(semitones)];
+}
+
+std::string notesText(std::span<const int> above)
+{
+    std::string text{degreeName(0)};
     for (const int semitones : above)
     {
         text += " ";
-        text += kDegrees[static_cast<std::size_t>(semitones)];
+        text += degreeName(semitones);
     }
     return text;
 }
@@ -218,6 +224,71 @@ const std::vector<Quality>& qualities()
     return kAll;
 }
 
+// An altered dominant's name, and what it always plays above its root, the 3 and the b7.
+constexpr std::string_view kAltered = "7alt";
+constexpr std::array<int, 2> kAlteredCore{4, 10};
+constexpr std::array<std::string_view, 4> kUsualTensions{"#9 b13", "b9 b13", "b9 #11", "#9 #11"};
+
+// An altered dominant's notes above its root, with tensions as degrees, b9 #5 or b9,#5.
+std::optional<std::vector<int>> alteredNotes(std::string_view tensions)
+{
+    std::string spaced{tensions};
+    std::ranges::replace(spaced, ',', ' ');
+    std::vector<int> above(kAlteredCore.begin(), kAlteredCore.end());
+    auto classes = classesOf(above);
+    const auto degrees = words(spaced);
+    if (degrees.empty())
+    {
+        return std::nullopt;
+    }
+    for (const auto degree : degrees)
+    {
+        constexpr std::array<std::string_view, 6> kTensions{"b5", "#5", "b9", "#9", "#11", "b13"};
+        if (std::ranges::find(kTensions, degree) == kTensions.end())
+        {
+            return std::nullopt;
+        }
+        const int semitones = degreeSemitones(degree).value();
+        const auto at = static_cast<std::size_t>(semitones % 12);
+        if (classes[at])
+        {
+            return std::nullopt; // the same note twice, as b5 and #11
+        }
+        classes.set(at);
+        above.push_back(semitones);
+    }
+    std::ranges::sort(above);
+    return above;
+}
+
+// The notes above the root of an altered dominant as typed after it, 7alt, alt or 7alt(b9 b13);
+// none if it isn't one.
+std::optional<std::vector<int>> readAltered(std::string_view text)
+{
+    const auto lower = lowered(text);
+    const std::size_t name = lower.starts_with(kAltered) ? kAltered.size()
+                             : lower.starts_with("alt")  ? 3
+                                                         : 0;
+    if (name == 0)
+    {
+        return std::nullopt;
+    }
+    text.remove_prefix(name);
+    while (!text.empty() && text.front() == ' ')
+    {
+        text.remove_prefix(1);
+    }
+    if (text.empty())
+    {
+        return alteredNotes(kUsualTensions.front());
+    }
+    if (text.size() > 2 && text.front() == '(' && text.back() == ')')
+    {
+        text = text.substr(1, text.size() - 2);
+    }
+    return alteredNotes(text);
+}
+
 const Quality* readQuality(std::string_view text)
 {
     const auto find = [](std::string_view wanted, const auto& same) -> const Quality*
@@ -296,10 +367,14 @@ std::optional<std::string> chordToneName(const Chord& chord, std::string_view ro
     // The letters above the root's: three semitones a minor third, or with a major one a #9; six a
     // flat fifth, or with a fifth a #11; and eight a b13, or without a fifth a sharp one.
     constexpr std::array<std::size_t, 12> kSteps{0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6};
-    const auto letters = step == 3 && classes[4]    ? std::size_t{1}
-                         : step == 6 && classes[7]  ? std::size_t{3}
-                         : step == 8 && !classes[7] ? std::size_t{4}
-                                                    : kSteps[static_cast<std::size_t>(step)];
+    // An altered dominant's, which has no fifth to tell them by, are as its tensions say.
+    const auto holds = [&](int semitones)
+    { return chord.altered && std::ranges::find(chord.above, semitones) != chord.above.end(); };
+    const auto letters = step == 3 && classes[4]                  ? std::size_t{1}
+                         : step == 6 && (classes[7] || holds(18)) ? std::size_t{3}
+                         : step == 8 && !classes[7] && !holds(20)
+                             ? std::size_t{4}
+                             : kSteps[static_cast<std::size_t>(step)];
     const auto letter = (kLetters.find(rootName[0]) + letters) % kLetters.size();
     const int accidental = (note - kNaturals[letter] + 18) % 12 - 6;
     if (accidental < -1 || accidental > 1)
@@ -310,9 +385,10 @@ std::optional<std::string> chordToneName(const Chord& chord, std::string_view ro
 }
 
 Chord makeChord(std::string rootName, std::vector<int> above,
-                const std::optional<std::string>& bassName)
+                const std::optional<std::string>& bassName, bool altered = false)
 {
     Chord chord;
+    chord.altered = altered;
     chord.root = parsePitchClass(rootName).value();
     chord.rootName = std::move(rootName);
     chord.above = std::move(above);
@@ -371,7 +447,8 @@ Chord transposedChord(const Chord& chord, int semitones)
     return makeChord(std::string{kNames[static_cast<std::size_t>(root)]}, chord.above,
                      bass == root
                          ? std::nullopt
-                         : std::optional{std::string{kNames[static_cast<std::size_t>(bass)]}});
+                         : std::optional{std::string{kNames[static_cast<std::size_t>(bass)]}},
+                     chord.altered);
 }
 
 Chord transposedChordInKey(const Chord& chord, const Key& key, int degrees)
@@ -384,6 +461,19 @@ Chord transposedChordInKey(const Chord& chord, const Key& key, int degrees)
     };
     const int root = 60 + chord.root;
     const int newRoot = moved(root);
+    if (chord.altered)
+    {
+        // As it is on its new root, a bass that's one of its notes with it.
+        const auto rootClass = ((newRoot % 12) + 12) % 12;
+        const auto bassStep = (chord.bass - chord.root + 12) % 12;
+        const auto bassClass = classesOf(chord.above)[static_cast<std::size_t>(bassStep)]
+                                   ? (rootClass + bassStep) % 12
+                                   : ((moved(60 + chord.bass) % 12) + 12) % 12;
+        return makeChord(pitchClassName(rootClass, &key), chord.above,
+                         bassClass == rootClass ? std::nullopt
+                                                : std::optional{pitchClassName(bassClass, &key)},
+                         true);
+    }
     std::vector<int> intervals;
     for (const int interval : chord.above)
     {
@@ -440,12 +530,52 @@ std::optional<Chord> parseChord(std::string_view text)
             return makeChord(std::move(*root), std::move(*above), bass);
         }
     }
+    if (auto above = readAltered(text))
+    {
+        return makeChord(std::move(*root), std::move(*above), bass, true);
+    }
     const auto* quality = readQuality(text);
     if (quality == nullptr)
     {
         return std::nullopt;
     }
     return makeChord(std::move(*root), quality->above, bass);
+}
+
+std::span<const std::string_view> usualTensions()
+{
+    return kUsualTensions;
+}
+
+std::string tensionsText(const Chord& chord)
+{
+    if (!chord.altered)
+    {
+        return {};
+    }
+    std::vector<int> tensions;
+    std::ranges::copy_if(
+        chord.above, std::back_inserter(tensions), [](int semitones)
+        { return std::ranges::find(kAlteredCore, semitones) == kAlteredCore.end(); });
+    std::string text;
+    for (const int semitones : tensions)
+    {
+        // The sharp fifth is a b6 where a chord is written as its notes.
+        text +=
+            (text.empty() ? "" : " ") + std::string{semitones == 8 ? "#5" : degreeName(semitones)};
+    }
+    return text;
+}
+
+std::optional<Chord> withTensions(const Chord& chord, std::string_view tensions)
+{
+    auto above = chord.altered ? alteredNotes(tensions) : std::nullopt;
+    if (!above)
+    {
+        return std::nullopt;
+    }
+    return makeChord(chord.rootName, std::move(*above),
+                     chord.bass == chord.root ? std::nullopt : std::optional{chord.bassName}, true);
 }
 
 bool isNoChord(std::string_view text)
@@ -461,6 +591,10 @@ std::string chordText(const Chord& chord, const Key* key)
     const auto root = spelled(chord.root, chord.rootName);
     const auto bass =
         chordToneName(chord, root, chord.bass).value_or(spelled(chord.bass, chord.bassName));
+    if (chord.altered)
+    {
+        return withBass(root + std::string{kAltered}, chord, bass);
+    }
     const auto quality = std::ranges::find(qualities(), classesOf(chord.above), &Quality::classes);
     return withBass(root + (quality != qualities().end() ? std::string{quality->name}
                                                          : "(" + notesText(chord.above) + ")"),
@@ -469,6 +603,13 @@ std::string chordText(const Chord& chord, const Key* key)
 
 std::string writtenChord(const Chord& chord)
 {
+    if (chord.altered)
+    {
+        const auto tensions = tensionsText(chord);
+        return withBass(chord.rootName + std::string{kAltered} +
+                            (tensions == kUsualTensions.front() ? "" : "(" + tensions + ")"),
+                        chord, chord.bassName);
+    }
     // A name two rows have, as 7, is read as the first of them.
     const auto quality = std::ranges::find(qualities(), chord.above, &Quality::above);
     const bool named = quality != qualities().end() && readQuality(quality->name) == &*quality;

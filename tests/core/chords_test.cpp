@@ -12,6 +12,13 @@
 #include <vector>
 
 using modal::core::chordName;
+using modal::core::chordText;
+using modal::core::parseChord;
+using modal::core::tensionsText;
+using modal::core::transposedChord;
+using modal::core::transposedChordInKey;
+using modal::core::withTensions;
+using modal::core::writtenChord;
 
 namespace
 {
@@ -205,4 +212,70 @@ TEST_CASE("a chord is written so as to be read as the same one")
         CHECK(parseChord(writtenChord(*chord)) == chord);
     }
     CHECK(modal::core::chordText(*parseChord("G(1 3 b7)"), nullptr) == "G7");
+}
+
+TEST_CASE("an altered dominant is a 3 and b7 with the tensions chosen for it")
+{
+    const auto chord = parseChord("C7alt");
+    REQUIRE(chord);
+    CHECK(chord->altered);
+    CHECK(chord->above == std::vector<int>{4, 10, 15, 20}); // E Bb D# Ab
+    CHECK(tensionsText(*chord) == "#9 b13");
+    CHECK(parseChord("Calt") == chord);
+    CHECK(parseChord("c7ALT") == chord);
+    CHECK(parseChord("C7alt(#9 b13)") == chord);
+
+    // Any of its tensions, in any order, the fifths among its notes and the rest above.
+    const auto other = parseChord("C7alt b9, #5");
+    REQUIRE(other);
+    CHECK(other->above == std::vector<int>{4, 8, 10, 13});
+    CHECK(tensionsText(*other) == "#5 b9");
+    CHECK(withTensions(*chord, "b9 #5") == other);
+    CHECK(withTensions(*chord, "b5")->above == std::vector<int>{4, 6, 10});
+    CHECK(withTensions(*chord, "b9 #9 #11 b13")->above == std::vector<int>{4, 10, 13, 15, 18, 20});
+
+    // Not a note that isn't altered, one twice over, or none.
+    for (const auto* text : {"9", "5 b9", "b5 #11", "#5 b13", "b9 b9", "", "x"})
+    {
+        INFO(text);
+        CHECK_FALSE(withTensions(*chord, text));
+    }
+    CHECK_FALSE(parseChord("C7alt(9)"));
+    CHECK_FALSE(parseChord("C7altx"));
+    CHECK_FALSE(withTensions(*parseChord("C7"), "b9"));
+    CHECK(tensionsText(*parseChord("C7#9")).empty());
+}
+
+TEST_CASE("an altered dominant shows its name alone, and is written with its tensions")
+{
+    const auto shown = [](std::string_view text) { return chordText(*parseChord(text), nullptr); };
+    CHECK(shown("C7alt(b9 b13)") == "C7alt");
+    CHECK(shown("C7alt/E") == "C7alt/E");
+    CHECK(shown("C7alt/G#") == "C7alt/Ab"); // the b13
+    CHECK(shown("C7alt(#5)/Ab") == "C7alt/G#");
+    CHECK(shown("C7alt(b9 #11)/Gb") == "C7alt/F#");
+    CHECK(shown("C7alt(b5)/F#") == "C7alt/Gb");
+    // The same notes by another name stay as they were typed.
+    CHECK(shown("C7#9") == "C7#9");
+    CHECK(shown("C(1 3 b7 #9 b13)") != "C7alt");
+
+    CHECK(writtenChord(*parseChord("C7alt")) == "C7alt");
+    CHECK(writtenChord(*parseChord("C7alt(b13 b9)/E")) == "C7alt(b9 b13)/E");
+    for (const auto* text : {"C7alt", "Eb7alt(b9 b13)", "F#7alt(b5 b9 #9)/E", "G7alt(#5)/A"})
+    {
+        INFO(text);
+        const auto chord = *parseChord(text);
+        CHECK(parseChord(writtenChord(chord)) == chord);
+    }
+}
+
+TEST_CASE("an altered dominant transposed keeps its tensions, in a key too")
+{
+    const auto chord = *parseChord("G7alt(b9 b13)/B");
+    const auto up = transposedChord(chord, 2);
+    CHECK(writtenChord(up) == "A7alt(b9 b13)/C#");
+    const auto key = *modal::core::parseKey("C major", modal::core::builtInScales());
+    // Along the scale from G to A, B with it as the third, C# and not the key's C.
+    CHECK(transposedChordInKey(chord, key, 1) == up);
+    CHECK(writtenChord(transposedChordInKey(*parseChord("G7alt"), key, -4)) == "C7alt");
 }
