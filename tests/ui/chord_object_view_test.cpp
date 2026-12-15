@@ -1410,3 +1410,127 @@ TEST_CASE("the leader then h and f finds the chords in notes, its panel saying h
         CHECK(t.document.song() == before);
     }
 }
+
+TEST_CASE("an altered dominant's Tensions are listed, stepped and typed in the panel")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto chord = [&] { return t.document.song().chordObjects(id)[0].chord; };
+    const auto up = [&] { t.ws.handle(Key::of(NamedKey::Up), 0); };
+    const auto down = [&] { t.ws.handle(Key::of(NamedKey::Down), 0); };
+    t.type(U"jjjj"); // C4, in the C
+    CHECK_FALSE(t.field("Tensions"));
+
+    // The field comes once the chord is one, and goes when it isn't.
+    t.type(U"e");
+    t.goTo("Chord");
+    t.type(U"C7alt\n");
+    CHECK(t.field("Chord") == "C7alt");
+    CHECK(t.field("Tensions") == "#9 b13");
+    CHECK(t.field("Notes") == "C4 E4 A#4 D#5 G#5");
+
+    t.goTo("Tensions");
+    down();
+    CHECK(t.field("Tensions") == "b9 b13");
+    down();
+    CHECK(t.field("Tensions") == "b9 #11");
+    up();
+    up();
+    up();
+    CHECK(t.field("Tensions") == "#9 #11"); // round to the last
+    t.type(U"b9 #5\n");
+    CHECK(t.field("Tensions") == "#5 b9");
+    CHECK(t.field("Chord") == "C7alt");
+    down(); // from others, the first of the usual ones
+    CHECK(t.field("Tensions") == "#9 b13");
+    t.type(U"9\n");
+    CHECK(t.ws.message().starts_with("Tensions are from b9"));
+    CHECK(t.field("Tensions") == "#9 b13");
+    t.type(U"\x1b"); // what was typed put back
+    t.type(U"b9 b13\n");
+
+    // Another typed over it keeps them, unless it says its own; another chord has none.
+    t.goTo("Chord");
+    t.type(U"F7alt\n");
+    CHECK(t.field("Tensions") == "b9 b13");
+    t.type(U"F7alt(b5)\n");
+    CHECK(t.field("Tensions") == "b5");
+    t.type(U"C7\n");
+    CHECK_FALSE(t.field("Tensions"));
+    t.type(U"C7alt(b9 b13)");
+    t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+    CHECK(t.ws.mode() == Mode::Normal);
+    CHECK(chord() == *core::parseChord("C7alt(b9 b13)"));
+    t.type(U"u"); // the panel's one undo step
+    CHECK(chord() == *core::parseChord("C"));
+}
+
+TEST_CASE("the leader then h and c repeats an altered dominant with its tensions")
+{
+    Chords t;
+    const auto id = t.document.song().tracks()[0]->id();
+    t.type(U"]b]b,hcG7alt(b9 b13)\n");
+    REQUIRE(t.document.song().chordObjects(id).size() == 3);
+    t.type(U"]b,hc\n");
+    REQUIRE(t.document.song().chordObjects(id).size() == 4);
+    CHECK(t.document.song().chordObjects(id)[3].chord == *core::parseChord("G7alt(b9 b13)"));
+}
+
+TEST_CASE("the leader then x, C and t chooses altered dominants' tensions, once")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto object = [&](std::size_t i) { return t.document.song().chordObjects(id)[i]; };
+    const auto set = [&](std::size_t i, std::string_view name, bool muted = false)
+    {
+        t.document.edit("Set", {},
+                        [&](core::Song& song)
+                        {
+                            auto changed = song.chordObjects(id)[i];
+                            changed.chord = *core::parseChord(name);
+                            changed.muted = muted;
+                            song.replaceChordObject(id, i, changed);
+                        });
+        t.ws.refresh();
+    };
+
+    SECTION("by the chord before, then kept as it changes")
+    {
+        set(0, "Dm7");
+        set(1, "G7alt(b5)");
+        const auto expected = core::nearestTensions(
+            object(1), core::chordObjectVoicings(t.document.song().chordObjects(id))[0]);
+        REQUIRE(expected);
+        t.type(U"]b,xCtib");
+        CHECK(object(1).chord == *expected);
+        CHECK(t.ws.message() == "G7alt: " + core::tensionsText(*expected) + ", closest to Dm7");
+        CHECK(t.document.latestStep()->title == "Choose the tensions of the G7alt in Keys");
+        set(0, "Abm7");
+        CHECK(object(1).chord == *expected);
+    }
+    SECTION("over a selection, the first having none before it, the notes left alone")
+    {
+        set(0, "D7alt(b5)");
+        set(1, "G7alt(b5)");
+        t.type(U"vit,xCt");
+        CHECK(object(0).chord == *core::parseChord("D7alt(b5)"));
+        CHECK(object(1).chord != *core::parseChord("G7alt(b5)"));
+        CHECK(t.ws.message().ends_with("; the first has no chord object before it"));
+        CHECK(std::get<core::Note>(t.document.song().events(id)[0].data).pitch == 64);
+    }
+    SECTION("a muted chord before isn't one to go by")
+    {
+        set(0, "Dm7", true);
+        set(1, "G7alt(b5)");
+        t.type(U"]b,xCtib");
+        CHECK(object(1).chord == *core::parseChord("G7alt(b5)"));
+        CHECK(t.ws.refused());
+        CHECK(t.ws.message() == "No chord object before it to choose its tensions by");
+    }
+    SECTION("refused where there are none")
+    {
+        t.type(U",xCtib");
+        CHECK(t.ws.refused());
+        CHECK(t.ws.message().starts_with("No altered dominants in E4 and the C in Keys"));
+    }
+}

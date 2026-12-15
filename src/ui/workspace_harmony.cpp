@@ -315,7 +315,7 @@ CommandResult Workspace::chordCommand(std::string_view text)
     std::string offered = lastChord_;
     for (const auto& object : song.chordObjects(id))
         if (object.start < from)
-            offered = core::chordText(object.chord, song.keyAt(object.start));
+            offered = core::typedChord(object.chord, song.keyAt(object.start));
     askValue("Chord to play from " + view().position(from) + " to " + view().position(to) +
                  " (Am7, G/B): ",
              offered, [this, id, from, to, pitch](const std::string& answer)

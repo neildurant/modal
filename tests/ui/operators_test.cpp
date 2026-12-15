@@ -1314,7 +1314,7 @@ TEST_CASE("The transform menu has velocity, chord voicing, controllers and pedal
     CHECK(keys() == std::vector<std::string>{"d", "i", "l", "m", "s", "t"});
     o.press(NamedKey::Escape);
     o.type(U"!ibC");
-    CHECK(keys() == std::vector<std::string>{"2", "3", "c", "j", "k", "n", "o", "s"});
+    CHECK(keys() == std::vector<std::string>{"2", "3", "c", "j", "k", "n", "o", "s", "t"});
     o.press(NamedKey::Escape);
 }
 

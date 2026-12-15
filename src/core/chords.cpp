@@ -584,6 +584,28 @@ bool isNoChord(std::string_view text)
     return wanted == "n.c." || wanted == "n.c" || wanted == "nc";
 }
 
+namespace
+{
+
+// An altered dominant's tensions in brackets, to follow its name; nothing for the default.
+std::string writtenTensions(const Chord& chord)
+{
+    const auto tensions = tensionsText(chord);
+    return tensions == kUsualTensions.front() ? std::string{} : "(" + tensions + ")";
+}
+
+} // namespace
+
+std::string typedChord(const Chord& chord, const Key* key)
+{
+    auto text = chordText(chord, key);
+    if (chord.altered)
+    {
+        text.insert(text.find(kAltered) + kAltered.size(), writtenTensions(chord));
+    }
+    return text;
+}
+
 std::string chordText(const Chord& chord, const Key* key)
 {
     const auto spelled = [&](int note, const std::string& name)
@@ -605,10 +627,8 @@ std::string writtenChord(const Chord& chord)
 {
     if (chord.altered)
     {
-        const auto tensions = tensionsText(chord);
-        return withBass(chord.rootName + std::string{kAltered} +
-                            (tensions == kUsualTensions.front() ? "" : "(" + tensions + ")"),
-                        chord, chord.bassName);
+        return withBass(chord.rootName + std::string{kAltered} + writtenTensions(chord), chord,
+                        chord.bassName);
     }
     // A name two rows have, as 7, is read as the first of them.
     const auto quality = std::ranges::find(qualities(), chord.above, &Quality::above);

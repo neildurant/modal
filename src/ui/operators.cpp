@@ -1387,6 +1387,90 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
     return true;
 }
 
+bool Workspace::applyTensions(std::string_view name, const OperatorTarget& target,
+                              const std::string& text)
+{
+    const auto said = told(text, name);
+    if (!said.amount.empty() || !said.options.empty())
+    {
+        refuse("Choosing tensions takes nothing more; the Tensions field sets them",
+               MessageKind::Warning);
+        return true;
+    }
+    const auto& song = songToChange();
+    std::size_t altered = 0;
+    std::size_t first = 0; // those with no chord object before, left as they are
+    std::string one;       // what was chosen, where there's only one
+    const auto choose =
+        [&](std::vector<core::ChordObject>& objects, const OperatorTarget::Part& part)
+    {
+        auto chords = part.chords;
+        std::ranges::sort(chords);
+        for (const auto i : chords)
+        {
+            auto& object = objects[i];
+            if (!object.chord.altered)
+                continue;
+            ++altered;
+            const auto heard = [](const core::ChordObject& each) { return !each.muted; };
+            std::size_t before = i;
+            while (before > 0 && !heard(objects[before - 1]))
+                --before;
+            if (before == 0)
+            {
+                ++first;
+                continue;
+            }
+            --before;
+            // As voiced now, those chosen already in this included.
+            const auto voicings = core::chordObjectVoicings(objects);
+            if (const auto chosen = core::nearestTensions(object, voicings[before]))
+                object.chord = *chosen;
+            const auto name = [&](const core::ChordObject& each)
+            {
+                return core::chordText(each.chord,
+                                       core::spellingKey(song, part.target.track, each.start));
+            };
+            one = name(object) + ": " + core::tensionsText(object.chord) + ", closest to " +
+                  name(objects[before]);
+        }
+        return true;
+    };
+    const bool any =
+        std::ranges::any_of(target.parts,
+                            [&](const OperatorTarget::Part& part)
+                            {
+                                if (part.target.take)
+                                    return false;
+                                const auto objects = song.chordObjects(part.target.track);
+                                return std::ranges::any_of(part.chords, [&](std::size_t i)
+                                                           { return objects[i].chord.altered; });
+                            });
+    if (!any)
+    {
+        refuse("No altered dominants in " + target.what + ", chord objects such as G7alt",
+               MessageKind::Information);
+        return true;
+    }
+    changeEvents(
+        "Choose the tensions of " + target.what, target,
+        [](const core::EventList& events, const auto&) { return events; }, choose);
+    if (messageKind() == MessageKind::Warning)
+        return true;
+    const auto chosen = altered - first;
+    std::string message = chosen == 0   ? "No chord object before it to choose its tensions by"
+                          : chosen == 1 ? one
+                                        : "Tensions chosen for " + std::to_string(chosen) +
+                                              " chords, each closest to the one before";
+    if (chosen > 0 && first > 0)
+        message += "; the first has no chord object before it";
+    if (chosen == 0)
+        refuse(message, MessageKind::Information);
+    else
+        setMessage(message, MessageKind::Information);
+    return true;
+}
+
 std::vector<core::Scale> Workspace::scales() const
 {
     std::vector<core::Scale> all{core::builtInScales().begin(), core::builtInScales().end()};

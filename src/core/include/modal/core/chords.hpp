@@ -57,6 +57,10 @@ bool isNoChord(std::string_view text);
 // is spelled to suit the root, E/G#, and any other as a root is (decided 10 December 2026).
 std::string chordText(const Chord& chord, const Key* key);
 
+// The name as it would be typed for the same chord: as it's shown, but for an altered dominant's
+// tensions, which its name leaves out, C7alt(b9 b13)/E, unless they're the default.
+std::string typedChord(const Chord& chord, const Key* key);
+
 // The chord moved by semitones, its notes keeping their intervals; the new root and bass spelled
 // as lead sheets usually are (Db, Eb, F#, Ab and Bb), a bass that's one of its notes to suit it.
 Chord transposedChord(const Chord& chord, int semitones);

@@ -11,7 +11,9 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cstddef>
 #include <cstdlib>
+#include <iterator>
 #include <string>
 #include <utility>
 
@@ -34,6 +36,15 @@ std::string_view trimmed(std::string_view text)
     return text;
 }
 
+// Whether a chord typed says its tensions, C7alt(b9): a number after alt, before any bass.
+bool saysTensions(std::string_view text)
+{
+    text = text.substr(0, text.rfind('/'));
+    const auto alt = text.find_last_of("tT");
+    return alt != std::string_view::npos &&
+           text.find_first_of("0123456789", alt) != std::string_view::npos;
+}
+
 } // namespace
 
 Inspection chordObjectInspection(const core::ChordObject& object, std::span<const int> pitches,
@@ -48,6 +59,14 @@ Inspection chordObjectInspection(const core::ChordObject& object, std::span<cons
             {.heading = std::move(heading), .value = std::move(value), .editable = editable});
     };
     add("Chord", core::chordText(object.chord, key));
+    if (object.chord.altered)
+    {
+        // The usual ones listed, and any others typed.
+        add("Tensions", core::tensionsText(object.chord));
+        for (const auto tensions : core::usualTensions())
+            result.fields.back().choices.emplace_back(tensions);
+        result.fields.back().suggestions = true;
+    }
     add("Start", positionText(meter, object.start));
     add("Length", lengthText(object.length, ppqn, meter.signatureAt(object.start)));
     add("Register", core::pitchName(static_cast<std::uint8_t>(object.registerPitch), key));
@@ -90,6 +109,18 @@ std::optional<std::string> setChordObjectField(core::ChordObject& object, std::s
         const auto chord = core::parseChord(text);
         if (!chord)
             return "Not a chord: " + std::string{text} + "; type its name, as Am7 or G/B";
+        // One altered dominant typed over another keeps its tensions, a field of their own,
+        // unless it says others.
+        const bool kept = object.chord.altered && chord->altered && !saysTensions(text);
+        const auto tensions = core::tensionsText(object.chord);
+        object.chord = kept ? core::withTensions(*chord, tensions).value_or(*chord) : *chord;
+        return std::nullopt;
+    }
+    if (heading == "Tensions")
+    {
+        const auto chord = core::withTensions(object.chord, text);
+        if (!chord)
+            return std::string{"Tensions are from b9, #9, b5 or #11, and #5 or b13, as b9 #5"};
         object.chord = *chord;
         return std::nullopt;
     }
@@ -197,6 +228,19 @@ std::variant<bool, std::string> stepChordObjectField(core::ChordObject& object,
     {
         if (!core::transposeChordObject(object, steps))
             return false;
+    }
+    else if (heading == "Tensions" && object.chord.altered)
+    {
+        // Through the usual ones as Up and Down go through a list, from the first if it has
+        // others.
+        const auto usual = core::usualTensions();
+        const auto at = std::ranges::find(usual, core::tensionsText(object.chord));
+        const auto count = std::ssize(usual);
+        const auto from = at - usual.begin();
+        const auto to =
+            at == usual.end() ? std::ptrdiff_t{0} : ((from - steps) % count + count) % count;
+        object.chord =
+            core::withTensions(object.chord, usual[static_cast<std::size_t>(to)]).value();
     }
     else if (heading == "Register")
     {

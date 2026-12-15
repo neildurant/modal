@@ -227,6 +227,14 @@ Voice each chord a range or object takes nearest the chord before it, by inversi
 
 **Choose before a target:** `` , x C n ``.
 
+## :voice-tensions {#ref-transform-voice-tensions}
+
+Choose the tensions of each altered dominant chord object (G7alt) a range or object takes, those moving least from the chord before it; chosen once, and then kept.
+
+**Syntax:** `` :voice-tensions ``.
+
+**Choose before a target:** `` , x C t ``.
+
 ## :voice {#ref-transform-voice}
 
 Voice each chord a range or object takes: inverted a number of times, up or down for a negative number, then shaped, or each led nearest the chord before; asking in the settings panel, heard as they change.

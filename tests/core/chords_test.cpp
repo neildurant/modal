@@ -17,6 +17,7 @@ using modal::core::parseChord;
 using modal::core::tensionsText;
 using modal::core::transposedChord;
 using modal::core::transposedChordInKey;
+using modal::core::typedChord;
 using modal::core::withTensions;
 using modal::core::writtenChord;
 
@@ -259,6 +260,9 @@ TEST_CASE("an altered dominant shows its name alone, and is written with its ten
     CHECK(shown("C7#9") == "C7#9");
     CHECK(shown("C(1 3 b7 #9 b13)") != "C7alt");
 
+    CHECK(typedChord(*parseChord("C7alt/E"), nullptr) == "C7alt/E");
+    CHECK(typedChord(*parseChord("C7alt(b9 b13)/E"), nullptr) == "C7alt(b9 b13)/E");
+    CHECK(typedChord(*parseChord("Am7"), nullptr) == "Am7");
     CHECK(writtenChord(*parseChord("C7alt")) == "C7alt");
     CHECK(writtenChord(*parseChord("C7alt(b13 b9)/E")) == "C7alt(b9 b13)/E");
     for (const auto* text : {"C7alt", "Eb7alt(b9 b13)", "F#7alt(b5 b9 #9)/E", "G7alt(#5)/A"})

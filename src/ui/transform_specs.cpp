@@ -349,6 +349,17 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
              .examples = "",
              .answer = "",
              .apply = &Workspace::applyVoicing},
+            {.name = "transform-voice-tensions",
+             .aliases = "voice-tensions",
+             .usage = "",
+             .description = "Choose the tensions of each altered dominant chord object (G7alt) a "
+                            "range or object takes, those moving least from the chord before it; "
+                            "chosen once, and then kept",
+             .asks = Asks::Nothing,
+             .label = "",
+             .examples = "",
+             .answer = "",
+             .apply = &Workspace::applyTensions},
             // Every setting starts afresh each time, from the notes as played, so stepping
             // through voicings while the music plays always comes back to where it began
             // (decided 11 December 2026).
