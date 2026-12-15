@@ -1329,3 +1329,5 @@ Built to the design agreed on 10 December, with these settled first. See [design
 **`, h t` takes the whole key.** From the cursor on, as `, h k` sets one, was considered, and so was the cursor's bar, as a transposition of notes takes. Looking at the commands there were, those adding something start at the cursor, while those changing something there, as `Alt-k` on a chord object, take all of it, which a key is. A key changed for one bar is rarely wanted, and a selection gives it. The rule is written in the design for later commands.
 
 **`>` and `<` left chord objects behind,** though the design had them move with the notes; they do now.
+
+**The reminder says why it didn't ask,** after use: `, x t i b` takes the cursor's track alone, so in a song with several pitched tracks the key is left, and it wasn't clear why the question hadn't come. `>` and `<`, which never ask, keep the shorter message.

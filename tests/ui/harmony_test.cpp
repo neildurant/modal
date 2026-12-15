@@ -621,13 +621,15 @@ TEST_CASE("transposing every pitched track asks whether the key moves too")
         t.type(U",xtib2\n");
         CHECK(pitch() == 64);
         CHECK(t.at(0) == "D minor");
-        CHECK(t.ws.message() == "D minor left as it is; ,ht moves it");
+        CHECK(t.ws.message() ==
+              "D minor left as it is, as other tracks weren't transposed; ,ht moves it");
         t.type(U"u");
 
         // In the arrangement ib is the cursor's track's too, but v takes every track's.
         t.ws.show(ViewKind::Arrangement);
         t.type(U"gg0,xtib2\n");
-        CHECK(t.ws.message() == "D minor left as it is; ,ht moves it");
+        CHECK(t.ws.message() ==
+              "D minor left as it is, as other tracks weren't transposed; ,ht moves it");
         t.type(U"uv,xt2\n");
         CHECK(t.ws.message() == question);
         t.type(U"y");
@@ -641,6 +643,30 @@ TEST_CASE("transposing every pitched track asks whether the key moves too")
         CHECK(pitch() == 64);
         CHECK(t.at(0) == "E minor");
         CHECK(t.at(3 * t.bar) == "E minor");
+    }
+    SECTION("nor where other notes of the track stay")
+    {
+        t.document.edit("Add", {},
+                        [&](core::Song& song)
+                        {
+                            song.updateEvents(song.tracks()[0]->id(),
+                                              [&](core::EventList& events)
+                                              {
+                                                  auto high = events[0];
+                                                  std::get<core::Note>(high.data).pitch = 100;
+                                                  events.insert(high);
+                                              });
+                        });
+        t.ws.refresh();
+        t.ws.show(ViewKind::PianoRoll);
+        t.ws.pianoRoll().setCursor(
+            {.track = t.document.song().tracks()[0]->id(), .tick = 0, .pitch = std::uint8_t{62}});
+        t.ws.handle(Key::typed(U'v', kCtrl), 0); // a box of one pitch
+        t.type(U"l,xt2\n");
+        CHECK(pitch() == 64);
+        CHECK(t.at(0) == "D minor");
+        CHECK(t.ws.message() ==
+              "D minor left as it is, as other notes there weren't transposed; ,ht moves it");
     }
     SECTION("nor for a note by itself, and nothing said of the key")
     {

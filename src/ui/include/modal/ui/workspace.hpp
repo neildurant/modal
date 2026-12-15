@@ -753,6 +753,7 @@ private:
     {
         bool all = true;
         bool any = false;
+        bool otherTracks = false; // some of what's left is on tracks it takes nothing of
     };
     PitchedTaken pitchedTaken(const OperatorTarget& target) const;
     std::optional<std::pair<core::Tick, core::Tick>> keySpanOf(std::string_view motion, int count);

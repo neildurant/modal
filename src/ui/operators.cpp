@@ -2055,6 +2055,7 @@ Workspace::PitchedTaken Workspace::pitchedTaken(const OperatorTarget& target) co
             in = whole || in;
             taken.all = taken.all && in;
             taken.any = taken.any || in;
+            taken.otherTracks = taken.otherTracks || (!in && part == target.parts.end());
         };
         std::vector<std::size_t> inPart;
         if (part != target.parts.end())
@@ -2196,9 +2197,13 @@ bool Workspace::transposeBy(const OperatorTarget& target, int semitones, KeysToo
     change();
     if (taken.any && document_.version() != version)
     {
-        setMessage((named.size() == 1 ? named.front().text() + " left as it is; "
-                                      : "The keys left as they are; ") +
-                       keysOf("key-transpose") + (named.size() == 1 ? " moves it" : " moves them"),
+        // Why it wasn't asked, where it might have been (decided 15 December 2026, after use).
+        const std::string why = keys != KeysToo::Ask || taken.all ? ""
+                                : taken.otherTracks ? ", as other tracks weren't transposed"
+                                                    : ", as other notes there weren't transposed";
+        const bool one = named.size() == 1;
+        setMessage((one ? named.front().text() + " left as it is" : "The keys left as they are") +
+                       why + "; " + keysOf("key-transpose") + (one ? " moves it" : " moves them"),
                    MessageKind::Information);
     }
     return true;
