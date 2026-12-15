@@ -1294,6 +1294,8 @@ private:
     // nor where the panel starts.
     bool knownHere(std::string_view op, std::size_t setting) const;
     // A setting's default: as remembered, or else as worked out where it's asked.
+    // The voicing settings chord objects taken alone all share, for the panel to start from.
+    std::optional<core::ChordObject> sharedVoicing(const OperatorTarget& target) const;
     std::string settingDefault(std::string_view op, std::size_t setting,
                                const OperatorTarget& target, const Answers& answers) const;
     // What a setting offers to choose from: its values, lengths, the range's controllers or

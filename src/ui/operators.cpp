@@ -480,10 +480,50 @@ bool Workspace::knownHere(std::string_view op, std::size_t setting) const
            pianoRoll_->lane().kind == core::Lane::Kind::Controller;
 }
 
+std::optional<core::ChordObject> Workspace::sharedVoicing(const OperatorTarget& target) const
+{
+    // The first chord object taken, where the target takes chord objects alone and they all
+    // have its inversion, shape and leading.
+    const auto& song = songToChange();
+    std::optional<core::ChordObject> shared;
+    for (const auto& part : target.parts)
+    {
+        const auto events = core::targetEvents(song, part.target);
+        if (std::ranges::any_of(part.events, [&](std::size_t i) { return (*events)[i].isNote(); }))
+            return std::nullopt;
+        if (part.target.take)
+            continue;
+        const auto objects = song.chordObjects(part.target.track);
+        for (const auto i : part.chords)
+        {
+            const auto& object = objects[i];
+            if (!shared)
+                shared = object;
+            else if (shared->inversion != object.inversion || shared->shape != object.shape ||
+                     shared->nearest != object.nearest)
+                return std::nullopt;
+        }
+    }
+    return shared;
+}
+
 std::string Workspace::settingDefault(std::string_view op, std::size_t setting,
                                       const OperatorTarget& target, const Answers& answers) const
 {
     const auto& wanted = transformSettings(op)[setting];
+    if (op == "transform-voice")
+    {
+        // Voicing only chord objects, the panel starts from the settings they share, so
+        // opening it changes nothing until a setting is.
+        if (const auto shared = sharedVoicing(target))
+        {
+            if (wanted.name == "shape")
+                return std::string{core::toString(shared->shape)};
+            if (wanted.name == "leading")
+                return shared->nearest ? "nearest" : "off";
+            return std::to_string(shared->nearest ? 0 : shared->inversion);
+        }
+    }
     if (!wanted.target && wanted.remembered && !knownHere(op, setting))
     {
         const auto remembered = rememberedAnswers(op);
@@ -1258,23 +1298,90 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
         return tempo.toTime(tick) - tempo.toTime(first) <= window;
     };
     std::size_t left = 0;
-    const auto version = document_.version();
-    changeEvents(title, target,
-                 [&](const core::EventList& events, const auto& part)
-                 {
-                     auto voiced =
-                         nearest ? core::voiceChordsNearest(events, part.events, together, steps)
-                                 : core::voiceChords(events, part.events, together, steps);
-                     left += voiced.left;
-                     return std::move(voiced.events);
-                 });
-    if (left > 0 && messageKind() != MessageKind::Warning)
+    // A chord object's settings are changed instead of its notes moved (agreed 15 December
+    // 2026), as its panel would change them: the panel's three exactly, inverting from where it
+    // is, as far as an inversion goes, and leaving a led one, as Alt-k does, and a shape or
+    // leading set. Those left are counted.
+    std::size_t objectsLeft = 0;
+    const auto voiceObjects =
+        [&](std::vector<core::ChordObject>& objects, const OperatorTarget::Part& part)
     {
-        const auto chords = left == 1 ? std::string{"a chord"} : std::to_string(left) + " chords";
-        setMessage((document_.version() != version ? title : "Nothing changed in " + target.what) +
-                       "; " + chords + " left as " + (left == 1 ? "it was" : "they were") +
-                       ", as a note would go below C-1 or above G9, or onto another",
-                   MessageKind::Information);
+        for (const auto i : part.chords)
+        {
+            auto& object = objects[i];
+            if (combined)
+            {
+                object.inversion = 0;
+                object.shape = core::ChordObject::Shape::None;
+                for (const auto& step : steps)
+                {
+                    if (step.how == core::Voicing::InvertUp)
+                        object.inversion = step.amount;
+                    else if (step.how == core::Voicing::InvertDown)
+                        object.inversion = -step.amount;
+                    else if (step.how == core::Voicing::Close)
+                        object.shape = core::ChordObject::Shape::Close;
+                    else if (step.how == core::Voicing::Spread)
+                        object.shape = core::ChordObject::Shape::Spread;
+                    else if (step.how == core::Voicing::Drop)
+                        object.shape = step.amount == 3 ? core::ChordObject::Shape::Drop3
+                                                        : core::ChordObject::Shape::Drop2;
+                }
+                object.nearest = nearest;
+            }
+            else if (nearest)
+            {
+                object.nearest = true;
+                object.inversion = 0;
+            }
+            else if (how == core::Voicing::InvertUp || how == core::Voicing::InvertDown)
+            {
+                const int to = object.inversion + (how == core::Voicing::InvertUp ? by : -by);
+                if (object.nearest || std::abs(to) > core::ChordObject::kMaxInversion)
+                    ++objectsLeft;
+                else
+                    object.inversion = to;
+            }
+            else
+            {
+                object.shape = how == core::Voicing::Close    ? core::ChordObject::Shape::Close
+                               : how == core::Voicing::Spread ? core::ChordObject::Shape::Spread
+                               : by == 3                      ? core::ChordObject::Shape::Drop3
+                                                              : core::ChordObject::Shape::Drop2;
+            }
+        }
+        return true;
+    };
+    const auto version = document_.version();
+    changeEvents(
+        title, target,
+        [&](const core::EventList& events, const auto& part)
+        {
+            auto voiced = nearest ? core::voiceChordsNearest(events, part.events, together, steps)
+                                  : core::voiceChords(events, part.events, together, steps);
+            left += voiced.left;
+            return std::move(voiced.events);
+        },
+        voiceObjects);
+    if ((left > 0 || objectsLeft > 0) && messageKind() != MessageKind::Warning)
+    {
+        auto message = document_.version() != version ? title : "Nothing changed in " + target.what;
+        if (left > 0)
+        {
+            const auto chords =
+                left == 1 ? std::string{"a chord"} : std::to_string(left) + " chords";
+            message += "; " + chords + " left as " + (left == 1 ? "it was" : "they were") +
+                       ", as a note would go below C-1 or above G9, or onto another";
+        }
+        if (objectsLeft > 0)
+        {
+            const auto objects = objectsLeft == 1 ? std::string{"a chord object"}
+                                                  : std::to_string(objectsLeft) + " chord objects";
+            message += "; " + objects + " left as " + (objectsLeft == 1 ? "it was" : "they were") +
+                       ", led nearest the one before or inverted as far as an inversion goes (" +
+                       std::to_string(core::ChordObject::kMaxInversion) + ")";
+        }
+        setMessage(message, MessageKind::Information);
     }
     return true;
 }

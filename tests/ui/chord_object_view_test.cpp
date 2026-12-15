@@ -844,3 +844,68 @@ TEST_CASE("the arrangement's transforms take the chord objects in a bar")
     CHECK(core::chordText(t.document.song().chordObjects(id)[0].chord, nullptr) == "D");
     CHECK(std::get<core::Note>(t.document.song().events(id).all()[0].data).pitch == 66);
 }
+
+TEST_CASE("voicing a chord object sets its Inversion, Shape and Leading")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto c = [&] { return t.document.song().chordObjects(id)[0]; };
+    t.type(U"jjjj"); // C4, in the C
+
+    SECTION("inverting from where it is, as far as an inversion goes")
+    {
+        t.type(U",xCkac");
+        CHECK(c().inversion == 1);
+        CHECK(t.document.latestStep()->title == "Invert up the chords in the C in Keys");
+        t.type(U",xCkac");
+        t.type(U",xCkac");
+        CHECK(c().inversion == 3);
+        t.type(U",xCkac");
+        CHECK(c().inversion == 3);
+        CHECK(t.ws.message() ==
+              "Nothing changed in the C in Keys; a chord object left as it was, led nearest the "
+              "one before or inverted as far as an inversion goes (3)");
+        t.type(U",xCjic");
+        CHECK(c().inversion == 2);
+    }
+    SECTION("shapes and leading")
+    {
+        t.type(U",xC2ac");
+        CHECK(c().shape == core::ChordObject::Shape::Drop2);
+        t.type(U",xCoac");
+        CHECK(c().shape == core::ChordObject::Shape::Spread);
+        t.type(U",xCnac");
+        CHECK(c().nearest);
+        // A led one isn't inverted, as Alt-k leaves it.
+        t.type(U",xCkac");
+        CHECK(c().inversion == 0);
+        CHECK(c().nearest);
+    }
+    SECTION("a range's notes are voiced, its chord objects set")
+    {
+        t.type(U",xC3ib");
+        CHECK(c().shape == core::ChordObject::Shape::Drop3);
+        CHECK(t.document.song().events(id).all().size() == 1);
+    }
+    SECTION("the panel starts from its settings, and sets all three")
+    {
+        t.document.edit("Inverted", {},
+                        [&](core::Song& song)
+                        {
+                            auto object = song.chordObjects(id)[0];
+                            object.inversion = 2;
+                            object.shape = core::ChordObject::Shape::Close;
+                            song.replaceChordObject(id, 0, object);
+                        });
+        t.ws.refresh();
+        t.type(U",xCsac");
+        CHECK(c().inversion == 2);
+        t.ws.handle(Key::of(NamedKey::Up), 0);
+        CHECK(c().inversion == 3);
+        t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+        CHECK(c().inversion == 3);
+        CHECK(c().shape == core::ChordObject::Shape::Close);
+        CHECK(t.document.latestStep()->title ==
+              "Voice the chords in the C in Keys, inverted up 3 times and closed");
+    }
+}

@@ -7525,8 +7525,48 @@ void PianoRollView::refresh()
     track_ = tracks.empty() ? 0 : std::min(track_, tracks.size() - 1);
     if (!editedTake())
         editTake(std::nullopt);
+    followChordObject();
     moveTo(time_);
     follow();
+    chordsShown_.reset();
+    if (const auto id = trackId())
+    {
+        const auto objects = shownChordObjects();
+        chordsShown_ = ChordsShown{.track = *id,
+                                   .objects = {objects.begin(), objects.end()},
+                                   .voicings = core::chordObjectVoicings(objects)};
+    }
+}
+
+void PianoRollView::followChordObject()
+{
+    // The chord object the cursor was in, as last shown, rather than a note of the track's own.
+    const auto id = trackId();
+    if (!chordsShown_ || inLane_ || !id || chordsShown_->track != *id)
+        return;
+    const auto& old = *chordsShown_;
+    std::optional<std::size_t> was;
+    for (std::size_t i = 0; i < old.objects.size(); ++i)
+    {
+        const auto& pitches = old.voicings[i];
+        if (old.objects[i].start <= time_ && time_ < old.objects[i].end() && !pitches.empty() &&
+            pitches.front() <= pitch_ && pitch_ <= pitches.back())
+            was = i;
+    }
+    if (!was || (currentNote() && heldChord_ != was))
+        return;
+    // Still starting there, but with its notes no longer about the cursor's pitch.
+    const auto objects = shownChordObjects();
+    const auto now = std::ranges::find(objects, old.objects[*was].start, &core::ChordObject::start);
+    if (now == objects.end() || time_ >= now->end())
+        return;
+    const auto index = static_cast<std::size_t>(now - objects.begin());
+    const auto voicings = core::chordObjectVoicings(objects);
+    const auto& pitches = voicings[index];
+    if (pitches.empty() || (pitches.front() <= pitch_ && pitch_ <= pitches.back()))
+        return;
+    moveToPitch(std::clamp(int{pitch_}, pitches.front(), pitches.back()));
+    heldChord_ = index;
 }
 
 void PianoRollView::showSong()

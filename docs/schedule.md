@@ -450,7 +450,7 @@ Deliver in this order, building on linear recording:
         - [ ] **Doing** — 7a: the event list: a row for each chord object, its inspector and panel, and the piano roll's keys on it. Built, committed locally; render checked; trial with 7d.
         - [ ] **Doing** — 7b: range operators and objects take chord objects (piano roll, event list, arrangement), the arrangement's shading, and `ac` / `ic`. Built, committed locally; trial with 7d.
         - [ ] **Doing** — 7c: built, committed locally; trial with 7d. Transforms: transposing (`, x T` along the key's scale, renaming the chord), retrograde; inverting leaves them alone.
-        - [ ] **To do** — 7d: `, x C` on chord objects sets their Inversion, Shape and Leading, and its panel.
+        - [ ] **Doing** — 7d: built, committed locally; trial with 7a to 7c. `, x C` on chord objects sets their Inversion, Shape and Leading, and its panel.
     - [ ] **To do** — Step 8: `, h b` baking chord objects into notes, and `, h f` finding them in notes played. Trial.
     - [ ] **To do** — Step 9: transposing keys with notes: the question, and `, h t`. Trial.
     - [ ] **To do** — Step 10: grammar, README and the manual, with a figure of the key strip and chord objects. Review.

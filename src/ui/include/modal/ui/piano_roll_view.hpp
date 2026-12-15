@@ -571,6 +571,16 @@ private:
     // a command other than its edits; and the one the cursor's on in its time and pitch, notes
     // aside, which it's kept while it's there.
     std::optional<std::size_t> heldChord_;
+    // The track's chord objects and their notes as last shown, so when one the cursor was on is
+    // voiced again under it, by a transform, its panel or undo, the cursor goes into its notes.
+    struct ChordsShown
+    {
+        core::TrackId track;
+        std::vector<core::ChordObject> objects;
+        std::vector<std::vector<int>> voicings;
+    };
+    std::optional<ChordsShown> chordsShown_;
+    void followChordObject();
     std::optional<std::size_t> chordObjectUnderCursor() const;
     bool holdsChordObject() const;
     bool openChordObject(std::size_t index);
