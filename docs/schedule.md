@@ -457,7 +457,7 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — Leading turned off for a chord object left first on its track: accepted on trial 15 December 2026.
         - [x] **Done** — `, h c` at the cursor for the default note length, rather than the bar: accepted on trial 15 December 2026.
         - [x] **Done** — `, n n` on a chord object takes its length and velocity as the default note: accepted on trial 15 December 2026.
-        - [ ] **Doing** — `, h c` uses the default note's velocity: built 15 December 2026, awaiting trial.
+        - [x] **Done** — `, h c` uses the default note's velocity: accepted on trial 15 December 2026.
         - [ ] **To do** — 8b: `, h f` finding chord objects in notes played (design agreed 15 December 2026). Trial.
     - [ ] **To do** — Step 9: transposing keys with notes: the question, and `, h t`. Trial.
     - [ ] **To do** — Step 10: grammar, README and the manual, with a figure of the key strip and chord objects: all of chord objects' manual, steps 6 to 9, written here once settled (agreed 15 December 2026), saying that finding chords goes by rules of thumb and isn't always the best approach. Review.
