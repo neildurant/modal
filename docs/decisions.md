@@ -1331,3 +1331,7 @@ Built to the design agreed on 10 December, with these settled first. See [design
 **`>` and `<` left chord objects behind,** though the design had them move with the notes; they do now.
 
 **The reminder says why it didn't ask,** after use: `, x t i b` takes the cursor's track alone, so in a song with several pitched tracks the key is left, and it wasn't clear why the question hadn't come. `>` and `<`, which never ask, keep the shorter message.
+
+## Muting chord objects in a selection (15 December 2026)
+
+**`M` over a selection mutes its chord objects too.** Visual `M` in the piano roll and the arrangement took only events, so bars muted went on sounding their chords, while deleting, moving and transposing the same selection took them, and the event list's `M` already did. They're muted together, and unmuted only where all of them, notes and chord objects, are muted. A selection of a search's matches still mutes only those, as a search finds notes.

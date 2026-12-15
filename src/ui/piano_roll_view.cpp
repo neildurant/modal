@@ -66,7 +66,8 @@ constexpr std::array kCommands{
                 .count = true},
     CommandInfo{
         .name = "note-mute-toggle",
-        .description = "Mute the current note, or the notes selected, or unmute them",
+        .description = "Mute the current note, or the notes and chord objects selected, or "
+                       "unmute them",
         .title = "Mute or unmute notes",
         .here = {"", "", "", "Mute the current event, or the events selected, or unmute them"}},
     CommandInfo{.name = "note-mute",
@@ -1125,17 +1126,7 @@ bool PianoRollView::operateOn(std::string_view op, const std::vector<std::size_t
     }
     reg.span = span;
     reg.pitch = cursor().pitch;
-    const auto noteText = notes.size() == 1
-                              ? pitchNameAt(std::get<core::Note>(events[notes.front()].data).pitch,
-                                            events[notes.front()].tick)
-                              : std::to_string(notes.size()) + " notes";
-    const auto chordText = chords.size() == 1
-                               ? "the " + core::chordText(objects[chords.front()].chord,
-                                                          keyAt(objects[chords.front()].start))
-                               : std::to_string(chords.size()) + " chord objects";
-    const auto what = chords.empty()  ? noteText
-                      : notes.empty() ? chordText
-                                      : noteText + " and " + chordText;
+    const auto what = notesAndChords(notes, chords);
     if (op == "operator-yank")
     {
         host_.setMessage(what + " yanked", MessageKind::Information);
@@ -1576,6 +1567,15 @@ bool PianoRollView::muteNotes(std::string_view command)
     if (selecting())
     {
         which = selectedNotes();
+        // Its chord objects with them, as the operators take them (decided 15 December 2026);
+        // a selection of a search's matches takes only those.
+        const auto span = selected();
+        if (span && !host_.selection()->filter)
+        {
+            const auto chords = chordObjectsIn(span->first, span->second, true);
+            if (!chords.empty())
+                return muteWithChords(command, which, chords);
+        }
     }
     else if (const auto index = currentNote())
     {
@@ -1598,6 +1598,61 @@ bool PianoRollView::muteNotes(std::string_view command)
                           event.muted = mute;
                           return true;
                       });
+}
+
+bool PianoRollView::muteWithChords(std::string_view command, const std::vector<std::size_t>& notes,
+                                   const std::vector<std::size_t>& chords)
+{
+    const auto id = *trackId();
+    const auto eventRead = targetEvents();
+    const auto& events = *eventRead;
+    const auto objects = shownChordObjects();
+    const auto all = [&](bool muted)
+    {
+        return std::ranges::all_of(notes,
+                                   [&](std::size_t i) { return events[i].muted == muted; }) &&
+               std::ranges::all_of(chords,
+                                   [&](std::size_t c) { return objects[c].muted == muted; });
+    };
+    const bool mute = command == "note-mute-toggle" ? !all(true) : command == "note-mute";
+    if (all(mute))
+    {
+        return true; // as they are already
+    }
+    editEvents((mute ? "Mute " : "Unmute ") + notesAndChords(notes, chords) + " in " + trackName(),
+               [&](core::EventList& list)
+               {
+                   for (const auto i : notes)
+                       list.setMuted(i, mute);
+               },
+               {},
+               [&](core::Song& song)
+               {
+                   for (const auto c : chords)
+                   {
+                       auto object = song.chordObjects(id)[c];
+                       object.muted = mute;
+                       song.replaceChordObject(id, c, object);
+                   }
+               });
+    return true;
+}
+
+std::string PianoRollView::notesAndChords(const std::vector<std::size_t>& notes,
+                                          const std::vector<std::size_t>& chords) const
+{
+    const auto eventRead = targetEvents();
+    const auto& events = *eventRead;
+    const auto objects = shownChordObjects();
+    const auto noteText = notes.size() == 1
+                              ? pitchNameAt(std::get<core::Note>(events[notes.front()].data).pitch,
+                                            events[notes.front()].tick)
+                              : std::to_string(notes.size()) + " notes";
+    const auto chordText = chords.size() == 1
+                               ? "the " + core::chordText(objects[chords.front()].chord,
+                                                          keyAt(objects[chords.front()].start))
+                               : std::to_string(chords.size()) + " chord objects";
+    return chords.empty() ? noteText : notes.empty() ? chordText : noteText + " and " + chordText;
 }
 
 bool PianoRollView::muteLaneEvents(std::string_view command)

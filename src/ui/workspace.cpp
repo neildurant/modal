@@ -4970,8 +4970,9 @@ CommandResult Workspace::renameSection(std::string_view name)
 bool Workspace::muteBars()
 {
     // M on a range of time or a box of bars mutes what's in it (decided 8 December 2026): the
-    // events starting in it on the tracks it covers, and any ramp whose points it takes, as a
-    // whole, its points being made from it. V and M mute whole tracks.
+    // events starting in it on the tracks it covers, the chord objects starting there too
+    // (decided 15 December 2026), and any ramp whose points it takes, as a whole, its points
+    // being made from it. V and M mute whole tracks.
     auto target = view().target("visual", 0);
     if (!target)
     {
@@ -4983,6 +4984,7 @@ bool Workspace::muteBars()
         core::EditTarget target;
         std::vector<std::size_t> events;
         std::vector<std::size_t> ramps;
+        std::vector<std::size_t> chords;
     };
     std::vector<Taken> taken;
     bool allMuted = true;
@@ -4992,7 +4994,7 @@ bool Workspace::muteBars()
         const auto events = core::targetEvents(song, part.target);
         const auto ramps = part.target.take ? std::span<const core::ControllerRamp>{}
                                             : song.ramps(part.target.track);
-        Taken one{part.target, {}, {}};
+        Taken one{part.target, {}, {}, part.chords};
         for (const auto i : part.events)
         {
             const auto& event = (*events)[i];
@@ -5013,8 +5015,11 @@ bool Workspace::muteBars()
                 allMuted = allMuted && event.muted;
             }
         }
-        count += one.events.size() + one.ramps.size();
-        if (!one.events.empty() || !one.ramps.empty())
+        const auto chords = song.chordObjects(part.target.track);
+        for (const auto c : one.chords)
+            allMuted = allMuted && chords[c].muted;
+        count += one.events.size() + one.ramps.size() + one.chords.size();
+        if (!one.events.empty() || !one.ramps.empty() || !one.chords.empty())
             taken.push_back(std::move(one));
     }
     if (count == 0)
@@ -5040,6 +5045,12 @@ bool Workspace::muteBars()
                                auto ramp = edited.ramps(one.target.track)[r];
                                ramp.muted = mute;
                                edited.replaceRamp(one.target.track, r, ramp);
+                           }
+                           for (const auto c : one.chords)
+                           {
+                               auto object = edited.chordObjects(one.target.track)[c];
+                               object.muted = mute;
+                               edited.replaceChordObject(one.target.track, c, object);
                            }
                        }
                    });

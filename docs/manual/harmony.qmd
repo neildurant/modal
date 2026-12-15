@@ -161,14 +161,10 @@ progression turns Leading on for every chord that has one before it.
 ## Chord objects among your edits
 
 Ranges and selections take chord objects along with notes. Deleting, yanking
-and putting bars, moving music in time, transposing and reversing all carry them.
+and putting bars, muting, moving music in time, transposing and reversing all
+carry them.
 One belongs to the bar where it starts, as a note does. Transforms about touch,
 such as humanise or velocity ramps, leave them alone.
-
-Muting is different. In the piano roll and the arrangement, `M` over a range of
-time or a box mutes its notes but not its chord objects, which go on playing.
-Mute a chord object with `M` while the cursor is on it, in the piano roll or the
-event list.
 
 Two objects of the editing language deal with one directly:
 

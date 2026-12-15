@@ -775,6 +775,94 @@ TEST_CASE("ranges take chord objects starting in them, with the notes")
     }
 }
 
+TEST_CASE("M over a selection mutes chord objects with the notes, in the piano roll")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto objects = [&] { return t.document.song().chordObjects(id); };
+    const auto noteMuted = [&] { return t.document.song().events(id)[0].muted; };
+
+    SECTION("the note and the C together, and unmuted together once both are muted")
+    {
+        t.type(U"0vjjjj"); // from bar 1's start, at E4 down to C4, to its end
+        t.type(U"]bh");
+        t.type(U"M");
+        CHECK(noteMuted());
+        CHECK(objects()[0].muted);
+        CHECK(t.document.latestStep()->title == "Mute E4 and the C in Keys");
+        CHECK(t.ws.mode() == Mode::Visual); // the selection stays, as it does for notes
+        t.type(U"M");
+        CHECK_FALSE(noteMuted());
+        CHECK_FALSE(objects()[0].muted);
+        CHECK(objects()[1].muted); // the F, outside it, as it was
+        t.type(U"\x1bu");
+        CHECK(noteMuted());
+        CHECK(objects()[0].muted);
+        t.type(U"u");
+        CHECK_FALSE(noteMuted());
+        CHECK_FALSE(objects()[0].muted);
+    }
+    SECTION("a chord object not yet muted has all of them muted")
+    {
+        t.document.edit(
+            "Mute the note", {}, [&](core::Song& song)
+            { song.updateEvents(id, [](core::EventList& events) { events.setMuted(0, true); }); });
+        t.ws.refresh();
+        t.type(U"0vjjjj]bhM");
+        CHECK(noteMuted());
+        CHECK(objects()[0].muted);
+    }
+    SECTION("chord objects alone")
+    {
+        t.document.edit("No note", {}, [&](core::Song& song)
+                        { song.updateEvents(id, [](core::EventList& e) { e.erase(0); }); });
+        t.ws.refresh();
+        t.type(U"0vjjjj]bh");
+        t.type(U"M");
+        CHECK(objects()[0].muted);
+        CHECK(t.document.latestStep()->title == "Mute the C in Keys");
+        // :mute leaves what's muted as it is.
+        t.type(U":mute\n");
+        CHECK(objects()[0].muted);
+        t.type(U":unmute\n");
+        CHECK_FALSE(objects()[0].muted);
+    }
+    SECTION("a box not holding the C's lowest note leaves it")
+    {
+        t.type(U"0");
+        t.ws.handle(Key::typed(U'v', kCtrl), 0);
+        t.type(U"kk]bhM");
+        CHECK(noteMuted());
+        CHECK_FALSE(objects()[0].muted);
+    }
+}
+
+TEST_CASE("M over bars in the arrangement mutes their chord objects too")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto objects = [&] { return t.document.song().chordObjects(id); };
+    const auto noteMuted = [&] { return t.document.song().events(id)[0].muted; };
+    t.ws.show(ViewKind::Arrangement);
+
+    // Bar 1: its note and the C.
+    t.type(U"0vM");
+    CHECK(noteMuted());
+    CHECK(objects()[0].muted);
+    t.type(U"vM");
+    CHECK_FALSE(noteMuted());
+    CHECK_FALSE(objects()[0].muted);
+    // Bar 2 holds the F alone, muted already, so it's unmuted; a box does the same.
+    t.type(U"lvM");
+    CHECK_FALSE(objects()[1].muted);
+    t.ws.handle(Key::typed(U'v', kCtrl), 0);
+    t.type(U"M");
+    CHECK(objects()[1].muted);
+    CHECK_FALSE(objects()[0].muted);
+    t.type(U"u");
+    CHECK_FALSE(objects()[1].muted);
+}
+
 TEST_CASE("ac takes a chord object and ic its notes, which d leaves to dac")
 {
     Chords t{MODAL_ANY_PPQN()};

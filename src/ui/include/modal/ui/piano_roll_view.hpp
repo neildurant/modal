@@ -610,6 +610,12 @@ private:
     // they're all muted already.
     bool muteNotes(std::string_view command);
     // The same in the lane: its events, a pedal by its whole region.
+    // The notes and chord objects a selection takes, muted or unmuted together, by index.
+    bool muteWithChords(std::string_view command, const std::vector<std::size_t>& notes,
+                        const std::vector<std::size_t>& chords);
+    // What they're called in messages and undo steps, as "E4 and the C" or "3 notes".
+    std::string notesAndChords(const std::vector<std::size_t>& notes,
+                               const std::vector<std::size_t>& chords) const;
     bool muteLaneEvents(std::string_view command);
     // In the tempo lane, the tempo changes and ramps it takes, as written.
     bool muteTempo(std::string_view command);

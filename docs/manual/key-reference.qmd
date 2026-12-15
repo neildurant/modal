@@ -176,7 +176,7 @@ after counts multiply.
 | `M`, `S`, `A` | Mute, solo, arm the current track; in the piano roll and event list `M` mutes a note (below) |
 | `, t m`, `, t s` | Mute, solo the current track, or the tracks selected, from any view |
 | `M` in the piano roll, lane or event list | Mute or unmute the current note or event, a pedal's region, a ramp, a tempo change |
-| Visual `M` | Mute the notes, events, bars or tracks selected, or unmute them where all are muted |
+| Visual `M` | Mute the notes, chord objects, events, bars or tracks selected, or unmute them where all are muted |
 | `:mute`, `:unmute` | Mute or unmute, in the piano roll or event list |
 | `, t c`, `, t q`, `, t f` | Chase notes, playback quantise, freeze |
 | `, t g` | Merge the track, or the `V` selection's tracks, into another chosen from a list |
