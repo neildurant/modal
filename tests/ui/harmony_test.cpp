@@ -612,6 +612,9 @@ TEST_CASE("transposing every pitched track asks whether the key moves too")
                             object.chord = *core::parseChord("Dm");
                             object.length = t.bar;
                             song.addChordObject(song.addTrack("Pad"), object);
+                            // The drums' overlap, and so can't be moved.
+                            song.updateEvents(song.tracks()[1]->id(),
+                                              [](core::EventList& events) { events = {}; });
                         });
         t.ws.refresh();
         t.ws.show(ViewKind::PianoRoll);
@@ -619,6 +622,25 @@ TEST_CASE("transposing every pitched track asks whether the key moves too")
         CHECK(pitch() == 64);
         CHECK(t.at(0) == "D minor");
         CHECK(t.ws.message() == "D minor left as it is; ,ht moves it");
+        t.type(U"u");
+
+        // In the arrangement ib is the cursor's track's too, but v takes every track's.
+        t.ws.show(ViewKind::Arrangement);
+        t.type(U"gg0,xtib2\n");
+        CHECK(t.ws.message() == "D minor left as it is; ,ht moves it");
+        t.type(U"uv,xt2\n");
+        CHECK(t.ws.message() == question);
+        t.type(U"y");
+        CHECK(pitch() == 64);
+        CHECK(t.at(0) == "E minor");
+        CHECK(t.at(t.bar) == "D minor");
+        CHECK(t.ws.mode() == Mode::Normal);
+        t.type(U"ugs,xtie2\n"); // the whole song, from the strip
+        CHECK(t.ws.message() == question);
+        t.type(U"y");
+        CHECK(pitch() == 64);
+        CHECK(t.at(0) == "E minor");
+        CHECK(t.at(3 * t.bar) == "E minor");
     }
     SECTION("nor for a note by itself, and nothing said of the key")
     {
