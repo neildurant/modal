@@ -11,6 +11,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -1195,5 +1197,98 @@ TEST_CASE("the leader then h and b bakes chord objects into notes")
         t.type(U"u");
         t.type(U"kkk,hb");
         CHECK(objects() == 0);
+    }
+}
+
+TEST_CASE("the leader then h and f finds the chords in notes, its panel saying how")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto objects = [&] { return t.document.song().chordObjects(id); };
+    const auto notes = [&] { return t.document.song().events(id).all(); };
+    // In bar 3 an Am under a G, and in bar 4 a G.
+    t.document.edit(
+        "Played", {},
+        [&](core::Song& song)
+        {
+            song.updateEvents(
+                id,
+                [&](core::EventList& events)
+                {
+                    for (const int pitch : {57, 60, 64, 67})
+                        events.insert({8 * t.q + t.q / 48,
+                                       core::Note{static_cast<std::uint8_t>(pitch), 90, 4 * t.q}});
+                    for (const int pitch : {55, 59, 62})
+                        events.insert(
+                            {12 * t.q, core::Note{static_cast<std::uint8_t>(pitch), 90, 4 * t.q}});
+                });
+        });
+    t.ws.refresh();
+    const auto before = t.document.song();
+    t.type(U"]b]b");
+
+    SECTION("the bar's, kept as one undo step, the top line left")
+    {
+        t.type(U",hf");
+        REQUIRE(t.ws.mode() == Mode::CommandLine);
+        CHECK(objects().size() == 3); // previewed
+        t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+        REQUIRE(objects().size() == 3);
+        CHECK(core::chordText(objects()[2].chord, nullptr) == "Am");
+        CHECK(objects()[2].start == 8 * t.q);
+        CHECK(objects()[2].length == 4 * t.q);
+        CHECK(objects()[2].velocity == 90);
+        CHECK(notes().size() == 5); // bar 1's E4, the G4 and bar 4's three
+        CHECK(t.ws.message() == "Found 1 chord in 3 notes");
+        t.type(U"u");
+        CHECK(t.document.song() == before);
+    }
+    SECTION("with the top line in its chords, and the notes muted")
+    {
+        t.type(U",hf\t");
+        t.ws.handle(Key::of(NamedKey::Up), 0); // Melody
+        t.type(U"\t");
+        t.ws.handle(Key::of(NamedKey::Up), 0); // Original notes
+        t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+        REQUIRE(objects().size() == 3);
+        CHECK(core::chordText(objects()[2].chord, nullptr) == "Am7");
+        CHECK(notes().size() == 8);
+        CHECK(std::ranges::count_if(notes(), &core::Event::muted) == 4);
+        CHECK(t.ws.message() == "Found 1 chord in 4 notes, now muted");
+    }
+    SECTION("as played")
+    {
+        t.type(U",hf");
+        t.ws.handle(Key::of(NamedKey::Up), 0);
+        t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+        REQUIRE(objects().size() == 3);
+        CHECK(objects()[2].start == 8 * t.q + t.q / 48);
+    }
+    SECTION("cancelled, nothing changes")
+    {
+        t.type(U",hf\x1b");
+        CHECK(t.document.song() == before);
+        CHECK(t.ws.mode() == Mode::Normal);
+    }
+    SECTION("over a selection, in the event list, and by a command")
+    {
+        t.type(U"vit,hf");
+        t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+        CHECK(objects().size() == 4);
+        CHECK(t.ws.mode() == Mode::Normal);
+        t.type(U"u");
+        t.ws.show(ViewKind::EventList);
+        t.type(U"gg]b]b:chord-find\n");
+        t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+        CHECK(objects().size() == 3);
+    }
+    SECTION("refused where there are none")
+    {
+        t.type(U"[b,hf");
+        CHECK(t.ws.message() == "There are no notes in this bar");
+        t.type(U"[b,hf");
+        t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+        CHECK(t.ws.message() == "No chords found to keep");
+        CHECK(t.document.song() == before);
     }
 }

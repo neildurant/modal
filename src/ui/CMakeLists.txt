@@ -30,6 +30,7 @@ add_library(modal_ui STATIC
     drum_maps.cpp
     dynamics.cpp
     workspace_default_note.cpp
+    workspace_chord_finding.cpp
     workspace_harmony.cpp
     workspace_labels.cpp
     workspace_merge.cpp

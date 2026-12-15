@@ -55,6 +55,7 @@ struct Run
     Tick lastStart = 0;   // and its last
     Pool opening;         // the notes it's voiced from
     Pool notes;           // and all that make it
+    bool broken = false;  // its notes struck one by one over the pedal
 };
 
 std::size_t classOf(int pitch)
@@ -448,14 +449,15 @@ std::size_t Finder::look(std::size_t s)
         before->lastStart = in.start;
         add(before->notes, notes);
     };
-    const auto take = [&](std::size_t last, Chord chord, const Pool& notes)
+    const auto take = [&](std::size_t last, Chord chord, const Pool& notes, bool broken = false)
     {
         runs_.push_back({.chord = std::move(chord),
                          .last = last,
                          .first = in.start,
                          .lastStart = stretches_[last].start,
                          .opening = notes,
-                         .notes = notes});
+                         .notes = notes,
+                         .broken = broken});
     };
 
     auto held = heard.held;
@@ -518,7 +520,7 @@ std::size_t Finder::look(std::size_t s)
         {
             hear(stretches_[passed]);
         }
-        take(last, std::move(found->first), found->second);
+        take(last, std::move(found->first), found->second, true);
         return last;
     }
     return s;
@@ -641,8 +643,9 @@ FoundChords Finder::found() const
         for (std::size_t n = 0; n < played_.size(); ++n)
         {
             const auto& note = played_[n];
-            // A short one of a pitch the object holds would only strike it again.
-            if (under(n) && note.start >= start && note.end <= end &&
+            // A short one of a pitch the object holds would only strike it again. In a broken
+            // chord nothing is above its notes as they're struck, so they aren't a top line.
+            if ((run.broken || under(n)) && note.start >= start && note.end <= end &&
                 std::ranges::binary_search(voiced, note.pitch))
             {
                 made[n] = true;

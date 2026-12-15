@@ -1087,7 +1087,17 @@ private:
     // , h b and :chord-bake (agreed 15 December 2026): makes the chord object the cursor is on
     // ordinary notes, or else those starting in its bar, or those a selection takes.
     CommandResult bakeChords();
-    std::string lastChord_; // the last made, offered where there's none before
+    // , h f and :chord-find (agreed 15 December 2026): finds the chords in the notes of the
+    // cursor's bar, or those a selection takes, its settings' panel open to say how.
+    CommandResult findChords();
+    struct ChordFindingSettings
+    {
+        bool toGrid = true;  // rather than as played
+        bool keepTop = true; // the top line left as notes
+        bool replace = true; // the notes used, rather than muting them
+    };
+    ChordFindingSettings lastChordFinding_; // as last kept, to start from
+    std::string lastChord_;                 // the last made, offered where there's none before
     // The selection's time, whole bars at its end in the event list, whose rows are places.
     std::optional<std::pair<core::Tick, core::Tick>> harmonySelection() const;
     CommandResult moveLabel(std::size_t index, core::Tick to);
@@ -1272,6 +1282,7 @@ private:
     friend class MetronomeDraft;
     friend class TransformDraft;
     friend class DefaultNoteDraft;
+    friend class ChordFindDraft;
     friend class TempoRampDraft;
     friend class TempoEditDraft;
     friend class TempoScaleDraft;

@@ -1114,6 +1114,96 @@ TEST_CASE("a sample of the key strip", "[.sample]")
     }
 }
 
+TEST_CASE("a sample of finding chords", "[.sample]")
+{
+    // Played unevenly, as by hand: two-handed chords under a melody (C, Am7, Dm7, G7, the last
+    // pushed), then chords broken under the pedal, lifted a little late (C, F/A, G). As played,
+    // then the panel finding them with the top line kept and taken in.
+    auto window = offscreen(1500, 900);
+    const char* path = std::getenv("MODAL_SAMPLE_BMP");
+    std::string base = path != nullptr ? path : "sample.bmp";
+    base = base.substr(0, base.rfind('.'));
+    modal::core::Song song;
+    const auto id = song.addTrack("Keys");
+    const auto s = song.ppqn().quarter() / 4;
+    unsigned seed = 7;
+    const auto uneven = [&](modal::core::Tick most)
+    {
+        seed = seed * 1103515245U + 12345U;
+        return static_cast<modal::core::Tick>(seed / 65536U % 1000U) * 2 * most / 1000 - most;
+    };
+    song.updateEvents(
+        id,
+        [&](modal::core::EventList& events)
+        {
+            const auto play = [&](std::initializer_list<int> pitches, int at, int length)
+            {
+                for (const int pitch : pitches)
+                    events.insert({std::max<modal::core::Tick>(at * s + uneven(s / 6), 0),
+                                   modal::core::Note{static_cast<std::uint8_t>(pitch),
+                                                     static_cast<std::uint8_t>(80 + uneven(12)),
+                                                     length * s - s / 4 + uneven(s / 4)}});
+            };
+            play({48, 55, 64}, 0, 16);
+            play({45, 55, 60, 64}, 16, 16);
+            play({50, 57, 60, 65}, 32, 14);
+            play({43, 53, 59, 62}, 46, 18);
+            for (const auto& [pitch, at, length] :
+                 std::initializer_list<std::array<int, 3>>{{72, 0, 6},
+                                                           {74, 6, 2},
+                                                           {76, 8, 8},
+                                                           {74, 16, 4},
+                                                           {72, 20, 4},
+                                                           {69, 24, 8},
+                                                           {69, 32, 4},
+                                                           {71, 36, 2},
+                                                           {72, 38, 6},
+                                                           {71, 46, 18}})
+                play({pitch}, at, length);
+            const auto broken = [&](std::initializer_list<int> pitches, int bar)
+            {
+                int at = bar * 16;
+                for (const int pitch : pitches)
+                {
+                    play({pitch}, at, 2);
+                    at += 2;
+                }
+                events.insert({bar * 16 * s + s, modal::core::ControlChange{64, 127}});
+                events.insert({(bar + 1) * 16 * s + s / 2, modal::core::ControlChange{64, 0}});
+            };
+            broken({48, 55, 60, 64, 67, 64, 60, 55}, 4);
+            broken({45, 53, 60, 65, 69, 65, 60, 53}, 5);
+            broken({43, 50, 59, 62, 67, 62, 59, 50}, 6);
+        });
+    modal::core::Document document{song};
+    CommandRegistry registry;
+    Workspace view{registry, document};
+    view.resize(window->pixelWidth(), window->pixelHeight(), window->cellSize());
+    const auto type = [&](std::u32string_view keys)
+    {
+        for (const char32_t key : keys)
+            view.handle(Key::typed(key), 0);
+    };
+    const auto save = [&](const std::string& name)
+    {
+        window->draw(view.frame(), *builtInTheme("darker"));
+        CHECK(window->saveFrame(base + "-find-" + name + ".bmp"));
+    };
+    type(U"gr");
+    save("played");
+    type(U"v7ib,hf");
+    save("under");
+    view.handle(Key::of(NamedKey::Tab), 0);
+    view.handle(Key::of(NamedKey::Up), 0);
+    save("all");
+    // Each chord found, as the event list has them.
+    view.handle(Key::of(NamedKey::Tab, kShift), 0);
+    view.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+    view.show(ViewKind::EventList);
+    type(U"gg");
+    save("list");
+}
+
 TEST_CASE("a sample of chord objects", "[.sample]")
 {
     // A new track holding chord objects in the intro's first bars: C, Am7 led nearest it,

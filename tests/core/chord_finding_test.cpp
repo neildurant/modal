@@ -253,6 +253,25 @@ TEST_CASE("a chord broken over the pedal is found, and the pedal doesn't blur tw
         CHECK(p.times() == Ticks{0, 15});
         CHECK(p.left().empty());
     }
+    SECTION("broken up and down, its highest note kept as the top line")
+    {
+        p.pedal(0, 16 * s);
+        int at = 0;
+        for (const int pitch : {48, 55, 60, 64, 67, 64, 60, 55})
+        {
+            p.play({pitch}, at * s, 2 * s);
+            at += 2;
+        }
+        p.find();
+        CHECK(p.names() == Names{"C"});
+        CHECK(p.times() == Ticks{0, 16});
+        for (const int left : p.left())
+        {
+            const auto held = chordObjectPitches(p.found.objects.front(), {});
+            CHECK(std::ranges::find(held, left) == held.end());
+        }
+        CHECK(p.left().size() <= 2);
+    }
     SECTION("lifted late")
     {
         p.pedal(0, 19 * s);
