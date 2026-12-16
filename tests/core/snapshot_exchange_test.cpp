@@ -132,6 +132,7 @@ TEST_CASE("snapshots cross threads without the consumer freeing any")
     gFreedOnConsumer = 0;
     {
         SnapshotExchange<Snapshot, 8> exchange;
+        std::atomic<bool> consumed{false};
 
         std::thread producer{[&]
                              {
@@ -145,6 +146,13 @@ TEST_CASE("snapshots cross threads without the consumer freeing any")
                                      {
                                          std::this_thread::yield();
                                      }
+                                 }
+                                 // Reclaiming until the consumer has the last, as it takes no
+                                 // more while the retired queue is full.
+                                 while (!consumed)
+                                 {
+                                     exchange.reclaim();
+                                     std::this_thread::yield();
                                  }
                              }};
 
@@ -167,6 +175,7 @@ TEST_CASE("snapshots cross threads without the consumer freeing any")
                                      }
                                  }
                                  tIsConsumer = false;
+                                 consumed = true;
                              }};
 
         producer.join();
