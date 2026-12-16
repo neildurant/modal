@@ -468,7 +468,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 3: `, h f` finds them, checked against the passages recorded; then grammar, README and the manual, saying how Leading, which follows, differs from `, x C t`, which chooses once. Accepted on trial 16 December 2026.
 - [ ] **Doing** — Your own chord names, defined by their notes, for showing, reading and finding chords (asked for and placed here 10 December 2026; plan agreed 16 December 2026). See [design.md](design.md#chord-objects).
     - [x] **Done** — Step 1: in the core: the names, matched exactly; the 8 going with the lowest note; a note in two octaves shown, typed and kept along a scale. Tests. Internal, but for those last.
-    - [ ] **Doing** — Step 2: `chordname` in `modalrc`, and everywhere chords are named or typed. Trial.
+    - [x] **Done** — Step 2: `chordname` in `modalrc`, and everywhere chords are named or typed. Trial.
     - [ ] **To do** — Step 3: `, h f` finds them, of three notes or more, as played, before doubled notes are left aside; then the configuration page, grammar and the manual, with the names wanted as examples. Trial and review.
 - [ ] **To do** — Text phrase entry: type a phrase in a compact, ABC-like syntax at the command line or in a prompt, e.g. `c4 d e f | g2 g`, and have it inserted at the cursor in the current grid and key.
 - [ ] **To do** — Chords by name: type Em9 or G/B to insert a voicing at the cursor, with the voicing style configurable (close, open, drop-2).
