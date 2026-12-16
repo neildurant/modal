@@ -16,6 +16,7 @@
 #include <array>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -710,4 +711,61 @@ TEST_CASE("an altered dominant is saved with its tensions, and transposed with t
 
     CHECK(transposeChordObject(altered, 1));
     CHECK(altered.chord == chord("Ab7alt(b9 #11)"));
+}
+
+TEST_CASE("a chord's 8 is the octave of whichever note is lowest")
+{
+    auto c8 = object("C(1 3 5 8)", 0, 1);
+    CHECK(pitches(c8) == std::vector<int>{60, 64, 67, 72});
+    c8.inversion = 1;
+    CHECK(pitches(c8) == std::vector<int>{64, 67, 72, 76}); // E G C E
+    c8.inversion = 2;
+    CHECK(pitches(c8) == std::vector<int>{67, 72, 76, 79});
+    c8.inversion = -1;
+    CHECK(pitches(c8) == std::vector<int>{55, 60, 64, 67});
+    // Over a bass of its own the same, and over another the chord as it is.
+    CHECK(pitches(object("C(1 3 5 8)/E", 0, 1)) == std::vector<int>{64, 67, 72, 76});
+    CHECK(pitches(object("C(1 3 5 8)/D", 0, 1)) == std::vector<int>{62, 72, 76, 79, 84});
+    // Led nearest too.
+    c8.inversion = 0;
+    c8.nearest = true;
+    CHECK(pitches(c8, {55, 60, 64, 67}) == std::vector<int>{55, 60, 64, 67});
+    CHECK(pitches(c8, {64, 67, 71, 76}) == std::vector<int>{64, 67, 72, 76});
+    // Kept so with Leading off.
+    const auto kept = unledAs(c8, std::vector<int>{64, 67, 72, 76});
+    REQUIRE(kept);
+    CHECK(pitches(*kept) == std::vector<int>{64, 67, 72, 76});
+    // And one with no 8 but a note twice is inverted as its notes are.
+    auto tenth = object("C(1 3 5 10)", 0, 1);
+    tenth.inversion = 1;
+    CHECK(pitches(tenth).front() == 64);
+}
+
+TEST_CASE("a song with chords of the user's own names is the same without them")
+{
+    const std::vector<OwnChord> own{{"458", {5, 7, 12}}, {"sus", {5, 10}}};
+    const std::vector<OwnChord> other{{"four", {5, 7, 12}}};
+    const auto ppqn = MODAL_ANY_PPQN();
+    Fixture f{ppqn};
+    for (const auto& [name, bar] : {std::pair{"C458", 0}, std::pair{"Gsus", 1}})
+    {
+        ChordObject made;
+        made.start = bar * f.bar;
+        made.length = f.bar;
+        made.chord = *parseChord(name, own);
+        REQUIRE(f.song.addChordObject(f.id, made).done());
+    }
+    const auto text = writeSong(f.song);
+    CHECK(text.find("C(1 4 5 8)") != std::string::npos);
+    CHECK(text.find("458") == std::string::npos);
+    const auto read = readSong(text, ppqn);
+    REQUIRE(read.song);
+    CHECK(*read.song == f.song);
+    const auto shown = [&](std::size_t i, OwnChords names)
+    { return chordText(read.song->chordObjects(f.id)[i].chord, nullptr, names); };
+    CHECK(shown(0, own) == "C458");
+    CHECK(shown(1, own) == "Gsus");
+    CHECK(shown(0, {}) == "C(1 4 5 8)");
+    CHECK(shown(1, {}) == "G(1 4 b7)");
+    CHECK(shown(0, other) == "Cfour");
 }

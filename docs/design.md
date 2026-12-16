@@ -357,7 +357,15 @@ Agreed 14 December 2026; [schedule.md](schedule.md) has the steps and [decisions
 - **Finding, `, h f`,** finds one with the usual tensions and its root lowest, where its notes have no other name on that root (built 16 December 2026).
 - **Later,** `7alt` implies the altered scale to tools that read the harmony. Voicings without the root aren't planned.
 
-**Your own chord names** (to follow the chord/key track). Names defined by their notes from the bottom up, for showing, reading and finding chords. A name of the user's own matches the notes exactly and is tried before the standard names, which ignore octaves and doublings. Names wanted, as its test cases:
+**Your own chord names** (agreed 16 December 2026; [schedule.md](schedule.md) has the steps and [decisions.md](decisions.md#your-own-chord-names-16-december-2026) the reasons). Names defined by their notes from the bottom up, for showing, reading and finding chords, a line each in `modalrc`, as scales are: `chordname 8 1 3 5 8`, the name being what follows the root. None is built in.
+
+- **Exactly its notes.** A name of the user's own matches the notes exactly and is tried before the standard names, which ignore octaves. Of two names for the same notes both are read and the first defined is shown. Notes struck together that are an inversion of one with an 8 are it over that bass, `C8/E`; inversions of the others come after the standard names, so F Bb C stays `Fsus4` rather than `Csus/F`.
+- **Saved as notes.** A song has `C(1 4 5 8)`, never the name, so it plays the same everywhere, is named by whichever names the machine has, and is shown by its notes where there are none.
+- **The 8 goes with the lowest note,** for inversions, a bass that's one of its notes, and Leading: `C8/E` is E G C E. Over any other bass it stays the root's.
+- **A note in two octaves is kept.** A chord with one isn't shown by a standard name, which doesn't say it, and keeps it moved along a key's scale. `, h c` offers a chord by its notes where its name would be read as others.
+- **Finding, `, h f`,** takes three notes or more; names for two are read and shown, but not found, as any two notes struck together would be chords.
+
+Names wanted, as its test cases:
 
 | Name | Notes | Degrees |
 |---|---|---|

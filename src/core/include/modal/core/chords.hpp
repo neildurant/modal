@@ -9,6 +9,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 namespace modal::core
@@ -31,11 +32,35 @@ struct Chord
     friend bool operator==(const Chord&, const Chord&) = default;
 };
 
+// A name of the user's own for a chord (agreed 16 December 2026), from modalrc: what follows the
+// root, and the notes it means, exactly, as a chord has them above its root.
+struct OwnChord
+{
+    std::string name;
+    std::vector<int> above;
+
+    friend bool operator==(const OwnChord&, const OwnChord&) = default;
+};
+// In the order defined: of two for the same notes, the first is shown and both are read.
+using OwnChords = std::span<const OwnChord>;
+
+// A name and its degrees, 8 and 1 3 5 8, or why they aren't one.
+std::variant<OwnChord, std::string> parseOwnChord(std::string_view name, std::string_view degrees);
+
+// Whether a chord has its root again an octave up, as C8 and C458, the 8 of which goes with
+// whichever note is lowest: C8/E is E G C E.
+bool hasOctave(const Chord& chord);
+
+// The chord's notes as it's named, from its bass up, its root from 0 to 11: stacked above the
+// root, inverted until a bass that's one of them is lowest, or with any other bass below them.
+std::vector<int> stackedChord(const Chord& chord);
+
 // A chord as typed: a root and a chord's name or another for it, FMaj7, Fmaj7, FM7 or F△7, then
 // perhaps a bass note, G/B; or its notes as degrees, C(1 3 4)/E. A bass note that's one of the
 // chord's is spelled as it, E/G# for E/Ab. C7alt or Calt may say its tensions, C7alt(b9 b13),
-// and otherwise has the first of the usual ones. None if it isn't one.
-std::optional<Chord> parseChord(std::string_view text);
+// and otherwise has the first of the usual ones. The user's own names are tried first. None if it
+// isn't one.
+std::optional<Chord> parseChord(std::string_view text, OwnChords own = {});
 
 // The tensions an altered dominant usually has, a ninth and a fifth, the default first.
 std::span<const std::string_view> usualTensions();
@@ -51,15 +76,17 @@ std::optional<Chord> withTensions(const Chord& chord, std::string_view tensions)
 // Whether text says there's no chord: N.C. or NC, in either case.
 bool isNoChord(std::string_view text);
 
-// A chord's name in a key, or in none, as it's shown: by the standard names, whichever octaves its
-// notes are in, or else its notes as degrees. A root in the key is spelled as the key spells it,
-// D#m in B major, and one outside it as the chord has it. A bass note that's one of the chord's
-// is spelled to suit the root, E/G#, and any other as a root is (decided 10 December 2026).
-std::string chordText(const Chord& chord, const Key* key);
+// A chord's name in a key, or in none, as it's shown: by one of the user's own for exactly its
+// notes; or by the standard names, whichever octaves its notes are in, unless it has a note in
+// two, which those don't say; or else its notes as degrees. A root in the key is spelled as the key
+// spells it, D#m in B major, and one outside it as the chord has it. A bass note that's one of the
+// chord's is spelled to suit the root, E/G#, and any other as a root is (decided 10 December 2026).
+std::string chordText(const Chord& chord, const Key* key, OwnChords own = {});
 
 // The name as it would be typed for the same chord: as it's shown, but for an altered dominant's
-// tensions, which its name leaves out, C7alt(b9 b13)/E, unless they're the default.
-std::string typedChord(const Chord& chord, const Key* key);
+// tensions, which its name leaves out, C7alt(b9 b13)/E, unless they're the default; and by its
+// notes as degrees where its name would be read as others.
+std::string typedChord(const Chord& chord, const Key* key, OwnChords own = {});
 
 // The chord moved by semitones, its notes keeping their intervals; the new root and bass spelled
 // as lead sheets usually are (Db, Eb, F#, Ab and Bb), a bass that's one of its notes to suit it.
@@ -70,8 +97,9 @@ Chord transposedChord(const Chord& chord, int semitones);
 // so in C major C up two degrees is Em and G7 up two is Bm7b5, keeping it in the key; where the
 // notes moved make no standard name, its root is moved along the scale with its quality kept, as
 // an altered dominant's always is, since moving its notes would undo its alterations.
-// Its root and bass are spelled by the key.
-Chord transposedChordInKey(const Chord& chord, const Key& key, int degrees);
+// One with a note in two octaves keeps both, and one whose notes then have a name of the user's
+// own is that. Its root and bass are spelled by the key.
+Chord transposedChordInKey(const Chord& chord, const Key& key, int degrees, OwnChords own = {});
 
 // A chord as the song file has it, which parseChord() reads as exactly the same one: its standard
 // name if that means these notes, or else its notes as degrees; an altered dominant with its
@@ -87,10 +115,14 @@ std::string writtenChord(const Chord& chord);
 // With rarer, the chords that are otherwise only read, such as 7b5 and 7#9, are looked for too,
 // on the lowest note alone, before leaving any note out, and after them altered dominants with
 // the usual tensions.
-std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer = false);
+// The user's own names come before any of those where the notes are exactly one's, from the lowest
+// up; or, for one with an 8, exactly an inversion of it, C8/E. Other inversions of them come after
+// the standard names, which would otherwise lose Fsus4 to Csus/F.
+std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer = false,
+                               OwnChords own = {});
 
 // That chord's name: FMaj7, Am7, Bm7b5, C/E.
 std::optional<std::string> chordName(std::span<const std::uint8_t> pitches,
-                                     const Key* key = nullptr);
+                                     const Key* key = nullptr, OwnChords own = {});
 
 } // namespace modal::core

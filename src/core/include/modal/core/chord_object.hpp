@@ -66,8 +66,9 @@ struct ChordObject
 // The chord at a register before any inversion or shape, lowest first: its notes stacked above
 // the root as its name gives them, so a ninth stays a ninth, inverted until a slash chord's bass
 // note is lowest where it's one of them (C/E as E G C), or with that bass below them where it
-// isn't (G/A as A G B D); then moved by octaves so the bass is nearest the register, the lower
-// where two are as near. Notes outside 0-127 are left out.
+// isn't (G/A as A G B D), an 8 being over whichever is lowest (C8/E as E G C E); then moved by
+// octaves so the bass is nearest the register, the lower where two are as near. Notes outside 0-127
+// are left out.
 std::vector<int> baseVoicing(const Chord& chord, int registerPitch);
 
 // The pitches an object plays, lowest first: its base voicing, then its inversion and shape, or
@@ -97,7 +98,8 @@ bool transposeChordObject(ChordObject& object, int semitones);
 // The object transposed along a key's scale by degrees: its symbol as transposedChordInKey moves
 // it, and its register by as many degrees; false, leaving it, where the register would leave
 // 0-127.
-bool transposeChordObjectInKey(ChordObject& object, const Key& key, int degrees);
+bool transposeChordObjectInKey(ChordObject& object, const Key& key, int degrees,
+                               OwnChords own = {});
 
 // Whether an object, by its index among its track's in order of start, has one before it to be
 // led from: one that isn't muted, however far back.

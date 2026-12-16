@@ -453,6 +453,12 @@ std::optional<std::vector<int>> nearestVoicing(std::span<const int> pitches,
                                                std::span<const int> before,
                                                std::span<const VoicingStep> shape);
 
+// As above, of the voicings a chord has by its own rules: each inversion's pitches, from most
+// down to most up, none where it hasn't one.
+std::optional<std::vector<int>>
+nearestVoicing(std::span<const int> pitches, std::span<const int> before, int most,
+               const std::function<std::optional<std::vector<int>>(int inversions)>& inverted);
+
 // Each chord voiced nearest the one before it: the first from the last chord before the notes
 // taken, among the part's unmuted notes and outside them, or else from itself as played; each
 // after from the chord before as it now plays, voiced or left. Notes on their own are passed

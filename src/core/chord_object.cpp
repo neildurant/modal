@@ -62,31 +62,7 @@ bool ChordObject::valid() const
 
 std::vector<int> baseVoicing(const Chord& chord, int registerPitch)
 {
-    std::vector<int> pitches{chord.root};
-    for (const int above : chord.above)
-    {
-        pitches.push_back(chord.root + above);
-    }
-    const auto isBass = [&](int pitch) { return pitchClass(pitch) == pitchClass(chord.bass); };
-    if (std::ranges::any_of(pitches, isBass))
-    {
-        // Inverted up until the bass is lowest.
-        while (!isBass(pitches.front()))
-        {
-            int moved = pitches.front();
-            pitches.erase(pitches.begin());
-            while (moved <= pitches.back())
-            {
-                moved += kOctave;
-            }
-            pitches.push_back(moved);
-        }
-    }
-    else
-    {
-        pitches.insert(pitches.begin(),
-                       pitches.front() - kOctave + pitchClass(chord.bass - pitches.front()));
-    }
+    auto pitches = stackedChord(chord);
     // The bass to the octave nearest the register, the lower where two are as near.
     const int bass = pitches.front();
     const int below = registerPitch - pitchClass(registerPitch - bass);
@@ -108,14 +84,60 @@ std::vector<int> baseVoicing(const Chord& chord, int registerPitch)
     return pitches;
 }
 
+namespace
+{
+
+// A chord with an 8 inverted and then shaped, from its base voicing: the 8 left out as it's
+// inverted, and put back an octave over whichever note is then lowest (agreed 16 December 2026).
+std::optional<std::vector<int>> invertedWithOctave(std::span<const int> base, int inversions,
+                                                   std::span<const VoicingStep> shape)
+{
+    std::vector<int> notes(base.begin(), base.end());
+    const int own = notes.front() + kOctave;
+    std::erase(notes, own);
+    if (inversions != 0)
+    {
+        auto moved = voiced(notes, inversions > 0 ? Voicing::InvertUp : Voicing::InvertDown,
+                            std::abs(inversions));
+        if (!moved)
+        {
+            return std::nullopt;
+        }
+        notes = std::move(*moved);
+        std::ranges::sort(notes);
+    }
+    const int eighth = notes.front() + kOctave;
+    if (eighth > kHighest)
+    {
+        return std::nullopt;
+    }
+    if (std::ranges::find(notes, eighth) == notes.end())
+    {
+        notes.insert(std::ranges::lower_bound(notes, eighth), eighth);
+    }
+    return voiced(notes, shape);
+}
+
+} // namespace
+
 std::vector<int> chordObjectPitches(const ChordObject& object, std::span<const int> before)
 {
     const auto base = baseVoicing(object.chord, object.registerPitch);
     const auto shape = shapeSteps(object.shape);
+    // An 8 over the lowest note, which it isn't over a bass that's none of the chord's.
+    const bool octave = hasOctave(object.chord) && base.size() > 2 &&
+                        std::ranges::find(base, base.front() + kOctave) != base.end();
     std::optional<std::vector<int>> pitches;
     if (object.nearest && !before.empty())
     {
-        pitches = nearestVoicing(base, before, shape);
+        pitches = octave ? nearestVoicing(base, before, static_cast<int>(base.size()) - 2,
+                                          [&](int inversions)
+                                          { return invertedWithOctave(base, inversions, shape); })
+                         : nearestVoicing(base, before, shape);
+    }
+    else if (octave)
+    {
+        pitches = invertedWithOctave(base, object.nearest ? 0 : object.inversion, shape);
     }
     else
     {
@@ -347,14 +369,14 @@ bool transposeChordObject(ChordObject& object, int semitones)
     return true;
 }
 
-bool transposeChordObjectInKey(ChordObject& object, const Key& key, int degrees)
+bool transposeChordObjectInKey(ChordObject& object, const Key& key, int degrees, OwnChords own)
 {
     const auto place = key.place(object.registerPitch);
     const int to = key.pitchOf(place.degree + degrees) + place.above;
     if (to < 0 || to > 127)
         return false;
     object.registerPitch = to;
-    object.chord = transposedChordInKey(object.chord, key, degrees);
+    object.chord = transposedChordInKey(object.chord, key, degrees, own);
     return true;
 }
 

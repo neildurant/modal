@@ -1664,9 +1664,26 @@ std::optional<std::vector<int>> nearestVoicing(std::span<const int> pitches,
                                                std::span<const int> before,
                                                std::span<const VoicingStep> shape)
 {
+    const auto inverted = [&](int inversions)
+    {
+        std::vector<VoicingStep> steps;
+        if (inversions != 0)
+        {
+            steps.push_back({.how = inversions > 0 ? Voicing::InvertUp : Voicing::InvertDown,
+                             .amount = std::abs(inversions)});
+        }
+        steps.insert(steps.end(), shape.begin(), shape.end());
+        return voiced(pitches, steps);
+    };
+    return nearestVoicing(pitches, before, static_cast<int>(pitches.size()) - 1, inverted);
+}
+
+std::optional<std::vector<int>>
+nearestVoicing(std::span<const int> pitches, std::span<const int> before, int most,
+               const std::function<std::optional<std::vector<int>>(int inversions)>& inverted)
+{
     constexpr int octave = 12;
-    const auto count = static_cast<int>(pitches.size());
-    if (count < 2 || before.empty())
+    if (pitches.size() < 2 || before.empty())
     {
         return std::nullopt;
     }
@@ -1679,16 +1696,9 @@ std::optional<std::vector<int>> nearestVoicing(std::span<const int> pitches,
         int sum = 0;
     };
     std::optional<Best> best;
-    for (int inversions = 1 - count; inversions < count; ++inversions)
+    for (int inversions = -most; inversions <= most; ++inversions)
     {
-        std::vector<VoicingStep> steps;
-        if (inversions != 0)
-        {
-            steps.push_back({.how = inversions > 0 ? Voicing::InvertUp : Voicing::InvertDown,
-                             .amount = std::abs(inversions)});
-        }
-        steps.insert(steps.end(), shape.begin(), shape.end());
-        const auto shaped = voiced(pitches, steps);
+        const auto shaped = inverted(inversions);
         if (!shaped)
         {
             continue;

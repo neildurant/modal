@@ -9,6 +9,8 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <variant>
 #include <vector>
 
 using modal::core::chordName;
@@ -142,7 +144,7 @@ TEST_CASE("a chord is read as a root, a name or another for it, and a bass")
     CHECK(shown("C(1 3 4)") == "C(1 3 4)");
     CHECK(shown("C(1 3 4)/E") == "C(1 3 4)/E");
     CHECK(shown("C(1 3 5)") == "C");
-    CHECK(shown("C(1 3 5 8)") == "C");
+    CHECK(shown("C(1 3 5 8)") == "C(1 3 5 8)");
     for (const auto* text : {"", "H", "Cnonsense", "C/H", "CM11", "Csus", "C()", "C(1)", "C(3 5)",
                              "C(1 5 3)", "C(1 16)", "C/", "/E"})
     {
@@ -282,4 +284,127 @@ TEST_CASE("an altered dominant transposed keeps its tensions, in a key too")
     // Along the scale from G to A, B with it as the third, C# and not the key's C.
     CHECK(transposedChordInKey(chord, key, 1) == up);
     CHECK(writtenChord(transposedChordInKey(*parseChord("G7alt"), key, -4)) == "C7alt");
+}
+
+namespace
+{
+
+// The names asked for, in order.
+std::vector<modal::core::OwnChord> ownNames()
+{
+    std::vector<modal::core::OwnChord> own;
+    const std::vector<std::pair<std::string, std::string>> names{
+        {"8", "1 3 5 8"}, {"sus", "1 4 b7"},  {"34", "1 3 4"},     {"m34", "1 b3 4"},
+        {"3", "1 3"},     {"m3", "1 b3"},     {"4", "1 4"},        {"5", "1 5"},
+        {"58", "1 5 8"},  {"458", "1 4 5 8"}, {"8sus4", "1 4 5 8"}};
+    for (const auto& [name, degrees] : names)
+        own.push_back(std::get<modal::core::OwnChord>(modal::core::parseOwnChord(name, degrees)));
+    return own;
+}
+
+} // namespace
+
+TEST_CASE("chord names of the user's own are read and shown for exactly their notes")
+{
+    const auto own = ownNames();
+    const auto shown = [&](std::string_view text)
+    {
+        const auto chord = parseChord(text, own);
+        REQUIRE(chord);
+        return chordText(*chord, nullptr, own);
+    };
+    for (const auto* text :
+         {"C8", "Eb8", "C8/E", "Csus", "C34", "Cm34", "C3", "Cm3", "C4", "C5", "F#58", "C458"})
+    {
+        INFO(text);
+        CHECK(shown(text) == text);
+        CHECK(typedChord(*parseChord(text, own), nullptr, own) == text);
+    }
+    CHECK(shown("C8sus4") == "C458"); // two names for the same notes, the first shown
+    CHECK(shown("C(1 4 5 8)") == "C458");
+    // The standard names beside them, and those not read without them.
+    CHECK(shown("C") == "C");
+    CHECK(shown("C7sus4") == "C7sus4");
+    CHECK(shown("Csus4") == "Csus4");
+    CHECK_FALSE(parseChord("C8"));
+    CHECK_FALSE(parseChord("Csus"));
+}
+
+TEST_CASE("notes played are named by the user's own names where they're exactly theirs")
+{
+    const auto own = ownNames();
+    const auto named = [&](std::string_view notes)
+    {
+        std::vector<std::uint8_t> pitches;
+        std::size_t at = 0;
+        while (at < notes.size())
+        {
+            const auto end = std::min(notes.find(' ', at), notes.size());
+            pitches.push_back(*modal::core::parsePitch(notes.substr(at, end - at)));
+            at = end + 1;
+        }
+        return chordName(pitches, nullptr, own).value_or("-");
+    };
+    CHECK(named("C4 E4 G4 C5") == "C8");
+    CHECK(named("E4 G4 C5 E5") == "C8/E");
+    CHECK(named("C4 F4 Bb4") == "Csus");
+    CHECK(named("C4 E4 F4") == "C34");
+    CHECK(named("C4 Eb4 F4") == "Cm34");
+    CHECK(named("C4 E4") == "C3");
+    CHECK(named("C4 Eb4") == "Cm3");
+    CHECK(named("C4 F4") == "C4");
+    CHECK(named("C4 G4") == "C5");
+    CHECK(named("C4 G4 C5") == "C58");
+    CHECK(named("C4 F4 G4 C5") == "C458");
+    // The octave isn't at the top, so it's only a C.
+    CHECK(named("C4 G4 C5 E5") == "C");
+    CHECK(named("C4 F4 G4 Bb4") == "C7sus4");
+    // An inversion of one without an 8 leaves the standard name first.
+    CHECK(named("F4 Bb4 C5") == "Fsus4");
+    CHECK(named("E4 F4 C5") == "C34/E");
+}
+
+TEST_CASE("a chord name of the user's own says what's wrong with it")
+{
+    const auto wrong = [](std::string_view name, std::string_view degrees)
+    { return std::holds_alternative<std::string>(modal::core::parseOwnChord(name, degrees)); };
+    CHECK_FALSE(wrong("8", "1 3 5 8"));
+    CHECK(wrong("", "1 3 5"));
+    CHECK(wrong("b5", "1 3 b5")); // Cb5 would be C flat's fifth
+    CHECK(wrong("#5", "1 3 #5"));
+    CHECK(wrong("6/9", "1 3 5 6 9"));
+    CHECK(wrong("x(y)", "1 3 5"));
+    CHECK(wrong("x", "3 5"));
+    CHECK(wrong("x", "1 5 3"));
+    CHECK(wrong("x", "1"));
+    CHECK(wrong("x", "1 3 q"));
+}
+
+TEST_CASE("a chord with a note in two octaves is shown and typed with both")
+{
+    const auto chord = *parseChord("C(1 4 5 8)");
+    CHECK(chordText(chord, nullptr) == "C(1 4 5 8)");
+    CHECK(typedChord(chord, nullptr) == "C(1 4 5 8)");
+    CHECK(chordText(*parseChord("C(1 3 5 8)/E"), nullptr) == "C(1 3 5 8)/E");
+    // One whose name means its notes in other octaves is typed by them, to be the same again.
+    CHECK(chordText(*parseChord("C(1 5 10)"), nullptr) == "C");
+    CHECK(typedChord(*parseChord("C(1 5 10)/G"), nullptr) == "C(1 5 10)/G");
+    CHECK(typedChord(*parseChord("F#m7"), nullptr) == "F#m7");
+}
+
+TEST_CASE("a chord moved along a scale keeps a note in two octaves, and the user's own names")
+{
+    const auto own = ownNames();
+    const auto key = *modal::core::parseKey("C major", modal::core::builtInScales());
+    const auto moved = [&](std::string_view text, int degrees)
+    {
+        return chordText(transposedChordInKey(*parseChord(text, own), key, degrees, own), &key,
+                         own);
+    };
+    CHECK(moved("C8", 1) == "D(1 b3 5 8)");
+    CHECK(moved("C8", 4) == "G8");
+    CHECK(moved("C458", 1) == "D458");
+    CHECK(moved("C34", 1) == "Dm34");
+    CHECK(moved("C34", 4) == "G34");
+    CHECK(moved("C", 1) == "Dm");
 }

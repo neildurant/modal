@@ -22,6 +22,7 @@ constexpr std::array<std::string_view, 12> kNames{"C",  "Db", "D",  "Eb", "E",  
 constexpr int kHighest = 24; // semitones above a root: two octaves, a fifteenth
 
 constexpr std::string_view kLetters = "CDEFGAB";
+constexpr int kOctave = 12;
 constexpr std::array<int, 7> kNaturals{0, 2, 4, 5, 7, 9, 11};
 
 std::vector<std::string_view> words(std::string_view text)
@@ -130,6 +131,19 @@ Classes classesOf(std::span<const int> above)
         classes.set(static_cast<std::size_t>(semitones % 12));
     }
     return classes;
+}
+
+// Whether a chord has a note in two octaves, which no standard name says.
+bool doubles(std::span<const int> above)
+{
+    return classesOf(above).count() < above.size() + 1;
+}
+
+const OwnChord* ownFor(std::span<const int> above, OwnChords own)
+{
+    const auto found = std::ranges::find_if(own, [&](const OwnChord& each)
+                                            { return std::ranges::equal(each.above, above); });
+    return found == own.end() ? nullptr : &*found;
 }
 
 // The standard names, the one table that chords are shown, read and found by.
@@ -403,6 +417,50 @@ std::string withBass(const std::string& name, const Chord& chord, const std::str
     return chord.bass == chord.root ? name : name + "/" + bassName;
 }
 
+// One of the user's own chords, its root lowest, or else inverted, whose notes are exactly these,
+// rising; those with an 8 or those without.
+std::optional<Chord> ownChordOf(std::span<const int> pitches, OwnChords own, bool inverted,
+                                bool octaves)
+{
+    const auto fromLowest = [&](int pitch) { return pitch - pitches.front(); };
+    const auto lowest = static_cast<std::size_t>(pitches.front() % 12);
+    for (const auto& each : own)
+    {
+        const bool octave = std::ranges::find(each.above, kOctave) != each.above.end();
+        if (octave != octaves || each.above.size() + 1 != pitches.size() ||
+            (inverted && pitches.size() < 3))
+        {
+            continue;
+        }
+        if (!inverted)
+        {
+            if (std::ranges::equal(each.above, pitches.subspan(1), {}, {}, fromLowest))
+            {
+                return makeChord(std::string{kNames[lowest]}, each.above, std::nullopt);
+            }
+            continue;
+        }
+        for (const int bass : each.above)
+        {
+            if (bass % kOctave == 0)
+            {
+                continue;
+            }
+            const auto root = static_cast<std::size_t>(((pitches.front() - bass) % 12 + 12) % 12);
+            auto chord =
+                makeChord(std::string{kNames[root]}, each.above, std::string{kNames[lowest]});
+            const auto stacked = stackedChord(chord);
+            if (std::ranges::equal(
+                    stacked, pitches, {}, [&](int pitch) { return pitch - stacked.front(); },
+                    fromLowest))
+            {
+                return chord;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 std::optional<Chord> chordOf(Classes classes, int bass, bool rarer = false)
 {
     if (classes.count() < 3)
@@ -451,7 +509,7 @@ Chord transposedChord(const Chord& chord, int semitones)
                      chord.altered);
 }
 
-Chord transposedChordInKey(const Chord& chord, const Key& key, int degrees)
+Chord transposedChordInKey(const Chord& chord, const Key& key, int degrees, OwnChords own)
 {
     // Its notes from the root in one octave, each moved by degrees along the scale.
     const auto moved = [&](int pitch)
@@ -485,7 +543,17 @@ Chord transposedChordInKey(const Chord& chord, const Key& key, int degrees)
         intervals.push_back(to);
     }
     const auto named = std::ranges::find(qualities(), classesOf(intervals), &Quality::classes);
+    // As moved where that's a name of the user's own, or has a note in two octaves, which a
+    // standard name would lose.
+    std::ranges::sort(intervals);
+    const bool rising = std::ranges::adjacent_find(intervals) == intervals.end();
+    const bool exact = rising && (ownFor(intervals, own) != nullptr ||
+                                  (named != qualities().end() && doubles(intervals)));
     auto above = named != qualities().end() ? named->above : chord.above;
+    if (exact)
+    {
+        above = std::move(intervals);
+    }
     const auto rootClass = ((newRoot % 12) + 12) % 12;
     std::optional<std::string> bass;
     if (chord.bass != chord.root)
@@ -497,7 +565,74 @@ Chord transposedChordInKey(const Chord& chord, const Key& key, int degrees)
     return makeChord(pitchClassName(rootClass, &key), std::move(above), bass);
 }
 
-std::optional<Chord> parseChord(std::string_view text)
+std::variant<OwnChord, std::string> parseOwnChord(std::string_view name, std::string_view degrees)
+{
+    if (name.empty() || name.front() == 'b' || name.front() == '#' ||
+        name.find_first_of("/() ") != std::string_view::npos)
+    {
+        return "a chord's name is what follows its root, as 8 or m34, not starting with b or # "
+               "nor with a slash or brackets in it";
+    }
+    auto above = parseNotes(degrees);
+    if (!above)
+    {
+        return "a chord's notes are degrees from 1 up, rising, as 1 3 5 8 or 1 4 b7";
+    }
+    return OwnChord{std::string{name}, std::move(*above)};
+}
+
+bool hasOctave(const Chord& chord)
+{
+    return std::ranges::find(chord.above, kOctave) != chord.above.end();
+}
+
+std::vector<int> stackedChord(const Chord& chord)
+{
+    std::vector<int> pitches{chord.root};
+    for (const int above : chord.above)
+    {
+        pitches.push_back(chord.root + above);
+    }
+    const auto isBass = [&](int pitch) { return (pitch - chord.bass) % 12 == 0; };
+    if (std::ranges::none_of(pitches, isBass))
+    {
+        pitches.insert(pitches.begin(),
+                       chord.root - kOctave + ((chord.bass - chord.root) % 12 + 12) % 12);
+        return pitches;
+    }
+    if (isBass(chord.root))
+    {
+        return pitches;
+    }
+    // Inverted up until the bass is lowest, an 8 left out and put back over it.
+    const bool octave = hasOctave(chord);
+    if (octave)
+    {
+        std::erase(pitches, chord.root + kOctave);
+    }
+    while (!isBass(pitches.front()))
+    {
+        int moved = pitches.front();
+        pitches.erase(pitches.begin());
+        while (moved <= pitches.back())
+        {
+            moved += kOctave;
+        }
+        pitches.push_back(moved);
+    }
+    if (octave)
+    {
+        const int eighth = pitches.front() + kOctave;
+        const auto at = std::ranges::lower_bound(pitches, eighth);
+        if (at == pitches.end() || *at != eighth)
+        {
+            pitches.insert(at, eighth);
+        }
+    }
+    return pitches;
+}
+
+std::optional<Chord> parseChord(std::string_view text, OwnChords own)
 {
     while (!text.empty() && text.front() == ' ')
     {
@@ -529,6 +664,10 @@ std::optional<Chord> parseChord(std::string_view text)
         {
             return makeChord(std::move(*root), std::move(*above), bass);
         }
+    }
+    if (const auto named = std::ranges::find(own, text, &OwnChord::name); named != own.end())
+    {
+        return makeChord(std::move(*root), named->above, bass);
     }
     if (auto above = readAltered(text))
     {
@@ -596,17 +735,27 @@ std::string writtenTensions(const Chord& chord)
 
 } // namespace
 
-std::string typedChord(const Chord& chord, const Key* key)
+std::string typedChord(const Chord& chord, const Key* key, OwnChords own)
 {
-    auto text = chordText(chord, key);
+    auto text = chordText(chord, key, own);
     if (chord.altered)
     {
         text.insert(text.find(kAltered) + kAltered.size(), writtenTensions(chord));
+        return text;
+    }
+    const auto read = parseChord(text, own);
+    if (!read || read->above != chord.above)
+    {
+        // Its name means other notes, as C does for C(1 5 10): the notes in place of it.
+        const auto slash = chord.bass == chord.root ? std::string::npos : text.rfind('/');
+        const auto bass = slash == std::string::npos ? std::string{} : text.substr(slash);
+        const std::size_t root = text.size() > 1 && (text[1] == '#' || text[1] == 'b') ? 2 : 1;
+        return text.substr(0, root) + "(" + notesText(chord.above) + ")" + bass;
     }
     return text;
 }
 
-std::string chordText(const Chord& chord, const Key* key)
+std::string chordText(const Chord& chord, const Key* key, OwnChords own)
 {
     const auto spelled = [&](int note, const std::string& name)
     { return key && key->holds(note + 60) ? pitchClassName(note, key) : name; };
@@ -617,7 +766,14 @@ std::string chordText(const Chord& chord, const Key* key)
     {
         return withBass(root + std::string{kAltered}, chord, bass);
     }
-    const auto quality = std::ranges::find(qualities(), classesOf(chord.above), &Quality::classes);
+    if (const auto* named = ownFor(chord.above, own))
+    {
+        return withBass(root + named->name, chord, bass);
+    }
+    const auto quality =
+        doubles(chord.above)
+            ? qualities().end()
+            : std::ranges::find(qualities(), classesOf(chord.above), &Quality::classes);
     return withBass(root + (quality != qualities().end() ? std::string{quality->name}
                                                          : "(" + notesText(chord.above) + ")"),
                     chord, bass);
@@ -638,7 +794,7 @@ std::string writtenChord(const Chord& chord)
                     chord, chord.bassName);
 }
 
-std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer)
+std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer, OwnChords own)
 {
     if (pitches.empty())
     {
@@ -656,6 +812,15 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer
         return classes;
     };
     const int bass = sorted.front() % 12;
+    const std::vector<int> exactly(sorted.begin(), sorted.end());
+    for (const auto& [inverted, octaves] :
+         {std::pair{false, true}, std::pair{false, false}, std::pair{true, true}})
+    {
+        if (auto chord = ownChordOf(exactly, own, inverted, octaves))
+        {
+            return chord;
+        }
+    }
     if (auto chord = chordOf(pitchClasses(sorted), bass))
     {
         return chord;
@@ -684,6 +849,10 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer
             }
         }
     }
+    if (auto chord = ownChordOf(exactly, own, true, false))
+    {
+        return chord;
+    }
     // A melody note over a chord: the chord without it, if that changes what's there.
     const std::span<const std::uint8_t> below{sorted.data(), sorted.size() - 1};
     if (below.size() >= 3 && pitchClasses(below) != pitchClasses(sorted))
@@ -693,10 +862,11 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer
     return std::nullopt;
 }
 
-std::optional<std::string> chordName(std::span<const std::uint8_t> pitches, const Key* key)
+std::optional<std::string> chordName(std::span<const std::uint8_t> pitches, const Key* key,
+                                     OwnChords own)
 {
-    const auto chord = findChord(pitches);
-    return chord ? std::optional{chordText(*chord, key)} : std::nullopt;
+    const auto chord = findChord(pitches, false, own);
+    return chord ? std::optional{chordText(*chord, key, own)} : std::nullopt;
 }
 
 } // namespace modal::core

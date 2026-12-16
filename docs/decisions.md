@@ -1343,3 +1343,15 @@ See [design.md](design.md#chord-objects).
 **Tensions are chosen once, not followed.** The first plan had `nearest` among the values of Tensions, choosing once and then showing what it chose. But Leading's own value is `nearest`, and it keeps following, so one word in one panel would have meant two things. Making both follow was considered: but tensions are the chord's notes, its harmony, where Leading and the other voicing settings only move the same notes between octaves. A melody written over a b9 would clash if an edit to an earlier chord made it a #9. So choosing is a command, `, x C t`, as a setting stays in force and a command acts once.
 
 **The four usual pairs are what it chooses from,** a ninth and a fifth each. They all have as many notes, so how far they move can be compared; with fewer tensions a chord would seem nearer for having less in it.
+
+## Your own chord names (16 December 2026)
+
+See [design.md](design.md#chord-objects).
+
+**In `modalrc`, not the song.** As a song has the notes, names can be changed or added later without touching it, and songs already made gain them. Saving the names would have raised which wins where two machines differ. What's lost is which of two names for the same notes was typed.
+
+**None built in.** The names are band shorthand, and `Csus` in particular means different notes to different people. The manual has them as examples to copy.
+
+**The octave shown.** `C(1 3 5 8)` was shown as `C`, as standard names ignore octaves, so its top note was hidden, and lost when `, h c` repeated it. A name that hides a note only misleads, so a doubled note is now always said.
+
+**Inverting a chord with an 8** moved its root above its octave, E G C C. An 8 over a triad is heard as closing the chord with its lowest note again, so it goes with that note. Chords already in songs as `C(1 3 5 8)/E` are played so too.
