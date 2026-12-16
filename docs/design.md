@@ -354,7 +354,7 @@ Agreed 14 December 2026; [schedule.md](schedule.md) has the steps and [decisions
 - **Its symbol** stays `C7alt`, whatever its tensions, and `Calt` is read too. Tensions can be typed with it, `C7alt(b9 b13)`, and a song file has them so where they aren't the default. The same notes by another name, `C7#9`, stay by that name.
 - **Choosing them, `, x C t`.** Chooses, once, the usual tensions that move least from the chord object before, by the measure Leading uses, and with its voicing where Leading is on, so Leading then gives the voicing they were chosen by. They're then kept, whatever changes before them; pressed again, it chooses again. It isn't a value of Tensions: a setting stays in force, and a command acts once.
 - **Transposing** keeps its tensions; along a key's scale its root moves and it stays a `7alt`, as moving its notes along the scale would undo its alterations.
-- **Finding, `, h f`,** finds one with the usual tensions and its root lowest, where its notes have no other name.
+- **Finding, `, h f`,** finds one with the usual tensions and its root lowest, where its notes have no other name on that root (built 16 December 2026).
 - **Later,** `7alt` implies the altered scale to tools that read the harmony. Voicings without the root aren't planned.
 
 **Your own chord names** (to follow the chord/key track). Names defined by their notes from the bottom up, for showing, reading and finding chords. A name of the user's own matches the notes exactly and is tried before the standard names, which ignore octaves and doublings. Names wanted, as its test cases:

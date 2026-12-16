@@ -666,6 +666,23 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer
         {
             return chord;
         }
+        // Then an altered dominant on its root with the usual tensions, whose notes have no
+        // other name.
+        for (const auto tensions : kUsualTensions)
+        {
+            auto above = alteredNotes(tensions).value();
+            Classes classes;
+            for (int pc = 0; pc < 12; ++pc)
+            {
+                classes[static_cast<std::size_t>((bass + pc) % 12)] =
+                    classesOf(above)[static_cast<std::size_t>(pc)];
+            }
+            if (classes == pitchClasses(sorted))
+            {
+                return makeChord(std::string{kNames[static_cast<std::size_t>(bass)]},
+                                 std::move(above), std::nullopt, true);
+            }
+        }
     }
     // A melody note over a chord: the chord without it, if that changes what's there.
     const std::span<const std::uint8_t> below{sorted.data(), sorted.size() - 1};

@@ -85,7 +85,8 @@ std::string writtenChord(const Chord& chord);
 // out, as a melody over a chord, and tried again. None for fewer than three pitch classes, or
 // none that match. Its notes are spelled as lead sheets usually are: Db, Eb, F#, Ab and Bb.
 // With rarer, the chords that are otherwise only read, such as 7b5 and 7#9, are looked for too,
-// on the lowest note alone, before leaving any note out.
+// on the lowest note alone, before leaving any note out, and after them altered dominants with
+// the usual tensions.
 std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer = false);
 
 // That chord's name: FMaj7, Am7, Bm7b5, C/E.

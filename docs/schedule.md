@@ -465,7 +465,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 1: in the core: the chord and its tensions, transposing, saving, and choosing the tensions nearest the chord before. Tests. Internal.
     - [x] **Done** — Step 2: in the piano roll and event list: the Tensions field, and `, x C t`. Accepted on trial 15 December 2026.
     - [x] **Done** — From that trial: the inspector's fields keep their places as each is edited, and the cursor landing on a chord object plays it. Accepted on trial 16 December 2026.
-    - [ ] **Doing** — Step 3: `, h f` finds them, checked against the passages recorded; then grammar, README and the manual, saying how Leading, which follows, differs from `, x C t`, which chooses once. Trial and review.
+    - [ ] **Doing** (built and written, awaiting trial and review) — Step 3: `, h f` finds them, checked against the passages recorded; then grammar, README and the manual, saying how Leading, which follows, differs from `, x C t`, which chooses once. Trial and review.
 - [ ] **To do** — Your own chord names, defined by their notes, for showing, reading and finding chords (asked for and placed here 10 December 2026). See [design.md](design.md#keys-and-chords).
 - [ ] **To do** — Text phrase entry: type a phrase in a compact, ABC-like syntax at the command line or in a prompt, e.g. `c4 d e f | g2 g`, and have it inserted at the cursor in the current grid and key.
 - [ ] **To do** — Chords by name: type Em9 or G/B to insert a voicing at the cursor, with the voicing style configurable (close, open, drop-2).

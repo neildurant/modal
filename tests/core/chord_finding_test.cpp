@@ -140,6 +140,43 @@ struct Playing
 
 } // namespace
 
+TEST_CASE("an altered dominant with the usual tensions is found as it was baked")
+{
+    Playing p{MODAL_ANY_PPQN()};
+    ChordObject object;
+    const auto play = [&](int bar)
+    {
+        for (const int pitch : chordObjectPitches(object, {}))
+            p.play({pitch}, bar * 16 * p.s, 16 * p.s);
+    };
+    for (const auto tensions : usualTensions())
+    {
+        INFO(tensions);
+        p.events = {};
+        object.chord = *withTensions(*parseChord("G7alt"), tensions);
+        object.registerPitch = 55;
+        play(0);
+        p.find();
+        REQUIRE(p.names() == Names{"G7alt"});
+        CHECK(tensionsText(p.found.objects[0].chord) == tensions);
+        CHECK(chordObjectPitches(p.found.objects[0], {}) == chordObjectPitches(object, {}));
+        CHECK(p.left().empty());
+    }
+    // Not where its notes have a name already, nor with its root elsewhere than lowest.
+    p.events = {};
+    object.chord = *parseChord("C7#9");
+    play(0);
+    object.chord = *parseChord("Db9"); // Db F Ab Cb Eb, some of G7alt's
+    play(1);
+    object.chord = *parseChord("G7alt/B");
+    play(2);
+    p.find();
+    const auto names = p.names();
+    CHECK(std::ranges::find(names, "C7#9") != names.end());
+    CHECK(std::ranges::none_of(p.found.objects,
+                               [](const ChordObject& each) { return each.chord.altered; }));
+}
+
 TEST_CASE("chords held a while each are found as they're voiced")
 {
     Playing p{MODAL_ANY_PPQN()};

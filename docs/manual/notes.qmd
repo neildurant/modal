@@ -117,7 +117,8 @@ the cursor; the corresponding Alt-letter bindings are alternatives.
 Adding Shift gives the finer time nudge or the larger pitch step shown below.
 Pitch changes can be heard through **audition**:
 a short playback of the current note as the cursor lands on it, a note is
-added, or one note is moved to another pitch. Audition uses the track's output
+added, or one note is moved to another pitch. Landing on a chord object
+(@sec-chord-objects) plays all its notes. Audition uses the track's output
 and channel. It does not run while the song is playing or recording, or while
 a Visual selection grows. `, T a` switches it on or off.
 

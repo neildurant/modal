@@ -149,7 +149,8 @@ after counts multiply.
 | `, h b` | Bake the chord object here, or the bar's or selection's, into notes |
 | `, h f` | Find the chords in the bar's or selection's notes, in the settings panel |
 | Alt-Up / Alt-Down, with Shift | On a chord object: transpose it a semitone, move it an octave |
-| `e` on a chord object | Chord, Start, Length, Register, Inversion, Shape, Leading, Velocity |
+| `, x C t` and a range, `:voice-tensions` | Choose a `7alt`'s tensions, once, to suit the chord object before it |
+| `e` on a chord object | Chord, Tensions (for a `7alt`), Start, Length, Register, Inversion, Shape, Leading, Velocity |
 | `:transpose 2 harmony=yes` / `harmony=no` | Transpose with the keys, or leaving them, without being asked |
 
 @sec-keys-chords explains these.
