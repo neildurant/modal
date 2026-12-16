@@ -21,6 +21,7 @@ add_library(modal_core STATIC
     document.cpp
     chords.cpp
     chord_finding.cpp
+    phrase.cpp
     chord_object.cpp
     pitch.cpp
     ramp.cpp
