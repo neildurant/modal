@@ -1357,3 +1357,19 @@ See [design.md](design.md#chord-objects).
 **Inverting a chord with an 8** moved its root above its octave, E G C C. An 8 over a triad is heard as closing the chord with its lowest note again, so it goes with that note. Chords already in songs as `C(1 3 5 8)/E` are played so too.
 
 **Finding one struck after the same chord without its octave** (decided while building, 16 December 2026). Finding treats a chord struck again on the next beat as one held, comparing pitch classes, so C then C8 would have been one `C`. As the names differ, they're two chords. This is decided only among struck chords: a single high C played as a tune over a held C stays a note, as before.
+
+## Entering phrases (16 December 2026)
+
+See [design.md](design.md#entering-phrases).
+
+**Lengths as LilyPond writes them.** A number after a note is the fraction's denominator, lasting until another is given, so `c4 d e f` is four 1/4 notes. These are the digits `, n` already uses, and a bar of them reads as a bar. ABC's numbers multiply a default length instead, so the same text would be a 1/2 note and three 1/8 notes.
+
+**Relative octaves.** Each note goes nearest the one before, `'` and `,` going further, so a melody needs few octave marks. Absolute octaves would need a mark on most notes, the digits already being lengths.
+
+**A letter is always its own pitch.** `c` is C and `c#` and `db` are the same note, whatever the key, as in LilyPond. Following the key's signature, as ABC does, was offered and not taken: a letter that means different notes in different keys has to be thought about while typing, and the key already decides how notes are named on screen.
+
+**Bar checks refuse.** A `|` off a bar line is almost always a mistyped length, cheaper to fix while the phrase is in mind than to find later.
+
+**Put's rules.** Entering a phrase is a put of notes written rather than yanked, so it shares put's placement, takes and refusals rather than having rules of its own. A version moving the rest of the section later, as `P` does, waits until it's wanted.
+
+**Both a prompt and Insert mode.** Insert mode, brought forward from milestone 14 for this, is the main way, each note seen and heard as it's typed. The prompt takes pasted text, recalls earlier phrases, and suits macros and bindings, and is on `, p` as it costs only a free key. Both read the whole text typed with the same parser, Insert mode after every key, so Backspace needs no rules of its own. `c` as change, MIDI-keyboard step entry and Insert mode's other keys stay in milestone 14.

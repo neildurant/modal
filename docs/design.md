@@ -135,7 +135,7 @@ Editing follows Vim's model: `[count] operator [count] range-or-object`, with `.
 
 **Proposed editing behaviour.** These notes describe the intended interactions, not a backlog or implementation status. Work assignments are in schedule.md; implemented bindings are in grammar.md.
 
-- **Insert mode and step entry**, with `c` as change (delete the range and start step entry there, `cib`) and `Ctrl-Space` as its leader.
+- **Insert mode and step entry**, with `c` as change (delete the range and start step entry there, `cib`) and `Ctrl-Space` as its leader. Insert mode itself comes first, typing phrases (see [Entering phrases](#entering-phrases)).
 - **Scale lock** (`, T s` proposed), `k` / `j` then moving by scale steps, with a semitone motion that ignores it (key to decide); following a key's scale waits for a key or chord track.
 - **Moving in pitch:** `gk` / `gj` to the next note above or below sounding at the cursor's time (proposed).
 - **Sections:** recolouring (`, s c`), `:section length N`.
@@ -534,6 +534,20 @@ From the top: the inspector (the current note's details, or the cursor's positio
 
 `, e` opens a searchable list of non-note event types available at the cursor. Choosing a type opens its fields in order. Numeric fields show their range and invalid entries can be retried. Text fields take the text as entered. Enter in the last field inserts once at the cursor, and Escape cancels the whole insertion. Tempo can be entered on the conductor or from a track and replaces a tempo already at that time. `:event-insert EVENT` accepts the complete event in song-file syntax.
 
+### Entering phrases
+
+Agreed 16 December 2026; [schedule.md](schedule.md) has the steps and [decisions.md](decisions.md#entering-phrases-16-december-2026) the reasons. A phrase is typed in a compact text, much as LilyPond writes notes, and goes in at the cursor as ordinary notes: `c4 d e f | g2 g` is four 1/4 notes, C D E F, a bar check, and two 1/2-note Gs. It's typed in one go at a prompt, `, p`, or live in Insert mode, `i`, each note heard and seen as it's typed. Both read the same text in the same way.
+
+- **Pitches.** `c d e f g a b`, with `#` for a sharp and `b` for a flat after the letter (`f#`, `eb`, `bb`), one of either. A letter is always its own pitch, whatever the key, so `c#` and `db` are the same note; the key only names notes on screen, as everywhere. A `b` straight after a letter is its flat, so E then B is written with a space, `e b`.
+- **Octaves, relative.** Each note is the nearest of its letter to the note before: up where that's within a fourth by letter names, otherwise down. `'` puts it an octave higher than that and `,` an octave lower, repeated for more (`c''`). The first note is the nearest to the cursor's pitch in the piano roll, and elsewhere to the last note before the cursor on the track, or else to middle C. In a chord each note goes from the one before it in the chord, and the note after the chord from its first.
+- **Lengths.** A number after a note is its length as a fraction's denominator, `1` `2` `4` `8` `16` `32` `64`, with `.` for dotted and `t` for a triplet (`8.`, `8t`), the same digits, dot and `t` as `, n`. A length lasts until another is given; a first note without one has the track's default note length.
+- **Rests, ties and chords.** `r` is a rest, with a length as a note has (`r8`). `~` after a note ties it to the next, which must be the same pitch, making one note of both. `<c e g>2` is a chord, its length after the `>`.
+- **Bar checks.** `|` must fall on one of the track's bar lines, or the phrase is refused, saying how far off it is (`The 2nd | is 1/8 short of bar 4`). A phrase can start anywhere, so a pickup is written as it's played.
+- **Spaces** separate notes, and are otherwise ignored.
+- **What goes in.** Notes at the default note's velocity, on the track's channel. They go in at the cursor as `p` puts, over what's there and into the take playing, refused whole where `p` would be (a note onto another of its pitch, or out of range), and anything the text can't be read as is refused, naming it and where (`Can't read "h", the 5th`). The cursor then moves to the phrase's end, and in the piano roll to its last pitch, so the next phrase carries on. The piano roll and the event list take phrases; the arrangement and the conductor refuse them.
+- **The prompt, `, p` (`:phrase TEXT`).** Asks for the phrase at the cursor (`Phrase at 3:1:000:`), Up recalling earlier ones. Enter enters it as one undo step, and `.` enters the same phrase at the cursor again. The message says what went in (`Entered 7 notes in Lead at bar 3`).
+- **Insert mode, `i`.** In the piano roll and event list, `i` starts Insert mode, the message row showing `-- INSERT --` and the text typed so far. Each letter puts its note in at the cursor at the current length and plays it, the cursor moving past it; keys straight after a note change it, heard again: a length, the cursor moving to suit, `#` or `b`, and `'` or `,`. `r` leaves a rest, `~` ties, a chord is heard as `>` closes it, and `|` off a bar line is refused at once, saying how far off. A key the text can't take is refused and not added. Backspace takes back the last key typed, removing a note or putting back its length or octave, the cursor following, but not past where Insert mode began, so notes already there aren't deleted. Escape leaves it, all that was typed one undo step; `.` types the same again at the cursor, as in Vim. What's entered is the text typed since Insert mode began, read again after every key, so Backspace and the prompt can't disagree about what a phrase means.
+
 ### Drum maps
 
 A track can have a drum map, a name for each note number. Choose None, General MIDI or a custom map explicitly per track; channel 10 alone does not enable one (agreed 19 November 2026). With one, the keyboard column shows names (Kick, Snare, Closed HH) rather than note names, the inspector shows the name beside the note number, and `gp`, search, `:select pitch` and the palette take the names (`gp kick`, `/snare`). Unnamed pitches remain accessible by pitch or number. Names match without regard to case; ambiguous names offer choices. Drum tracks start with scale lock off.
@@ -687,7 +701,7 @@ Recorded events are timestamped by the engine at arrival, never by the UI, so re
   - **Saved with the song (agreed and built 25 November 2026).** The range is part of the song's recording setup, as arming tracks, replace or overdub and the count-in are: saved with the song, and arming or clearing it an undo step that marks the song modified. An edit that leaves it nowhere clears it within the same undo step, so undoing the edit brings the range back. A section range is saved as which section it is, the section ids being the session's alone; a label range by its labels' sections and names; a time span as its times.
   - **Switching it off (decided and built 25 November 2026, after the loop's `, L t`).** `, P t` (`punch-toggle`) switches punching off, keeping the range armed and saved (` off` on the `punch` line), and on again, an undo step either way. While off, `R` records from the play-from marker as if nothing were armed, the bracket shows dim and `PUNCH` is off. Arming a range switches punching on.
 - **Step entry from a MIDI keyboard:** play a note or chord; it is entered at the cursor with the default note length (see Editing grammar), and the cursor advances. Keys on the computer keyboard change the length, insert rests and tie.
-- **Step entry from the computer keyboard:** in Insert mode, letters enter pitches (e.g. `c d e f g a b` plus accidentals and octave keys) and digits set durations.
+- **Step entry from the computer keyboard:** in Insert mode, letters enter pitches (`c d e f g a b` plus accidentals and octave keys) and digits set durations, as [Entering phrases](#entering-phrases) describes (agreed 16 December 2026).
 - **Playable computer keyboard (later):** a tracker-style key-to-pitch layout using physical scancodes, with proper note-off on key release.
 - **MIDI thru and filtering:** per-input filters for channel, message type and range.
 - **What is recorded (decided in milestone 2).** All channel messages are recorded and sent thru. SysEx is recorded but not sent thru, since WinMM blocks while sending it; it reaches the engine in fixed-size chunks, so nothing allocates, which limits one SysEx to 32 KB. MIDI clock, active sensing and the other system real-time and system common messages (such as MTC and song position) are ignored.
@@ -1193,7 +1207,6 @@ Only unresolved design choices belong here, grouped by feature rather than imple
 
 **Keys and chords**
 
-- How the modalrc defines a chord name, perhaps `chord sus 1 4 b7` as `scale` defines a scale.
 - Whether a song-wide harmony row is wanted after all, as a reference chord objects could follow, so that changing a bar's harmony changes every part following it (left out 14 December 2026, until a use is found).
 
 **Step entry**

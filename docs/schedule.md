@@ -470,7 +470,11 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 1: in the core: the names, matched exactly; the 8 going with the lowest note; a note in two octaves shown, typed and kept along a scale. Tests. Internal, but for those last.
     - [x] **Done** — Step 2: `chordname` in `modalrc`, and everywhere chords are named or typed. Trial.
     - [x] **Done** — Step 3: `, h f` finds them, of three notes or more, as played, before doubled notes are left aside; then the configuration page, grammar and the manual, with the names wanted as examples. Accepted on trial and review 16 December 2026.
-- [ ] **To do** — Text phrase entry: type a phrase in a compact, ABC-like syntax at the command line or in a prompt, e.g. `c4 d e f | g2 g`, and have it inserted at the cursor in the current grid and key.
+- [ ] **Doing** — Entering phrases: type a phrase in a compact text, as LilyPond writes notes, e.g. `c4 d e f | g2 g`, at a prompt or live in Insert mode, and have it entered at the cursor (plan agreed 16 December 2026, Insert mode brought forward from milestone 14 for it). See [design.md](design.md#entering-phrases).
+    - [ ] **Doing** — Step 1: in the core: reading a phrase into notes, from a start, meter, starting pitch and default note, with mistakes named and placed. Tests. Internal.
+    - [ ] **To do** — Step 2: `, p` and `:phrase`: entered at the cursor as a put, one undo step, `.` repeating it, the cursor moving on. Trial.
+    - [ ] **To do** — Step 3: Insert mode on `i`: each note entered and heard as it's typed, Backspace, Escape keeping it as one undo step, `.` repeating it. Trial.
+    - [ ] **To do** — Step 4: grammar, README and the manual, explaining both. Review.
 - [ ] **To do** — Chords by name: type Em9 or G/B to insert a voicing at the cursor, with the voicing style configurable (close, open, drop-2).
 - [ ] **To do** — Editable inversions of performed chords on the chord track. Audition inversions across a progression, return to the original voicing at any time, and bake the chosen inversions into ordinary notes.
 - [ ] **To do** — Change mode: move a phrase between modes by scale degree, e.g. major to Dorian, or minor to Phrygian. A quick way to recolour a theme.
@@ -486,7 +490,7 @@ Deliver in this order, building on linear recording:
 
 - [ ] **To do** — Detailed per-input channel, message-type and range filtering.
 - [ ] **To do** — MIDI keyboard step entry: notes, chords, rests, ties and cursor advancement.
-- [ ] **To do** — Computer-keyboard step entry and Insert mode, including `c` as change followed by entry.
+- [ ] **To do** — Computer-keyboard step entry: `c` as change followed by entry, and Insert mode's other keys (Insert mode itself, typing phrases, brought forward to milestone 13, 16 December 2026).
 - [ ] **To do** — Playable computer keyboard, with note-off on key release.
 
 Build on milestone 8's input and monitoring. Settle the Insert-mode palette/step-entry keys before binding them.
