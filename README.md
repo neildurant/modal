@@ -79,6 +79,7 @@ At the top of the ruler, above the tracks, is the section strip: `gs` (or `k` fr
 | `gg` `G`, `]s` `[s`, `]l` `[l` | The song's start and end (`5G` bar 5), sections, labels (`:label fix the fill` puts one at the cursor, `:label-delete` deletes it, `, l v` moves one to the cursor, a loop or punch range between labels following it) |
 | `zh` `zl`, `Ctrl-T` | A finer or coarser grid, triplets on or off (`:grid 1/16` sets it) |
 | `zi` `zo` `z0`, `zz` | Fewer or more bars to a page, or back to the page size it opens at; centre the cursor |
+| `i`, `, p` | Type a phrase, as `c4 d e f \| g2 g`: in Insert mode, each note going in and heard as it's typed, until Escape; or at a prompt, all at once (`:phrase`). In the event list too |
 | `o`, `O` | Add the track's default note at the cursor; or add it and move on to its end (`8O` eight in a row) |
 | `, n n`, `, n 8`, `, n v`, `, n s` | The track's default note: take this note's length and velocity, set a length (`, n 1` to `, n 3`, `.` dotted, `t` triplet, `g` the grid), the velocity, or both in the settings panel; `:len 1/8` sets the length |
 | `x` `Y` | Delete or yank this note |

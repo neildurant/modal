@@ -311,6 +311,64 @@ TEST_CASE("the manual's tutorial song and worked edits agree", "[manual]")
     }
 }
 
+TEST_CASE("the notes chapter's phrases say what they're said to", "[manual]")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const auto q = ppqn.quarter();
+    struct Heard
+    {
+        core::Tick at;
+        int pitch;
+        core::Tick length;
+
+        bool operator==(const Heard&) const = default;
+    };
+    // On a track of its own, from middle C.
+    const auto entered = [&](std::u32string_view text)
+    {
+        Manual m{ppqn};
+        m.type(U"gagg0j,ta");
+        m.press(NamedKey::Escape);
+        m.type(U"grgg");
+        m.answer(U"gpC4");
+        m.answer(U",p" + std::u32string{text});
+        std::vector<Heard> notes;
+        for (const auto& event : m.document.song().events(*m.ws.pianoRoll().cursor().track).all())
+        {
+            const auto& note = std::get<core::Note>(event.data);
+            notes.push_back({event.tick, note.pitch, note.duration});
+        }
+        return notes;
+    };
+    const auto pitches = [&](std::u32string_view text)
+    {
+        std::vector<int> found;
+        for (const auto& note : entered(text))
+            found.push_back(note.pitch);
+        return found;
+    };
+    using Notes = std::vector<Heard>;
+    using Pitches = std::vector<int>;
+    CHECK(entered(U"c4 d e f | g2 g") == Notes{{0, 60, q},
+                                               {q, 62, q},
+                                               {2 * q, 64, q},
+                                               {3 * q, 65, q},
+                                               {4 * q, 67, 2 * q},
+                                               {6 * q, 67, 2 * q}});
+    CHECK(pitches(U"c f") == Pitches{60, 65});
+    CHECK(pitches(U"c g") == Pitches{60, 55});
+    CHECK(pitches(U"c g'") == Pitches{60, 67});
+    CHECK(pitches(U"eb") == Pitches{63});
+    CHECK(pitches(U"e b") == Pitches{64, 59});
+    CHECK(pitches(U"c8 d e f g a b c") == Pitches{60, 62, 64, 65, 67, 69, 71, 72});
+    CHECK(pitches(U"<c e g>2 <a c e>") == Pitches{60, 64, 67, 57, 60, 64});
+    // From the first bar's last beat to the middle of the second.
+    const auto tied = entered(U"g2. a4~ | a2 g");
+    REQUIRE(tied.size() == 3);
+    CHECK(tied[1].at == 3 * q);
+    CHECK(tied[1].length == 3 * q);
+}
+
 TEST_CASE("the keys and chords chapter's progression, led, transposed and baked", "[manual]")
 {
     const auto ppqn = MODAL_ANY_PPQN();

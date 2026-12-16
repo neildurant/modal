@@ -27,7 +27,7 @@ Some keys mean different commands in different places: `J` joins sections on the
 - **Visual:** selecting before acting (`v`, `V`, `Ctrl-v`).
 - **Operator-pending:** after an operator, waiting for what it takes.
 - **The command line:** `:` for named commands (`:quantize 1/16 swing=55`), and the questions commands ask.
-- **Insert:** step entry, to come with milestone 8.
+- **Insert:** `i` in the piano roll and the event list, typing a phrase (see [Phrases](#phrases)), until Escape. Only the phrase's own keys, Backspace, Escape and `Ctrl-.` do anything there; `imap` binds others.
 
 ## Moving
 
@@ -288,7 +288,30 @@ Velocities stop at 1 and 127. Steps one after another on a note undo together, a
 
 **The grid and default note,** each track's own: `zh` `zl` finer and coarser, `Ctrl-t` triplets on and off, `:grid 1/16`, `:len 1/8`. The default note, which `o` adds, is the `, n` group (decided 7 December 2026): `, n n` takes the current note's length and velocity; `, n 1` `2` `4` `8` `6` `3` set a plain length, 1/1 to 1/32, 1/16 and 1/32 by their last digit; `, n .` dots it or takes the dot away and `, n t` makes it a triplet or straight, one in place of the other, from the grid's length while it follows the grid; `, n g` follows the grid again; `, n v` asks for the velocity, the dynamics offered (ppp 16 to fff 127 in steps of 16, a number, a dynamic or `80 mf` taken), as `:default-velocity 80` sets it; `, n s` shows Length and Velocity together in the settings panel, the inspector's New note following the draft, Ctrl-Enter keeping both as one undo step. Each change is an undo step, none where nothing changes, and the message row says the default note. In the piano roll only.
 
-**Audition:** the cursor landing on a note plays it, and on a chord object all its notes, by any move but in Visual mode, as does adding one with `o` or `O` (the first, of several) or moving one note to a new pitch, for its length but from 150 ms to a second, on the track's port and channel; not while playing or recording. `, T a` turns it on and off (the `audition` setting), the status line saying `Audition off` while it is.
+**Audition:** the cursor landing on a note plays it, and on a chord object all its notes, by any move but in Visual mode, as does adding one with `o` or `O` (the first, of several), typing one in Insert mode or moving one note to a new pitch, for its length but from 150 ms to a second, on the track's port and channel; not while playing or recording. `, T a` turns it on and off (the `audition` setting), the status line saying `Audition off` while it is.
+
+## Phrases
+
+A phrase typed as text, much as LilyPond writes notes, goes in at the cursor in the piano roll and the event list as ordinary notes at the default note's velocity, over what's there and into the take being edited, as `p` puts (agreed 16 December 2026).
+
+| Keys | Does |
+| --- | --- |
+| `i` (`:phrase-insert`) | Insert mode: each note goes in and is heard as it's typed. Backspace takes back the last key, no further than where it began; Escape leaves, closing an open chord and letting go of a tie to nothing |
+| `, p` (`:phrase c4 d e f`) | Asks for the phrase, Enter entering it all or, with a mistake in it, none; Up recalls earlier ones, refused ones too |
+
+| Text | Means |
+| --- | --- |
+| `c d e f g a b` | Notes, whatever the key, each the nearest of its letter to the one before (a fourth at most); the first, to the cursor's pitch in the piano roll, else to the last note before the cursor, or middle C |
+| `c#` `eb` | Sharp, flat, straight after the letter; `e b` is E then B |
+| `c'` `c,` | An octave up, down, repeated for more |
+| `c4` `c4.` `c8t` | A length, dotted, triplet: `1` to `64`, lasting until another; the track's default length until one's given |
+| `r` `r8` | A rest |
+| `<c e g>2` | A chord; the note after it goes from its first |
+| `c4~ c2` | A tie, making one note of both |
+| `\|` | Must fall on a bar line, or it's refused, saying how far off it is |
+
+- Either is one undo step, and `.` enters the same phrase at the cursor again. The cursor goes to the phrase's end, the next carrying on from there until the cursor moves; in the event list, with no row there, to its last note.
+- In Insert mode, a note that can't go in as it is, but which the next key could change, waits, the message row saying why: `c` over a C, on the way to `c#`, or the `3` of `32`. Another note is refused until it fits, and Escape leaves it out.
 
 ## Keys and chords
 
@@ -350,6 +373,7 @@ The leader is `,` (the `leader` setting). Its groups:
 | `, a` | Tempo: `r` make or change a tempo ramp, `R` bake one, `s` scale or shift the tempo, `t` thin its changes, `d` remove repeated ones (dedupe), `l` the tempo strip hidden, small or large |
 | `, b` | Bars on every track: `d` delete, `i` insert |
 | `, e` | Insert an event at the cursor, asking which |
+| `, p` | Enter a phrase at the cursor, asking for it (see [Phrases](#phrases)) |
 | `, k` | Takes: `o` keep only the playing take, `d` discard it |
 | `, h` | Harmony: `k` set the key, `t` transpose it, `d` delete the key change, `c` make a chord object, `b` bake chord objects into notes, `f` find the chords in notes (see Keys and chords) |
 | `, f` | Files: `f` open a file (`:e`), `o` switch to an open song (`:song-select`), `n` new song, `s` save, `S` save as, `c` close this song, `x` export MIDI, `i` import tracks from a file (`:track-import`), `r` recent songs (`:song-recent`), `t` the song's title (`:song-title`), `b` open a backup of the song's file as a new song (`:song-backups`) |

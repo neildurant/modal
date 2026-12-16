@@ -57,7 +57,7 @@ and Typst packages that are not bundled with the pinned Quarto release.
 - `index.qmd` introduces the book and key notation.
 - `first-session.qmd` explains the window, navigation, discovery and MIDI routing.
 - `editing-language.qmd` teaches selection, operators, objects, ranges and scope.
-- `notes.qmd`, `arrangement.qmd` and `tracks-recording.qmd` develop note editing,
+- `notes.qmd`, `arrangement.qmd` and `tracks-recording.qmd` develop note editing and typing phrases,
   song structure, track setup, transport and recording.
 - `harmony.qmd` explains the song's keys, chord objects and transposing with keys.
 - `performance.qmd` and `controllers.qmd` explain transforms, playback settings,

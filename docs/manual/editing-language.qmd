@@ -26,14 +26,16 @@ state in which the action has been chosen but its target has not.
 | Normal | Movement or an action | Start another operation |
 | Visual | A selection, then an action on it | Escape ends the selection |
 | Operator-pending | A target for the action already chosen | Escape cancels it |
+| Insert | A phrase, each note entered as you type it | Escape keeps the phrase |
 | Command line or a question | Text or one of the offered answers | Enter accepts; Escape cancels |
 
 Some editors use a question in the message row; others edit a field in
 place. Follow the prompt's instructions. A yes-or-no question takes `y`,
 `n` or Escape. Backspace on an empty input line does not dismiss it.
 
-Note entry currently uses commands such as `o` in the piano roll. A separate
-Insert mode for step entry is planned, but is not available in this edition.
+In **Insert mode**, letters are notes: `i` in the piano roll or the event list
+starts it, and @sec-phrases explains what to type. Single notes can also be
+added from Normal mode, with commands such as `o` in the piano roll.
 
 ## The musical example
 

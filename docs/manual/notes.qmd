@@ -109,6 +109,102 @@ The editor refuses to create an overlap with another note of the same pitch.
 An imported performance may already contain such overlaps; Modal retains
 that data, but ordinary entry and movement do not introduce new ones.
 
+## Typing a phrase {#sec-phrases}
+
+Adding notes one at a time means placing the cursor for each pitch. When you
+already know the tune, it is quicker to write it down. Modal reads a compact
+text, much as the notation program LilyPond does, and enters it as ordinary
+notes. This is four quarter notes and two half notes, two bars of 4/4:
+
+```text
+c4 d e f | g2 g
+```
+
+There are two ways to type one, in the piano roll and the event list, and
+both read the same text in the same way. **Insert mode**, `i` for insert, puts
+each note in as you type it, so you see and hear the phrase grow. `, p`, p for
+phrase, asks for the whole text at once, which suits a phrase you have ready
+or one like an earlier phrase.
+
+### What the text says
+
+The letters `a` to `g` always mean those notes, whatever the song's key. A `#`
+straight after it makes it sharp and a `b` makes it flat, so `eb` is E flat
+and `e b`, with a space, is E and then B. Capital letters mean the same notes,
+but a flat is always a small `b`.
+
+A number after a note is its length, by the bottom of its fraction: `4` for a
+1/4 note, `8` for a 1/8, as in the `, n` group. A `.` after it dots the length
+and a `t` makes it a triplet. A length lasts until you give another, which is
+why `c4 d e f` needs only one. A phrase that starts without a length uses the
+track's default note length, and its notes have the default note's velocity.
+
+Octaves follow the shape of a tune. Each note is the one of its letter
+**nearest the note before**, no more than a fourth away by letter names.
+From C4, `f` goes up to F4, while `g` goes down to G3. An apostrophe raises a
+note an octave from there and a comma lowers it one: `g'` after C4 is G4.
+Because steps always go to the nearest note, `c8 d e f g a b c` climbs a whole
+octave without a mark. The first note is the nearest to the cursor's pitch
+in the piano roll, and in the event list to the last note before the cursor.
+
+| Text | Meaning |
+| --- | --- |
+| `c` `c#` `db` | A note, sharp or flat |
+| `c'` `c,` | An octave higher or lower; repeat the mark for more |
+| `c4` `c4.` `c8t` | A 1/4 note, dotted 1/4, 1/8 triplet |
+| `r` `r8` | A rest, with a length as a note has |
+| `<c e g>2` | A chord, its length after the `>` |
+| `a4~ a2` | A tie: one note as long as both |
+| `|` | A check that a bar line falls here |
+
+In a chord, each note goes nearest the one before it in the chord, and what
+follows the chord goes nearest its **first** note. So `<c e g>2 <a c e>` from
+middle C is a C major chord and then an A minor one just below it, from A3.
+
+The `|` enters nothing. It is there to catch mistakes: if it does not fall on
+one of the track's bar lines, it is refused, saying how far off it is, which
+usually means that a length just before it is wrong. Leave bar lines out
+if you prefer. A note can be tied across one: `g2. a4~ | a2 g` holds the A
+from the last beat of the first bar to the middle of the second.
+
+### Insert mode: hearing it as you type
+
+`i` starts Insert mode at the cursor. The status line shows `INSERT`, and the
+message row says where the phrase starts and what you have typed. Each letter
+enters a note at the current length and plays it, and the cursor moves past
+it. What you type straight after a note changes it: in `eb8` you hear E, then
+E flat, and then the shorter note. A chord is heard when `>` closes it.
+
+Backspace takes back the last key typed, undoing whatever it did, but goes no
+further than where the phrase began, so the music already there is safe.
+Escape returns to Normal mode. The whole phrase is then one undo step, and `.`
+enters it again at the cursor.
+
+A phrase goes over what is already there, as `p` does, and a note may not run
+into another of the same pitch. Sometimes a note does not fit yet but the next
+key could change that: `c` typed over a C on the way to `c#`, or the `3` of
+`32`. It **waits**, with the message row saying why, and goes in as soon as it
+fits. If you press Escape while it is waiting, it is left out.
+
+Letters, numbers and Space are all part of the phrase here, so the usual
+commands, Space for playback among them, wait until you leave. Ctrl-. still
+silences stuck notes.
+
+### The prompt: a phrase at once
+
+`, p` asks for a phrase, saying where it will start, and Enter enters it all.
+If anything in it cannot be read or will not fit, nothing goes in and the
+message says what was wrong. Press `, p` and Up to bring the text back and put
+it right; Up also recalls the phrases before it, to vary one of them. `.`
+enters the same phrase again. `:phrase c4 d e f` does the same from the `:`
+prompt. For a phrase you use often, record typing it as a macro
+(@sec-macros).
+
+Either way the cursor ends where the phrase does, so the next one carries
+straight on. In the event list, where there may be no row at that time, the
+cursor rests on the last note instead, and the next phrase still starts after
+it unless you move the cursor first.
+
 ## Cursor movement and note movement
 
 The ordinary arrow keys move the cursor, as do `h`, `j`, `k` and `l`.
@@ -117,7 +213,7 @@ the cursor; the corresponding Alt-letter bindings are alternatives.
 Adding Shift gives the finer time nudge or the larger pitch step shown below.
 Pitch changes can be heard through **audition**:
 a short playback of the current note as the cursor lands on it, a note is
-added, or one note is moved to another pitch. Landing on a chord object
+added or typed in Insert mode, or one note is moved to another pitch. Landing on a chord object
 (@sec-chord-objects) plays all its notes. Audition uses the track's output
 and channel. It does not run while the song is playing or recording, or while
 a Visual selection grows. `, T a` switches it on or off.

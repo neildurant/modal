@@ -232,7 +232,7 @@ Repeat is most useful when the intended edit is already correct. A Visual
 selection or a search-match workflow can be preferable when the target still
 needs to be inspected before each change.
 
-## Macros keep sequences of actions
+## Macros keep sequences of actions {#sec-macros}
 
 A **macro** records keys rather than musical events. `Qa` starts recording
 into macro a, and `Q` ends it. `@a` plays it; `@@` repeats the last macro,
