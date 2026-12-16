@@ -866,6 +866,8 @@ private:
     };
     std::optional<PhraseEnd> phraseEnd_;
     std::variant<PhrasePlace, CommandResult> phrasePlace() const;
+    std::string phraseLabel(core::Tick at) const; // "Phrase at 3:1:000: "
+    std::string insertLabel() const;
     void goToPhraseEnd(core::TrackId track, const core::Phrase& phrase);
     CommandResult phraseCommand(std::string_view text);
     CommandResult enterPhrase(std::string_view text, const PhrasePlace& place);

@@ -289,7 +289,7 @@ TEST_CASE("i types a phrase in Insert mode, each note going in as it's typed")
     using Notes = std::vector<Phrases::Played>;
     t.type(U"i");
     CHECK(t.ws.mode() == Mode::Insert);
-    CHECK(t.shows(U"-- INSERT --"));
+    CHECK(t.shows(U"Phrase at 1:1:0"));
     CHECK(t.shows(U" INSERT "));
     t.type(U"e");
     CHECK(t.notes() == Notes{{0, 64, q}});
@@ -308,7 +308,7 @@ TEST_CASE("i types a phrase in Insert mode, each note going in as it's typed")
     t.type(U"\x1b");
     CHECK(t.ws.mode() == Mode::Normal);
     CHECK(t.ws.message() == "Entered 4 notes in Lead at bar 1");
-    CHECK_FALSE(t.shows(U"-- INSERT --"));
+    CHECK_FALSE(t.shows(U"Phrase at"));
     const auto typed = t.notes();
 
     SECTION("as one undo step")

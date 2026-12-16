@@ -100,6 +100,16 @@ std::variant<Workspace::PhrasePlace, CommandResult> Workspace::phrasePlace() con
     return place;
 }
 
+std::string Workspace::phraseLabel(core::Tick at) const
+{
+    return "Phrase at " + view().position(at) + ": ";
+}
+
+std::string Workspace::insertLabel() const
+{
+    return phraseLabel(insert_->place.at);
+}
+
 void Workspace::goToPhraseEnd(core::TrackId track, const core::Phrase& phrase)
 {
     // To its end, or in the event list, with no row there, its last note.
@@ -122,7 +132,7 @@ CommandResult Workspace::phraseCommand(std::string_view text)
 
     // . types the phrase entered, whatever was recalled or corrected at the prompt to get it.
     const auto opening = repeat_.changeKeys.size();
-    askFor("Phrase at " + view().position(place.at) + ": ",
+    askFor(phraseLabel(place.at),
            [this, place, opening](const std::string& answer)
            {
                const auto result = enterPhrase(answer, place);
