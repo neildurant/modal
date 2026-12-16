@@ -8787,7 +8787,7 @@ bool PianoRollView::takeChordObject(std::size_t index, bool remove)
 void PianoRollView::hearChordObject(std::size_t index) const
 {
     const auto objects = shownChordObjects();
-    if (index >= objects.size() || objects[index].muted)
+    if (index >= objects.size())
     {
         return;
     }

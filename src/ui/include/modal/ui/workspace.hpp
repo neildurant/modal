@@ -1547,13 +1547,15 @@ private:
     bool rewind_ = true;
     bool thru_ = true;
     bool audition_ = true;
-    // The note under the piano roll's cursor after the last key, by track, time and pitch, so
-    // that one is heard only as the cursor lands on it.
+    // The note under the piano roll's cursor after the last key, by track, time and pitch, or
+    // the chord object, by its start and lowest note, so that one is heard only as the cursor
+    // lands on it.
     struct Heard
     {
         core::TrackId track{};
         core::Tick tick = 0;
         std::uint8_t pitch = 0;
+        std::optional<std::size_t> chordObject = std::nullopt; // which, if it's one
 
         friend bool operator==(const Heard&, const Heard&) = default;
     };

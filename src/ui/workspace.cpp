@@ -924,8 +924,22 @@ std::optional<Workspace::Heard> Workspace::noteHeardHere() const
     }
     const auto& song = document_.song();
     const auto& tracks = song.tracks();
+    if (pianoRoll_->track() >= tracks.size())
+    {
+        return std::nullopt;
+    }
+    // A chord object is heard as a note is (asked for on trial, 15 December 2026).
+    if (const auto object = pianoRoll_->currentChordObject())
+    {
+        const auto id = tracks[pianoRoll_->track()]->id();
+        const auto voicings = core::chordObjectVoicings(song.chordObjects(id));
+        return Heard{.track = id,
+                     .tick = song.chordObjects(id)[*object].start,
+                     .pitch = static_cast<std::uint8_t>(voicings[*object].front()),
+                     .chordObject = object};
+    }
     const auto index = pianoRoll_->currentNote();
-    if (!index || pianoRoll_->track() >= tracks.size())
+    if (!index)
     {
         return std::nullopt;
     }
@@ -951,7 +965,11 @@ void Workspace::auditionHere(std::uint64_t versionBefore)
     const bool landed = here && here != heard_ && !takeChoice_ && mode_ != Mode::Visual &&
                         document_.version() == versionBefore;
     heard_ = here;
-    if (landed)
+    if (landed && here->chordObject)
+    {
+        pianoRoll_->hearChordObject(*here->chordObject);
+    }
+    else if (landed)
     {
         auditionNote(here->track, (*pianoRoll_->targetEvents())[*pianoRoll_->currentNote()]);
     }

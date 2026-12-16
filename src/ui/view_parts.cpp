@@ -714,7 +714,7 @@ Region inspectorRegion(const Inspection& inspection, Rect bounds, int width, Cel
     const auto x = [&](int column) { return margin + column * cell.width; };
     const auto widthOf = [&](std::string_view name)
     {
-        constexpr std::array<std::pair<std::string_view, int>, 21> kWidths{{
+        constexpr std::array<std::pair<std::string_view, int>, 22> kWidths{{
             {"Bar", 10},
             {"Pitch", 9},
             {"Velocity", 8},
@@ -738,6 +738,7 @@ Region inspectorRegion(const Inspection& inspection, Rect bounds, int width, Cel
             {"Shape", 13}, // Equal power, and the list's arrow
             {"Amount", 6},
             {"Density", 12},
+            {"Leading", 9}, // nearest, and the list's arrow
         }};
         if (name == "Position" || name == "Ends" || name == "Start" || name == "End")
         {
@@ -790,13 +791,18 @@ Region inspectorRegion(const Inspection& inspection, Rect bounds, int width, Cel
         };
         cut(title);
         region.text.push_back({x(at), top, title, heading});
-        // Room for the cursor while editing, and for a list's arrow.
-        const int extra = !field.choices.empty() ? 2 : edited ? 1 : 0;
-        const int wide = std::max({static_cast<int>(title.size()),
-                                   static_cast<int>(text.size()) + extra, widthOf(field.heading)});
+        // Room for a list's arrow. While it's edited, the cursor's cell comes out of the gap
+        // after it, and something shorter typed leaves its width, so the fields after it keep
+        // their places (asked for on trial, 15 December 2026); only a longer value moves them.
+        const int arrow = !field.choices.empty() ? 2 : 0;
+        const int value = static_cast<int>(decodeUtf8(field.value).size());
+        const int typed = static_cast<int>(text.size());
+        const int least =
+            std::max({static_cast<int>(title.size()), value + arrow, widthOf(field.heading)});
+        const int box = edited ? std::max(least, typed + arrow + 1) : least;
         inspectorValue(region, shown, std::move(text), x(at), top + cell.height,
-                       std::min(wide, room), cell, editor, false, listAt);
-        at += wide + 3;
+                       std::min(box, room), cell, editor, false, listAt);
+        at += std::max(least, box - 1) + 3;
     }
     if (buttons)
         addPanelButtons(region, editor, cell);

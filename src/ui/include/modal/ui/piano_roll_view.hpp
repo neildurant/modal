@@ -263,6 +263,8 @@ public:
     // the cursor until another command (decided on trial, 14 December 2026); by its index in
     // shownChordObjects().
     std::optional<std::size_t> currentChordObject() const;
+    // Plays the notes one makes, together, a muted one's too, as a muted note is heard.
+    void hearChordObject(std::size_t index) const;
     // What the inspector shows: the current note, the lane's event or ramp, or an open draft.
     Inspection inspection() const;
     bool draftingRamp() const { return rampDraft_.has_value(); }
@@ -557,8 +559,6 @@ private:
     // taking it; ic its notes, y yanking them as plain notes, as baking it into the register,
     // and d refused, as they're made by it. Nothing done (none) where it isn't on one.
     std::optional<bool> operateOnChordObject(std::string_view op, std::string_view motion);
-    // Plays the notes one makes, together.
-    void hearChordObject(std::size_t index) const;
     // e on one: its settings in the inspector panel, each change made at once and
     // heard, all one undo step, Escape putting it back as it was.
     struct ChordDraft

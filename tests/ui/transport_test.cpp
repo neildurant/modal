@@ -2237,6 +2237,73 @@ TEST_CASE("audition plays the note the piano roll's cursor lands on, once, as pl
     CHECK(notesSent(p).size() == 1);
 }
 
+TEST_CASE("audition plays a chord object the piano roll's cursor lands on, all its notes, once")
+{
+    Playing p;
+    onTrackWithNotes(p);
+    auto& roll = p.ws.pianoRoll();
+    // A pitched one: chord objects aren't for drums.
+    for (int i = 0; i < 16 && p.document.song().tracks()[roll.track()]->drumMap; ++i)
+        p.press(Key::of(NamedKey::PageDown, kCtrl));
+    const auto& track = *p.document.song().tracks()[roll.track()];
+    REQUIRE_FALSE(track.drumMap);
+    const auto id = track.id();
+    const auto whole = p.document.song().ppqn().whole();
+    p.document.edit("Only chords", {},
+                    [&](core::Song& song)
+                    {
+                        song.updateEvents(id, [](core::EventList& events) { events = {}; });
+                        for (const int i : {0, 1})
+                        {
+                            core::ChordObject object;
+                            object.start = i * whole;
+                            object.length = whole;
+                            object.chord = *core::parseChord(i == 0 ? "C" : "G7");
+                            object.muted = i == 1;
+                            REQUIRE(song.addChordObject(id, object).done());
+                        }
+                    });
+    p.ws.refresh();
+    p.type(U"gg");
+    for (int i = 0; i < 128 && roll.pitch() >= 59; ++i)
+        p.press(Key::typed(U'j'));
+    REQUIRE_FALSE(roll.currentChordObject()); // below the C
+    notesSent(p);
+    const auto voicings = core::chordObjectVoicings(p.document.song().chordObjects(id));
+    const auto sounds = [&](std::size_t chord)
+    {
+        std::vector<std::pair<int, int>> notes;
+        for (const int pitch : voicings[chord])
+            notes.emplace_back(pitch + track.transpose, track.channel - 1);
+        return notes;
+    };
+    // Landed on by any move, as a note is: here from below it.
+    for (int i = 0; i < 128 && !roll.currentChordObject(); ++i)
+        p.press(Key::typed(U'k'));
+    REQUIRE(roll.currentChordObject() == 0);
+    CHECK(notesSent(p) == sounds(0));
+    // Moving about inside it plays nothing more.
+    p.press(Key::typed(U'k'));
+    REQUIRE(roll.currentChordObject() == 0);
+    CHECK(notesSent(p).empty());
+    // Tab to the next, heard though it's muted, as a muted note is, and back.
+    p.press(Key::of(NamedKey::Tab));
+    REQUIRE(roll.currentChordObject() == 1);
+    CHECK(notesSent(p) == sounds(1));
+    p.press(Key::of(NamedKey::Tab, kShift));
+    REQUIRE(roll.currentChordObject() == 0);
+    CHECK(notesSent(p) == sounds(0));
+    // Not as a Visual selection grows, nor with audition off.
+    p.type(U"v");
+    p.press(Key::of(NamedKey::Tab));
+    CHECK(notesSent(p).empty());
+    p.press(Key::of(NamedKey::Escape));
+    p.type(U",Ta");
+    p.press(Key::of(NamedKey::Tab, kShift));
+    p.press(Key::of(NamedKey::Tab));
+    CHECK(notesSent(p).empty());
+}
+
 TEST_CASE("audition is off with , T a, said in the status line, and silent while selecting")
 {
     Playing p;

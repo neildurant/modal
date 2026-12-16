@@ -1534,3 +1534,58 @@ TEST_CASE("the leader then x, C and t chooses altered dominants' tensions, once"
         CHECK(t.ws.message().starts_with("No altered dominants in E4 and the C in Keys"));
     }
 }
+
+TEST_CASE("the chord panel's fields keep their places as each is edited")
+{
+    Chords t;
+    t.document.edit("Both heard", {},
+                    [&](core::Song& song)
+                    {
+                        const auto id = song.tracks()[0]->id();
+                        auto f = song.chordObjects(id)[1];
+                        f.muted = false;
+                        f.chord = *core::parseChord("F7alt");
+                        song.replaceChordObject(id, 1, f);
+                    });
+    t.ws.refresh();
+    t.type(U"\t\t");
+    REQUIRE(t.view().currentChordObject() == 1);
+    // Where each heading is, left to right.
+    const auto places = [&]
+    {
+        std::vector<int> found;
+        const auto frame = t.ws.frame();
+        for (const auto* heading : {U"Chord", U"Tensions", U"Start", U"Length", U"Register",
+                                    U"Inversion", U"Shape", U"Leading", U"Velocity"})
+        {
+            // The last of that name, as the kind is Chord too.
+            int x = -1;
+            for (const auto& region : frame)
+                for (const auto& run : region.text)
+                    if (run.text == heading)
+                        x = std::max(x, run.x);
+            CHECK(x >= 0);
+            found.push_back(x);
+        }
+        return found;
+    };
+    const auto unedited = places();
+    CHECK(std::ranges::is_sorted(unedited));
+    t.type(U"e");
+    for (const auto* heading : {"Chord", "Tensions", "Start", "Length", "Register", "Inversion",
+                                "Shape", "Leading", "Velocity"})
+    {
+        INFO(heading);
+        t.goTo(heading);
+        CHECK(places() == unedited);
+    }
+    // Nor as something shorter is typed, or a choice with a longer name is made.
+    t.goTo("Chord");
+    t.type(U"A");
+    CHECK(places() == unedited);
+    t.type(U"\x1b");
+    t.goTo("Leading");
+    t.ws.handle(Key::of(NamedKey::Down), 0);
+    REQUIRE(t.field("Leading") == "nearest");
+    CHECK(places() == unedited);
+}
