@@ -92,6 +92,19 @@ can be used in different keys. This extends the available musical vocabulary
 without changing the semitone movement keys or creating a global scale lock.
 The definition belongs in `modalrc` when it should be available at startup.
 
+## Naming chords of your own
+
+`chordname` does the same for chords: a name and the chord's exact notes,
+counted from its root.
+
+```text
+chordname 8 1 3 5 8
+```
+
+This makes `C8` mean C E G C, typed, shown and found as a standard symbol is.
+A song still saves the notes themselves, so it plays the same without the
+name. @sec-own-chord-names explains the rules and suggests names to copy.
+
 ## Choosing a readable view
 
 Ctrl-plus and Ctrl-minus change text size, and Ctrl-0 returns to the configured

@@ -109,9 +109,10 @@ Symbols are typed much as they are written on a chart:
 | `Bm7b5`, `Bø` | Half-diminished |
 | `Em9`, `G13`, `C7#9` | Extended and altered chords |
 | `C7alt`, `Calt` | An altered dominant, whose tensions you choose (@sec-altered) |
-| `Csus2`, `Csus4` | Suspended chords; plain `sus` is refused, as it means different notes to different people |
+| `Csus2`, `Csus4` | Suspended chords; plain `sus` is refused, as it means different notes to different people, unless you name it yourself |
 | `G/B`, `G/A` | A chord over a bass note, which need not belong to it |
 | `C(1 3 4)` | A chord with no standard name, by its notes counted from the root |
+| `C8`, `Csus` | Names of your own, once you have defined them (@sec-own-chord-names) |
 
 Modal shows a chord in its own standard spelling, so `Cmaj7` appears as `CMaj7`.
 
@@ -200,6 +201,58 @@ press `, x C t` again.
 
 Transposing a `7alt`, by semitones or along the scale, keeps its tensions.
 
+## Chord names of your own {#sec-own-chord-names}
+
+A standard symbol names the notes of a chord but not how many times each is
+played. C E G and C E G C are both `C`, which is usually what a chart should
+say: the player chooses the voicing. Some musicians want more. A band may call
+the chord with its root repeated on top `C8`, or use `Csus` for C, F and Bb,
+which is not quite `C7sus4`, as that has a fifth too.
+
+The `chordname` command in your `modalrc` (@sec-customisation) gives a chord a
+name of your own by its exact notes, counted up from the root as degrees:
+
+```text
+chordname 8 1 3 5 8
+chordname sus 1 4 b7
+```
+
+The name is what follows the root, so these give `C8`, `F8`, `Csus`, `Bbsus`
+and so on. Once defined, a name works everywhere a standard one does. You can
+type it at `, h c` or into the Chord field, chord objects and the inspector show
+it, and `, h f` finds it in notes you have played.
+
+Here are some worth copying:
+
+| Line in `modalrc` | What it names | In C |
+| --- | --- | --- |
+| `chordname 8 1 3 5 8` | A triad with its lowest note again on top | `C8`: C E G C |
+| `chordname sus 1 4 b7` | A suspended chord with no fifth | `Csus`: C F Bb |
+| `chordname 34 1 3 4` | A third and a fourth together | `C34`: C E F |
+| `chordname m34 1 b3 4` | The same with a minor third | `Cm34`: C Eb F |
+| `chordname 58 1 5 8` | A power chord with its octave | `C58`: C G C |
+| `chordname 458 1 4 5 8` | A fourth and fifth under the octave | `C458`: C F G C |
+| `chordname 5 1 5` | A power chord of two notes | `C5`: C G |
+
+Three rules make them predictable:
+
+- **Exactly these notes.** A name of your own fits only the notes it lists, and
+  is tried before the standard names. C E G C is `C8`, while C E G is still `C`.
+  If two of your names have the same notes, the first in the file is shown, and
+  both can be typed.
+- **The 8 goes with the lowest note.** Over E, `C8` is `C8/E`: E G C E. The note
+  repeated on top is the one at the bottom, as the ear hears it closing the chord.
+- **A song keeps the notes, not the name.** It saves `C8` as `C(1 3 5 8)`, so it
+  plays the same on a computer without your names, and shows its notes there.
+  Names added or changed later apply to songs already written.
+
+Finding chords takes your names of three notes or more, exactly as played,
+the repeated note included. A two-note name such as `C5` is typed and shown but
+never found, as otherwise any two notes struck together would become a chord.
+
+None of these names is built in, because shorthand like `Csus` means different
+notes to different musicians. Choose those your band uses.
+
 ## Chord objects among your edits
 
 Ranges and selections take chord objects along with notes. Deleting, yanking
@@ -264,7 +317,8 @@ or rolled quickly form a chord, as do broken chords held by the
 sustain pedal. A slower line is taken to be a tune and stays as notes. So do short
 passing notes, and any note that the chord found cannot play, so nothing you played
 simply disappears. A `7alt` is found where its root is the lowest note, its tensions are one of the
-usual pairs and its notes have no plainer name.
+usual pairs and its notes have no plainer name. Chords by names of your own
+are found too (@sec-own-chord-names).
 
 The settings panel opens with the result already shown, and Space plays it.
 Change a setting and the result follows. The chord names appear on the message

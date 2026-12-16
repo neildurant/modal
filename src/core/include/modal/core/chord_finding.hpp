@@ -44,6 +44,8 @@ struct ChordFinding
     // A chord takes the melody's note only where it makes none without it, and never the bass's.
     Line melody = Line::Auto;
     Line bass = Line::Auto;
+    // The user's own names, found for three different notes or more, as they're played.
+    OwnChords own = {};
 };
 
 struct FoundChords

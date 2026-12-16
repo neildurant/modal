@@ -74,6 +74,7 @@ source more-keys
 - `ngroup KEYS "TITLE"` gives keys that start longer bindings a title for the hint menu, such as `ngroup <leader>T "Toggles"`; `vgroup` and the rest are for the other modes.
 - `keysection "TITLE"` starts a group of keys in the list of keys (`, ?`): the bindings after it in the same file are listed under it.
 - `highlight ROLE #rrggbb` sets the colour of a theme role.
+- `chordname NAME DEGREES` names a chord of your own by its notes from the root up, exactly, as `chordname 8 1 3 5 8` or `chordname sus 1 4 b7`. The name is what follows the root, so `C8` and `Fsus` are typed and shown; it can't start with `b` or `#`, or hold a slash, brackets or a space. Degrees start at 1 and rise, up to 15, with `b` and `#`. An 8 goes with whichever note is lowest, so `C8/E` is E G C E. Your names are tried before the standard ones, which ignore octaves, and of two for the same notes the first defined is shown; defining a name again changes it in its place. `, h f` finds those of three notes or more, exactly as played. A song keeps only the notes, as `C(1 3 5 8)`, so it plays the same anywhere and is shown by whichever names the machine has. None is built in; the supplied `modalrc` has examples to copy.
 - `source FILE` runs another command file, found relative to the file running it.
 
 Arguments are separated by spaces. As in a shell, double quotes keep spaces in an argument, with `\"` for a quote and `\\` for a backslash. A map command's keys are taken as they are, since `"` is itself a key.

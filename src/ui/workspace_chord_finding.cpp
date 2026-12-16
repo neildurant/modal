@@ -210,6 +210,7 @@ private:
             }
             how.melody = how_.melody;
             how.bass = how_.bass;
+            how.own = workspace_.ownChords();
             found_.emplace_back(id, core::findChords(song.events(id), events, how));
         }
     }

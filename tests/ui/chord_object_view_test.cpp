@@ -1666,3 +1666,43 @@ TEST_CASE("notes struck together are named by the user's own names")
     t.type(U"]b]b");
     CHECK(t.shows(U"C8"));
 }
+
+TEST_CASE("the leader then h and f finds chords by the user's own names, as played")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto objects = [&] { return t.document.song().chordObjects(id); };
+    t.document.edit(
+        "Played", {},
+        [&](core::Song& song)
+        {
+            song.updateEvents(
+                id,
+                [&](core::EventList& events)
+                {
+                    for (const int pitch : {60, 64, 67, 72})
+                        events.insert(
+                            {8 * t.q, core::Note{static_cast<std::uint8_t>(pitch), 90, 4 * t.q}});
+                });
+        });
+    t.ws.refresh();
+    t.type(U"]b]b");
+    const auto found = [&]
+    {
+        t.type(U",hf");
+        t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+        REQUIRE(objects().size() == 3);
+        return core::chordText(objects()[2].chord, nullptr, t.ws.ownChords());
+    };
+    SECTION("with them, its octave kept")
+    {
+        t.ws.setOwnChords({{"8", {4, 7, 12}}});
+        CHECK(found() == "C8");
+        CHECK(t.document.song().events(id).size() == 1); // bar 1's E4
+    }
+    SECTION("without them, its doubled note left aside")
+    {
+        CHECK(found() == "C");
+        CHECK(t.document.song().events(id).size() == 2);
+    }
+}

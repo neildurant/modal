@@ -1355,3 +1355,5 @@ See [design.md](design.md#chord-objects).
 **The octave shown.** `C(1 3 5 8)` was shown as `C`, as standard names ignore octaves, so its top note was hidden, and lost when `, h c` repeated it. A name that hides a note only misleads, so a doubled note is now always said.
 
 **Inverting a chord with an 8** moved its root above its octave, E G C C. An 8 over a triad is heard as closing the chord with its lowest note again, so it goes with that note. Chords already in songs as `C(1 3 5 8)/E` are played so too.
+
+**Finding one struck after the same chord without its octave** (decided while building, 16 December 2026). Finding treats a chord struck again on the next beat as one held, comparing pitch classes, so C then C8 would have been one `C`. As the names differ, they're two chords. This is decided only among struck chords: a single high C played as a tune over a held C stays a note, as before.

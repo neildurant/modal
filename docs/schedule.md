@@ -469,7 +469,7 @@ Deliver in this order, building on linear recording:
 - [ ] **Doing** — Your own chord names, defined by their notes, for showing, reading and finding chords (asked for and placed here 10 December 2026; plan agreed 16 December 2026). See [design.md](design.md#chord-objects).
     - [x] **Done** — Step 1: in the core: the names, matched exactly; the 8 going with the lowest note; a note in two octaves shown, typed and kept along a scale. Tests. Internal, but for those last.
     - [x] **Done** — Step 2: `chordname` in `modalrc`, and everywhere chords are named or typed. Trial.
-    - [ ] **To do** — Step 3: `, h f` finds them, of three notes or more, as played, before doubled notes are left aside; then the configuration page, grammar and the manual, with the names wanted as examples. Trial and review.
+    - [ ] **Doing** — Step 3: `, h f` finds them, of three notes or more, as played, before doubled notes are left aside; then the configuration page, grammar and the manual, with the names wanted as examples. Built and written 16 December 2026; awaiting trial and review.
 - [ ] **To do** — Text phrase entry: type a phrase in a compact, ABC-like syntax at the command line or in a prompt, e.g. `c4 d e f | g2 g`, and have it inserted at the cursor in the current grid and key.
 - [ ] **To do** — Chords by name: type Em9 or G/B to insert a voicing at the cursor, with the voicing style configurable (close, open, drop-2).
 - [ ] **To do** — Editable inversions of performed chords on the chord track. Audition inversions across a progression, return to the original voicing at any time, and bake the chosen inversions into ordinary notes.

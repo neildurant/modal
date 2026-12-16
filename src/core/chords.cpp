@@ -812,7 +812,10 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer
         return classes;
     };
     const int bass = sorted.front() % 12;
-    const std::vector<int> exactly(sorted.begin(), sorted.end());
+    // A pitch struck twice is one of the chord's notes.
+    std::vector<int> exactly(sorted.begin(), sorted.end());
+    const auto repeats = std::ranges::unique(exactly);
+    exactly.erase(repeats.begin(), repeats.end());
     for (const auto& [inverted, octaves] :
          {std::pair{false, true}, std::pair{false, false}, std::pair{true, true}})
     {

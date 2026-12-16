@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <initializer_list>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -66,6 +67,7 @@ struct Playing
         how.shortest = s;
         how.melody = melody;
         how.bass = bass;
+        how.own = own;
         found = findChords(events, all, how);
     }
 
@@ -74,7 +76,7 @@ struct Playing
         Names result;
         for (const auto& object : found.objects)
         {
-            result.push_back(chordText(object.chord, nullptr));
+            result.push_back(chordText(object.chord, nullptr, own));
         }
         return result;
     }
@@ -134,6 +136,7 @@ struct Playing
     std::vector<ChordObject> existing;
     ChordFinding::Line melody = ChordFinding::Line::Auto;
     ChordFinding::Line bass = ChordFinding::Line::Auto;
+    std::vector<OwnChord> own;
     bool asPlayed = false;
     FoundChords found;
 };
@@ -672,5 +675,95 @@ TEST_CASE("of a note doubled in another octave, the one nearer the chord's other
         CHECK(p.names() == Names{"C"});
         CHECK(played() == Pitches{48, 55, 64});
         CHECK(p.left() == Pitches{60});
+    }
+}
+
+TEST_CASE("chords of the user's own are found as they're played, of three notes or more")
+{
+    Playing p{MODAL_ANY_PPQN()};
+    const auto s = p.s;
+    const auto define = [&](std::vector<std::pair<std::string, std::string>> names)
+    {
+        for (const auto& [name, degrees] : names)
+            p.own.push_back(std::get<OwnChord>(parseOwnChord(name, degrees)));
+    };
+    // The names wanted (design.md, Your own chord names), of two for the same notes the first
+    // shown.
+    define({{"8", "1 3 5 8"},
+            {"sus", "1 4 b7"},
+            {"34", "1 3 4"},
+            {"m34", "1 b3 4"},
+            {"3", "1 3"},
+            {"m3", "1 b3"},
+            {"4", "1 4"},
+            {"5", "1 5"},
+            {"58", "1 5 8"},
+            {"458", "1 4 5 8"},
+            {"8sus4", "1 4 5 8"}});
+    const auto played = [&](std::size_t i)
+    { return chordObjectPitches(p.found.objects.at(i), {}); };
+
+    SECTION("each exactly as played")
+    {
+        const std::vector<Pitches> chords{{60, 64, 67, 72}, {64, 67, 72, 76}, {60, 65, 70},
+                                          {60, 64, 65},     {60, 63, 65},     {48, 55, 60},
+                                          {60, 65, 67, 72}};
+        for (std::size_t bar = 0; bar < chords.size(); ++bar)
+        {
+            for (const int pitch : chords[bar])
+                p.play({pitch}, static_cast<Tick>(bar) * 16 * s, 16 * s);
+        }
+        p.find();
+        REQUIRE(p.names() == Names{"C8", "C8/E", "Csus", "C34", "Cm34", "C58", "C458"});
+        for (std::size_t i = 0; i < chords.size(); ++i)
+        {
+            INFO(i);
+            CHECK(played(i) == chords[i]);
+        }
+        CHECK(p.left().empty());
+        CHECK(p.found.inexact == 0);
+    }
+    SECTION("but not two notes, as any two struck together would be chords")
+    {
+        p.play({60, 64}, 0, 16 * s);
+        p.play({60, 67}, 16 * s, 16 * s);
+        p.find();
+        CHECK(p.names().empty());
+        CHECK(p.left() == Pitches{60, 64, 60, 67});
+    }
+    SECTION("an inversion of one without an 8 after the standard names")
+    {
+        p.play({65, 70, 72}, 0, 16 * s);
+        p.find();
+        CHECK(p.names() == Names{"Fsus4"});
+    }
+    SECTION("the octave struck or not, another chord")
+    {
+        p.play({60, 64, 67}, 0, 16 * s);
+        p.play({60, 64, 67, 72}, 16 * s, 16 * s);
+        p.play({60, 64, 67}, 32 * s, 16 * s);
+        p.find();
+        CHECK(p.names() == Names{"C", "C8", "C"});
+        CHECK(p.left().empty());
+    }
+    SECTION("but a tune's note over a held chord, though it makes one, stays")
+    {
+        p.play({60, 64, 67}, 0, 16 * s);
+        p.play({72}, 4 * s, 4 * s);
+        p.play({74}, 8 * s, 4 * s);
+        p.find();
+        CHECK(p.names() == Names{"C"});
+        CHECK(p.left() == Pitches{72, 74});
+    }
+    SECTION("without them, doubled notes left aside as before")
+    {
+        p.own.clear();
+        p.play({60, 64, 67, 72}, 0, 16 * s);
+        p.play({48, 55, 60}, 16 * s, 16 * s);
+        p.find();
+        // C G C is the C struck again.
+        CHECK(p.names() == Names{"C"});
+        CHECK(p.times() == Ticks{0, 32});
+        CHECK(p.left() == Pitches{72});
     }
 }

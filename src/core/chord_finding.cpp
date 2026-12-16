@@ -111,18 +111,42 @@ void add(Pool& pool, const Pool& more)
     }
 }
 
-std::optional<Chord> named(std::span<const Played> played, const Pool& pool)
+// Whether a chord has one of its notes in two octaves, as C8 does, which only a name of the
+// user's own says.
+bool doubles(const Chord& chord)
 {
-    if (classesOf(played, pool).count() < 3)
+    Classes classes;
+    classes.set(classOf(chord.root));
+    for (const int above : chord.above)
     {
-        return std::nullopt;
+        if (classes.test(classOf(chord.root + above)))
+        {
+            return true;
+        }
+        classes.set(classOf(chord.root + above));
     }
+    return false;
+}
+
+// Three different notes or more make a chord: of the user's own where they're exactly one's,
+// though two of them may be the same note in two octaves, C G C; or else of three or more
+// different pitch classes.
+std::optional<Chord> named(std::span<const Played> played, const Pool& pool, OwnChords own)
+{
     std::vector<std::uint8_t> pitches;
     for (const auto n : pool)
     {
         pitches.push_back(static_cast<std::uint8_t>(played[n].pitch));
     }
-    return findChord(pitches, true);
+    auto different = pitches;
+    std::ranges::sort(different);
+    const auto repeats = std::ranges::unique(different);
+    different.erase(repeats.begin(), repeats.end());
+    if (different.size() < 3 || (own.empty() && classesOf(played, pool).count() < 3))
+    {
+        return std::nullopt;
+    }
+    return findChord(pitches, true, own);
 }
 
 // The notes to look at, in order, with where each is heard to.
@@ -505,7 +529,7 @@ Finder::Named Finder::name(const Pool& pool) const
                          [&](std::size_t n) { return !played_[n].bass; });
     for (const auto& tried : {under(chords), chords})
     {
-        if (auto chord = named(played_, tried))
+        if (auto chord = named(played_, tried, how_.own))
         {
             const auto classes = classesOf(*chord);
             const auto in = [&](std::size_t n) { return classes.test(classOf(played_[n].pitch)); };
@@ -603,7 +627,7 @@ Finder::Named Finder::struckAlone(const Pool& struck) const
     }
     const auto whole = [&](const Pool& tried) -> Named
     {
-        auto chord = named(played_, tried);
+        auto chord = named(played_, tried, how_.own);
         if (!chord || (classesOf(played_, tried) & ~classesOf(*chord)).any())
         {
             return std::nullopt;
@@ -716,7 +740,7 @@ Finder::Named Finder::closest(const Pool& notes) const
         Pool taken;
         std::ranges::copy_if(notes, std::back_inserter(taken), [&](std::size_t n)
                              { return std::ranges::binary_search(way, played_[n].pitch); });
-        if (auto chord = named(played_, taken);
+        if (auto chord = named(played_, taken, how_.own);
             chord && chordObjectPitches(voicedNearest(*chord, way), {}) == way)
         {
             return std::pair{std::move(*chord), std::move(taken)};
@@ -728,6 +752,14 @@ Finder::Named Finder::closest(const Pool& notes) const
 Finder::Named Finder::settled(Named found) const
 {
     if (!found)
+    {
+        return found;
+    }
+    // A name of the user's own with a note in two octaves is tried as played, before doubled
+    // notes are left aside.
+    if (const auto pitches = pitchesOf(found->second);
+        doubles(found->first) &&
+        chordObjectPitches(voicedNearest(found->first, pitches), {}) == pitches)
     {
         return found;
     }
@@ -870,7 +902,10 @@ std::size_t Finder::look(std::size_t s)
     found = settled(std::move(found));
     if (found)
     {
-        if (before != nullptr && sameChord(before->chord, found->first) && !stabbed)
+        // Struck with a note in another octave, or without one, a name of the user's own is
+        // another chord.
+        if (before != nullptr && sameChord(before->chord, found->first) &&
+            doubles(before->chord) == doubles(found->first) && !stabbed)
         {
             goOn(found->second);
         }
