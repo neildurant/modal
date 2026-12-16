@@ -89,13 +89,34 @@ public:
 
     std::variant<Phrase, PhraseError> read()
     {
-        if (std::ranges::all_of(text_, [](char c) { return c == ' '; }))
+        auto result = readAll();
+        tail_.struck = tiedNotes_;
+        if (auto* error = std::get_if<PhraseError>(&result))
+        {
+            tail_.open = start_.unfinished && mendable_;
+            error->tail = tail_;
+        }
+        else
+        {
+            std::get<Phrase>(result).tail = tail_;
+        }
+        return result;
+    }
+
+private:
+    std::variant<Phrase, PhraseError> readAll()
+    {
+        if (!start_.unfinished && std::ranges::all_of(text_, [](char c) { return c == ' '; }))
         {
             return fail(0, "Nothing to enter: type notes, as c4 d e f");
         }
         while (skipSpaces())
         {
             const char c = text_[at_];
+            if (letterIndex(c) || c == 'r' || c == '<')
+            {
+                tail_ = {.from = at_};
+            }
             if (letterIndex(c))
             {
                 if (auto error = note())
@@ -132,6 +153,7 @@ public:
             {
                 return unreadable(at_);
             }
+            tail_.open = atEnd() && !tied_ && c != '|';
         }
         if (tied_ && !start_.unfinished)
         {
@@ -140,7 +162,6 @@ public:
         return std::move(phrase_);
     }
 
-private:
     struct Head
     {
         int pitch = 0;
@@ -155,6 +176,7 @@ private:
         }
         return at_ < text_.size();
     }
+    bool atEnd() const { return at_ == text_.size(); }
     bool peek(char c) const { return at_ < text_.size() && text_[at_] == c; }
 
     // The space-separated word holding a place in the text, as a mistake is quoted.
@@ -226,6 +248,7 @@ private:
                           accidental;
         if (pitch < 0 || pitch > 127)
         {
+            mendable_ = atEnd(); // by an octave mark, or a sharp or flat
             return fail(begins, "\"" + word(begins) + "\" is " +
                                     (pitch < 0 ? "below the lowest note, C-1"
                                                : "above the highest note, G9"));
@@ -243,8 +266,10 @@ private:
             denominator = std::min(denominator * 10 + (text_[at_++] - '0'), 1000);
         }
         const bool given = at_ > begins;
+        lengthGiven_ = given;
         if (given && std::ranges::find(kLengths, denominator) == kLengths.end())
         {
+            mendable_ = atEnd() && (denominator == 3 || denominator == 6); // 32 or 64
             return fail(begins, "\"" + word(begins) + "\": a length is 1, 2, 4, 8, 16, 32 or 64");
         }
         int dots = 0;
@@ -299,6 +324,7 @@ private:
             std::ranges::sort(sorted);
             if (sorted != tiedPitches_)
             {
+                mendable_ = open || (atEnd() && !lengthGiven_ && text_.back() != '>');
                 return fail(begins, "\"" + word(begins) + "\" after a tie isn't the same note");
             }
             for (const auto i : tiedNotes_)
@@ -367,6 +393,7 @@ private:
         }
         elapsed_.add(length_);
         phrase_.end = now();
+        tiedNotes_.clear();
         return std::nullopt;
     }
 
@@ -401,6 +428,7 @@ private:
             const auto [pitch, step] = std::get<Head>(placed);
             if (std::ranges::find(pitches, pitch) != pitches.end())
             {
+                mendable_ = atEnd();
                 return fail(at_ - 1, "A chord has \"" + word(at_ - 1) + "\"'s note twice");
             }
             pitches.push_back(pitch);
@@ -415,6 +443,7 @@ private:
         {
             if (start_.unfinished)
             {
+                tail_.unclosed = true;
                 if (firstStep)
                 {
                     step_ = *firstStep;
@@ -471,6 +500,9 @@ private:
     std::vector<int> tiedPitches_;       // rising
     std::vector<std::size_t> tiedNotes_; // the last notes struck, lengthened by a tie
     std::size_t barChecks_ = 0;
+    PhraseTail tail_;
+    bool lengthGiven_ = false; // on the note being read
+    bool mendable_ = false;    // the mistake found could be put right by typing on
 };
 
 } // namespace

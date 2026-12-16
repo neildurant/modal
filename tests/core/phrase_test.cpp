@@ -232,3 +232,40 @@ TEST_CASE("a phrase as typed so far may end in an open chord or a tie")
     // Other mistakes are still mistakes.
     CHECK(t.error("c4 h").message == "Can't read \"h\", the 2nd in the phrase");
 }
+
+TEST_CASE("a phrase as typed so far says what typing on could change")
+{
+    Typing t{MODAL_ANY_PPQN()};
+    t.unfinished = true;
+    CHECK(t.phrase("").notes.empty());
+    CHECK(t.phrase("  ").end == 0);
+
+    const auto tail = t.phrase("c4 <e g>").tail;
+    CHECK(tail.from == 3);
+    CHECK(tail.open); // a length may follow
+    CHECK_FALSE(tail.unclosed);
+    CHECK(tail.struck == std::vector<std::size_t>{1, 2});
+    CHECK(t.phrase("c4 <e g").tail.unclosed);
+    CHECK_FALSE(t.phrase("c4 ").tail.open);
+    CHECK_FALSE(t.phrase("c4~").tail.open);
+    CHECK_FALSE(t.phrase("c4 d e f |").tail.open);
+    CHECK(t.phrase("c4 r").tail.struck.empty());
+    CHECK(t.phrase("c4~ c").tail.struck == std::vector<std::size_t>{0});
+
+    // Mistakes the next key could put right, and where the note they're in starts.
+    for (const auto* text : {"d c3", "d c6", "d r3", "c#~c", "d <c c", "<c e>~ <c"})
+    {
+        CAPTURE(text);
+        CHECK(t.error(text).tail.open);
+    }
+    CHECK(t.error("d c3").tail.from == 2);
+    t.nearest = 127;
+    CHECK(t.error("a").tail.open); // a, may follow
+    t.nearest = 60;
+    // And those it couldn't.
+    for (const auto* text : {"c5", "c3 ", "c3.", "c.", "c h", "c#~c4", "c#~c ", "c4 d |", "c >"})
+    {
+        CAPTURE(text);
+        CHECK_FALSE(t.error(text).tail.open);
+    }
+}

@@ -22,6 +22,7 @@ struct StatusBarState
         Normal,
         Visual,
         Edit,
+        Insert,
         Move,
         Freeze
     };

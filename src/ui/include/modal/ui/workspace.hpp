@@ -7,6 +7,7 @@
 #include <modal/core/document.hpp>
 #include <modal/core/freeze.hpp>
 #include <modal/core/merge.hpp>
+#include <modal/core/phrase.hpp>
 #include <modal/core/player.hpp>
 #include <modal/core/recording_session.hpp>
 #include <modal/core/tempo_shaping.hpp>
@@ -864,8 +865,46 @@ private:
         int nearest = 60;
     };
     std::optional<PhraseEnd> phraseEnd_;
+    std::variant<PhrasePlace, CommandResult> phrasePlace() const;
+    void goToPhraseEnd(core::TrackId track, const core::Phrase& phrase);
     CommandResult phraseCommand(std::string_view text);
     CommandResult enterPhrase(std::string_view text, const PhrasePlace& place);
+
+    // Insert mode, i (agreed 16 December 2026): the text typed since it began, read again after
+    // every key and entered into the song as it was before, so what's there is always what the
+    // text says.
+    static constexpr std::string_view kInsertCommand = "phrase-insert";
+    struct InsertState
+    {
+        PhrasePlace place;
+        core::Song before;
+        core::EditPlace from; // the view's place, for undo
+        SongCursor cursor;
+        std::uint64_t version = 0;                           // the song's when it began
+        std::size_t opening = 0;                             // keys that began it, for .
+        std::string text = {};                               // in full, a waiting note too
+        std::optional<std::uint64_t> entered = std::nullopt; // the song's version as last left
+        // Where in the text a note starts that can't go in as it is, though the next key may
+        // change it: c may become c# where there's a C already.
+        std::optional<std::size_t> waitingFrom = std::nullopt;
+        std::vector<core::Note> struck = {}; // the last note or chord heard, and its place
+        std::size_t struckFrom = 0;
+    };
+    struct Typed
+    {
+        core::Phrase phrase;
+        core::EventList events; // the target's, with the phrase's notes
+        std::string waiting = {};
+        std::optional<std::size_t> waitingFrom = std::nullopt;
+    };
+    std::optional<InsertState> insert_;
+    bool startInsert();
+    std::variant<Typed, std::string> readInsert(std::string_view text) const;
+    bool typeInsert(std::string text, bool heard);
+    bool insertKey(char32_t character);
+    bool insertBackspace();
+    bool insertStands();
+    void endInsert();
 
     // :section-split NAME starts a new section at the bar line of the cursor's bar, in the view's
     // own bars; :section-rename NAME renames the section at the cursor.

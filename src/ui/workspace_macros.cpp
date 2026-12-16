@@ -168,6 +168,16 @@ bool Workspace::playMacro(char32_t name, int count)
         }
         settleNaming(); // its undo group ending within the macro's
     }
+    if (macros_.failed)
+    {
+        // One stopped in Insert mode leaves it, rather than the next keys being typed there.
+        const auto why = std::pair{message_, messageKind_};
+        if (insert_)
+        {
+            endInsert();
+            setMessage(why.first, why.second);
+        }
+    }
     document_.endGroup();
     if (--macros_.depth == 0)
     {

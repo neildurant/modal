@@ -72,12 +72,13 @@ struct Phrases
     SongCursor cursor() const { return ws.pianoRoll().cursor(); }
     std::string promptText() const { return encodeUtf8(ws.commandLine().text()); }
 
-    // Keys typed, \n for Enter, \x1b for Escape and ^ for Up.
+    // Keys typed, \n for Enter, \x1b for Escape, \b for Backspace and ^ for Up.
     void type(std::u32string_view keys)
     {
         for (const char32_t each : keys)
             ws.handle(each == U'\n'     ? Key::of(NamedKey::Enter)
                       : each == U'\x1b' ? Key::of(NamedKey::Escape)
+                      : each == U'\b'   ? Key::of(NamedKey::Backspace)
                       : each == U'^'    ? Key::of(NamedKey::Up)
                                         : Key::typed(each),
                       0);
@@ -103,6 +104,15 @@ struct Phrases
                 found.push_back({event.tick, note->pitch, note->duration});
             }
         return found;
+    }
+
+    bool shows(std::u32string_view text) const
+    {
+        for (const auto& region : ws.frame())
+            for (const auto& run : region.text)
+                if (run.text.find(text) != std::u32string::npos)
+                    return true;
+        return false;
     }
 
     core::Tick q;
@@ -270,4 +280,182 @@ TEST_CASE("phrases are refused where there's no track to take them")
     }
     CHECK(t.ws.mode() == Mode::Normal);
     CHECK(t.document.version() == version);
+}
+
+TEST_CASE("i types a phrase in Insert mode, each note going in as it's typed")
+{
+    Phrases t{MODAL_ANY_PPQN()};
+    const auto q = t.q;
+    using Notes = std::vector<Phrases::Played>;
+    t.type(U"i");
+    CHECK(t.ws.mode() == Mode::Insert);
+    CHECK(t.shows(U"-- INSERT --"));
+    CHECK(t.shows(U" INSERT "));
+    t.type(U"e");
+    CHECK(t.notes() == Notes{{0, 64, q}});
+    CHECK(t.cursor().tick == q);
+    t.type(U"b"); // its flat
+    CHECK(t.notes() == Notes{{0, 63, q}});
+    t.type(U"8");
+    CHECK(t.notes() == Notes{{0, 63, q / 2}});
+    CHECK(t.cursor().tick == q / 2);
+    t.type(U" d r <c e");
+    CHECK(t.notes().size() == 4);
+    CHECK(t.cursor().tick == q + q / 2); // still at the chord
+    t.type(U">4");
+    CHECK(t.cursor().tick == 2 * q + q / 2);
+    CHECK(t.shows(U"eb8 d r <c e>4"));
+    t.type(U"\x1b");
+    CHECK(t.ws.mode() == Mode::Normal);
+    CHECK(t.ws.message() == "Entered 4 notes in Lead at bar 1");
+    CHECK_FALSE(t.shows(U"-- INSERT --"));
+    const auto typed = t.notes();
+
+    SECTION("as one undo step")
+    {
+        t.type(U"u");
+        CHECK(t.notes().empty());
+        CHECK_FALSE(t.document.canUndo());
+    }
+
+    SECTION("and the same as the prompt enters")
+    {
+        Phrases other{core::Ppqn{t.document.song().ppqn()}};
+        other.type(U",peb8 d r <c e>4\n");
+        CHECK(other.notes() == typed);
+        CHECK(other.cursor().tick == t.cursor().tick);
+    }
+
+    SECTION("with . entering it again after it")
+    {
+        t.type(U".");
+        CHECK(t.ws.mode() == Mode::Normal);
+        const auto notes = t.notes();
+        REQUIRE(notes.size() == 8);
+        CHECK(notes[4].at == 2 * q + q / 2);
+        t.type(U"u");
+        CHECK(t.notes() == typed);
+    }
+}
+
+TEST_CASE("Backspace in Insert mode takes back the last key, as far as where it began")
+{
+    Phrases t{MODAL_ANY_PPQN()};
+    const auto q = t.q;
+    const auto version = t.document.version();
+    t.type(U"ic2 d\b");
+    CHECK(t.notes() == std::vector<Phrases::Played>{{0, 60, 2 * q}});
+    t.type(U"\b\b");
+    CHECK(t.notes() == std::vector<Phrases::Played>{{0, 60, q}});
+    t.type(U"\b");
+    CHECK(t.notes().empty());
+    CHECK(t.cursor().tick == 0);
+    t.type(U"\b");
+    CHECK(t.ws.message() == "Nothing more typed to take back");
+    CHECK(t.ws.mode() == Mode::Insert);
+    t.type(U"\x1b");
+    CHECK(t.document.version() == version);
+    CHECK_FALSE(t.document.canUndo());
+}
+
+TEST_CASE("bars added by typing past the song's end go as it's taken back")
+{
+    Phrases t{MODAL_ANY_PPQN()};
+    const auto end = t.document.song().end();
+    t.goTo(end - 4 * t.q);
+    t.type(U"ic'1 d");
+    CHECK(t.document.song().end() > end);
+    t.type(U"\b");
+    CHECK(t.document.song().end() == end);
+    t.type(U"\x1b");
+}
+
+TEST_CASE("a note that can't go in yet waits for the next key to change it")
+{
+    Phrases t{MODAL_ANY_PPQN()};
+    const auto q = t.q;
+    t.goTo(11 * q); // a C4 is on the next beat
+    t.type(U"id c");
+    CHECK(t.notes().size() == 1);
+    CHECK(t.ws.message().starts_with("Would overlap the C4 at 4:1:0"));
+    CHECK(t.cursor().tick == 12 * q);
+
+    SECTION("going in once it fits")
+    {
+        t.type(U"#");
+        REQUIRE(t.notes().size() == 2);
+        CHECK(t.notes()[1] == Phrases::Played{12 * q, 61, q});
+    }
+    SECTION("another note refused until then")
+    {
+        t.type(U" ");
+        CHECK(t.shows(U"d c"));
+        CHECK(t.ws.message().starts_with("Would overlap the C4"));
+        t.type(U"'e");
+        CHECK(t.notes().size() == 3);
+    }
+    SECTION("left out by Escape")
+    {
+        t.type(U"\x1b");
+        CHECK(t.notes().size() == 1);
+        CHECK(t.ws.message().ends_with("; c left out"));
+    }
+}
+
+TEST_CASE("a length of two digits can be typed, and keys the phrase can't take are refused")
+{
+    Phrases t{MODAL_ANY_PPQN()};
+    t.type(U"ic3");
+    CHECK(t.notes().empty());
+    t.type(U"2");
+    REQUIRE(t.notes().size() == 1);
+    CHECK(t.notes()[0].length == t.q / 8);
+    t.type(U"|");
+    CHECK(t.ws.message() == "The 1st | is 1/32 into bar 1");
+    t.type(U"h");
+    CHECK(t.ws.message().starts_with("Can't read"));
+    CHECK(t.ws.mode() == Mode::Insert);
+    t.type(U"^"); // Up
+    CHECK(t.ws.message().find("Escape leaves it") != std::string::npos);
+    t.type(U" d\x1b");
+    CHECK(t.notes().size() == 2);
+}
+
+TEST_CASE("Escape in Insert mode closes an open chord and lets go of a tie")
+{
+    Phrases t{MODAL_ANY_PPQN()};
+    t.type(U"ic <e g\x1b");
+    CHECK(t.notes().size() == 3);
+    CHECK(t.cursor().tick == 2 * t.q);
+    t.type(U"id~\x1b");
+    CHECK(t.notes().size() == 4);
+    t.type(U".");
+    CHECK(t.notes().size() == 5);
+}
+
+TEST_CASE("Insert mode works in the event list, and not in the arrangement")
+{
+    Phrases t{MODAL_ANY_PPQN()};
+    t.ws.show(ViewKind::EventList);
+    t.type(U"ic8 d\x1bie\x1b");
+    const auto notes = t.notes();
+    REQUIRE(notes.size() == 3);
+    CHECK(notes[2].at == t.q);
+    t.ws.show(ViewKind::Arrangement);
+    t.type(U"i");
+    CHECK(t.ws.mode() == Mode::Normal);
+}
+
+TEST_CASE("a macro types in Insert mode, and leaves it if it stops there")
+{
+    Phrases t;
+    t.type(U"Qaic d\x1bQ");
+    REQUIRE(t.notes().size() == 2);
+    t.type(U"@a");
+    CHECK(t.notes().size() == 4);
+    t.type(U"u");
+    CHECK(t.notes().size() == 2);
+    t.goTo(11 * t.q);
+    t.type(U"@a"); // its c would run on to the C4, and its space is refused
+    CHECK(t.ws.mode() == Mode::Normal);
 }

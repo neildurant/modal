@@ -969,7 +969,7 @@ void Workspace::auditionHere(std::uint64_t versionBefore)
     // pitch is heard by the view's asking.
     const auto here = noteHeardHere();
     const bool landed = here && here != heard_ && !takeChoice_ && mode_ != Mode::Visual &&
-                        document_.version() == versionBefore;
+                        mode_ != Mode::Insert && document_.version() == versionBefore;
     heard_ = here;
     if (landed && here->chordObject)
     {
@@ -997,6 +997,7 @@ void Workspace::cancelDrafts()
         layOut();
     }
     closeTakeChoice();
+    endInsert();
     view().cancelEditing();
 }
 
@@ -1610,6 +1611,14 @@ bool Workspace::takeKey(const Key& key, std::int64_t now)
             return true;
         }
     }
+    // In Insert mode, a character that starts no binding of its own is part of the phrase.
+    if (insert_ && keys_.pending().empty() && key.named == NamedKey::None &&
+        (key.modifiers & (kCtrl | kAlt)) == 0)
+    {
+        const auto match = keymap_.match(Mode::Insert, std::vector<Key>{key});
+        if (match.binding == nullptr && !match.longer)
+            return insertKey(key.character);
+    }
     // A digit on a view's number field starts typing it rather than a count, where the view
     // takes it (decided November 2026), so a number can be typed without Enter first.
     if (mode_ == Mode::Normal && keys_.pending().empty() && key.named == NamedKey::None &&
@@ -1645,6 +1654,12 @@ bool Workspace::takeKey(const Key& key, std::int64_t now)
     else if ((typedIn == Mode::Normal || typedIn == Mode::Visual) && !unbound.empty())
     {
         refuse(unbound + " isn't a key here", MessageKind::Information);
+        macros_.failed = macros_.depth > 0;
+    }
+    else if (typedIn == Mode::Insert && !unbound.empty())
+    {
+        refuse(unbound + " does nothing in Insert mode: Escape leaves it",
+               MessageKind::Information);
         macros_.failed = macros_.depth > 0;
     }
     const bool hinted = hints().has_value();
@@ -2138,6 +2153,15 @@ std::optional<bool> Workspace::runShared(std::string_view command, int count)
     {
         return runCommandLine(command);
     }
+    if (command == kInsertCommand)
+        return startInsert();
+    if (insert_ && command == "insert-leave")
+    {
+        endInsert();
+        return true;
+    }
+    if (insert_ && command == "insert-backspace")
+        return insertBackspace();
     if (isOperator(command))
     {
         if (transformTarget_ && command != "operator-delete" && command != "operator-yank" &&

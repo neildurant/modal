@@ -2353,6 +2353,32 @@ TEST_CASE(
     CHECK(notesSent(p).empty());
 }
 
+TEST_CASE("audition plays each note typed in Insert mode, again as it changes, and a closed chord")
+{
+    Playing p;
+    onTrackWithNotes(p);
+    p.type(U"0");
+    while (p.ws.pianoRoll().pitch() < 110) // clear of the track's notes
+        p.press(Key::typed(U'k'));
+    notesSent(p);
+    p.type(U"i");
+    CHECK(notesSent(p).empty());
+    p.type(U"c");
+    CHECK(notesSent(p).size() == 1);
+    p.type(U"#");
+    CHECK(notesSent(p).size() == 1);
+    p.type(U" ");
+    CHECK(notesSent(p).empty());
+    p.type(U"<e g");
+    CHECK(notesSent(p).empty());
+    p.type(U">");
+    CHECK(notesSent(p).size() == 2);
+    p.press(Key::of(NamedKey::Backspace));
+    CHECK(notesSent(p).empty());
+    p.press(Key::of(NamedKey::Escape));
+    CHECK(notesSent(p).empty());
+}
+
 TEST_CASE("audition is silent while playing, as through a count-in, when only the click sounds")
 {
     Playing p;

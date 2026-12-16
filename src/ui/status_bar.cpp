@@ -29,6 +29,8 @@ Bar statusBar(const StatusBarState& state, int width, CellSize cell)
             return " MOVE ";
         case Edit:
             return " EDIT ";
+        case Insert:
+            return " INSERT ";
         case Visual:
             return " VISUAL ";
         case Normal:

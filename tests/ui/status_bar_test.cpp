@@ -58,7 +58,7 @@ TEST_CASE("status presentation keeps mode panels equally wide without a transpor
     const auto [mode, text] =
         GENERATE(std::pair{Mode::Normal, U" NORMAL "}, std::pair{Mode::Visual, U" VISUAL "},
                  std::pair{Mode::Edit, U" EDIT "}, std::pair{Mode::Move, U" MOVE "},
-                 std::pair{Mode::Freeze, U" FREEZE "});
+                 std::pair{Mode::Insert, U" INSERT "}, std::pair{Mode::Freeze, U" FREEZE "});
     state.mode = mode;
     const auto region = render(state);
     CHECK(field(region, text).style == Style{Role::ModeText, Role::Mode, kBold | kInset});

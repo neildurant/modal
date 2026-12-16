@@ -445,6 +445,20 @@ Bar Workspace::messageBar(bool withMessage) const
         row.left.push_back({std::move(label) + encodeUtf8(typed), text});
         row.left.push_back({" ", {Role::CursorText, Role::Cursor, kPlain}});
     };
+    if (insert_)
+    {
+        // What's typed, its start giving way where it's too long, with any message after it.
+        row.left.push_back({"-- INSERT -- ", accent});
+        auto typed = decodeUtf8(insert_->text);
+        const auto taken = decodeUtf8(message_).size() + 24;
+        const auto columns = static_cast<std::size_t>(std::max(width_ / cell_.width, 1));
+        const auto room = std::max<std::size_t>(columns > taken ? columns - taken : 0, 12);
+        if (typed.size() > room)
+            typed = U"…" + typed.substr(typed.size() - room + 1);
+        typing({}, typed);
+        if (!message_.empty())
+            row.left.push_back({"  ", text});
+    }
     if (!message_.empty())
     {
         const auto role = messageKind_ == MessageKind::Warning ? Role::Warning : Role::Message;
@@ -573,6 +587,7 @@ Bar Workspace::statusBar() const
                  : freezeChoice_                     ? StatusMode::Freeze
                  : trackMove_                        ? StatusMode::Move
                  : settingsDraft_ || view().typing() ? StatusMode::Edit
+                 : mode_ == Mode::Insert             ? StatusMode::Insert
                  : mode_ == Mode::Visual || (mode_ == Mode::CommandLine && selection_)
                      ? StatusMode::Visual
                      : StatusMode::Normal;

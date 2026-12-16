@@ -809,6 +809,15 @@ nmap <C-kMinus> font-smaller
 nmap <C-0>      font-reset        "Text size from the config"
 nmap <C-k0>     font-reset
 
+" In the piano roll and the event list, i starts Insert mode, typing a phrase as , p does, each
+" note going in and heard as it's typed. Backspace takes back the last key typed and Escape
+" leaves, all of it one undo step.
+keysection "Insert mode"
+nmap i          phrase-insert     "Type a phrase"
+imap <Esc>      insert-leave      "Leave Insert mode"
+imap <BS>       insert-backspace  "Take back a key"
+imap <C-.>      panic             "Panic"
+
 " The command line: : opens it, and in it these keys edit, run and recall lines. Other
 " characters are typed. Ctrl-p (or , :) opens the command palette there: type part of a
 " command's name or what it does; Up and Down (or Ctrl-p and Ctrl-n) choose, Enter runs, Tab

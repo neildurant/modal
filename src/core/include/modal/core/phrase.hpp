@@ -29,9 +29,20 @@ struct PhraseStart
     int nearest = 60;      // the pitch its first note is nearest
     NoteFraction length{1, 4};
     std::uint8_t velocity = 100;
-    // The text as typed so far, in Insert mode: a chord not yet closed, or a tie not yet
-    // followed, at its end is allowed rather than refused.
+    // The text as typed so far, in Insert mode: nothing yet, a chord not yet closed, or a tie
+    // not yet followed, at its end is allowed rather than refused.
     bool unfinished = false;
+};
+
+// The last note, rest or chord in a text, which Insert mode may still be typing.
+struct PhraseTail
+{
+    std::size_t from = 0; // where in the text it starts
+    // Whether it runs to the text's end, so what's typed next could change it: c may become
+    // c#, or 3 the length 32. A mistake is open only if that could put it right.
+    bool open = false;
+    bool unclosed = false;                // a chord without its > yet
+    std::vector<std::size_t> struck = {}; // its notes among the phrase's, or those it's tied to
 };
 
 struct Phrase
@@ -39,12 +50,14 @@ struct Phrase
     std::vector<Event> notes; // in order of time, as Note events
     Tick end = 0;             // where it ends, after its last note or rest
     int last = 60;            // the pitch a note after it would be nearest
+    PhraseTail tail = {};
 };
 
 struct PhraseError
 {
     std::string message;
     std::size_t at = 0; // where in the text it went wrong
+    PhraseTail tail = {};
 };
 
 std::variant<Phrase, PhraseError> readPhrase(std::string_view text, const PhraseStart& start);

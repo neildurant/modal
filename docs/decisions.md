@@ -1376,4 +1376,8 @@ See [design.md](design.md#entering-phrases).
 
 **Refused phrases are recalled, and registers left alone (decided while building, 16 December 2026).** A long phrase with one mistake in it is worth getting back with Up. Entering isn't yanking, so what was last yanked is still there to put.
 
+**Notes that wait in Insert mode (agreed 16 December 2026).** Refusing every key that leaves the text wrong for the moment would make some phrases impossible to type: a C# over a C, or the length 32. A note the next key could change waits instead, and goes in and plays once what it is fits.
+
+**Few keys in Insert mode (agreed 16 December 2026).** The phrase's own, Backspace, Escape and panic. Others can be allowed later where there's a good reason, `Ctrl-Space` as Insert mode's leader among them.
+
 **Both a prompt and Insert mode.** Insert mode, brought forward from milestone 14 for this, is the main way, each note seen and heard as it's typed. The prompt takes pasted text, recalls earlier phrases, and suits macros and bindings, and is on `, p` as it costs only a free key. Both read the whole text typed with the same parser, Insert mode after every key, so Backspace needs no rules of its own. `c` as change, MIDI-keyboard step entry and Insert mode's other keys stay in milestone 14.

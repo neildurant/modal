@@ -868,6 +868,17 @@ constexpr std::array kSharedCommands{
                                "given, or asking",
                 .usage = "[NOTES]",
                 .where = onlyIn({Where::PianoRoll, Where::EventList})},
+    CommandInfo{.name = "phrase-insert",
+                .description = "Start Insert mode: type a phrase at the cursor, each note entered "
+                               "and heard as it's typed",
+                .modes = modeBit(Mode::Normal),
+                .where = onlyIn({Where::PianoRoll, Where::EventList})},
+    CommandInfo{.name = "insert-leave",
+                .description = "Leave Insert mode, keeping what was typed",
+                .modes = modeBit(Mode::Insert)},
+    CommandInfo{.name = "insert-backspace",
+                .description = "Take back the last key typed in Insert mode",
+                .modes = modeBit(Mode::Insert)},
     CommandInfo{.name = "chord-find",
                 .description = "Find the chords in this bar's or the selection's notes and make "
                                "them chord objects, choosing how in the settings panel",

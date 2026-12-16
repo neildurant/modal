@@ -473,7 +473,7 @@ Deliver in this order, building on linear recording:
 - [ ] **Doing** — Entering phrases: type a phrase in a compact text, as LilyPond writes notes, e.g. `c4 d e f | g2 g`, at a prompt or live in Insert mode, and have it entered at the cursor (plan agreed 16 December 2026, Insert mode brought forward from milestone 14 for it). See [design.md](design.md#entering-phrases).
     - [x] **Done** — Step 1: in the core: reading a phrase into notes, from a start, meter, starting pitch and default note, with mistakes named and placed. Tests. Internal.
     - [x] **Done** — Step 2: `, p` and `:phrase`: entered at the cursor as a put, one undo step, `.` repeating it, the cursor moving on. Trial.
-    - [ ] **To do** — Step 3: Insert mode on `i`: each note entered and heard as it's typed, Backspace, Escape keeping it as one undo step, `.` repeating it. Trial.
+    - [ ] **Doing** — Step 3: Insert mode on `i`: each note entered and heard as it's typed, Backspace, Escape keeping it as one undo step, `.` repeating it. Trial.
     - [ ] **To do** — Step 4: grammar, README and the manual, explaining both. Review.
 - [ ] **To do** — Chords by name: type Em9 or G/B to insert a voicing at the cursor, with the voicing style configurable (close, open, drop-2).
 - [ ] **To do** — Editable inversions of performed chords on the chord track. Audition inversions across a progression, return to the original voicing at any time, and bake the chosen inversions into ordinary notes.

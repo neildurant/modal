@@ -330,7 +330,7 @@ TEST_CASE("the default config changes nothing, and uncommented gives the default
         const auto end = text.find('\n', start);
         auto line = text.substr(start, end - start);
         start = end + 1;
-        for (const auto* command : {"\"set ", "\"nmap ", "\"vmap ", "\"omap ", "\"cmap ",
+        for (const auto* command : {"\"set ", "\"nmap ", "\"vmap ", "\"omap ", "\"imap ", "\"cmap ",
                                     "\"ngroup ", "\"vgroup ", "\"keysection ", "\"highlight "})
         {
             if (line.starts_with(command))
