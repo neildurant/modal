@@ -755,6 +755,26 @@ TEST_CASE("chords of the user's own are found as they're played, of three notes 
         CHECK(p.names() == Names{"C"});
         CHECK(p.left() == Pitches{72, 74});
     }
+    SECTION("one of two pitch classes, struck together, though a bass line is looked for")
+    {
+        SECTION("kept always")
+        {
+            p.bass = ChordFinding::Line::Keep;
+        }
+        SECTION("one walking under stabs before it")
+        {
+            p.play({36}, 0, 4 * s);
+            p.play({60, 64, 67}, s, s);
+            p.play({38}, 4 * s, 4 * s);
+            p.play({62, 65, 69}, 5 * s, s);
+        }
+        p.play({48, 55, 60}, 16 * s, 16 * s);
+        p.find();
+        REQUIRE_FALSE(p.names().empty());
+        CHECK(p.names().back() == "C58");
+        CHECK(played(p.found.objects.size() - 1) == Pitches{48, 55, 60});
+        CHECK(std::ranges::none_of(p.left(), [](int pitch) { return pitch >= 48; }));
+    }
     SECTION("without them, doubled notes left aside as before")
     {
         p.own.clear();

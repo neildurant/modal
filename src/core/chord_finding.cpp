@@ -33,7 +33,7 @@ struct Played
     Tick end = 0;          // where its key was let go
     Tick heard = 0;        // or where the pedal was
     Tick at = 0;           // where it counts from: the beat it's played slightly ahead of
-    bool struck = false;   // with others making three different notes or more
+    bool struck = false;   // with others making three different notes or more, or a chord
     bool paired = false;   // or two
     bool top = false;      // part of the top line
     bool bottom = false;   // or of the bottom one
@@ -149,6 +149,13 @@ std::optional<Chord> named(std::span<const Played> played, const Pool& pool, Own
     return findChord(pitches, true, own);
 }
 
+// Whether notes struck together are a chord rather than a line: three different pitch classes,
+// or a name of the user's own, which may have only two, C G C.
+bool chordStruck(std::span<const Played> played, const Pool& pool, OwnChords own)
+{
+    return classesOf(played, pool).count() >= 3 || (!own.empty() && named(played, pool, own));
+}
+
 // The notes to look at, in order, with where each is heard to.
 std::vector<Played> notesPlayed(const EventList& events, std::span<const std::size_t> which,
                                 const ChordFinding& how)
@@ -261,7 +268,7 @@ std::vector<Stretch> stretchesOf(std::vector<Played>& played, const ChordFinding
         const auto beatEnd = meter.beatAtOrAfter(start + 1);
         const auto length = beatEnd - beatStart;
         const bool early = how.together(start, beatEnd) || 8 * (beatEnd - start) <= length;
-        const bool struck = classesOf(played, group).count() >= 3;
+        const bool struck = chordStruck(played, group, how.own);
         const bool paired = classesOf(played, group).count() >= 2;
         const bool offBeat = !early && 5 * (start - beatStart) >= length;
         for (const auto n : group)
@@ -477,7 +484,7 @@ void Finder::markBass(bool always)
                 ends.push_back(other.end);
             }
         }
-        if (classesOf(played_, rest).count() < 3)
+        if (!chordStruck(played_, rest, how_.own))
         {
             continue;
         }
