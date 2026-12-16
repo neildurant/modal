@@ -133,7 +133,7 @@ void markEditable(Inspection& inspection)
     }
 }
 
-Inspection inspect(const EventList& list, std::size_t row)
+Inspection inspect(const EventList& list, std::size_t row, core::OwnChords own)
 {
     const auto& song = list.song();
     const auto& meter = list.meter();
@@ -199,7 +199,7 @@ Inspection inspect(const EventList& list, std::size_t row)
         const auto objects = song.chordObjects(id);
         const auto voicings = core::chordObjectVoicings(objects);
         return chordObjectInspection(objects[r.index], voicings[r.index], meter, song.ppqn(),
-                                     core::spellingKey(song, id, r.tick));
+                                     core::spellingKey(song, id, r.tick), own);
     }
     case RowKind::Event:
         break;

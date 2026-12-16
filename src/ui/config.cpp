@@ -299,6 +299,37 @@ std::string ConfigReader::runCommand(std::string_view line, const std::filesyste
         config_.scales.push_back({name, std::get<std::vector<int>>(parsed)});
         return {};
     }
+    if (command == "chordname")
+    {
+        if (arguments.size() < 2)
+        {
+            return "chordname needs NAME DEGREES, as chordname 8 1 3 5 8";
+        }
+        std::string degrees;
+        for (auto it = arguments.begin() + 1; it != arguments.end(); ++it)
+        {
+            degrees += *it + " ";
+        }
+        degrees.pop_back();
+        auto parsed = core::parseOwnChord(arguments[0], degrees);
+        if (auto* error = std::get_if<std::string>(&parsed))
+        {
+            return *error;
+        }
+        // One defined again keeps its place, as when modalrc is read again.
+        auto& chord = std::get<core::OwnChord>(parsed);
+        auto& all = config_.ownChords;
+        const auto found = std::ranges::find(all, chord.name, &core::OwnChord::name);
+        if (found != all.end())
+        {
+            *found = std::move(chord);
+        }
+        else
+        {
+            all.push_back(std::move(chord));
+        }
+        return {};
+    }
     if (command == "source")
     {
         return source(arguments, directory);
@@ -512,6 +543,8 @@ constexpr std::array kConfigCommands{
     bindingCommand("ounmap", "Unbind keys in operator-pending mode", "KEYS"),
     bindingCommand("cunmap", "Unbind keys in command-line mode", "KEYS"),
     configCommand("scale", "Define a scale by its degrees, for the keys transforms ask for",
+                  "NAME DEGREES..."),
+    configCommand("chordname", "Name a chord of your own by its notes from the root, as 8 1 3 5 8",
                   "NAME DEGREES..."),
     configCommand("source", "Run a command file; at the : prompt, modalrc again if none", "FILE",
                   {Choices::ConfigFile}),

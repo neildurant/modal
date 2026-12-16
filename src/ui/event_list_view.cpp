@@ -200,7 +200,7 @@ int EventListView::viewRows() const
 
 Column EventListView::field() const
 {
-    const auto fields = list_.text(row_).fields;
+    const auto fields = list_.text(row_, host_.ownChords()).fields;
     // The field kept to, or the last before it, or the first.
     Column best = fields.front();
     for (const auto f : fields)
@@ -381,7 +381,7 @@ void EventListView::moveRows(std::int64_t by)
 
 void EventListView::moveFields(int by)
 {
-    const auto fields = list_.text(row_).fields;
+    const auto fields = list_.text(row_, host_.ownChords()).fields;
     const auto at = std::ranges::find(fields, field()) - fields.begin();
     const auto to =
         std::clamp<std::ptrdiff_t>(at + by, 0, static_cast<std::ptrdiff_t>(fields.size()) - 1);
@@ -657,7 +657,7 @@ std::optional<bool> EventListView::run(std::string_view command, int count)
     }
     else if (command == "cursor-first" || command == "cursor-last")
     {
-        const auto fields = list_.text(row_).fields;
+        const auto fields = list_.text(row_, host_.ownChords()).fields;
         wanted_ = command == "cursor-first" ? fields.front() : fields.back();
     }
     else if (command == "go-first")
@@ -776,7 +776,8 @@ bool EventListView::operate(std::string_view op, std::string_view motion, int co
             const auto id = *list_.track();
             const auto objects = song.chordObjects(id);
             const auto& object = objects[row.index];
-            const auto name = core::chordText(object.chord, core::spellingKey(song, id, row.tick));
+            const auto name = core::chordText(object.chord, core::spellingKey(song, id, row.tick),
+                                              host_.ownChords());
             if (op != "operator-yank")
             {
                 refuse("The " + name + "'s notes are made by it: " +
@@ -859,7 +860,8 @@ std::optional<OperatorTarget> EventListView::target(std::string_view motion, int
         const auto& object = song.chordObjects(id)[index];
         result.parts.front().chords.push_back(index);
         result.what = "the " +
-                      core::chordText(object.chord, core::spellingKey(song, id, object.start)) +
+                      core::chordText(object.chord, core::spellingKey(song, id, object.start),
+                                      host_.ownChords()) +
                       " in " + trackName();
         return result;
     }
@@ -1247,7 +1249,8 @@ bool EventListView::operateEvents(std::string_view op, const std::vector<std::si
     const auto what = indices.empty() && chords.size() == 1
                           ? "the " + core::chordText(objects[chords[0]].chord,
                                                      core::spellingKey(document_.song(), id,
-                                                                       objects[chords[0]].start))
+                                                                       objects[chords[0]].start),
+                                                     host_.ownChords())
                           : putWhat(indices.size(), 0, chords.size());
     if (op == "operator-yank")
     {
@@ -1426,7 +1429,7 @@ bool EventListView::openField()
     }
     // The value as shown, less any note value or note number after it in brackets.
     const auto column = field();
-    auto text = list_.text(row_)[column];
+    auto text = list_.text(row_, host_.ownChords())[column];
     text = text.substr(0, text.find(" ("));
     field_ = FieldPrompt{row_, column, true, std::nullopt};
     fieldLine_.open(decodeUtf8(text));
@@ -1875,7 +1878,8 @@ std::optional<std::string> EventListView::changeChordRow(std::size_t row, std::s
         if (!std::get<bool>(stepped))
             return std::nullopt;
     }
-    else if (auto why = setChordObjectField(object, heading, text, list_.meter()))
+    else if (auto why =
+                 setChordObjectField(object, heading, text, list_.meter(), host_.ownChords()))
     {
         return why;
     }
@@ -1887,7 +1891,8 @@ std::optional<std::string> EventListView::changeChordRow(std::size_t row, std::s
     const auto tried = trial.replaceChordObject(id, index, object);
     if (!tried.done())
         return chordRefusalText(tried);
-    const auto name = core::chordText(old.chord, core::spellingKey(song, id, old.start));
+    const auto name =
+        core::chordText(old.chord, core::spellingKey(song, id, old.start), host_.ownChords());
     std::string field{heading};
     std::ranges::transform(field, field.begin(),
                            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -2020,7 +2025,7 @@ std::optional<bool> EventListView::runTyping(std::string_view command)
             return true;
         }
         std::vector<Column> fields;
-        for (const auto f : list_.text(row_).fields)
+        for (const auto f : list_.text(row_, host_.ownChords()).fields)
         {
             if (f != Column::Event && (track_ != 0 || f == Column::Data))
             {
@@ -2087,7 +2092,8 @@ Region EventListView::listRegion() const
         width[c] = kColumns[c].width;
         if (c == 0)
         {
-            const auto end = list_.text(list_.rows().size() - 1)[Column::Position];
+            const auto end =
+                list_.text(list_.rows().size() - 1, host_.ownChords())[Column::Position];
             width[c] = std::max(static_cast<int>(end.size()) + 3, 10);
         }
         x[c] = at;
@@ -2156,7 +2162,7 @@ Region EventListView::listRegion() const
         {
             break;
         }
-        const auto text = isAdded ? added : list_.text(row);
+        const auto text = isAdded ? added : list_.text(row, host_.ownChords());
         auto style = !isAdded && list_.rows()[row].dim ? kDimText : kPlainText;
         // Muted, dimmed and marked in the margin (decided 7 December 2026).
         const auto& shownRow = list_.rows()[row];
@@ -2435,7 +2441,8 @@ bool EventListView::muteEvents(std::string_view command)
     std::string what;
     if (taken.empty() && rampsTaken.empty() && chordsTaken.size() == 1)
         what = "the " + core::chordText(chords[chordsTaken[0]].chord,
-                                        core::spellingKey(song, id, chords[chordsTaken[0]].start));
+                                        core::spellingKey(song, id, chords[chordsTaken[0]].start),
+                                        host_.ownChords());
     else if (taken.empty() && rampsTaken.size() == 1 && chordsTaken.empty())
         what = "the " + core::toString(ramps[rampsTaken[0]].lane) + " ramp";
     else if (taken.size() == 1 && rampsTaken.empty() && chordsTaken.empty() &&
@@ -2595,7 +2602,7 @@ Inspection EventListView::inspection() const
         return rampInspection(ConductorLaneSource::laneRamp(document_.song().tempoRamps()[*ramp]),
                               list_.meter());
     }
-    auto result = inspect(list_, row_);
+    auto result = inspect(list_, row_, host_.ownChords());
     if (list_.track() && list_.rows()[row_].kind == RowKind::Event)
     {
         const auto id = *list_.track();
@@ -2645,8 +2652,8 @@ std::optional<bool> EventListView::runInspector(std::string_view command)
 
 Region EventListView::inspectorRegion() const
 {
-    const int position =
-        static_cast<int>(list_.text(list_.rows().size() - 1)[Column::Position].size());
+    const int position = static_cast<int>(
+        list_.text(list_.rows().size() - 1, host_.ownChords())[Column::Position].size());
     return ui::inspectorRegion(inspection(), layout_.top[1], width_, cell_, position, &editor_,
                                nullptr, true);
 }

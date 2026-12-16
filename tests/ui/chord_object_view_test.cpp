@@ -12,6 +12,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -579,7 +580,10 @@ struct Listed : Chords
     }
     const EventListView& list() const { return ws.eventList(); }
     const EventRow& row() const { return list().list().rows()[list().row()]; }
-    std::string cell(Column column) const { return list().list().text(list().row())[column]; }
+    std::string cell(Column column) const
+    {
+        return list().list().text(list().row(), ws.ownChords())[column];
+    }
     // To the row of a chord object.
     void toChord(std::size_t index)
     {
@@ -1588,4 +1592,77 @@ TEST_CASE("the chord panel's fields keep their places as each is edited")
     t.ws.handle(Key::of(NamedKey::Down), 0);
     REQUIRE(t.field("Leading") == "nearest");
     CHECK(places() == unedited);
+}
+
+TEST_CASE("chord objects are typed and shown by the user's own names, in both views")
+{
+    Listed t{MODAL_ANY_PPQN()};
+    t.ws.setOwnChords({{"8", {4, 7, 12}}, {"458", {5, 7, 12}}});
+    const auto shown = [&](std::u32string_view text)
+    {
+        for (const auto& region : t.ws.frame())
+            for (const auto& run : region.text)
+                if (run.text == text)
+                    return true;
+        return false;
+    };
+    t.toChord(0);
+    t.type(U"l\n"); // Data, typed over
+    t.ws.handle(Key::of(NamedKey::Backspace), 0);
+    t.type(U"G458\n");
+    CHECK(t.object(0).chord.above == std::vector<int>{5, 7, 12});
+    CHECK(t.cell(Column::Data).starts_with("G458"));
+    CHECK(shown(U"G458"));
+    // Without the names, or with others, the notes are the same and only what's shown changes.
+    t.ws.setOwnChords({});
+    CHECK(t.cell(Column::Data).starts_with("G(1 4 5 8)"));
+}
+
+TEST_CASE("the user's own chord names are made, offered, edited and moved along a scale")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto object = [&](std::size_t i) { return t.document.song().chordObjects(id)[i]; };
+    t.type(U"]b]b,hcC458\n");
+    CHECK(t.document.song().chordObjects(id).size() == 2); // not a chord without its name
+    t.type(U"\x1b");
+    t.ws.setOwnChords({{"8", {4, 7, 12}}, {"458", {5, 7, 12}}, {"34", {4, 5}}, {"m34", {3, 5}}});
+    t.type(U",hcC458\n");
+    REQUIRE(t.document.song().chordObjects(id).size() == 3);
+    CHECK(object(2).chord.above == std::vector<int>{5, 7, 12});
+    CHECK(t.field("Chord") == "C458");
+    CHECK(t.shows(U"C458"));
+    // Offered by its name after it, its octave kept.
+    t.type(U"]b,hc\n");
+    REQUIRE(t.document.song().chordObjects(id).size() == 4);
+    CHECK(object(3).chord == object(2).chord);
+    // The Chord field reads them.
+    t.type(U"e");
+    t.goTo("Chord");
+    t.type(U"C34\t");
+    t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+    CHECK(t.field("Chord") == "C34");
+    t.type(U",xTacC major\n1\n");
+    CHECK(t.field("Chord") == "Dm34");
+}
+
+TEST_CASE("notes struck together are named by the user's own names")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Chords t{ppqn};
+    t.ws.setOwnChords({{"8", {4, 7, 12}}});
+    const auto id = t.document.song().tracks()[0]->id();
+    t.document.edit("Add notes", {},
+                    [&](core::Song& song)
+                    {
+                        song.updateEvents(
+                            id,
+                            [&](core::EventList& events)
+                            {
+                                for (const auto pitch : std::array<std::uint8_t, 4>{60, 64, 67, 72})
+                                    events.insert({8 * t.q, core::Note{pitch, 90, t.q}});
+                            });
+                    });
+    t.type(U"]b]b");
+    CHECK(t.shows(U"C8"));
 }

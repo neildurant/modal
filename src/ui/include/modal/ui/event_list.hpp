@@ -86,7 +86,8 @@ public:
     const core::MeterMap& meter() const;
 
     std::span<const EventRow> rows() const { return rows_; }
-    RowText text(std::size_t row) const;
+    // Its chord objects named by the user's own names first.
+    RowText text(std::size_t row, core::OwnChords own = {}) const;
 
     // The first row at or after a tick, or the end row.
     std::size_t rowAt(core::Tick tick) const;

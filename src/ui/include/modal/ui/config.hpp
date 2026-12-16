@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <modal/core/chords.hpp>
 #include <modal/core/scale.hpp>
 #include <modal/ui/commands.hpp>
 #include <modal/ui/keymap.hpp>
@@ -41,7 +42,8 @@ struct Config
     Settings settings;
     Keymap keymap;
     Theme theme = *builtInTheme(kDefaultTheme);
-    std::vector<core::Scale> scales; // the modalrc's own, by scale NAME DEGREES
+    std::vector<core::Scale> scales;       // the modalrc's own, by scale NAME DEGREES
+    std::vector<core::OwnChord> ownChords; // and its names for chords, by chordname NAME DEGREES
 };
 
 // A command that couldn't be run, where it was.

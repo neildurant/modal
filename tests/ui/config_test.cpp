@@ -413,3 +413,21 @@ TEST_CASE("scale defines a scale by its degrees, for keys")
     CHECK(reader.runCommand("scale lonely", {}) ==
           "scale needs NAME DEGREES, as scale hijaz 1 b2 3 4 5 b6 b7");
 }
+
+TEST_CASE("chordname names a chord by its notes")
+{
+    Config config;
+    ConfigReader reader{config, kRegistry};
+    CHECK(reader.runCommand("chordname 8 1 3 5 8", {}).empty());
+    CHECK(reader.runCommand("chordname sus 1 4 b7", {}).empty());
+    CHECK(config.ownChords ==
+          std::vector<modal::core::OwnChord>{{"8", {4, 7, 12}}, {"sus", {5, 10}}});
+    // Defined again, as when modalrc is read again, it keeps its place.
+    CHECK(reader.runCommand("chordname 8 1 5 8", {}).empty());
+    CHECK(config.ownChords == std::vector<modal::core::OwnChord>{{"8", {7, 12}}, {"sus", {5, 10}}});
+    CHECK(reader.runCommand("chordname 8", {}) ==
+          "chordname needs NAME DEGREES, as chordname 8 1 3 5 8");
+    CHECK(reader.runCommand("chordname x 1 5 3", {}).starts_with("a chord's notes are degrees"));
+    CHECK(reader.runCommand("chordname b5 1 3 b5", {}).starts_with("a chord's name is what"));
+    CHECK(config.ownChords.size() == 2);
+}

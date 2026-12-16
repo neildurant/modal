@@ -315,7 +315,7 @@ CommandResult Workspace::chordCommand(std::string_view text)
     std::string offered = lastChord_;
     for (const auto& object : song.chordObjects(id))
         if (object.start < from)
-            offered = core::typedChord(object.chord, song.keyAt(object.start));
+            offered = core::typedChord(object.chord, song.keyAt(object.start), ownChords());
     askValue("Chord to play from " + view().position(from) + " to " + view().position(to) +
                  " (Am7, G/B): ",
              offered, [this, id, from, to, pitch](const std::string& answer)
@@ -378,7 +378,8 @@ CommandResult Workspace::bakeChords()
     const auto what =
         count == 1
             ? "the " + core::chordText(first.chord,
-                                       core::spellingKey(song, taken.front().first, first.start))
+                                       core::spellingKey(song, taken.front().first, first.start),
+                                       ownChords())
             : std::to_string(count) + " chord objects";
     core::Song::BakedChords total;
     document_.edit("Bake " + what + " into notes", view().place(),
@@ -438,7 +439,7 @@ CommandResult Workspace::makeChordObject(std::string_view text, core::TrackId tr
         text.remove_prefix(1);
     while (!text.empty() && text.back() == ' ')
         text.remove_suffix(1);
-    const auto chord = core::parseChord(text);
+    const auto chord = core::parseChord(text, ownChords());
     if (!chord)
         return CommandResult::error("Not a chord: " + std::string{text} +
                                     "; type its name, as Am7 or G/B, or its notes from the root, "
@@ -455,7 +456,7 @@ CommandResult Workspace::makeChordObject(std::string_view text, core::TrackId tr
     const auto made = tried.addChordObject(track, object);
     if (!made.done())
         return CommandResult::error(chordRefusalText(made));
-    const auto name = core::chordText(*chord, tried.keyAt(from));
+    const auto name = core::chordText(*chord, tried.keyAt(from), ownChords());
     lastChord_ = std::string{text};
     document_.edit("Make the " + name + " chord object", view().place(),
                    [&](core::Song& song) { song.addChordObject(track, object); });

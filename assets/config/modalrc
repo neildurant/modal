@@ -617,6 +617,13 @@ nmap <leader>Sc  search-clear             "Clear the matches"
 vgroup <leader>S "Select"
 vmap <leader>Sm  select-matches           "Only the matches in it"
 
+" Chord names of your own, beside the standard ones: what follows the root, then the notes from
+" it up, exactly. They're typed, shown and found as the others are; a song has only the notes.
+" chordname 8 1 3 5 8
+" chordname sus 1 4 b7
+" chordname 34 1 3 4
+" chordname 458 1 4 5 8
+
 " The transforms: ! and a range, then one of these keys, or these keys and then a range.
 " Those for velocity are under v, chord voicing under C, controllers under c and pedalling
 " under P.

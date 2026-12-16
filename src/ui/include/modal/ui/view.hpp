@@ -3,6 +3,7 @@
 #pragma once
 
 #include <modal/core/armed_range.hpp>
+#include <modal/core/chords.hpp>
 #include <modal/core/document.hpp>
 #include <modal/core/edit_target.hpp>
 #include <modal/core/event.hpp>
@@ -377,6 +378,9 @@ public:
         const auto builtIn = core::builtInScales();
         return {builtIn.begin(), builtIn.end()};
     }
+
+    // The modalrc's own names for chords, by which they're shown and read before the standard ones.
+    virtual core::OwnChords ownChords() const { return {}; }
 
     // A meter the user chose, typed in a field or at the prompt, offered from now on if it
     // isn't among the built-in ones.

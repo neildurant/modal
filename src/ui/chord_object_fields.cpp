@@ -48,7 +48,8 @@ bool saysTensions(std::string_view text)
 } // namespace
 
 Inspection chordObjectInspection(const core::ChordObject& object, std::span<const int> pitches,
-                                 const core::MeterMap& meter, core::Ppqn ppqn, const core::Key* key)
+                                 const core::MeterMap& meter, core::Ppqn ppqn, const core::Key* key,
+                                 core::OwnChords own)
 {
     Inspection result;
     result.kind = "Chord";
@@ -58,7 +59,7 @@ Inspection chordObjectInspection(const core::ChordObject& object, std::span<cons
         result.fields.push_back(
             {.heading = std::move(heading), .value = std::move(value), .editable = editable});
     };
-    add("Chord", core::chordText(object.chord, key));
+    add("Chord", core::chordText(object.chord, key, own));
     if (object.chord.altered)
     {
         // The usual ones listed, and any others typed.
@@ -88,7 +89,8 @@ Inspection chordObjectInspection(const core::ChordObject& object, std::span<cons
 }
 
 std::optional<std::string> setChordObjectField(core::ChordObject& object, std::string_view heading,
-                                               std::string_view text, const core::MeterMap& meter)
+                                               std::string_view text, const core::MeterMap& meter,
+                                               core::OwnChords own)
 {
     text = trimmed(text);
     if (heading == "Start" || heading == "Length")
@@ -106,7 +108,7 @@ std::optional<std::string> setChordObjectField(core::ChordObject& object, std::s
     }
     if (heading == "Chord")
     {
-        const auto chord = core::parseChord(text);
+        const auto chord = core::parseChord(text, own);
         if (!chord)
             return "Not a chord: " + std::string{text} + "; type its name, as Am7 or G/B";
         // One altered dominant typed over another keeps its tensions, a field of their own,

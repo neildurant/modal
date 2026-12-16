@@ -1429,7 +1429,8 @@ bool Workspace::applyTensions(std::string_view name, const OperatorTarget& targe
             const auto name = [&](const core::ChordObject& each)
             {
                 return core::chordText(each.chord,
-                                       core::spellingKey(song, part.target.track, each.start));
+                                       core::spellingKey(song, part.target.track, each.start),
+                                       ownChords());
             };
             one = name(object) + ": " + core::tensionsText(object.chord) + ", closest to " +
                   name(objects[before]);
@@ -1638,7 +1639,7 @@ bool Workspace::applyKeyed(std::string_view op, const OperatorTarget& target, co
         {
             for (const auto i : part.chords)
             {
-                if (!core::transposeChordObjectInKey(objects[i], key, *by))
+                if (!core::transposeChordObjectInKey(objects[i], key, *by, ownChords()))
                 {
                     refuse("That would take a chord object's register outside 0-127",
                            MessageKind::Warning);

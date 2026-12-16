@@ -984,7 +984,8 @@ void PianoRollView::addChord(Region& inspector) const
         low = std::min<int>(low, note.velocity);
         high = std::max<int>(high, note.velocity);
     }
-    const auto name = core::chordName(pitches, keyAt(events[chord.front()].tick));
+    const auto name =
+        core::chordName(pitches, keyAt(events[chord.front()].tick), host_.ownChords());
     const std::array<std::pair<std::u32string, std::u32string>, 3> rows{{
         {U"Name:", decodeUtf8(name.value_or("-"))},
         {U"Notes:", decodeUtf8(std::to_string(chord.size()))},
@@ -1227,10 +1228,10 @@ bool PianoRollView::put(bool insert, bool ending, bool atPitch)
                 const int to = chord.registerPitch + by;
                 if (to < 0 || to > 127)
                 {
-                    host_.refuse("The " + core::chordText(chord.chord, keyAt(time_)) +
-                                     " would go out of range, " +
-                                     (by > 0 ? "above G9" : "below C-1"),
-                                 MessageKind::Warning);
+                    host_.refuse(
+                        "The " + core::chordText(chord.chord, keyAt(time_), host_.ownChords()) +
+                            " would go out of range, " + (by > 0 ? "above G9" : "below C-1"),
+                        MessageKind::Warning);
                     return true;
                 }
                 chord.chord = core::transposedChord(chord.chord, by);
@@ -1648,10 +1649,11 @@ std::string PianoRollView::notesAndChords(const std::vector<std::size_t>& notes,
                               ? pitchNameAt(std::get<core::Note>(events[notes.front()].data).pitch,
                                             events[notes.front()].tick)
                               : std::to_string(notes.size()) + " notes";
-    const auto chordText = chords.size() == 1
-                               ? "the " + core::chordText(objects[chords.front()].chord,
-                                                          keyAt(objects[chords.front()].start))
-                               : std::to_string(chords.size()) + " chord objects";
+    const auto chordText =
+        chords.size() == 1
+            ? "the " + core::chordText(objects[chords.front()].chord,
+                                       keyAt(objects[chords.front()].start), host_.ownChords())
+            : std::to_string(chords.size()) + " chord objects";
     return chords.empty() ? noteText : notes.empty() ? chordText : noteText + " and " + chordText;
 }
 
@@ -5431,7 +5433,8 @@ std::optional<OperatorTarget> PianoRollView::target(std::string_view motion, int
             const auto objects = shownChordObjects();
             result.parts.front().chords.push_back(*index);
             result.what = "the " +
-                          core::chordText(objects[*index].chord, keyAt(objects[*index].start)) +
+                          core::chordText(objects[*index].chord, keyAt(objects[*index].start),
+                                          host_.ownChords()) +
                           " in " + trackName();
             return result;
         }
@@ -5555,8 +5558,9 @@ std::optional<OperatorTarget> PianoRollView::target(std::string_view motion, int
         const auto objects = shownChordObjects();
         const auto& first = objects[chords.front()];
         what += (what.empty() ? "" : " and ") +
-                (chords.size() == 1 ? "the " + core::chordText(first.chord, keyAt(first.start))
-                                    : std::to_string(chords.size()) + " chord objects");
+                (chords.size() == 1
+                     ? "the " + core::chordText(first.chord, keyAt(first.start), host_.ownChords())
+                     : std::to_string(chords.size()) + " chord objects");
     }
     result.what = what + " in " + trackName();
     return result;
@@ -5787,8 +5791,8 @@ Inspection PianoRollView::inspection() const
         const auto objects = shownChordObjects();
         const auto voicings = core::chordObjectVoicings(objects);
         const auto& chosen = objects[*object];
-        return chordObjectInspection(chosen, voicings[*object], m, song.ppqn(),
-                                     keyAt(chosen.start));
+        return chordObjectInspection(chosen, voicings[*object], m, song.ppqn(), keyAt(chosen.start),
+                                     host_.ownChords());
     }
     if (const auto index = currentNote())
     {
@@ -6497,9 +6501,9 @@ void PianoRollView::addRegions(Frame& frame) const
             // Its symbol above it, or at the top where its highest note is above the rows shown,
             // cut short where it would run past its end.
             const int room = std::max((objectWidth - cell_.width / 2) / cell_.width, 0);
-            auto symbol =
-                markedSymbol(decodeUtf8(core::chordText(object.chord, keyAt(object.start))),
-                             links[i], static_cast<std::size_t>(room));
+            auto symbol = markedSymbol(
+                decodeUtf8(core::chordText(object.chord, keyAt(object.start), host_.ownChords())),
+                links[i], static_cast<std::size_t>(room));
             const int symbolRow = topEdge ? std::max(rowOf(voiced.back()) - 1, 0) : 0;
             if (!symbol.empty())
             {
@@ -8546,10 +8550,11 @@ std::optional<bool> PianoRollView::runChordObject(std::string_view command, int 
             const bool led = object.nearest && core::hasChordBefore(objects, *index);
             if (led)
             {
-                host_.refuse("The " + core::chordText(object.chord, keyAt(object.start)) +
-                                 " is led from the chord before it, which places it: turn its "
-                                 "Leading off (e) to move it an octave",
-                             MessageKind::Information);
+                host_.refuse(
+                    "The " + core::chordText(object.chord, keyAt(object.start), host_.ownChords()) +
+                        " is led from the chord before it, which places it: turn its "
+                        "Leading off (e) to move it an octave",
+                    MessageKind::Information);
                 return true;
             }
         }
@@ -8618,7 +8623,7 @@ std::optional<bool> PianoRollView::runChordObject(std::string_view command, int 
                              MessageKind::Information);
             return true;
         }
-        const auto name = core::chordText(object.chord, keyAt(object.start));
+        const auto name = core::chordText(object.chord, keyAt(object.start), host_.ownChords());
         if (changeChordObject(*index, mute ? "Mute" : "Unmute",
                               [&](core::ChordObject& changed)
                               {
@@ -8682,7 +8687,7 @@ bool PianoRollView::changeChordObject(std::size_t index, const std::string& titl
         host_.refuse(chordRefusalText(tried), MessageKind::Warning);
         return true;
     }
-    const auto name = core::chordText(object.chord, keyAt(object.start));
+    const auto name = core::chordText(object.chord, keyAt(object.start), host_.ownChords());
     const auto edited = [&](core::Song& s) { s.replaceChordObject(id, index, object); };
     const auto fullTitle = title + " the " + name + " in " + trackName();
     if (mergeKey.empty())
@@ -8735,7 +8740,7 @@ std::optional<bool> PianoRollView::operateOnChordObject(std::string_view op,
     }
     const auto objects = shownChordObjects();
     const auto& object = objects[*index];
-    const auto name = core::chordText(object.chord, keyAt(object.start));
+    const auto name = core::chordText(object.chord, keyAt(object.start), host_.ownChords());
     if (op != "operator-yank")
     {
         host_.refuse("The " + name + "'s notes are made by it: " + host_.keysOf("operator-delete") +
@@ -8763,7 +8768,7 @@ bool PianoRollView::takeChordObject(std::size_t index, bool remove)
         }
     }
     auto object = shownChordObjects()[index];
-    const auto name = core::chordText(object.chord, keyAt(object.start));
+    const auto name = core::chordText(object.chord, keyAt(object.start), host_.ownChords());
     auto& reg = host_.eventRegister();
     reg = EventRegister{};
     host_.took(remove ? Taken::Delete : Taken::Yank);
@@ -8841,7 +8846,7 @@ std::optional<std::string> PianoRollView::setChordField(const std::string& headi
     {
         return std::string{"There's no chord object here"};
     }
-    if (auto why = setChordObjectField(*object, heading, text, meter()))
+    if (auto why = setChordObjectField(*object, heading, text, meter(), host_.ownChords()))
     {
         return why;
     }
@@ -8889,9 +8894,10 @@ std::optional<std::string> PianoRollView::applyChordObject(const core::ChordObje
         return *refusal;
     }
     const auto old = *draftChordObject();
-    document_.edit(
-        "Change the " + core::chordText(old.chord, keyAt(old.start)) + " in " + trackName(),
-        place(), [&](core::Song& s) { s.replaceChordObject(id, chordDraft_->index, object); });
+    document_.edit("Change the " + core::chordText(old.chord, keyAt(old.start), host_.ownChords()) +
+                       " in " + trackName(),
+                   place(),
+                   [&](core::Song& s) { s.replaceChordObject(id, chordDraft_->index, object); });
     if (auto why = document_.takeRefusal())
     {
         return why;
@@ -8919,10 +8925,11 @@ void PianoRollView::chordFinished(bool kept)
         return;
     }
     const auto objects = document_.song().chordObjects(draft->track);
-    const auto name = draft->index < objects.size()
-                          ? "the " + core::chordText(objects[draft->index].chord,
-                                                     keyAt(objects[draft->index].start))
-                          : std::string{"the chord object"};
+    const auto name =
+        draft->index < objects.size()
+            ? "the " + core::chordText(objects[draft->index].chord,
+                                       keyAt(objects[draft->index].start), host_.ownChords())
+            : std::string{"the chord object"};
     host_.setMessage(kept ? "Kept " + name + "'s changes" : "The chord object is as it was",
                      MessageKind::Information);
 }

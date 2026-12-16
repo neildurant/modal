@@ -774,6 +774,7 @@ int main(int argc, char* argv[])
 
     ui::Workspace view{commands, document, config.keymap};
     view.setScales(config.scales);
+    view.setOwnChords(config.ownChords);
     // Set once, for the program's life. The workspace refuses to change players while a take is
     // pending, its recording session holding this one; a later change of player (reconnecting
     // devices, say) must honour that refusal, or the session would keep a player that's gone.
@@ -943,6 +944,7 @@ int main(int argc, char* argv[])
             auto result = commands.runLine(line);
             view.setKeymap(config.keymap);
             view.setScales(config.scales);
+            view.setOwnChords(config.ownChords);
             if (auto error = apply(settings, window, view, document, playback); !error.empty())
             {
                 result.message = error;

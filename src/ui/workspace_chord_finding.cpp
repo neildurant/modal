@@ -144,9 +144,9 @@ public:
             {
                 if (++shown > 8)
                     continue;
-                names +=
-                    core::chordText(object.chord, core::spellingKey(song, track, object.start)) +
-                    " ";
+                names += core::chordText(object.chord, core::spellingKey(song, track, object.start),
+                                         workspace_.ownChords()) +
+                         " ";
             }
         }
         if (shown == 0)

@@ -283,6 +283,10 @@ public:
     // The modalrc's own scales, beside the built-in ones, for keys.
     void setScales(std::vector<core::Scale> scales) { userScales_ = std::move(scales); }
     std::vector<core::Scale> scales() const override;
+
+    // The modalrc's own names for chords.
+    void setOwnChords(std::vector<core::OwnChord> chords) { ownChords_ = std::move(chords); }
+    core::OwnChords ownChords() const override { return ownChords_; }
     // How long before a change the pedalling tools lift the pedal, and after it press it.
     void setPedalTiming(std::chrono::milliseconds lift, std::chrono::milliseconds press)
     {
@@ -1462,6 +1466,7 @@ private:
     // Keys, asked for each time (decided November 2026), the last used offered again, with a
     // history of their own for Up and Down.
     std::vector<core::Scale> userScales_;
+    std::vector<core::OwnChord> ownChords_;
     std::string lastKey_ = "C major";
     std::vector<std::string> keySuggestions_; // for the range asked about, best first
     void askKey(const OperatorTarget& target, std::function<void(const core::Key&)> then);

@@ -20,8 +20,8 @@ namespace modal::ui
 // the key where it starts, its start and length, the settings that voice it, its velocity, and
 // the notes it plays, lowest first.
 Inspection chordObjectInspection(const core::ChordObject& object, std::span<const int> pitches,
-                                 const core::MeterMap& meter, core::Ppqn ppqn,
-                                 const core::Key* key);
+                                 const core::MeterMap& meter, core::Ppqn ppqn, const core::Key* key,
+                                 core::OwnChords own = {});
 
 // Sets Chord, Tensions (an altered dominant's, as b9 #5), Start, Length, Register, Inversion,
 // Shape, Leading or Velocity from what's typed: a chord's name; a position or length as a note's
@@ -29,7 +29,8 @@ Inspection chordObjectInspection(const core::ChordObject& object, std::span<cons
 // -3 to 3 or a change (+1); a shape's name; off or nearest; or a velocity or change (+10, 80%). Why
 // not if it can't be, the object then left as it was.
 std::optional<std::string> setChordObjectField(core::ChordObject& object, std::string_view heading,
-                                               std::string_view text, const core::MeterMap& meter);
+                                               std::string_view text, const core::MeterMap& meter,
+                                               core::OwnChords own = {});
 
 // Steps one of them, as Up and Down do, within its range: the chord a semitone, its register
 // with it, as Alt-k does; the start, moving it whole, and the length, moving its end, by a time

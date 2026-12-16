@@ -70,7 +70,7 @@ struct Inspection
     bool muted = false; // an event muted, said beside its kind
 };
 
-Inspection inspect(const EventList& list, std::size_t row);
+Inspection inspect(const EventList& list, std::size_t row, core::OwnChords own = {});
 
 // A note's fields after its position: its pitch, velocity, length, end and release,
 // as the event list's inspector and the piano roll's show them, its pitch spelled by the key.
