@@ -846,6 +846,27 @@ private:
     CommandResult putEvent(const SongCursor& cursor, core::EventData data);
     CommandResult insertEvent(std::string_view text);
 
+    // , p and :phrase TEXT (agreed 16 December 2026): enters a phrase typed as LilyPond writes
+    // notes, as a put at the cursor, as given or asked for. Where its first note goes, and the
+    // pitch that's nearest; and where the last phrase ended, for the next to carry on from
+    // until the cursor moves or the song changes.
+    struct PhrasePlace
+    {
+        core::EditTarget target;
+        core::Tick at = 0;
+        int nearest = 60;
+    };
+    struct PhraseEnd
+    {
+        std::uint64_t version = 0;
+        SongCursor cursor; // where it was left
+        core::Tick at = 0;
+        int nearest = 60;
+    };
+    std::optional<PhraseEnd> phraseEnd_;
+    CommandResult phraseCommand(std::string_view text);
+    CommandResult enterPhrase(std::string_view text, const PhrasePlace& place);
+
     // :section-split NAME starts a new section at the bar line of the cursor's bar, in the view's
     // own bars; :section-rename NAME renames the section at the cursor.
     CommandResult section(std::string_view name);
@@ -1861,8 +1882,10 @@ private:
         CommandLine line;
         CommandLine searchLine;
         CommandLine keyLine;
+        CommandLine phraseLine;
         bool searchPrompt = false;
         bool keyPrompt = false;
+        bool phrasePrompt = false;
         bool acceptEmpty = false;
         std::string answerLabel;
         std::function<void(const std::string&)> answer;

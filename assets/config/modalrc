@@ -715,6 +715,11 @@ cmap <C-.>      panic             "Panic"
 " :event-insert EVENT takes the whole event on the command line.
 nmap <leader>e  event-insert      "Insert an event"
 
+" , p enters a phrase at the cursor, in the piano roll and the event list, typed much as
+" LilyPond writes notes: c4 d e f | g2 g. Up recalls earlier ones; :phrase NOTES takes it on
+" the command line.
+nmap <leader>p  phrase            "Enter a phrase"
+
 " Ctrl-g says the song's title, its file, whether it has unsaved changes and its length, as
 " Vim's does, the file's name being on the window's title bar rather than the status line.
 nmap <C-g>      file-info         "Song title, file and length"

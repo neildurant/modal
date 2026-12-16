@@ -153,7 +153,8 @@ std::optional<bool> Workspace::runCommandLine(std::string_view command)
     prompt_.completing.reset();
     if (command == "command-line-run" && prompt_.answer)
     {
-        // An answer to a question, kept out of the : prompt's history; a key in its own.
+        // An answer to a question, kept out of the : prompt's history; a key or a phrase in
+        // its own.
         const bool fromVisual = selection_.has_value();
         mode_ = Mode::Normal;
         auto text = encodeUtf8(prompt_.line.text());
@@ -163,6 +164,13 @@ std::optional<bool> Workspace::runCommandLine(std::string_view command)
             prompt_.line.open(decodeUtf8(text));
             prompt_.line.take();
             std::swap(prompt_.line, prompt_.keyLine);
+        }
+        if (std::exchange(prompt_.phrasePrompt, false))
+        {
+            // Kept even if it's then refused, to recall and put right.
+            prompt_.line.open(decodeUtf8(text));
+            prompt_.line.take();
+            std::swap(prompt_.line, prompt_.phraseLine);
         }
         const bool acceptEmpty = std::exchange(prompt_.acceptEmpty, false);
         if (!acceptEmpty && text.find_first_not_of(' ') == std::string::npos)
@@ -222,6 +230,11 @@ std::optional<bool> Workspace::runCommandLine(std::string_view command)
         {
             prompt_.line.clear();
             std::swap(prompt_.line, prompt_.keyLine);
+        }
+        if (std::exchange(prompt_.phrasePrompt, false))
+        {
+            prompt_.line.clear();
+            std::swap(prompt_.line, prompt_.phraseLine);
         }
         endVisual(); // a selection the question or the line was about
         return true;

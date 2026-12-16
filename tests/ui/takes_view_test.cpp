@@ -797,6 +797,36 @@ TEST_CASE("the piano roll reuses its take read until the source or section start
     CHECK(original->size() == 1);
 }
 
+TEST_CASE("a phrase goes into the take being edited, within its span")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    auto song = punchSong(ppqn);
+    const auto keys = song.tracks().front()->id();
+    const auto bar = ppqn.whole();
+    REQUIRE(
+        song.updatePart(0, keys, [&](core::TrackContent& part)
+                        { part.takes = {{1, 0, 2 * bar, 0, {}, 0}, {2, 0, 2 * bar, 0, {}, 1}}; }));
+    TakeWorkspace p{std::move(song)};
+    p.ws.resize(140 * kCell.width, 32 * kCell.height, kCell);
+    p.type(U"gaKjj");
+    p.press(Key::of(NamedKey::Enter));
+    const auto target = p.ws.pianoRoll().editTarget();
+    REQUIRE(target);
+    REQUIRE(target->take == core::TakeRef{p.document.song().sections()[0]->id(), 1});
+
+    p.type(U",pc1 d e");
+    p.press(Key::of(NamedKey::Enter));
+    CHECK(p.ws.message() == "Outside take 1, bars 1–2");
+    CHECK_FALSE(p.document.canUndo());
+
+    p.type(U",pc1 d");
+    p.press(Key::of(NamedKey::Enter));
+    CHECK(p.ws.message() == "Entered 2 notes in take 1 at bar 1");
+    const auto* take = p.document.song().sections()[0]->content(keys)->take(1);
+    REQUIRE(take != nullptr);
+    CHECK(take->events.size() == 2);
+}
+
 TEST_CASE("take commands keep the edited section when the cursor moves into another")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});

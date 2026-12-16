@@ -472,7 +472,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 3: `, h f` finds them, of three notes or more, as played, before doubled notes are left aside; then the configuration page, grammar and the manual, with the names wanted as examples. Accepted on trial and review 16 December 2026.
 - [ ] **Doing** — Entering phrases: type a phrase in a compact text, as LilyPond writes notes, e.g. `c4 d e f | g2 g`, at a prompt or live in Insert mode, and have it entered at the cursor (plan agreed 16 December 2026, Insert mode brought forward from milestone 14 for it). See [design.md](design.md#entering-phrases).
     - [x] **Done** — Step 1: in the core: reading a phrase into notes, from a start, meter, starting pitch and default note, with mistakes named and placed. Tests. Internal.
-    - [ ] **To do** — Step 2: `, p` and `:phrase`: entered at the cursor as a put, one undo step, `.` repeating it, the cursor moving on. Trial.
+    - [ ] **Doing** — Step 2: `, p` and `:phrase`: entered at the cursor as a put, one undo step, `.` repeating it, the cursor moving on. Trial.
     - [ ] **To do** — Step 3: Insert mode on `i`: each note entered and heard as it's typed, Backspace, Escape keeping it as one undo step, `.` repeating it. Trial.
     - [ ] **To do** — Step 4: grammar, README and the manual, explaining both. Review.
 - [ ] **To do** — Chords by name: type Em9 or G/B to insert a voicing at the cursor, with the voicing style configurable (close, open, drop-2).

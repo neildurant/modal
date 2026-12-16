@@ -1372,4 +1372,8 @@ See [design.md](design.md#entering-phrases).
 
 **Put's rules.** Entering a phrase is a put of notes written rather than yanked, so it shares put's placement, takes and refusals rather than having rules of its own. A version moving the rest of the section later, as `P` does, waits until it's wanted.
 
+**Carrying on from a phrase's end (decided while building, 16 December 2026).** The event list's cursor stands only on rows, and the piano roll's stops just short of the song's end, so neither can always be where a phrase ended. The end is remembered until the cursor moves or the song changes, rather than the next phrase landing on the last note or a tick early. The prompt says where the phrase will go.
+
+**Refused phrases are recalled, and registers left alone (decided while building, 16 December 2026).** A long phrase with one mistake in it is worth getting back with Up. Entering isn't yanking, so what was last yanked is still there to put.
+
 **Both a prompt and Insert mode.** Insert mode, brought forward from milestone 14 for this, is the main way, each note seen and heard as it's typed. The prompt takes pasted text, recalls earlier phrases, and suits macros and bindings, and is on `, p` as it costs only a free key. Both read the whole text typed with the same parser, Insert mode after every key, so Backspace needs no rules of its own. `c` as change, MIDI-keyboard step entry and Insert mode's other keys stay in milestone 14.

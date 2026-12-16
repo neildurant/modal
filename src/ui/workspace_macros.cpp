@@ -65,6 +65,10 @@ bool Workspace::recordChange(const Key& key, std::int64_t now)
     }
     repeat_.changeKeys.push_back(key);
     changed = handleKey(key, now) || changed;
+    if (phraseEnd_ && view().cursor() != phraseEnd_->cursor)
+    {
+        phraseEnd_.reset(); // moved away, so the next phrase goes where the cursor is
+    }
     endChange();
     return changed;
 }

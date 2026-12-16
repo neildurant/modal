@@ -175,6 +175,12 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                 {
                     return insertEvent(call.arguments);
                 }
+                if (name == "phrase")
+                {
+                    if (!offered(name))
+                        return {sayWhereFor(name)};
+                    return phraseCommand(call.arguments);
+                }
                 if (name == "loop")
                     return loop(call.arguments);
                 if (name == "loop-labels")

@@ -863,6 +863,11 @@ constexpr std::array kSharedCommands{
                 .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
                 .range = true,
                 .where = onlyIn({Where::PianoRoll})},
+    CommandInfo{.name = "phrase",
+                .description = "Enter a phrase at the cursor, typed as c4 d e f | g2 g: as "
+                               "given, or asking",
+                .usage = "[NOTES]",
+                .where = onlyIn({Where::PianoRoll, Where::EventList})},
     CommandInfo{.name = "chord-find",
                 .description = "Find the chords in this bar's or the selection's notes and make "
                                "them chord objects, choosing how in the settings panel",
