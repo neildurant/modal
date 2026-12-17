@@ -1384,6 +1384,10 @@ The rest was agreed the same day; see [design.md](design.md#entering-phrases).
 
 **Chords past the song's end grow it (decided while building, 17 December 2026).** A chord object is otherwise refused past the end, but a phrase's notes grow the song there, so a progression typed after the last bar would have gone in only where it had notes.
 
+## Chord objects and drum maps (17 December 2026)
+
+**A drum map is refused on a track with chord objects.** Chord objects were already refused on a track with a drum map, but a track that had them could be given one afterwards, its chord objects then playing their notes as drum sounds. Leaving them, with a message, and baking them as the map was chosen were considered. Refusing keeps the two apart for good, so nothing now or later has to work out what a chord object means on a drum track; baking them first is one key.
+
 ## Entering phrases (16 December 2026)
 
 See [design.md](design.md#entering-phrases).

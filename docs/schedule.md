@@ -480,6 +480,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 2: `, p` and `:phrase` entering them with the notes, refused where `, h c` is. Accepted on trial 17 December 2026.
     - [ ] **To do** — Step 3: Insert mode: heard at the closing quote, Backspace a character at a time. Trial.
     - [ ] **To do** — Step 4: grammar, README and the manual. Review.
+- [ ] **To do** — Refuse a drum map on a track with chord objects, however it would be given one, as chord objects are refused on a track with a drum map (decided 17 December 2026; see [design.md](design.md#chord-objects)). Find every way a track gains a drum map first.
 - [x] **Done** — Editable inversions of performed chords: covered by chord objects, with nothing further to build (agreed 17 December 2026; see [decisions.md](decisions.md#chord-names-in-phrases-17-december-2026)).
 - [ ] **To do** — Change mode: move a phrase between modes by scale degree, e.g. major to Dorian, or minor to Phrygian. A quick way to recolour a theme.
 - [ ] **To do** — Negative harmony: mirror a passage around the key's axis, turning major-sounding harmony into its minor mirror image. Related to the existing invert, but harmonically aware.
@@ -627,6 +628,7 @@ No milestone or implementation commitment. Keep these unchecked unless they are 
 - [ ] **Unscheduled** — A paste-history panel while swapping (suggested 23 November 2026): straight after a put, a few lines above the message row list the paste history, newest first, the copy in the song highlighted; `[p` and `]p` move the highlight, and the next other key closes it. A new kind of panel, as `:registers`' listing closes on the next key.
 - [ ] **Unscheduled** — Playback drum-map translation (kept unscheduled 19 November 2026): suggest source-to-destination drum pitches from names and aliases, review ambiguous/unmatched guesses, and apply an accepted mapping at playback while preserving written notes. Playback/audition/export details need a separate design before implementation.
 - [ ] **Unscheduled** — Copying tempo changes (suggested 8 December 2026): a Visual selection of tempo changes in the tempo lane, yanked and put elsewhere in the song, as a passage's tempo shaping is reused. Needs the register to hold the conductor's tempo, not only tracks' events; until then the tempo lane's `x` deletes without the register, and `d`, `y`, `p` and `M` are refused there.
+- [ ] **Unscheduled** — A phrase length lasting to the bar line (suggested 17 December 2026), for whole bars in meters no one length fills, as `"C"1~ "C"4` is a bar of 5/4; LilyPond writes `1*5/4`. Making `|` lengthen the note before it to the bar line would do much the same, but would stop `|` catching mistyped lengths.
 - [ ] **Unscheduled** — Musical search/replace by interval or rhythm pattern.
 - [ ] **Unscheduled** — Linked variations and linked sections.
 - [ ] **Unscheduled** — Retrospective capture.
