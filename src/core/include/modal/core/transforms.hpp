@@ -64,6 +64,12 @@ Transformed transposeInKey(const EventList& events, std::span<const std::size_t>
 Transformed invertInKey(const EventList& events, std::span<const std::size_t> which, const Key& key,
                         int pivot);
 
+// Pitches moved from one key into another with as many notes, by degree (decided 17 December
+// 2026), as pitchInMode() moves them: changing the mode, C major to C dorian. Refused as
+// transpose() is.
+Transformed changeMode(const EventList& events, std::span<const std::size_t> which, const Key& from,
+                       const Key& to);
+
 // Pitches mirrored about a pivot, chromatically: a note 3 above it goes 3 below.
 Transformed invert(const EventList& events, std::span<const std::size_t> which, int pivot);
 

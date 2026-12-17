@@ -275,6 +275,12 @@ Transformed invertInKey(const EventList& events, std::span<const std::size_t> wh
                      });
 }
 
+Transformed changeMode(const EventList& events, std::span<const std::size_t> which, const Key& from,
+                       const Key& to)
+{
+    return repitched(events, which, [&](int pitch) { return pitchInMode(pitch, from, to); });
+}
+
 Transformed invert(const EventList& events, std::span<const std::size_t> which, int pivot)
 {
     return repitched(events, which, [&](int pitch) { return 2 * pivot - pitch; });

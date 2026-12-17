@@ -305,6 +305,12 @@ int Key::pitchOf(int degree) const
     return tonic - 12 + octave * 12 + scale.steps[static_cast<std::size_t>(index)];
 }
 
+int pitchInMode(int pitch, const Key& from, const Key& to)
+{
+    const auto at = from.place(pitch);
+    return to.pitchOf(at.degree) + at.above;
+}
+
 const Scale* findScale(std::string_view name, std::span<const Scale> scales)
 {
     const auto wanted = lowered(name);

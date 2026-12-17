@@ -101,6 +101,11 @@ Chord transposedChord(const Chord& chord, int semitones);
 // own is that. Its root and bass are spelled by the key.
 Chord transposedChordInKey(const Chord& chord, const Key& key, int degrees, OwnChords own = {});
 
+// A chord moved from one key into another with as many notes, each chord tone by pitchInMode()
+// and the result named, as transposedChordInKey() names it: G7 in C major is Gm7 in C dorian,
+// and C is Cm in C minor.
+Chord chordInMode(const Chord& chord, const Key& from, const Key& to, OwnChords own = {});
+
 // A chord as the song file has it, which parseChord() reads as exactly the same one: its standard
 // name if that means these notes, or else its notes as degrees; an altered dominant with its
 // tensions, unless they're the default.

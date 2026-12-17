@@ -101,6 +101,11 @@ bool transposeChordObject(ChordObject& object, int semitones);
 bool transposeChordObjectInKey(ChordObject& object, const Key& key, int degrees,
                                OwnChords own = {});
 
+// The object moved from one key into another with as many notes: its symbol as chordInMode()
+// moves it, and its register by pitchInMode(); false, leaving it, where the register would leave
+// 0-127.
+bool changeChordObjectMode(ChordObject& object, const Key& from, const Key& to, OwnChords own = {});
+
 // Whether an object, by its index among its track's in order of start, has one before it to be
 // led from: one that isn't muted, however far back.
 bool hasChordBefore(std::span<const ChordObject> objects, std::size_t index);

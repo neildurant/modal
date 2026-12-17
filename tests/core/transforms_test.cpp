@@ -543,6 +543,31 @@ TEST_CASE("transposing and inverting in a key go by its degrees, notes outside i
           Refusal::Reason::AboveHighest);
 }
 
+TEST_CASE("changing mode keeps each note's degree, notes outside the scale keeping their distance "
+          "above the scale's")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const Tick q = ppqn.quarter();
+    const auto major = *parseKey("C major", builtInScales());
+    const auto dorian = *parseKey("C dorian", builtInScales());
+    // C4 E4 F#4 B4 and a pedal, then E5 and B2 in other octaves.
+    const std::vector played{note(0, 60, q),     pedal(q, 127),      note(q, 64, q),
+                             note(2 * q, 66, q), note(3 * q, 71, q), note(4 * q, 76, q),
+                             note(5 * q, 47, q)};
+    const auto list = listOf(played);
+    const auto changed = eventsOf(changeMode(list, allOf(list), major, dorian));
+    CHECK(changed == std::vector{note(0, 60, q), pedal(q, 127), note(q, 63, q), note(2 * q, 66, q),
+                                 note(3 * q, 70, q), note(4 * q, 75, q), note(5 * q, 46, q)});
+    // And back again.
+    const auto back = listOf(changed);
+    CHECK(eventsOf(changeMode(back, allOf(back), dorian, major)) == played);
+    // G9 is the fifth degree, G#9 in lydian augmented, past the highest note.
+    const auto augmented = *parseKey("C lydian-augmented", builtInScales());
+    const auto high = listOf({note(0, 127, q)});
+    CHECK(refusalOf(changeMode(high, allOf(high), major, augmented)).reason ==
+          Refusal::Reason::AboveHighest);
+}
+
 TEST_CASE("retrograde reverses the notes' order, mirroring the rhythm")
 {
     const auto ppqn = MODAL_ANY_PPQN();

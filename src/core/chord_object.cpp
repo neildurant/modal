@@ -380,6 +380,16 @@ bool transposeChordObjectInKey(ChordObject& object, const Key& key, int degrees,
     return true;
 }
 
+bool changeChordObjectMode(ChordObject& object, const Key& from, const Key& to, OwnChords own)
+{
+    const int moved = pitchInMode(object.registerPitch, from, to);
+    if (moved < 0 || moved > 127)
+        return false;
+    object.registerPitch = moved;
+    object.chord = chordInMode(object.chord, from, to, own);
+    return true;
+}
+
 std::string_view toString(ChordObject::Shape shape)
 {
     for (const auto& [which, name] : kShapeNames)

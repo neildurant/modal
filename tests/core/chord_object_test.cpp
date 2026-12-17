@@ -654,6 +654,40 @@ TEST_CASE("a chord transposed in a key moves each note along the scale and is na
     CHECK(object.registerPitch == 127);
 }
 
+TEST_CASE("chord objects change mode with each chord tone keeping its degree, named again")
+{
+    const auto major = *parseKey("C major", builtInScales());
+    const auto dorian = *parseKey("C dorian", builtInScales());
+    const auto minor = *parseKey("C minor", builtInScales());
+    const auto changed = [](std::string_view name, const Key& from, const Key& to)
+    { return chordText(chordInMode(*parseChord(name), from, to), &to); };
+    CHECK(changed("G7", major, dorian) == "Gm7");
+    CHECK(changed("C", major, minor) == "Cm");
+    CHECK(changed("Em", major, dorian) == "Eb");
+    CHECK(changed("Dm7", major, minor) == "Dm7b5");
+    CHECK(changed("G/B", major, minor) == "Gm/Bb");
+    CHECK(changed("F", major, dorian) == "F");
+    // Back again, as the two scales have as many notes.
+    CHECK(changed("Gm7", dorian, major) == "G7");
+    // An altered dominant keeps its quality, its root moving.
+    CHECK(changed("A7alt", major, minor) == "Ab7alt");
+
+    // A chord object's register goes by degree too.
+    ChordObject object;
+    object.chord = *parseChord("C");
+    object.registerPitch = 64;
+    REQUIRE(changeChordObjectMode(object, major, minor));
+    CHECK(object.registerPitch == 63);
+    CHECK(chordText(object.chord, &minor) == "Cm");
+    // G9 is the fifth degree, G#9 in lydian augmented, past the highest note.
+    const auto augmented = *parseKey("C lydian-augmented", builtInScales());
+    object.chord = *parseChord("G");
+    object.registerPitch = 127;
+    CHECK_FALSE(changeChordObjectMode(object, major, augmented));
+    CHECK(object.registerPitch == 127);
+    CHECK(chordText(object.chord, &major) == "G");
+}
+
 TEST_CASE("an altered dominant's tensions are chosen to move least from the chord before")
 {
     auto altered = object("G7alt", 0, 1);

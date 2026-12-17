@@ -509,14 +509,15 @@ Chord transposedChord(const Chord& chord, int semitones)
                      chord.altered);
 }
 
-Chord transposedChordInKey(const Chord& chord, const Key& key, int degrees, OwnChords own)
+namespace
 {
-    // Its notes from the root in one octave, each moved by degrees along the scale.
-    const auto moved = [&](int pitch)
-    {
-        const auto place = key.place(pitch);
-        return key.pitchOf(place.degree + degrees) + place.above;
-    };
+
+// A chord with each of its notes, from the root in one octave, moved as moved() moves a pitch,
+// and named again, its root and bass spelled in the key it's moved into; an altered dominant's
+// root alone, its quality kept, as moving its notes would undo its alterations.
+template <typename Moved>
+Chord movedChord(const Chord& chord, const Key& key, const Moved& moved, OwnChords own)
+{
     const int root = 60 + chord.root;
     const int newRoot = moved(root);
     if (chord.altered)
@@ -563,6 +564,25 @@ Chord transposedChordInKey(const Chord& chord, const Key& key, int degrees, OwnC
             bass = pitchClassName(bassClass, &key);
     }
     return makeChord(pitchClassName(rootClass, &key), std::move(above), bass);
+}
+
+} // namespace
+
+Chord transposedChordInKey(const Chord& chord, const Key& key, int degrees, OwnChords own)
+{
+    return movedChord(
+        chord, key,
+        [&](int pitch)
+        {
+            const auto place = key.place(pitch);
+            return key.pitchOf(place.degree + degrees) + place.above;
+        },
+        own);
+}
+
+Chord chordInMode(const Chord& chord, const Key& from, const Key& to, OwnChords own)
+{
+    return movedChord(chord, to, [&](int pitch) { return pitchInMode(pitch, from, to); }, own);
 }
 
 std::variant<OwnChord, std::string> parseOwnChord(std::string_view name, std::string_view degrees)

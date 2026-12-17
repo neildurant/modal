@@ -61,6 +61,12 @@ struct Key
     friend bool operator==(const Key&, const Key&) = default;
 };
 
+// A pitch moved from one key into another with as many notes in its scale, by degree: the
+// note at its degree in the first key, as Key::place() finds it, in the second, and as far above
+// it. For a mode on the same tonic (decided 17 December 2026): C major to C dorian makes each E
+// an Eb and each B a Bb, and leaves the others.
+int pitchInMode(int pitch, const Key& from, const Key& to);
+
 // A key as typed: a tonic (D, Eb, F#) and a scale's name or alias (dorian), in either case,
 // major if there's none; or a tonic and m for minor (Dm). None if it isn't one.
 std::optional<Key> parseKey(std::string_view text, std::span<const Scale> scales);
