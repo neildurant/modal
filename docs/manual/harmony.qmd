@@ -95,6 +95,9 @@ cursor. Two things are taken from where you are:
 - **Its register** is the cursor's pitch. This is the part of the keyboard where
   the chord sits: its lowest note is placed as near as possible to the register.
 
+To type several chords at once, with their lengths, write them as a phrase,
+their names in quotes (@sec-phrase-chords).
+
 If there is a previous chord on the track, that chord is the default when a new
 chord is being added. Enter repeats it. Typing a new root, as in `Am7`, replaces
 it, while typing something that cannot start a chord adds to it: with `C` as the

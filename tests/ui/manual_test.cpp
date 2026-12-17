@@ -369,6 +369,55 @@ TEST_CASE("the notes chapter's phrases say what they're said to", "[manual]")
     CHECK(tied[1].length == 3 * q);
 }
 
+TEST_CASE("the notes chapter's chords by name say what they're said to", "[manual]")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const auto q = ppqn.quarter();
+    // On a track of its own, from middle C.
+    struct Entered
+    {
+        std::vector<core::ChordObject> chords;
+        std::vector<int> pitches;
+    };
+    const auto entered = [&](std::u32string_view text)
+    {
+        Manual m{ppqn};
+        m.type(U"gagg0j,ta");
+        m.press(NamedKey::Escape);
+        m.type(U"grgg");
+        m.answer(U"gpC4");
+        m.answer(U",p" + std::u32string{text});
+        const auto track = *m.ws.pianoRoll().cursor().track;
+        const auto& song = m.document.song();
+        Entered found{{song.chordObjects(track).begin(), song.chordObjects(track).end()}, {}};
+        for (const auto& event : song.events(track).all())
+            found.pitches.push_back(std::get<core::Note>(event.data).pitch);
+        return found;
+    };
+    const auto registers = [&](std::u32string_view text)
+    {
+        std::vector<int> found;
+        for (const auto& object : entered(text).chords)
+            found.push_back(object.registerPitch);
+        return found;
+    };
+
+    const auto progression = entered(U"\"Dm7\"2 \"G7\"2 | \"Cmaj7\"1").chords;
+    REQUIRE(progression.size() == 3);
+    CHECK(progression[0].chord == *core::parseChord("Dm7"));
+    CHECK(progression[2].length == 4 * q);
+    // A progression stays where it is.
+    CHECK(registers(U"\"Dm7\" \"G7\" \"Cmaj7\"") == std::vector<int>{60, 60, 60});
+    CHECK(registers(U"\"C\" \"F\"' \"G\"") == std::vector<int>{60, 72, 72});
+    // The D just above G/B's B.
+    CHECK(entered(U"\"G/B\"1 d").pitches == std::vector<int>{62});
+    const auto held = entered(U"\"C\"1~ | \"C\"1").chords;
+    REQUIRE(held.size() == 1);
+    CHECK(held[0].length == 8 * q);
+    // Anything , h c accepts.
+    CHECK(entered(U"\"C7alt(b9 b13)\" \"C(1 3 4)/E\"").chords.size() == 2);
+}
+
 TEST_CASE("the keys and chords chapter's progression, led, transposed and baked", "[manual]")
 {
     const auto ppqn = MODAL_ANY_PPQN();

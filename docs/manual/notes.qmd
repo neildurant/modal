@@ -155,6 +155,7 @@ in the piano roll, and in the event list to the last note before the cursor.
 | `r` `r8` | A rest, with a length as a note has |
 | `<c e g>2` | A chord, its length after the `>` |
 | `a4~ a2` | A tie: one note as long as both |
+| `"Dm7"2` | A chord object, by name (@sec-phrase-chords) |
 | `|` | A check that a bar line falls here |
 
 In a chord, each note goes nearest the one before it in the chord, and what
@@ -166,6 +167,43 @@ one of the track's bar lines, it is refused, saying how far off it is, which
 usually means that a length just before it is wrong. Leave bar lines out
 if you prefer. A note can be tied across one: `g2. a4~ | a2 g` holds the A
 from the last beat of the first bar to the middle of the second.
+
+### Chords by name {#sec-phrase-chords}
+
+A chord's name in double quotes enters a chord object (@sec-chord-objects), a
+chord kept as its name and voicing, so a whole progression goes in at once:
+
+```text
+"Dm7"2 "G7"2 | "Cmaj7"1
+```
+
+The quotes are needed because `c`, `e` and `g` are already notes. Between them
+goes anything `, h c` accepts: `G/B`, `C7alt(b9 b13)`, a chord written as its
+notes such as `C(1 3 4)/E`, or a name of your own (@sec-own-chord-names). A
+length follows the closing quote as it follows a note, and lasts in the same
+way. Names and notes can be mixed, so a melody and its chords can be typed
+together. The chords have their plainest voicing; open the inspector on one
+with `e`, or use `, x C`, to change its inversion and shape, hearing each change.
+
+Where a chord sits follows the idea behind octaves. Its lowest note goes near a
+pitch called its **register**: for the phrase's first chord, where a first note
+would go, so near the cursor's pitch; for a chord after a note, that note. A
+chord after another chord keeps that chord's register, so a progression stays
+where it is. Placing each chord nearest the one before, as notes are, would make
+Dm7 G7 Cmaj7 climb, each root a fourth above the last. An apostrophe or comma
+straight after the closing quote moves a chord an octave, and the chords after
+it go with it: in `"C" "F"' "G"` the F and the G are an octave above the C. A
+note after a chord goes near the chord's lowest note, so in `"G/B"1 d` the D is
+just above the B.
+
+A tie joins the same chord named twice into one object, which is the way to
+hold one for longer than a whole note: `"C"1~ | "C"1` lasts two bars of 4/4.
+Remember that `1` is a whole note, not a bar, so a bar of 5/4 is `"C"1~ "C"4`.
+
+Chord objects cannot go everywhere notes can. A phrase that names chords is
+refused on a track with a drum map, in a take opened by itself, and where a
+chord would overlap another chord object. Past the end of the song, the song
+grows to take them, as it does for notes.
 
 ### Insert mode: hearing it as you type
 
@@ -185,6 +223,14 @@ into another of the same pitch. Sometimes a note does not fit yet but the next
 key could change that: `c` typed over a C on the way to `c#`, or the `3` of
 `32`. It **waits**, with the message row saying why, and goes in as soon as it
 fits. If you press Escape while it is waiting, it is left out.
+
+A chord's name goes in and is heard when you type its closing quote. Nothing
+sounds while you type the name, since `"E` on the way to `"Emaj7` is not yet the
+chord you mean. An octave mark or a length straight after the quote changes the
+chord, and you hear it again. A name Modal cannot read is refused at the closing
+quote, so it can be put right. Backspace takes back one character at a time, and
+taking back the closing quote takes the chord out until you close the name again.
+Escape leaves out a name that is still open.
 
 Letters, numbers and Space are all part of the phrase here, so the usual
 commands, Space for playback among them, wait until you leave. Ctrl-. still

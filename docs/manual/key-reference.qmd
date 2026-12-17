@@ -111,6 +111,7 @@ after counts multiply.
 | `o`, `O` in notes | Add a note, add and advance |
 | `i`, then Escape | Insert mode: type a phrase, each note entered as it is typed |
 | `, p`, `:phrase c4 d e f` | Enter a phrase typed at the prompt; Up recalls earlier ones |
+| `"Dm7"2` in a phrase | A chord object, by name, a length after it as after a note |
 | `, e` | Choose a non-note event type and enter its fields |
 | `, n n` | Default note from the current note |
 | `, n 1` … `, n 3`, `, n .`, `, n t`, `, n g` | Default note length: 1/1 to 1/32 (`6` and `3` for 1/16 and 1/32), dotted, triplet, follow the grid |

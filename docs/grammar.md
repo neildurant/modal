@@ -308,10 +308,12 @@ A phrase typed as text, much as LilyPond writes notes, goes in at the cursor in 
 | `r` `r8` | A rest |
 | `<c e g>2` | A chord; the note after it goes from its first |
 | `c4~ c2` | A tie, making one note of both |
+| `"Dm7"2` | A chord object, by any name `, h c` reads, spaces and all, with the default voicing and Leading off; a length after it as after a note. Its lowest note goes nearest its register: for the first, where a first note would go; after a note, that note; after a chord, that chord's register. `'` `,` straight after the quote move it an octave, and those after; a note after it goes from its lowest note. `"C"1~ "C"1` is one object |
 | `\|` | Must fall on a bar line, or it's refused, saying how far off it is |
 
 - Either is one undo step, and `.` enters the same phrase at the cursor again. The cursor goes to the phrase's end, the next carrying on from there until the cursor moves; in the event list, with no row there, to its last note.
 - In Insert mode, a note that can't go in as it is, but which the next key could change, waits, the message row saying why: `c` over a C, on the way to `c#`, or the `3` of `32`. Another note is refused until it fits, and Escape leaves it out.
+- Chords named in a phrase are refused where `, h c` refuses them: on a track with a drum map, in a take being edited, or over another chord object; they overlap notes, and grow the song past its end. In Insert mode one goes in and is heard at its closing quote, nothing sounding while its name is typed; a closing quote on a name that can't be read is refused; Backspace takes back a character at a time, the closing quote taking the chord out; Escape leaves out a name left open. The message counts notes and chords apart.
 
 ## Keys and chords
 

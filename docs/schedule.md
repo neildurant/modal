@@ -479,7 +479,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 1: in the core: quoted names read into chord objects, their registers, octave marks, ties and mistakes. Tests. Internal.
     - [x] **Done** — Step 2: `, p` and `:phrase` entering them with the notes, refused where `, h c` is. Accepted on trial 17 December 2026.
     - [x] **Done** — Step 3: Insert mode: heard at the closing quote, Backspace a character at a time. Accepted on trial 17 December 2026.
-    - [ ] **To do** — Step 4: grammar, README and the manual. Review.
+    - [ ] **Doing** — Step 4: grammar, README and the manual. Written and committed locally, awaiting review.
 - [ ] **To do** — Refuse a drum map on a track with chord objects, however it would be given one, as chord objects are refused on a track with a drum map (decided 17 December 2026; see [design.md](design.md#chord-objects)). Find every way a track gains a drum map first.
 - [x] **Done** — Editable inversions of performed chords: covered by chord objects, with nothing further to build (agreed 17 December 2026; see [decisions.md](decisions.md#chord-names-in-phrases-17-december-2026)).
 - [ ] **To do** — Change mode: move a phrase between modes by scale degree, e.g. major to Dorian, or minor to Phrygian. A quick way to recolour a theme.
