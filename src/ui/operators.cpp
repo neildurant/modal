@@ -2263,9 +2263,10 @@ bool Workspace::transposeBy(const OperatorTarget& target, int semitones, KeysToo
                      core::transposedKey(key, semitones).text();
         }
         ask(
-            named.size() == 1   ? "Move the key too (" + moves + ")?"
-            : named.size() == 2 ? "Move the keys too (" + moves + ")?"
-                                : "Move the " + std::to_string(named.size()) + " keys there too?",
+            named.size() == 1 ? "Move the song's key too (" + moves + ")?"
+            : named.size() == 2
+                ? "Move the song's keys too (" + moves + ")?"
+                : "Move the song's " + std::to_string(named.size()) + " keys there too?",
             [answered, withKeys]
             {
                 answered(true);

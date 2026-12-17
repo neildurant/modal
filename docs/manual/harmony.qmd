@@ -359,8 +359,8 @@ and G7 is A7. This may be a change of key, or may be a single part moving
 against the others. Modal tells them apart by what you are transposing:
 
 - When *every* pitched track with notes in that time is being moved, it asks, for
-  example, `Move the key too (C major to D major)?` `y` moves the notes and the
-  key as one undo step. `n` moves only the notes. Escape cancels the
+  example, `Move the song's key too (C major to D major)?` `y` moves the notes
+  and the key as one undo step. `n` moves only the notes. Escape cancels the
   transposition altogether. `.` repeats your answer elsewhere without asking.
 - When another pitched track stays where it is, the key stays too, and the message
   row says so.

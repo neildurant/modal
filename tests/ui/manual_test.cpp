@@ -474,7 +474,7 @@ TEST_CASE("the keys and chords chapter's progression, led, transposed and baked"
         m.type(U"u");
         m.type(U"ga0v,xt");
         m.answer(U"2"); // one bar of every track
-        CHECK(m.ws.message() == "Move the key too (C major to D major)? (y/n)");
+        CHECK(m.ws.message() == "Move the song's key too (C major to D major)? (y/n)");
         m.type(U"n");
         CHECK(names() == "D Am7 FMaj7 G7 ");
         CHECK(keyAt(0) == "C major");
@@ -518,7 +518,7 @@ TEST_CASE("the keys and chords chapter's progression, led, transposed and baked"
         CHECK(m.ws.message() ==
               "C major left as it is, as other tracks weren't transposed; ,ht moves it");
         m.answer(U"ugags,xtie2");
-        CHECK(m.ws.message() == "Move the key too (C major to D major)? (y/n)");
+        CHECK(m.ws.message() == "Move the song's key too (C major to D major)? (y/n)");
         m.type(U"y");
         CHECK(names() == "D Bm7 GMaj7 A7 ");
         CHECK(keyAt(0) == "D major");

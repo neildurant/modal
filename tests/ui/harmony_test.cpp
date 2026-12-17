@@ -540,7 +540,7 @@ TEST_CASE("transposing every pitched track asks whether the key moves too")
         const auto& song = t.document.song();
         return int{std::get<core::Note>(song.events(song.tracks()[0]->id())[0].data).pitch};
     };
-    const std::string question = "Move the key too (D minor to E minor)? (y/n)";
+    const std::string question = "Move the song's key too (D minor to E minor)? (y/n)";
 
     SECTION("the drums not counting, the notes and the key one step")
     {
