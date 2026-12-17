@@ -1364,6 +1364,24 @@ See [design.md](design.md#chord-objects).
 
 **Editable inversions of performed chords are covered.** `, h f` finds the chords in what was played, the inspector changes their inversions, heard as they're changed, and `, h b` bakes them into notes, so the item is closed without more being built.
 
+The rest was agreed the same day; see [design.md](design.md#entering-phrases).
+
+**Names in quotes.** `c`, `e` and `g` are already notes, so a name has to be marked. The two quotes cost little beside typing a progression at once, and the closing one says when a name is finished, which Insert mode needs.
+
+**Chord objects, not notes.** A name kept as a chord object keeps its symbol and can be revoiced in its inspector, where notes would have forgotten what chord they were; `, h b` makes notes of it when they're wanted. The cost is that a phrase with a name is refused where chord objects are, in the piano roll opened on one take and on a track with a drum map.
+
+**The default voicing.** The text says nothing about voicing, keeping it short; the inspector and `, x C` change a chord's Inversion and Shape afterwards, heard as they change.
+
+**A run of chords keeps its register.** Placing each chord's root nearest the one before, as notes are, makes common progressions climb, Dm7 G7 Cmaj7 each a fourth higher. Keeping the register is what `, h c` already does with the chord object before.
+
+**Placed after the notes before, by the lowest note.** Placing chords near the cursor whatever came before was considered, as accompaniment and melody often sit apart, but everything else in a phrase is relative to what came before, and `'` and `,` put the odd chord right. A chord object places its lowest note nearest its register, so the lowest note serves both ways, a note after a chord going from it too, and for octaves a chord is one pitch.
+
+**Ties.** Without one, no chord can last longer than a dotted 1/1, so a chord held over two bars would be two objects.
+
+**Nothing heard until the closing quote.** An E heard at `"E`, then changing as `"Emaj7` is typed, would serve no purpose.
+
+**Backspace a character at a time.** As Insert mode reads the whole text after every key, a chord's name is taken back as everything else is. Taking the whole chord at once would mean typing it again to put right one character.
+
 ## Entering phrases (16 December 2026)
 
 See [design.md](design.md#entering-phrases).
