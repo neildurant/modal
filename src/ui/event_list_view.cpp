@@ -2321,6 +2321,10 @@ std::optional<std::string> EventListView::describeRange(std::string_view op,
     {
         return "this chord";
     }
+    if (motion == "object-chord-object")
+    {
+        return "this chord object";
+    }
     if (motion == "object-track")
     {
         return "this track's events";

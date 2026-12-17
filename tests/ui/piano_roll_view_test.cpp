@@ -1735,6 +1735,8 @@ TEST_CASE("after an operator the hint menu lists its ranges and objects, with wh
     CHECK(title("ib") == "this bar's notes");
     CHECK(title("ab") == "this bar, closing the gap");
     CHECK(title("in") == "this note");
+    CHECK(title("ic") == "this chord");
+    CHECK(title("ac") == "this chord object");
     CHECK(title("]b") == "to the next bar line");
     CHECK(title("l/→") == "to the next grid step"); // the arrow too
     CHECK(title("G") == "to the end of the song");
@@ -1755,6 +1757,7 @@ TEST_CASE("after an operator the hint menu lists its ranges and objects, with wh
     r.type(U"ged");
     CHECK(title("ab") == "(none)");
     CHECK(title("in") == "this event");
+    CHECK(title("ac") == "this chord object");
     CHECK(title("j/↓") == "this event and the next");
     r.press(Key::of(NamedKey::Escape));
     r.type(U"gagsd");

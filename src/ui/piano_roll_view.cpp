@@ -5683,6 +5683,10 @@ std::optional<std::string> PianoRollView::describeRange(std::string_view op,
     {
         return "this chord";
     }
+    if (motion == "object-chord-object")
+    {
+        return "this chord object";
+    }
     if (motion == "object-track")
     {
         return "this track's notes";
