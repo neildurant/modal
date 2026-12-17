@@ -1415,3 +1415,17 @@ See [design.md](design.md#entering-phrases).
 **Few keys in Insert mode (agreed 16 December 2026).** The phrase's own, Backspace, Escape and panic. Others can be allowed later where there's a good reason, `Ctrl-Space` as Insert mode's leader among them.
 
 **Both a prompt and Insert mode.** Insert mode, brought forward from milestone 14 for this, is the main way, each note seen and heard as it's typed. The prompt takes pasted text, recalls earlier phrases, and suits macros, and is on `, p` as it costs only a free key. Both read the whole text typed with the same parser, Insert mode after every key, so Backspace needs no rules of its own. `c` as change, MIDI-keyboard step entry and Insert mode's other keys stay in milestone 14.
+
+## Changing mode (17 December 2026)
+
+See [design.md](design.md#keys-and-chords).
+
+**The key the notes are in is asked, as `, x T` asks.** Using the song's key at each note would follow key changes in the range, but would fail silently wherever there's no key; asking offers the song's key all the same.
+
+**The same tonic only, for now.** Changing to another tonic as well, C major to A minor, maps degree 1 to A and so moves the music, which is more than recolouring it. It can be added if it's wanted.
+
+**Scales of different sizes are refused.** Mapping degree for degree between seven notes and five or eight makes no musical sense, and any rule for it would surprise.
+
+**Notes outside the scale and chord objects go as in `, x T`,** so the two transforms agree: a chromatic note keeps its distance above the scale's note below, and a chord object's tones each keep their degree and it's named again.
+
+**Changing the song's key is asked, as transposing asks.** The question's wording should not say "the keys" alone, which could be read as a keyboard's.

@@ -482,7 +482,10 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 4: grammar, README and the manual. Accepted on review 17 December 2026.
 - [x] **Done** — Refuse a drum map on a track with chord objects, however it would be given one, as chord objects are refused on a track with a drum map (decided 17 December 2026; see [design.md](design.md#chord-objects)). One step, agreed 17 December 2026: the song refusing chord objects on a drum track and a drum map on a track with them, the chooser and `, k B` saying so, and a song file with both read with its chord objects baked. Accepted on trial 17 December 2026.
 - [x] **Done** — Editable inversions of performed chords: covered by chord objects, with nothing further to build (agreed 17 December 2026; see [decisions.md](decisions.md#chord-names-in-phrases-17-december-2026)).
-- [ ] **To do** — Change mode: move a phrase between modes by scale degree, e.g. major to Dorian, or minor to Phrygian. A quick way to recolour a theme.
+- [ ] **Doing** — Change mode: move a phrase between modes by scale degree, e.g. major to Dorian, or minor to Phrygian. A quick way to recolour a theme. Plan agreed 17 December 2026: `, x M`; see [design.md](design.md#keys-and-chords) and [decisions.md](decisions.md#changing-mode-17-december-2026).
+    - [ ] **Doing** — Step 1: in the core: notes and chord objects mapped from one scale to another by degree, refusing scales of different sizes. Tests. Internal.
+    - [ ] **To do** — Step 2: `, x M` and `:mode`, asking for the key and the new scale, chord objects, asking whether to set the song's key too, refused on drum tracks. Trial.
+    - [ ] **To do** — Step 3: grammar, README, configuration and the manual, with a worked example. Review.
 - [ ] **To do** — Negative harmony: mirror a passage around the key's axis, turning major-sounding harmony into its minor mirror image. Related to the existing invert, but harmonically aware.
 - [ ] **To do** — Voice-leading: take a sequence of chords, or chord-track symbols, and re-voice them so each moves as little as possible to the next, within a range you set.
 - [ ] **To do** — A chord-name lane: a row showing the detected chord on each beat or bar across the page, e.g. Em9 · · · Cmaj7 · · · D/F# ·, so you can read the harmony of a dense piano part at a glance.
