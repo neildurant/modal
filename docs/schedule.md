@@ -477,7 +477,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 4: grammar, README and the manual, explaining both. Review.
 - [ ] **Doing** — Chord names in phrases: type names such as Em9 or G/B among a phrase's notes, at `, p` or in Insert mode, so a whole progression goes in at once (direction agreed 17 December 2026, narrowed from chords by name, and the design and plan the same day: quoted names going in as chord objects; see [design.md](design.md#entering-phrases) and [decisions.md](decisions.md#chord-names-in-phrases-17-december-2026)).
     - [x] **Done** — Step 1: in the core: quoted names read into chord objects, their registers, octave marks, ties and mistakes. Tests. Internal.
-    - [ ] **Doing** — Step 2: `, p` and `:phrase` entering them with the notes, refused where `, h c` is. Built and committed locally, awaiting trial.
+    - [x] **Done** — Step 2: `, p` and `:phrase` entering them with the notes, refused where `, h c` is. Accepted on trial 17 December 2026.
     - [ ] **To do** — Step 3: Insert mode: heard at the closing quote, Backspace a character at a time. Trial.
     - [ ] **To do** — Step 4: grammar, README and the manual. Review.
 - [x] **Done** — Editable inversions of performed chords: covered by chord objects, with nothing further to build (agreed 17 December 2026; see [decisions.md](decisions.md#chord-names-in-phrases-17-december-2026)).
