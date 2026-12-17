@@ -197,6 +197,18 @@ std::string chordRefusalText(const core::Song::RampEdit& edit)
     return "There's no chord object there";
 }
 
+std::optional<std::string> chordPlaceRefusal(const core::Track& track,
+                                             const std::optional<core::EditTarget>& target,
+                                             std::string_view made)
+{
+    if (track.drumMap)
+        return "Chord objects are for pitched tracks, and " + track.name + " has a drum map";
+    if (target && target->take)
+        return "Chord objects belong to the part, not a take: " + std::string{made} +
+               " on the comp";
+    return std::nullopt;
+}
+
 std::string contentRefusalText(const core::Song::ContentEdit& edit)
 {
     const core::Song::RampEdit as{edit.refusal, edit.index};

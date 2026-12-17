@@ -459,3 +459,116 @@ TEST_CASE("a macro types in Insert mode, and leaves it if it stops there")
     t.type(U"@a"); // its c would run on to the C4, and its space is refused
     CHECK(t.ws.mode() == Mode::Normal);
 }
+
+TEST_CASE("chords named in a phrase go in as chord objects with its notes, as one undo step")
+{
+    Phrases t{MODAL_ANY_PPQN()};
+    const auto q = t.q;
+    t.type(U",p\"Dm7\"2 \"G7\"2 | \"Cmaj7\"1 e\n");
+    CHECK(t.ws.message() == "Entered 1 note and 3 chords in Lead at bar 1");
+    const auto chords = t.document.song().chordObjects(t.track);
+    REQUIRE(chords.size() == 3);
+    CHECK(chords[0].chord == *core::parseChord("Dm7"));
+    CHECK(chords[1].chord == *core::parseChord("G7"));
+    CHECK(chords[1].start == 2 * q);
+    CHECK(chords[2].start == 4 * q);
+    CHECK(chords[2].length == 4 * q);
+    // At one register, the cursor's pitch, and the default note's velocity.
+    CHECK(std::ranges::all_of(chords, [](const auto& c) { return c.registerPitch == 60; }));
+    CHECK(chords[0].velocity == 90);
+    // The note after them goes from the last one's lowest note, C4.
+    CHECK(t.notes() == std::vector<Phrases::Played>{{8 * q, 64, 4 * q}});
+    CHECK(t.cursor().tick == 12 * q);
+    CHECK(t.cursor().pitch == 64);
+
+    SECTION("as one undo step")
+    {
+        t.type(U"u");
+        CHECK(t.document.song().chordObjects(t.track).empty());
+        CHECK(t.notes().empty());
+        CHECK_FALSE(t.document.canUndo());
+    }
+    SECTION("and . enters them again from there, growing the song")
+    {
+        t.type(U".");
+        const auto again = t.document.song().chordObjects(t.track);
+        REQUIRE(again.size() == 6);
+        CHECK(again[3].start == 12 * q);
+        CHECK(t.notes().size() == 2);
+    }
+}
+
+TEST_CASE("a phrase of chords alone carries on from its last chord's lowest note")
+{
+    Phrases t{MODAL_ANY_PPQN()};
+    const auto q = t.q;
+    t.type(U",p\"G/B\"1\n");
+    CHECK(t.ws.message() == "Entered 1 chord in Lead at bar 1");
+    CHECK(t.cursor().tick == 4 * q);
+    CHECK(t.cursor().pitch == 59); // G/B's B
+    t.type(U",pd\n");
+    CHECK(t.notes() == std::vector<Phrases::Played>{{4 * q, 62, q}});
+}
+
+TEST_CASE("the phrase command takes chords' names in quotes")
+{
+    Phrases t;
+    t.type(U":phrase \"Am\"1 \"C7alt(b9 b13)\"1\n");
+    CHECK(t.said == "Entered 2 chords in Lead at bar 1");
+    const auto chords = t.document.song().chordObjects(t.track);
+    REQUIRE(chords.size() == 2);
+    CHECK(chords[1].chord == *core::parseChord("C7alt(b9 b13)"));
+}
+
+TEST_CASE("chords named in a phrase are refused where chord objects can't go")
+{
+    Phrases t;
+    const auto q = t.q;
+    SECTION("over another")
+    {
+        t.type(U",p\"C\"1\n");
+        t.goTo(2 * q);
+        const auto version = t.document.version();
+        t.type(U",pc4 \"F\"\n");
+        CHECK(t.ws.message() == "A chord object would overlap another there");
+        CHECK(t.document.version() == version);
+        CHECK(t.notes().empty());
+    }
+    SECTION("on a track with a drum map")
+    {
+        t.document.edit(
+            "Drums", {}, [&](core::Song& song)
+            { song.updateTrack(t.track, [](core::Track& track) { track.drumMap.emplace(); }); });
+        const auto version = t.document.version();
+        t.type(U",p\"C\"\n");
+        CHECK(t.ws.message() == "Chord objects are for pitched tracks, and Lead has a drum map");
+        CHECK(t.document.version() == version);
+    }
+}
+
+TEST_CASE("chords named in a phrase past the song's end grow it, as notes do")
+{
+    Phrases t{MODAL_ANY_PPQN()};
+    const auto q = t.q;
+    const auto end = t.document.song().end();
+    t.goTo(end - 2 * q);
+    t.type(U",p\"C\"1\n");
+    const auto chords = t.document.song().chordObjects(t.track);
+    REQUIRE(chords.size() == 1);
+    CHECK(chords[0].end() == end + 2 * q);
+    CHECK(t.document.song().end() == end + 4 * q);
+}
+
+TEST_CASE("chords named in a phrase in the event list leave the cursor on the last")
+{
+    Phrases t{MODAL_ANY_PPQN()};
+    const auto q = t.q;
+    t.ws.show(ViewKind::EventList);
+    const auto cursor = [&] { return t.ws.eventList().cursor(); };
+    t.type(U",p\"C\"8 \"F\"\n");
+    REQUIRE(t.document.song().chordObjects(t.track).size() == 2);
+    CHECK(cursor().tick == q / 2); // with no row where it ended
+    // The next goes on from its end, from F's lowest note, F4.
+    t.type(U",pe\n");
+    CHECK(t.notes() == std::vector<Phrases::Played>{{q, 64, q}});
+}

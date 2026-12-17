@@ -866,6 +866,11 @@ private:
     };
     std::optional<PhraseEnd> phraseEnd_;
     std::variant<PhrasePlace, CommandResult> phrasePlace() const;
+    // The song with a phrase entered as a put, its notes and the chord objects it names, or why
+    // it can't be.
+    std::variant<core::Song, std::string> withPhrase(const core::Song& song,
+                                                     const core::EditTarget& target,
+                                                     const core::Phrase& phrase) const;
     std::string phraseLabel(core::Tick at) const; // "Phrase at 3:1:000: "
     std::string insertLabel() const;
     void goToPhraseEnd(core::TrackId track, const core::Phrase& phrase);

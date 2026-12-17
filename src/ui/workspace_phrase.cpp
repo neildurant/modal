@@ -46,6 +46,16 @@ std::string notesText(std::size_t count)
     return count == 1 ? std::string{"1 note"} : std::to_string(count) + " notes";
 }
 
+// What a phrase has, its notes and the chords it names counted apart.
+std::string enteringText(const core::Phrase& phrase)
+{
+    const auto chords = phrase.chords.size();
+    const auto named = chords == 1 ? std::string{"1 chord"} : std::to_string(chords) + " chords";
+    if (chords == 0)
+        return notesText(phrase.notes.size());
+    return phrase.notes.empty() ? named : notesText(phrase.notes.size()) + " and " + named;
+}
+
 // What a phrase goes into: its track, or the take being edited.
 std::string intoText(const core::Song& song, const core::EditTarget& target)
 {
@@ -53,17 +63,17 @@ std::string intoText(const core::Song& song, const core::EditTarget& target)
                        : song.track(target.track)->name;
 }
 
-std::string enteredText(const core::Song& song, const core::EditTarget& target, std::size_t count,
-                        core::Tick at)
+std::string enteredText(const core::Song& song, const core::EditTarget& target,
+                        const core::Phrase& phrase, core::Tick at)
 {
     const auto& meter = song.meter(target.track);
     const bool onBar = meter.barStart(meter.toBarBeatTick(at).bar) == at;
-    return "Entered " + notesText(count) + " in " + intoText(song, target) + " at " +
+    return "Entered " + enteringText(phrase) + " in " + intoText(song, target) + " at " +
            putPlace(meter, at, onBar);
 }
 
 core::PhraseStart startOf(const core::Song& song, const core::EditTarget& target, core::Tick at,
-                          int nearest, bool unfinished)
+                          int nearest, core::OwnChords own, bool unfinished)
 {
     const auto& track = *song.track(target.track);
     return {.meter = song.meter(target.track),
@@ -71,10 +81,39 @@ core::PhraseStart startOf(const core::Song& song, const core::EditTarget& target
             .nearest = nearest,
             .length = track.defaultLength(),
             .velocity = track.noteVelocity,
+            .own = own,
             .unfinished = unfinished};
 }
 
 } // namespace
+
+std::variant<core::Song, std::string> Workspace::withPhrase(const core::Song& song,
+                                                            const core::EditTarget& target,
+                                                            const core::Phrase& phrase) const
+{
+    auto edited = song;
+    if (!phrase.notes.empty())
+    {
+        auto merged = addedToTake(song, target, phrase.notes);
+        if (auto* why = std::get_if<std::string>(&merged))
+            return std::move(*why);
+        core::updateTargetEvents(edited, target, [&](core::EventList& events)
+                                 { events = std::get<core::EventList>(std::move(merged)); });
+    }
+    if (phrase.chords.empty())
+        return edited;
+    if (auto refusal = chordPlaceRefusal(*song.track(target.track), target, "enter chords"))
+        return std::move(*refusal);
+    // As notes past the song's end grow it, so do chords, by whole bars.
+    const auto reaches = std::ranges::max(phrase.chords, {}, &core::ChordObject::end).end();
+    while (edited.end() < reaches && edited.resizeSection(edited.sections().size() - 1, 1))
+    {
+    }
+    for (const auto& object : phrase.chords)
+        if (const auto made = edited.addChordObject(target.track, object); !made.done())
+            return chordRefusalText(made);
+    return edited;
+}
 
 std::variant<Workspace::PhrasePlace, CommandResult> Workspace::phrasePlace() const
 {
@@ -112,9 +151,19 @@ std::string Workspace::insertLabel() const
 
 void Workspace::goToPhraseEnd(core::TrackId track, const core::Phrase& phrase)
 {
-    // To its end, or in the event list, with no row there, its last note.
+    // To its end, or in the event list, with no row there, the last note or chord entered.
     view().setCursor({track, phrase.end, static_cast<std::uint8_t>(phrase.last)});
-    if (where() == Where::EventList && view().cursor().tick != phrase.end && !phrase.notes.empty())
+    if (where() != Where::EventList || view().cursor().tick == phrase.end)
+        return;
+    const bool chordLast =
+        !phrase.chords.empty() &&
+        (phrase.notes.empty() || phrase.chords.back().start > phrase.notes.back().tick);
+    if (chordLast)
+    {
+        const auto& last = phrase.chords.back();
+        view().setCursor({track, last.start, static_cast<std::uint8_t>(phrase.last)});
+    }
+    else if (!phrase.notes.empty())
     {
         const auto& last = phrase.notes.back();
         view().setCursor({track, last.tick, std::get<core::Note>(last.data).pitch});
@@ -156,27 +205,22 @@ CommandResult Workspace::enterPhrase(std::string_view text, const PhrasePlace& p
     const auto id = place.target.track;
     if (song.track(id) == nullptr)
         return CommandResult::error("That track is gone");
-    auto read = core::readPhrase(text, startOf(song, place.target, place.at, place.nearest, false));
+    auto read = core::readPhrase(
+        text, startOf(song, place.target, place.at, place.nearest, ownChords(), false));
     if (auto* error = std::get_if<core::PhraseError>(&read))
         return CommandResult::error(std::move(error->message));
     const auto& phrase = std::get<core::Phrase>(read);
-    if (phrase.notes.empty())
+    if (phrase.notes.empty() && phrase.chords.empty())
         return CommandResult::error("Nothing to enter: the phrase has no notes");
 
-    auto merged = addedToTake(song, place.target, phrase.notes);
-    if (auto* why = std::get_if<std::string>(&merged))
+    auto entered = withPhrase(song, place.target, phrase);
+    if (auto* why = std::get_if<std::string>(&entered))
         return CommandResult::error(std::move(*why));
     // Said before the edit, which replaces the song the meter belongs to.
-    auto said = enteredText(song, place.target, phrase.notes.size(), place.at);
-    const auto title =
-        "Enter " + notesText(phrase.notes.size()) + " in " + intoText(song, place.target);
-    if (!document_.edit(title, view().place(),
-                        [&](core::Song& edited)
-                        {
-                            core::updateTargetEvents(
-                                edited, place.target, [&](core::EventList& events)
-                                { events = std::get<core::EventList>(merged); });
-                        }))
+    auto said = enteredText(song, place.target, phrase, place.at);
+    const auto title = "Enter " + enteringText(phrase) + " in " + intoText(song, place.target);
+    if (!document_.edit(title, view().place(), [&](core::Song& edited)
+                        { edited = std::get<core::Song>(std::move(entered)); }))
     {
         if (auto why = document_.takeRefusal())
             return CommandResult::error(std::move(*why));
@@ -229,8 +273,8 @@ bool Workspace::startInsert()
 std::variant<Workspace::Typed, std::string> Workspace::readInsert(std::string_view text) const
 {
     const auto& state = *insert_;
-    const auto start =
-        startOf(state.before, state.place.target, state.place.at, state.place.nearest, true);
+    const auto start = startOf(state.before, state.place.target, state.place.at,
+                               state.place.nearest, ownChords(), true);
     const auto fits = [&](const core::Phrase& phrase)
     { return addedToTake(state.before, state.place.target, phrase.notes); };
 
@@ -419,8 +463,7 @@ void Workspace::endInsert()
         repeat_.changeKeys.resize(state.opening);
         repeat_.changeSettings = SettingsRepeat{std::string{kInsertCommand}, text};
     }
-    setMessage(enteredText(state.before, state.place.target, phrase.notes.size(), state.place.at) +
-                   left,
+    setMessage(enteredText(state.before, state.place.target, phrase, state.place.at) + left,
                MessageKind::Information);
 }
 

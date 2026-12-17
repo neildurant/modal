@@ -1382,6 +1382,8 @@ The rest was agreed the same day; see [design.md](design.md#entering-phrases).
 
 **Backspace a character at a time.** As Insert mode reads the whole text after every key, a chord's name is taken back as everything else is. Taking the whole chord at once would mean typing it again to put right one character.
 
+**Chords past the song's end grow it (decided while building, 17 December 2026).** A chord object is otherwise refused past the end, but a phrase's notes grow the song there, so a progression typed after the last bar would have gone in only where it had notes.
+
 ## Entering phrases (16 December 2026)
 
 See [design.md](design.md#entering-phrases).

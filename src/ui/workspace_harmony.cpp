@@ -283,12 +283,8 @@ CommandResult Workspace::chordCommand(std::string_view text)
     const auto* track = here.track ? song.track(*here.track) : nullptr;
     if (track == nullptr)
         return CommandResult::error("A chord object goes on a track");
-    if (track->drumMap)
-        return CommandResult::error("Chord objects are for pitched tracks, and " + track->name +
-                                    " has a drum map");
-    if (const auto target = view().editTarget(); target && target->take)
-        return CommandResult::error(
-            "Chord objects belong to the part, not a take: make them on the comp");
+    if (auto refusal = chordPlaceRefusal(*track, view().editTarget(), "make them"))
+        return CommandResult::error(std::move(*refusal));
     const auto span = harmonySelection();
     if (selection_ && (!span || span->first >= span->second))
         return CommandResult::error("The selection has no time in the song for a chord");

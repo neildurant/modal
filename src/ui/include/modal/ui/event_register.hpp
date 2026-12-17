@@ -184,6 +184,11 @@ std::string rampCutText(const core::Song& song, const RampCut& cut);
 // Why a ramp, or a chord object, couldn't go where it would, in words.
 std::string rampRefusalText(const core::Song::RampEdit& edit);
 std::string chordRefusalText(const core::Song::RampEdit& edit);
+// Why chord objects can't be made on a track at all, as , h c and a phrase naming chords make them:
+// a drum map, or a take being edited, `made` saying what would be done on the comp instead.
+std::optional<std::string> chordPlaceRefusal(const core::Track& track,
+                                             const std::optional<core::EditTarget>& target,
+                                             std::string_view made);
 std::string contentRefusalText(const core::Song::ContentEdit& edit);
 // Why putting a register at a time, or inserting it there (the section growing by some bars
 // first), would be refused for the ramps or chord objects, tried on a copy of the song: an
