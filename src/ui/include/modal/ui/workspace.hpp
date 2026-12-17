@@ -900,7 +900,7 @@ private:
     struct Typed
     {
         core::Phrase phrase;
-        core::EventList events; // the target's, with the phrase's notes
+        core::Song song; // as it was before Insert mode, with the phrase entered
         std::string waiting = {};
         std::optional<std::size_t> waitingFrom = std::nullopt;
     };

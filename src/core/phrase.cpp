@@ -520,6 +520,8 @@ private:
             if (start_.unfinished)
             {
                 tail_.naming = true; // nothing yet: it's heard once it's closed
+                tiedNotes_.clear();
+                struckChord_.reset();
                 at_ = text_.size();
                 return std::nullopt;
             }

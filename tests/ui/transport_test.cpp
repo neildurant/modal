@@ -2379,6 +2379,33 @@ TEST_CASE("audition plays each note typed in Insert mode, again as it changes, a
     CHECK(notesSent(p).empty());
 }
 
+TEST_CASE("audition plays a chord named in Insert mode at its closing quote, again as it changes")
+{
+    Playing p;
+    onTrackWithNotes(p);
+    auto& roll = p.ws.pianoRoll();
+    // A pitched one: chord objects aren't for drums.
+    for (int i = 0; i < 16 && p.document.song().tracks()[roll.track()]->drumMap; ++i)
+        p.press(Key::of(NamedKey::PageDown, kCtrl));
+    REQUIRE_FALSE(p.document.song().tracks()[roll.track()]->drumMap);
+    p.type(U"0");
+    notesSent(p);
+    p.type(U"i\"C");
+    CHECK(notesSent(p).empty());
+    p.type(U"\"");
+    CHECK(notesSent(p).size() == 3);
+    p.type(U"'"); // up an octave
+    CHECK(notesSent(p).size() == 3);
+    p.type(U"2"); // a new length
+    CHECK(notesSent(p).size() == 3);
+    p.press(Key::of(NamedKey::Backspace));
+    CHECK(notesSent(p).empty());
+    p.type(U" \"F");
+    CHECK(notesSent(p).empty());
+    p.press(Key::of(NamedKey::Escape));
+    CHECK(notesSent(p).empty());
+}
+
 TEST_CASE("audition is silent while playing, as through a count-in, when only the click sounds")
 {
     Playing p;
@@ -3479,7 +3506,12 @@ TEST_CASE("Enter on a take's lane edits that take in the piano roll, heard or no
     // Entering a note goes into the take, where it isn't heard, leaving the comp as it was.
     const auto heard = p.document.song().events(keys);
     p.type(U"ko"); // a semitone above the note there
-    INFO(p.ws.message());
+    {
+        const auto id = p.document.song().tracks()[roll.track()]->id();
+        for (const auto& c : p.document.song().chordObjects(id))
+            UNSCOPED_INFO("chord at " << c.start << " len " << c.length);
+        UNSCOPED_INFO("mode " << int(p.ws.mode()) << " msg " << p.ws.message());
+    }
     REQUIRE(part()->take(1)->events.size() == 3);
     CHECK(part()->take(2)->events.size() == 1);
     CHECK(p.document.song().events(keys) == heard);

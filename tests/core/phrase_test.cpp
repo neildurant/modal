@@ -407,6 +407,7 @@ TEST_CASE("a chord's name as typed so far is open until its closing quote")
     CHECK(naming.tail.naming);
     CHECK(naming.tail.open);
     CHECK(naming.tail.from == 3);
+    CHECK(naming.tail.struck.empty()); // nothing to hear yet
     CHECK(t.phrase("c4 \"").tail.naming);
 
     const auto closed = t.phrase("c4 \"Em9\"").tail;

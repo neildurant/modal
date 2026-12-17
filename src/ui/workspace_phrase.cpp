@@ -276,7 +276,7 @@ std::variant<Workspace::Typed, std::string> Workspace::readInsert(std::string_vi
     const auto start = startOf(state.before, state.place.target, state.place.at,
                                state.place.nearest, ownChords(), true);
     const auto fits = [&](const core::Phrase& phrase)
-    { return addedToTake(state.before, state.place.target, phrase.notes); };
+    { return withPhrase(state.before, state.place.target, phrase); };
 
     auto read = core::readPhrase(text, start);
     core::PhraseTail tail;
@@ -290,8 +290,8 @@ std::variant<Workspace::Typed, std::string> Workspace::readInsert(std::string_vi
     {
         auto& phrase = std::get<core::Phrase>(read);
         auto merged = fits(phrase);
-        if (auto* events = std::get_if<core::EventList>(&merged))
-            return Typed{.phrase = std::move(phrase), .events = std::move(*events)};
+        if (auto* song = std::get_if<core::Song>(&merged))
+            return Typed{.phrase = std::move(phrase), .song = std::move(*song)};
         tail = phrase.tail;
         why = std::get<std::string>(std::move(merged));
     }
@@ -306,7 +306,7 @@ std::variant<Workspace::Typed, std::string> Workspace::readInsert(std::string_vi
     if (auto* refused = std::get_if<std::string>(&merged))
         return std::move(*refused);
     return Typed{.phrase = std::move(phrase),
-                 .events = std::get<core::EventList>(std::move(merged)),
+                 .song = std::get<core::Song>(std::move(merged)),
                  .waiting = std::move(why),
                  .waitingFrom = tail.from};
 }
@@ -326,16 +326,10 @@ bool Workspace::typeInsert(std::string text, bool heard)
     const auto& notes = typed.phrase.notes;
     // From the song as it was each time, so nothing's left of what's typed and taken back, such
     // as bars added for notes past the end; one undo step, gone if it comes to nothing.
-    const auto title = "Enter " + notesText(notes.size()) + " in " + intoText(state.before, target);
+    const auto title =
+        "Enter " + enteringText(typed.phrase) + " in " + intoText(state.before, target);
     document_.edit(
-        title, state.from,
-        [&](core::Song& song)
-        {
-            song = state.before;
-            if (!notes.empty())
-                core::updateTargetEvents(song, target,
-                                         [&](core::EventList& events) { events = typed.events; });
-        },
+        title, state.from, [&](core::Song& song) { song = std::move(typed.song); },
         "insert " + std::to_string(state.version));
     if (auto why = document_.takeRefusal())
     {
@@ -353,16 +347,26 @@ bool Workspace::typeInsert(std::string text, bool heard)
     if (!typed.waiting.empty())
         setMessage(std::move(typed.waiting), MessageKind::Information);
 
-    // The note typed, or changed by the key, is heard; a chord once it's closed.
+    // The note typed, or changed by the key, is heard; a chord once it's closed, and a chord's
+    // name once its closing quote is typed.
     std::vector<core::Note> struck;
     core::Tick at = 0;
     const auto& tail = typed.phrase.tail;
-    if (!typed.waitingFrom && !tail.unclosed)
+    if (!typed.waitingFrom && !tail.unclosed && !tail.naming)
     {
         for (const auto i : tail.struck)
         {
             struck.push_back(std::get<core::Note>(notes[i].data));
             at = notes[i].tick;
+        }
+        if (tail.chord)
+        {
+            const auto& object = typed.phrase.chords[*tail.chord];
+            for (const int pitch : core::chordObjectPitches(object, {}))
+                struck.push_back({.pitch = static_cast<std::uint8_t>(pitch),
+                                  .velocity = static_cast<std::uint8_t>(object.velocity),
+                                  .duration = object.length});
+            at = object.start;
         }
     }
     if (heard && !struck.empty() && (struck != state.struck || tail.from != state.struckFrom))
@@ -419,8 +423,8 @@ void Workspace::endInsert()
         return;
     if (!insertStands())
         return;
-    // A note that couldn't go in is dropped, a chord left open closed, and a tie to nothing taken
-    // off, leaving a phrase , p would take.
+    // A note that couldn't go in is dropped, a chord left open closed, a chord's name left open
+    // dropped, and a tie to nothing taken off, leaving a phrase , p would take.
     auto text = insert_->text;
     std::string dropped;
     if (insert_->waitingFrom)
@@ -433,6 +437,11 @@ void Workspace::endInsert()
         const auto& tail = typed->phrase.tail;
         if (tail.unclosed)
             text = tail.struck.empty() ? text.substr(0, tail.from) : text + ">";
+        if (tail.naming)
+        {
+            dropped = text.substr(tail.from);
+            text.resize(tail.from);
+        }
     }
     while (!text.empty() && (text.back() == ' ' || text.back() == '~'))
         text.pop_back();
@@ -448,7 +457,7 @@ void Workspace::endInsert()
         return;
     const auto& phrase = typed->phrase;
     const auto left = dropped.empty() ? std::string{} : "; " + dropped + " left out";
-    if (phrase.notes.empty())
+    if (phrase.notes.empty() && phrase.chords.empty())
     {
         if (!left.empty())
             setMessage("Nothing entered" + left, MessageKind::Information);

@@ -478,7 +478,7 @@ Deliver in this order, building on linear recording:
 - [ ] **Doing** — Chord names in phrases: type names such as Em9 or G/B among a phrase's notes, at `, p` or in Insert mode, so a whole progression goes in at once (direction agreed 17 December 2026, narrowed from chords by name, and the design and plan the same day: quoted names going in as chord objects; see [design.md](design.md#entering-phrases) and [decisions.md](decisions.md#chord-names-in-phrases-17-december-2026)).
     - [x] **Done** — Step 1: in the core: quoted names read into chord objects, their registers, octave marks, ties and mistakes. Tests. Internal.
     - [x] **Done** — Step 2: `, p` and `:phrase` entering them with the notes, refused where `, h c` is. Accepted on trial 17 December 2026.
-    - [ ] **To do** — Step 3: Insert mode: heard at the closing quote, Backspace a character at a time. Trial.
+    - [ ] **Doing** — Step 3: Insert mode: heard at the closing quote, Backspace a character at a time. Built and committed locally, awaiting trial.
     - [ ] **To do** — Step 4: grammar, README and the manual. Review.
 - [ ] **To do** — Refuse a drum map on a track with chord objects, however it would be given one, as chord objects are refused on a track with a drum map (decided 17 December 2026; see [design.md](design.md#chord-objects)). Find every way a track gains a drum map first.
 - [x] **Done** — Editable inversions of performed chords: covered by chord objects, with nothing further to build (agreed 17 December 2026; see [decisions.md](decisions.md#chord-names-in-phrases-17-december-2026)).

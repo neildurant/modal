@@ -572,3 +572,84 @@ TEST_CASE("chords named in a phrase in the event list leave the cursor on the la
     t.type(U",pe\n");
     CHECK(t.notes() == std::vector<Phrases::Played>{{q, 64, q}});
 }
+
+TEST_CASE("i types chords' names in Insert mode, each going in at its closing quote")
+{
+    Phrases t{MODAL_ANY_PPQN()};
+    const auto q = t.q;
+    const auto chords = [&] { return t.document.song().chordObjects(t.track); };
+    t.type(U"i\"Dm");
+    CHECK(chords().empty());
+    CHECK(t.cursor().tick == 0);
+    t.type(U"7\"");
+    REQUIRE(chords().size() == 1);
+    CHECK(chords()[0].chord == *core::parseChord("Dm7"));
+    CHECK(chords()[0].length == q);
+    CHECK(t.cursor().tick == q);
+    t.type(U"2"); // its length
+    CHECK(chords()[0].length == 2 * q);
+    CHECK(t.cursor().tick == 2 * q);
+    t.type(U" \"G7\"");
+    REQUIRE(chords().size() == 2);
+    CHECK(chords()[1].start == 2 * q);
+    CHECK(chords()[1].registerPitch == 60);
+    t.type(U"'"); // an octave up
+    CHECK(chords()[1].registerPitch == 72);
+
+    // Backspace takes back a character at a time, the closing quote taking the chord out.
+    t.type(U"\b");
+    CHECK(chords()[1].registerPitch == 60);
+    t.type(U"\b");
+    CHECK(chords().size() == 1);
+    CHECK(t.cursor().tick == 2 * q);
+    CHECK(t.shows(U"\"Dm7\"2 \"G7"));
+    t.type(U"\b6\"");
+    REQUIRE(chords().size() == 2);
+    CHECK(chords()[1].chord == *core::parseChord("G6"));
+
+    t.type(U"\x1b");
+    CHECK(t.ws.message() == "Entered 2 chords in Lead at bar 1");
+    t.type(U"u");
+    CHECK(chords().empty());
+    CHECK_FALSE(t.document.canUndo());
+}
+
+TEST_CASE("a chord's name Insert mode can't read is refused at its closing quote, to put right")
+{
+    Phrases t;
+    t.type(U"i\"Xm");
+    t.type(U"\"");
+    CHECK(t.ws.message() == "Can't read \"Xm\" as a chord, the 1st in the phrase");
+    CHECK(t.ws.mode() == Mode::Insert);
+    t.type(U"\b\bC\"");
+    REQUIRE(t.document.song().chordObjects(t.track).size() == 1);
+    t.type(U"\x1b");
+}
+
+TEST_CASE("Escape in Insert mode leaves out a chord's name left open")
+{
+    Phrases t;
+    t.type(U"ic \"Em\x1b");
+    CHECK(t.notes().size() == 1);
+    CHECK(t.document.song().chordObjects(t.track).empty());
+    CHECK(t.ws.message() == "Entered 1 note in Lead at bar 1; \"Em left out");
+    t.type(U".");
+    CHECK(t.notes().size() == 2);
+}
+
+TEST_CASE("a chord named in Insert mode that would overlap another waits for a shorter length")
+{
+    Phrases t{MODAL_ANY_PPQN()};
+    const auto q = t.q;
+    const auto chords = [&] { return t.document.song().chordObjects(t.track); };
+    t.goTo(4 * q);
+    t.type(U",p\"F\"1\n");
+    t.goTo(q);
+    t.type(U"i\"C\"1");
+    CHECK(chords().size() == 1);
+    CHECK(t.ws.message() == "A chord object would overlap another there");
+    t.type(U"6"); // a 1/16
+    REQUIRE(chords().size() == 2);
+    CHECK(chords()[0].length == q / 4);
+    t.type(U"\x1b");
+}
