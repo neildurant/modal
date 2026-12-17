@@ -475,8 +475,8 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 2: `, p` and `:phrase`: entered at the cursor as a put, one undo step, `.` repeating it, the cursor moving on. Trial.
     - [x] **Done** — Step 3: Insert mode on `i`: each note entered and heard as it's typed, Backspace, Escape keeping it as one undo step, `.` repeating it. Trial.
     - [x] **Done** — Step 4: grammar, README and the manual, explaining both. Review.
-- [ ] **To do** — Chords by name: type Em9 or G/B to insert a voicing at the cursor, with the voicing style configurable (close, open, drop-2).
-- [ ] **To do** — Editable inversions of performed chords on the chord track. Audition inversions across a progression, return to the original voicing at any time, and bake the chosen inversions into ordinary notes.
+- [ ] **To do** — Chord names in phrases: type names such as Em9 or G/B among a phrase's notes, at `, p` or in Insert mode, so a whole progression goes in at once (direction agreed 17 December 2026, narrowed from chords by name; see [decisions.md](decisions.md#chord-names-in-phrases-17-december-2026)). Settle the questions in [To decide](design.md#to-decide) and agree a plan first.
+- [x] **Done** — Editable inversions of performed chords: covered by chord objects, with nothing further to build (agreed 17 December 2026; see [decisions.md](decisions.md#chord-names-in-phrases-17-december-2026)).
 - [ ] **To do** — Change mode: move a phrase between modes by scale degree, e.g. major to Dorian, or minor to Phrygian. A quick way to recolour a theme.
 - [ ] **To do** — Negative harmony: mirror a passage around the key's axis, turning major-sounding harmony into its minor mirror image. Related to the existing invert, but harmonically aware.
 - [ ] **To do** — Voice-leading: take a sequence of chords, or chord-track symbols, and re-voice them so each moves as little as possible to the next, within a range you set.

@@ -1209,6 +1209,13 @@ Only unresolved design choices belong here, grouped by feature rather than imple
 
 - Whether a song-wide harmony row is wanted after all, as a reference chord objects could follow, so that changing a bar's harmony changes every part following it (left out 14 December 2026, until a use is found).
 
+**Chord names in phrases** (the direction agreed 17 December 2026: names typed among a [phrase's](#entering-phrases) notes, at `, p` and in Insert mode)
+
+- The notation. `c`, `e` and `g` are already notes, so a name needs marking; quotes were suggested, `"Em9"2 "A7"2 | "Dmaj7"1`, a length following as after a note.
+- Whether a name goes in as ordinary notes, as the rest of a phrase does, or as a chord object.
+- The voicing: each chord close to the one before was suggested. Whether the style can be chosen (close, open, drop-2), and where; what the first chord is placed by; and what a note after a chord takes its octave from.
+- In Insert mode, when a name is complete enough to go in and be heard.
+
 **Step entry**
 
 - Does Ctrl-p in Insert mode open the palette or serve step entry? The alternative palette routes remain available.

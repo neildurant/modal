@@ -1358,6 +1358,12 @@ See [design.md](design.md#chord-objects).
 
 **Finding one struck after the same chord without its octave** (decided while building, 16 December 2026). Finding treats a chord struck again on the next beat as one held, comparing pitch classes, so C then C8 would have been one `C`. As the names differ, they're two chords. This is decided only among struck chords: a single high C played as a tune over a held C stays a note, as before.
 
+## Chord names in phrases (17 December 2026)
+
+**Names inside phrases, not a command of their own.** Chords by name was scheduled before chord objects, which now do most of it: `, h c` takes a name, the inspector sets its inversion and shape, and `, h b` makes it notes. A command entering one named chord as notes would save only that last step. Names among a phrase's notes add what's missing, a whole progression typed in one go and mixed with notes. The notation, what goes in and the voicing are still open, in design.md's [To decide](design.md#to-decide).
+
+**Editable inversions of performed chords are covered.** `, h f` finds the chords in what was played, the inspector changes their inversions, heard as they're changed, and `, h b` bakes them into notes, so the item is closed without more being built.
+
 ## Entering phrases (16 December 2026)
 
 See [design.md](design.md#entering-phrases).
