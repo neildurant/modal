@@ -1386,7 +1386,9 @@ The rest was agreed the same day; see [design.md](design.md#entering-phrases).
 
 ## Chord objects and drum maps (17 December 2026)
 
-**A drum map is refused on a track with chord objects.** Chord objects were already refused on a track with a drum map, but a track that had them could be given one afterwards, its chord objects then playing their notes as drum sounds. Leaving them, with a message, and baking them as the map was chosen were considered. Refusing keeps the two apart for good, so nothing now or later has to work out what a chord object means on a drum track; baking them first is one key.
+**A drum map is refused on a track with chord objects.** Chord objects were already refused on a track with a drum map, but a track that had them could be given one afterwards, its chord objects then playing their notes as drum sounds. Leaving them, with a message, and baking them as the map was chosen were considered. Refusing keeps the two apart for good, so nothing now or later has to work out what a chord object means on a drum track; baking them first is one key. The song itself refuses them, so every path is closed, those added later too.
+
+**A song file with both is read with its chord objects as notes.** None should exist, but a file can be written by hand. Refusing to open it would leave the song unopenable without editing it, and opening it as it is would break the rule; baking keeps what's heard and the drum map, and the message on opening says what was done.
 
 ## Entering phrases (16 December 2026)
 

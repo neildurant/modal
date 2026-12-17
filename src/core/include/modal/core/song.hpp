@@ -394,6 +394,8 @@ public:
     // Copies the track's settings, lets `edit` change the copy, and replaces the track with
     // it. Other songs sharing the old track are unaffected. Returns false if there's no such
     // track.
+    // False, changing nothing, for no such track, or an edit giving a drum map to a track with
+    // chord objects, which can't have both (decided 17 December 2026).
     bool updateTrack(TrackId id, const std::function<void(Track&)>& edit);
 
     bool removeTrack(TrackId id);
@@ -593,6 +595,7 @@ public:
         PastEnd,
         CrossesSection,
         Collides,
+        DrumTrack, // a chord object on a track with a drum map
     };
     struct RampEdit
     {
@@ -632,7 +635,7 @@ public:
     // Chord objects (agreed 14 December 2026), at ticks from the song's start, in order of
     // start. An edit is refused as a ramp's is: for no such track or object, settings that don't
     // make sense, an object reaching past the song's end or into the next section, or one
-    // overlapping another on the track (Collides).
+    // overlapping another on the track (Collides); and on a track with a drum map (DrumTrack).
     std::span<const ChordObject> chordObjects(TrackId id) const;
     RampEdit addChordObject(TrackId id, ChordObject object);
     // Replaces one, by its index in chordObjects(id), as moving, resizing or re-voicing does.
@@ -833,8 +836,8 @@ private:
     // Whether ramps, in order of start, are each allowed where they are, and none meets another.
     RampEdit checkRamps(std::span<const ControllerRamp> ramps) const;
     // Whether a chord object is allowed where it is, among others on its track.
-    RampEdit checkChord(std::span<const ChordObject> chords, const ChordObject& object,
-                        std::optional<std::size_t> except) const;
+    RampEdit checkChord(std::size_t index, std::span<const ChordObject> chords,
+                        const ChordObject& object, std::optional<std::size_t> except) const;
     RampEdit checkRamp(std::size_t trackIndex, const ControllerRamp& ramp,
                        std::optional<std::size_t> except) const;
     RampEdit checkTempoRamp(const TempoRamp& ramp, std::optional<std::size_t> except) const;

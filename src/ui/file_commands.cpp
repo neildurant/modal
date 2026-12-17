@@ -888,7 +888,14 @@ OpenResult openFile(core::Document& document, const std::filesystem::path& file)
         return {false, "Can't open " + result.error};
     }
     document.replace(std::move(*result.song), file);
-    return {true, {}};
+    if (result.warnings.empty())
+    {
+        return {true, {}};
+    }
+    return {true, named(file) + ": " + result.warnings.front() +
+                      (result.warnings.size() > 1
+                           ? " (and " + std::to_string(result.warnings.size() - 1) + " more)"
+                           : std::string{})};
 }
 
 core::Song newSong()

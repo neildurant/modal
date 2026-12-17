@@ -723,6 +723,10 @@ bool Song::updateTrack(TrackId id, const std::function<void(Track&)>& edit)
     auto copy = std::make_shared<Track>(*tracks_[index]);
     edit(*copy);
     assert(copy->id() == id);
+    if (copy->drumMap && !flattened_[index].chords.empty())
+    {
+        return false;
+    }
     tracks_[index] = std::move(copy);
     return true;
 }
@@ -1931,9 +1935,13 @@ bool Song::convertRamp(TrackId id, std::size_t which)
     return true;
 }
 
-Song::RampEdit Song::checkChord(std::span<const ChordObject> chords, const ChordObject& object,
-                                std::optional<std::size_t> except) const
+Song::RampEdit Song::checkChord(std::size_t index, std::span<const ChordObject> chords,
+                                const ChordObject& object, std::optional<std::size_t> except) const
 {
+    if (tracks_[index]->drumMap)
+    {
+        return {RampRefusal::DrumTrack};
+    }
     if (!object.valid() || object.start < 0)
     {
         return {RampRefusal::Invalid};
@@ -1963,7 +1971,7 @@ Song::RampEdit Song::addChordObject(TrackId id, ChordObject object)
     {
         return {RampRefusal::NoTrack};
     }
-    if (const auto refused = checkChord(flattened_[index].chords, object, std::nullopt);
+    if (const auto refused = checkChord(index, flattened_[index].chords, object, std::nullopt);
         !refused.done())
     {
         return refused;
@@ -1987,7 +1995,8 @@ Song::RampEdit Song::replaceChordObject(TrackId id, std::size_t which, ChordObje
     {
         return {RampRefusal::NoRamp};
     }
-    if (const auto refused = checkChord(flattened_[index].chords, object, which); !refused.done())
+    if (const auto refused = checkChord(index, flattened_[index].chords, object, which);
+        !refused.done())
     {
         return refused;
     }
@@ -2102,7 +2111,8 @@ Song::ContentEdit Song::updateTrackContent(
     for (std::size_t c = 0; c < chords.size(); ++c)
     {
         // In order of start, an overlap is with one before it.
-        if (const auto refused = checkChord(std::span{chords}.first(c), chords[c], std::nullopt);
+        if (const auto refused =
+                checkChord(index, std::span{chords}.first(c), chords[c], std::nullopt);
             !refused.done())
         {
             return {refused.refusal, c, true};

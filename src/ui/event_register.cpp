@@ -168,6 +168,7 @@ std::string rampRefusalText(const core::Song::RampEdit& edit)
         return "A ramp would run past the song's end";
     case Refusal::Invalid:
         return "A ramp wouldn't fit there";
+    case Refusal::DrumTrack: // only chord objects are refused for it
     case Refusal::NoTrack:
     case Refusal::NoRamp:
     case Refusal::None:
@@ -189,6 +190,8 @@ std::string chordRefusalText(const core::Song::RampEdit& edit)
         return "A chord object would run past the song's end";
     case Refusal::Invalid:
         return "A chord object wouldn't fit there";
+    case Refusal::DrumTrack:
+        return "Chord objects are for pitched tracks, not one with a drum map";
     case Refusal::NoTrack:
     case Refusal::NoRamp:
     case Refusal::None:

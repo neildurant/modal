@@ -1207,6 +1207,13 @@ std::uint32_t bakeCompToTrack(Song& song, TrackId source, TrackId destination, T
     {
         return 0;
     }
+    if (const auto* onto = song.track(destination);
+        onto != nullptr && onto->drumMap &&
+        std::ranges::any_of(song.chordObjects(source), [&](const ChordObject& object)
+                            { return object.start < to && object.end() > from; }))
+    {
+        return 0; // a track with a drum map can't have chord objects
+    }
     // Everything is read before the song changes, as each change rebuilds what it plays.
     struct Piece
     {

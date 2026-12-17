@@ -4,10 +4,12 @@
 
 #include <modal/core/chord_object.hpp>
 #include <modal/core/chords.hpp>
+#include <modal/core/drum_map.hpp>
 #include <modal/core/merge.hpp>
 #include <modal/core/scale.hpp>
 #include <modal/core/song.hpp>
 #include <modal/core/song_file.hpp>
+#include <modal/core/takes.hpp>
 #include <modal/core/transforms.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -768,4 +770,69 @@ TEST_CASE("a song with chords of the user's own names is the same without them")
     CHECK(shown(0, {}) == "C(1 4 5 8)");
     CHECK(shown(1, {}) == "G(1 4 b7)");
     CHECK(shown(0, other) == "Cfour");
+}
+
+TEST_CASE("a track can't have both chord objects and a drum map, by any edit")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Fixture f{ppqn};
+    auto& song = f.song;
+    REQUIRE(song.addChordObject(f.id, object("C", 0, f.bar)).done());
+    const auto kit = song.addTrack("Kit");
+    REQUIRE(song.updateTrack(kit, [](Track& track) { track.drumMap = generalMidiDrumMap(); }));
+
+    // A drum map on a track with chord objects.
+    CHECK_FALSE(song.updateTrack(f.id, [](Track& track) { track.drumMap.emplace(); }));
+    CHECK_FALSE(song.track(f.id)->drumMap);
+    // Its other settings still change.
+    CHECK(song.updateTrack(f.id, [](Track& track) { track.transpose = 2; }));
+
+    // Chord objects on a track with a drum map, made, put or merged.
+    CHECK(song.addChordObject(kit, object("C", 0, f.bar)).refusal == Song::RampRefusal::DrumTrack);
+    const auto put = song.updateTrackContent(kit, [&](EventList&, auto&, auto& chords)
+                                             { chords.push_back(object("F", 0, f.bar)); });
+    CHECK(put.refusal == Song::RampRefusal::DrumTrack);
+    CHECK(put.chord);
+    const std::vector sources{f.id};
+    const auto before = song;
+    const auto merged = mergeTracks(song, sources, kit, MergeSound::AsStored);
+    REQUIRE(std::holds_alternative<MergeRefusal>(merged));
+    CHECK(std::get<MergeRefusal>(merged).reason ==
+          "Its chord objects can't go on Kit, which has a drum map: , h b bakes them into notes "
+          "first");
+    CHECK(song == before);
+    // Baked to it from a comp, only where the comp has none in the range.
+    CHECK(bakeCompToTrack(song, f.id, kit, 0, f.bar) == 0);
+    CHECK(song == before);
+    REQUIRE(song.updateEvents(f.id, [&](EventList& events)
+                              { events.insert({2 * f.bar, Note{60, 90, f.bar}}); }));
+    CHECK(bakeCompToTrack(song, f.id, kit, 2 * f.bar, 3 * f.bar) != 0);
+    CHECK(song.chordObjects(kit).empty());
+}
+
+TEST_CASE("a song file's chord objects on a track with a drum map are read as notes")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Fixture f{ppqn};
+    REQUIRE(f.song.addChordObject(f.id, object("C", 0, f.bar)).done());
+    REQUIRE(f.song.addChordObject(f.id, object("F", f.bar, f.bar)).done());
+    // As a file made by hand might have them.
+    auto text = writeSong(f.song);
+    const auto declared = text.find("\"Keys\"");
+    REQUIRE(declared != std::string::npos);
+    const auto lineEnd = text.find('\n', declared);
+    text.insert(lineEnd + 1, "  drum-map \"Kit\"\n");
+
+    const auto read = readSong(text, ppqn);
+    REQUIRE(read.song);
+    const auto& song = *read.song;
+    REQUIRE(song.track(f.id)->drumMap);
+    CHECK(song.chordObjects(f.id).empty());
+    CHECK(soundingAt(song, f.id, 0) == pitches(object("C", 0, f.bar)));
+    CHECK(soundingAt(song, f.id, f.bar) == pitches(object("F", f.bar, f.bar)));
+    CHECK(read.warnings ==
+          std::vector<std::string>{"Keys's chord objects are notes now, as a track with a drum map "
+                                   "can't have chord objects"});
+    // And none to say for an ordinary song.
+    CHECK(readSong(writeSong(f.song), ppqn).warnings.empty());
 }

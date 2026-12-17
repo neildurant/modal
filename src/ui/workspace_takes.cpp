@@ -295,6 +295,13 @@ CommandResult Workspace::bakeCompToTrack(core::TrackId source,
     const auto& song = document_.underlying();
     const auto name = trackName(song, source);
     const auto replaced = destination ? trackName(song, *destination) : std::string{};
+    // A track with a drum map can't have chord objects (decided 17 December 2026).
+    if (const auto* onto = destination ? song.track(*destination) : nullptr;
+        onto != nullptr && onto->drumMap &&
+        std::ranges::any_of(song.chordObjects(source), [&](const core::ChordObject& object)
+                            { return object.start < to && object.end() > from; }))
+        return CommandResult::error("Chord objects are for pitched tracks, and " + replaced +
+                                    " has a drum map: , h b bakes " + name + "'s into notes first");
     const auto tracks = song.tracks();
     const auto below = static_cast<std::size_t>(
                            std::ranges::find(tracks, source, &core::Track::id) - tracks.begin()) +

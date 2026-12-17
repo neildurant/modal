@@ -68,6 +68,21 @@ bool songOrMidiFilename(const std::filesystem::path& file)
     return sameDrumMapName(extension, ".modal") || sameDrumMapName(extension, ".mid") ||
            sameDrumMapName(extension, ".midi");
 }
+// A track with chord objects can't have a drum map, as one with a drum map can't have chord
+// objects (decided 17 December 2026).
+std::optional<std::string> chordsKeepDrumMapOff(const core::Song& song, core::TrackId id)
+{
+    const auto count = song.chordObjects(id).size();
+    if (count == 0)
+        return std::nullopt;
+    const auto* track = song.track(id);
+    return track->name + " has " +
+           (count == 1 ? std::string{"a chord object: bake it"}
+                       : std::to_string(count) + " chord objects: bake them") +
+           " into notes (, h b) or delete " + (count == 1 ? "it" : "them") +
+           " before choosing a drum map";
+}
+
 } // namespace
 
 std::filesystem::path Workspace::drumMapFolder() const
@@ -129,6 +144,8 @@ CommandResult Workspace::drumMap()
         return CommandResult::error("A drum map needs a track");
     if (selection_)
         return CommandResult::error("Choose a drum map on one track: leave Visual mode first");
+    if (auto why = chordsKeepDrumMapOff(document_.song(), *id))
+        return CommandResult::error(std::move(*why));
     reloadDrumMaps(false);
     const auto& current = document_.song().track(*id)->drumMap;
     DrumMapChoice choice{.track = *id, .original = current};
@@ -180,6 +197,8 @@ CommandResult Workspace::applyDrumMap(core::TrackId id, std::optional<core::Drum
     if (track == nullptr)
         return CommandResult::error("No track to give a drum map");
     if (auto why = recording_.eventEditRefusal(id))
+        return CommandResult::error(std::move(*why));
+    if (auto why = map ? chordsKeepDrumMapOff(document_.song(), id) : std::nullopt)
         return CommandResult::error(std::move(*why));
     if (title.empty())
         title = "Drum map of " + track->name + ": " + (map ? map->name : "None");

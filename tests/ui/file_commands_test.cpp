@@ -479,3 +479,28 @@ TEST_CASE("an unexpected end saves a song with unsaved changes, and the next sta
     CHECK_FALSE(takeRecoveryNotice(files.directory / "state")); // said once
     CHECK(std::filesystem::exists(*file));                      // the song stays
 }
+
+TEST_CASE("opening a song with chord objects on a track with a drum map says they're notes now")
+{
+    test::TempDirectory temporary{"modal-file-commands-test"};
+    core::Song song;
+    const auto id = song.addTrack("Kit");
+    core::ChordObject object;
+    object.length = song.ppqn().whole();
+    object.chord = *core::parseChord("C");
+    REQUIRE(song.addChordObject(id, object).done());
+    auto text = core::writeSong(song);
+    const auto declared = text.find("\"Kit\"");
+    REQUIRE(declared != std::string::npos);
+    text.insert(text.find('\n', declared) + 1, "  drum-map \"Kit\"\n");
+    const auto file = temporary.path() / "kit.modal";
+    std::ofstream{file, std::ios::binary} << text;
+
+    core::Document document{newSong()};
+    const auto opened = openFile(document, file);
+    CHECK(opened.opened);
+    CHECK(opened.message == "kit.modal: Kit's chord object is notes now, as a track with a drum "
+                            "map can't have chord objects");
+    CHECK(document.song().chordObjects(id).empty());
+    CHECK(document.song().events(id).size() == 3);
+}

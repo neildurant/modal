@@ -120,7 +120,9 @@ Symbols are typed much as they are written on a chart:
 Modal shows a chord in its own standard spelling, so `Cmaj7` appears as `CMaj7`.
 
 Chord objects cannot go on a track with a drum map, where pitches are
-instruments, and two cannot overlap on the same track.
+instruments, and two cannot overlap on the same track. It works the other way
+too: a track with chord objects cannot be given a drum map until `, h b` has
+baked them into notes, or they are deleted.
 
 ## Shaping a chord object
 

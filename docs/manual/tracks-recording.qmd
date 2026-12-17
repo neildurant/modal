@@ -74,7 +74,9 @@ Choose the **Drum map** field in Tracks and press Enter, or use `, t k`
 chooser. Up and Down choose, typing narrows the list, Enter accepts and
 Escape leaves things as they were. Choose **None**, **General MIDI**, or a
 reusable map file. Maps are chosen on one track at a time, independently of
-its MIDI channel. Putting a track on channel 10 does not choose a map.
+its MIDI channel. Putting a track on channel 10 does not choose a map. A track
+with chord objects (@sec-chord-objects) cannot have one, as their notes are a
+chord's rather than a kit's: bake them into notes first with `, h b`.
 
 The piano roll makes room for the drum names in its keyboard column. Rows
 without names keep their pitch labels. Long names are shortened in the

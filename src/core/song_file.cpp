@@ -13,8 +13,11 @@
 #include <array>
 #include <charconv>
 #include <cstdint>
+#include <iterator>
 #include <limits>
 #include <map>
+#include <memory>
+#include <numeric>
 #include <set>
 #include <span>
 #include <system_error>
@@ -3027,7 +3030,21 @@ SongReadResult readSong(std::string_view text, Ppqn ppqn)
     }
     if (result.song)
     {
-        result.song->endLeadingFromNone();
+        auto& song = *result.song;
+        song.endLeadingFromNone();
+        std::vector<std::shared_ptr<const Track>> drums;
+        std::ranges::copy_if(song.tracks(), std::back_inserter(drums), [&](const auto& track)
+                             { return track->drumMap && !song.chordObjects(track->id()).empty(); });
+        for (const auto& track : drums)
+        {
+            const auto count = song.chordObjects(track->id()).size();
+            std::vector<std::size_t> all(count);
+            std::iota(all.begin(), all.end(), std::size_t{0});
+            song.bakeChordObjects(track->id(), all);
+            result.warnings.push_back(
+                track->name + (count == 1 ? "'s chord object is" : "'s chord objects are") +
+                " notes now, as a track with a drum map can't have chord objects");
+        }
     }
     return result;
 }

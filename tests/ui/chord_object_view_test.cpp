@@ -5,6 +5,7 @@
 #include "support/ppqn.hpp"
 
 #include <modal/core/document.hpp>
+#include <modal/core/drum_map.hpp>
 #include <modal/ui/chord_object_fields.hpp>
 #include <modal/ui/window_commands.hpp>
 #include <modal/ui/workspace.hpp>
@@ -385,11 +386,18 @@ TEST_CASE("a chord object isn't made on a track with a drum map")
 {
     Chords t;
     const auto id = t.document.song().tracks()[0]->id();
-    t.document.edit("Drums", {}, [&](core::Song& song)
-                    { song.updateTrack(id, [](core::Track& track) { track.drumMap.emplace(); }); });
+    // Its chord objects gone first, as a track with them can't be given a drum map.
+    t.document.edit(
+        "Drums", {},
+        [&](core::Song& song)
+        {
+            song.updateTrackContent(id,
+                                    [](core::EventList&, auto&, auto& chords) { chords.clear(); });
+            REQUIRE(song.updateTrack(id, [](core::Track& track) { track.drumMap.emplace(); }));
+        });
     t.type(U"]b]b:chord C\n");
     CHECK(t.said == "Chord objects are for pitched tracks, and Keys has a drum map");
-    CHECK(t.document.song().chordObjects(id).size() == 2);
+    CHECK(t.document.song().chordObjects(id).empty());
 }
 
 TEST_CASE("e edits a chord object's settings in the inspector, as one undo step")
@@ -1705,4 +1713,31 @@ TEST_CASE("the leader then h and f finds chords by the user's own names, as play
         CHECK(found() == "C");
         CHECK(t.document.song().events(id).size() == 2);
     }
+}
+
+TEST_CASE("a track with chord objects isn't given a drum map, nor are they baked onto one")
+{
+    Chords t;
+    const auto id = t.document.song().tracks()[0]->id();
+    t.type(U":drum-map\n");
+    CHECK(t.said == "Keys has 2 chord objects: bake them into notes (, h b) or delete them before "
+                    "choosing a drum map");
+    CHECK_FALSE(t.document.song().track(id)->drumMap);
+
+    t.document.edit("Kit", {},
+                    [&](core::Song& song)
+                    {
+                        const auto kit = song.addTrack("Kit");
+                        song.updateTrack(kit, [](core::Track& track)
+                                         { track.drumMap = core::generalMidiDrumMap(); });
+                    });
+    t.ws.refresh();
+    const auto version = t.document.version();
+    t.type(U",kB");
+    t.ws.handle(Key::of(NamedKey::Down), 0); // to Kit
+    t.type(U"\n");
+    CHECK(t.ws.message() ==
+          "Chord objects are for pitched tracks, and Kit has a drum map: , h b bakes Keys's into "
+          "notes first");
+    CHECK(t.document.version() == version);
 }

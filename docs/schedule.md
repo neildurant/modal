@@ -480,7 +480,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 2: `, p` and `:phrase` entering them with the notes, refused where `, h c` is. Accepted on trial 17 December 2026.
     - [x] **Done** — Step 3: Insert mode: heard at the closing quote, Backspace a character at a time. Accepted on trial 17 December 2026.
     - [x] **Done** — Step 4: grammar, README and the manual. Accepted on review 17 December 2026.
-- [ ] **To do** — Refuse a drum map on a track with chord objects, however it would be given one, as chord objects are refused on a track with a drum map (decided 17 December 2026; see [design.md](design.md#chord-objects)). Find every way a track gains a drum map first.
+- [ ] **Doing** — Refuse a drum map on a track with chord objects, however it would be given one, as chord objects are refused on a track with a drum map (decided 17 December 2026; see [design.md](design.md#chord-objects)). One step, agreed 17 December 2026: the song refusing chord objects on a drum track and a drum map on a track with them, the chooser and `, k B` saying so, and a song file with both read with its chord objects baked. Built and committed locally, awaiting trial.
 - [x] **Done** — Editable inversions of performed chords: covered by chord objects, with nothing further to build (agreed 17 December 2026; see [decisions.md](decisions.md#chord-names-in-phrases-17-december-2026)).
 - [ ] **To do** — Change mode: move a phrase between modes by scale degree, e.g. major to Dorian, or minor to Phrygian. A quick way to recolour a theme.
 - [ ] **To do** — Negative harmony: mirror a passage around the key's axis, turning major-sounding harmony into its minor mirror image. Related to the existing invert, but harmonically aware.
