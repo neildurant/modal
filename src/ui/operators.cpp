@@ -747,6 +747,17 @@ bool Workspace::askTransform(const TransformSpec& spec, const OperatorTarget& ta
     case TransformSpec::Asks::Nothing:
         return (this->*spec.apply)(spec.name, target, {});
     case TransformSpec::Asks::Key:
+        if (spec.name == "transform-mode")
+        {
+            const auto pitched = pitchedPart(target);
+            if (!pitched)
+            {
+                return true;
+            }
+            askKey(*pitched, [this, pitched = *pitched](const core::Key& key)
+                   { askKeyed("transform-mode", pitched, key); });
+            return true;
+        }
         askKey(target, [this, op = std::string{spec.name}, target](const core::Key& key)
                { askKeyed(op, target, key); });
         return true;
@@ -1597,6 +1608,20 @@ void Workspace::askKeyText(const std::string& question, std::span<const core::So
 
 void Workspace::askKeyed(const std::string& op, const OperatorTarget& target, const core::Key& key)
 {
+    if (op == "transform-mode")
+    {
+        // The scale last changed to, or else the major's or minor's opposite.
+        const auto offered = !lastMode_.empty() && lastMode_ != key.scale.name ? lastMode_
+                             : key.scale.name == "major"                       ? "minor"
+                                                                               : "major";
+        askFor(
+            "Change " + target.what + " from " + key.text() + " to (" + offered + "): ",
+            [this, op, target, key](const std::string& text) { applyKeyed(op, target, key, text); },
+            offered);
+        prompt_.answerChoices = Choices::Scale;
+        suggest();
+        return;
+    }
     const bool invert = op == "transform-invert-key";
     const auto first = firstPitch(target);
     askFor((invert ? "Invert " : "Transpose ") + target.what + " in " + key.text() +
@@ -1608,6 +1633,54 @@ void Workspace::askKeyed(const std::string& op, const OperatorTarget& target, co
 bool Workspace::applyKeyed(std::string_view op, const OperatorTarget& target, const core::Key& key,
                            const std::string& text)
 {
+    if (op == "transform-mode")
+    {
+        const auto said = told(text, {});
+        auto keys = KeysToo::Ask;
+        for (const auto& [option, value] : said.options)
+        {
+            if (option != "harmony" || (value != "yes" && value != "no"))
+            {
+                refuse("Not an option: " + option + "=" + value +
+                           "; it takes harmony=yes or harmony=no",
+                       MessageKind::Warning);
+                return true;
+            }
+            keys = value == "yes" ? KeysToo::Yes : KeysToo::No;
+        }
+        const auto pitched = pitchedPart(target);
+        if (!pitched)
+        {
+            return true;
+        }
+        const auto name = std::string{trimmed(said.amount)};
+        const auto all = scales();
+        const auto* scale = core::findScale(name, all);
+        if (scale == nullptr)
+        {
+            refuse("Not a scale: " + name + "; type one such as dorian, or Tab to list them",
+                   MessageKind::Warning);
+            return true;
+        }
+        // Degree for degree only between scales of as many notes (agreed 17 December 2026).
+        if (scale->steps.size() != key.scale.steps.size())
+        {
+            refuse(key.scale.name + " has " + std::to_string(key.scale.steps.size()) +
+                       " notes and " + scale->name + " " + std::to_string(scale->steps.size()) +
+                       "; the mode can change only between scales with as many notes",
+                   MessageKind::Warning);
+            return true;
+        }
+        lastMode_ = scale->name;
+        const core::Key to{.tonic = key.tonic, .tonicName = key.tonicName, .scale = *scale};
+        if (scale->steps == key.scale.steps)
+        {
+            setMessage(key.text() + " and " + to.text() + " have the same notes; nothing changed",
+                       MessageKind::Information);
+            return true;
+        }
+        return changeModeTo(*pitched, key, to, keys);
+    }
     if (op == "transform-invert-key")
     {
         const auto pivot = core::parsePitch(trimmed(text));
@@ -2192,16 +2265,51 @@ bool Workspace::transposeBy(const OperatorTarget& target, int semitones, KeysToo
                 return true;
             });
     };
-    const auto before = songToChange();
     // Octaves leave the key as it is, and there may be none.
-    const auto stretches = target.keySpan && semitones % 12 != 0
-                               ? before.keyStretches(target.keySpan->first, target.keySpan->second)
-                               : std::vector<core::Song::KeyStretch>{};
-    if (stretches.empty() || keys == KeysToo::No)
+    const auto stretches =
+        target.keySpan && semitones % 12 != 0
+            ? songToChange().keyStretches(target.keySpan->first, target.keySpan->second)
+            : std::vector<core::Song::KeyStretch>{};
+    KeysFollow follow{
+        .named = {},
+        .change = [span = target.keySpan, semitones](core::Song& song)
+        { song.transposeKeys(span->first, span->second, semitones); },
+        .question = {},
+        .done = "transposed",
+        .command = "key-transpose",
+        .does = "moves",
+    };
+    for (const auto& stretch : stretches)
+    {
+        if (std::ranges::find(follow.named, stretch.key) == follow.named.end())
+        {
+            follow.named.push_back(stretch.key);
+        }
+    }
+    std::string moves;
+    for (const auto& key : follow.named)
+    {
+        moves += (moves.empty() ? "" : ", ") + key.text() + " to " +
+                 core::transposedKey(key, semitones).text();
+    }
+    follow.question =
+        follow.named.size() == 1 ? "Move the song's key too (" + moves + ")?"
+        : follow.named.size() == 2
+            ? "Move the song's keys too (" + moves + ")?"
+            : "Move the song's " + std::to_string(follow.named.size()) + " keys there too?";
+    return changeWithKeys(target, title, change, follow, keys);
+}
+
+bool Workspace::changeWithKeys(const OperatorTarget& target, const std::string& title,
+                               const std::function<bool()>& change, const KeysFollow& keys,
+                               KeysToo too)
+{
+    const auto before = songToChange();
+    if (keys.named.empty() || too == KeysToo::No)
     {
         return change();
     }
-    const auto withKeys = [this, target, title, semitones, change]
+    const auto withKeys = [this, title, change, keys]
     {
         // The notes' change made first on a copy, so both are one step.
         auto changed = songToChange();
@@ -2213,28 +2321,20 @@ bool Workspace::transposeBy(const OperatorTarget& target, int semitones, KeysToo
         {
             return true; // refused, having said why
         }
-        changed.transposeKeys(target.keySpan->first, target.keySpan->second, semitones);
+        keys.change(changed);
         editSong(title + ", and the key", [&](core::Song& song) { song = changed; });
         return true;
     };
-    if (keys == KeysToo::Yes)
+    if (too == KeysToo::Yes)
     {
         return withKeys();
     }
     const auto taken = pitchedTaken(target);
     // A repeat does as was answered, rather than asking again.
-    const bool asks = keys == KeysToo::Ask && taken.any && taken.all;
+    const bool asks = too == KeysToo::Ask && taken.any && taken.all;
     if (asks && repeat_.replaying && repeat_.lastKeysToo)
     {
         return *repeat_.lastKeysToo ? withKeys() : change();
-    }
-    std::vector<core::Key> named;
-    for (const auto& stretch : stretches)
-    {
-        if (std::ranges::find(named, stretch.key) == named.end())
-        {
-            named.push_back(stretch.key);
-        }
     }
     if (asks && !repeat_.replaying)
     {
@@ -2248,25 +2348,16 @@ bool Workspace::transposeBy(const OperatorTarget& target, int semitones, KeysToo
         {
             return true;
         }
-        const auto answered = [this](bool too)
+        const auto answered = [this](bool yes)
         {
-            repeat_.changeKeysToo = too;
+            repeat_.changeKeysToo = yes;
             if (!repeat_.changeKeys.empty())
             {
                 repeat_.changeKeys.pop_back(); // the answer's key, kept as the answer
             }
         };
-        std::string moves;
-        for (const auto& key : named)
-        {
-            moves += (moves.empty() ? "" : ", ") + key.text() + " to " +
-                     core::transposedKey(key, semitones).text();
-        }
         ask(
-            named.size() == 1 ? "Move the song's key too (" + moves + ")?"
-            : named.size() == 2
-                ? "Move the song's keys too (" + moves + ")?"
-                : "Move the song's " + std::to_string(named.size()) + " keys there too?",
+            keys.question,
             [answered, withKeys]
             {
                 answered(true);
@@ -2284,15 +2375,110 @@ bool Workspace::transposeBy(const OperatorTarget& target, int semitones, KeysToo
     if (taken.any && document_.version() != version)
     {
         // Why it wasn't asked, where it might have been (decided 15 December 2026, after use).
-        const std::string why = keys != KeysToo::Ask || taken.all ? ""
-                                : taken.otherTracks ? ", as other tracks weren't transposed"
-                                                    : ", as other notes there weren't transposed";
-        const bool one = named.size() == 1;
-        setMessage((one ? named.front().text() + " left as it is" : "The keys left as they are") +
-                       why + "; " + keysOf("key-transpose") + (one ? " moves it" : " moves them"),
-                   MessageKind::Information);
+        const std::string why = too != KeysToo::Ask || taken.all ? ""
+                                : taken.otherTracks ? ", as other tracks weren't " + keys.done
+                                                    : ", as other notes there weren't " + keys.done;
+        const bool one = keys.named.size() == 1;
+        setMessage(
+            (one ? keys.named.front().text() + " left as it is" : "The keys left as they are") +
+                why + "; " + keysOf(keys.command) + " " + keys.does + (one ? " it" : " them"),
+            MessageKind::Information);
     }
     return true;
+}
+
+bool Workspace::changeModeTo(const OperatorTarget& target, const core::Key& from,
+                             const core::Key& to, KeysToo keys)
+{
+    const auto title = "Change " + target.what + " from " + from.text() + " to " + to.text();
+    const auto change = [this, target, from, to, title]
+    {
+        return changeEvents(
+            title, target, [&](const core::EventList& events, const auto& part)
+            { return core::changeMode(events, part.events, from, to); },
+            [&](std::vector<core::ChordObject>& objects, const OperatorTarget::Part& part)
+            {
+                for (const auto i : part.chords)
+                {
+                    if (!core::changeChordObjectMode(objects[i], from, to, ownChords()))
+                    {
+                        refuse("That would take a chord object's register outside 0-127",
+                               MessageKind::Warning);
+                        return false;
+                    }
+                }
+                return true;
+            });
+    };
+    // Only the song's keys there in the key the notes were changed from follow them, each
+    // stretch of it set to the new one (decided 17 December 2026, while building).
+    std::vector<core::Song::KeyStretch> stretches;
+    if (target.keySpan)
+    {
+        for (const auto& stretch :
+             songToChange().keyStretches(target.keySpan->first, target.keySpan->second))
+        {
+            // By its notes, as a key typed has its scale's aliases, and the song's may not.
+            if (stretch.key.tonic == from.tonic && stretch.key.scale.steps == from.scale.steps)
+            {
+                stretches.push_back(stretch);
+            }
+        }
+    }
+    const KeysFollow follow{
+        .named = stretches.empty() ? std::vector<core::Key>{} : std::vector{from},
+        .change =
+            [stretches, to](core::Song& song)
+        {
+            for (const auto& stretch : stretches)
+            {
+                song.setKey(stretch.from, stretch.to, to);
+            }
+        },
+        .question = "Set the song's key to " + to.text() + " here too?",
+        .done = "changed",
+        .command = "key",
+        .does = "sets",
+    };
+    return changeWithKeys(target, title, change, follow, keys);
+}
+
+std::optional<OperatorTarget> Workspace::pitchedPart(const OperatorTarget& target)
+{
+    const auto& song = songToChange();
+    const core::Track* drums = nullptr;
+    const auto isDrums = [&](const core::EditTarget& each)
+    {
+        const auto* track = song.track(each.track);
+        return track != nullptr && track->drumMap;
+    };
+    auto pitched = target;
+    std::erase_if(pitched.parts,
+                  [&](const OperatorTarget::Part& part)
+                  {
+                      if (!isDrums(part.target))
+                      {
+                          return false;
+                      }
+                      if (drums == nullptr && !part.events.empty())
+                      {
+                          drums = song.track(part.target.track);
+                      }
+                      return true;
+                  });
+    if (pitched.cut)
+    {
+        std::erase_if(pitched.cut->targets, isDrums);
+    }
+    const bool any = std::ranges::any_of(pitched.parts, [](const OperatorTarget::Part& part)
+                                         { return !part.events.empty() || !part.chords.empty(); });
+    if (!any && drums != nullptr)
+    {
+        refuse("Changing mode is for pitched notes, and " + drums->name + " has a drum map",
+               MessageKind::Warning);
+        return std::nullopt;
+    }
+    return pitched;
 }
 
 bool Workspace::applyLift(std::string_view name, const OperatorTarget& target,

@@ -1025,7 +1025,7 @@ std::span<const CommandInfo> Workspace::commands()
                 .range = true,
                 .where = onlyIn({Where::Tracks, Where::Strip, Where::PianoRoll, Where::EventList}),
                 .choices = spec.settings.empty()
-                               ? std::array<Choices, 3>{}
+                               ? std::array<Choices, 3>{spec.first}
                                : std::array{Choices::Option, Choices::Option, Choices::Option}});
         }
         // Where the views' commands do something, kept here beside each other, since a view

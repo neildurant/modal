@@ -1303,8 +1303,8 @@ TEST_CASE("The transform menu has velocity, chord voicing, controllers and pedal
         return result;
     };
     o.type(U"gr!ib");
-    CHECK(keys() == std::vector<std::string>{"C", "I", "P", "T", "c", "f", "h", "i", "m", "n", "q",
-                                             "s", "t", "v", "x", "y"});
+    CHECK(keys() == std::vector<std::string>{"C", "I", "M", "P", "T", "c", "f", "h", "i", "m", "n",
+                                             "q", "s", "t", "v", "x", "y"});
     o.type(U"v");
     CHECK(o.ws.pending() == ",xv");
     CHECK(keys() ==

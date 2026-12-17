@@ -40,6 +40,16 @@ Invert the notes a range or object takes within a key's scale, mirroring them by
 
 **Default:** no fixed default.
 
+## :mode {#ref-transform-mode}
+
+Change the mode of the notes a range or object takes, keeping each note's degree on the same tonic, asking for the key they're in and the scale to change to (C major to dorian makes each E an Eb and each B a Bb); asking whether the song's key changes too where every pitched track's notes do, or as harmony= says.
+
+**Syntax:** `` :mode [SCALE] [key=KEY] [harmony=yes|no] ``.
+
+**Choose before a target:** `` , x M ``.
+
+**Default:** no fixed default.
+
 ## :retrograde {#ref-transform-retrograde}
 
 Reverse the order in time of the notes a range or object takes, mirroring their rhythm; in a continuous controller lane reverse its held-value contour over the target span, refusing unknown values, partial selections and ramp crossings.

@@ -165,6 +165,8 @@ public:
         std::string_view answer = {};
         std::vector<TransformSetting> settings = {};
         Apply apply = nullptr;
+        // What its first word is at the : prompt, where it has no settings, for completing it.
+        Choices first = Choices::None;
     };
     static std::span<const TransformSpec> transformSpecs();
     static const TransformSpec* findTransform(std::string_view name);
@@ -752,6 +754,32 @@ private:
         No,
     };
     bool transposeBy(const OperatorTarget& target, int semitones, KeysToo keys);
+    // What changing a target's notes would do to the song's keys in its range, for
+    // changeWithKeys(): the keys there that would change, each once, changing them in a song,
+    // the question asked, and for the message where they're left, what was done to the notes
+    // (transposed) and the command that changes the keys and what it does to them (moves).
+    struct KeysFollow
+    {
+        std::vector<core::Key> named;
+        std::function<void(core::Song&)> change;
+        std::string question;
+        std::string done;
+        std::string command;
+        std::string does;
+    };
+    // Makes a change to a target's notes, given as `change`, and to the song's keys with it as
+    // `keys` says: asking where every pitched track's notes there are taken, unless told, and
+    // otherwise saying the keys were left, as transposing does.
+    bool changeWithKeys(const OperatorTarget& target, const std::string& title,
+                        const std::function<bool()>& change, const KeysFollow& keys, KeysToo too);
+    // Changes the mode of a target's notes and chord objects, from one key into another with as
+    // many notes, on the same tonic (agreed 17 December 2026).
+    bool changeModeTo(const OperatorTarget& target, const core::Key& from, const core::Key& to,
+                      KeysToo keys);
+    // A target without its tracks with drum maps, which changing mode leaves alone where it takes
+    // others' notes, refusing where they're all it takes, saying why (decided 17 December 2026,
+    // while building, as a selection over every track would otherwise be refused); none then.
+    std::optional<OperatorTarget> pitchedPart(const OperatorTarget& target);
     // Whether a target takes all the notes and chord objects of every track without a drum map
     // in its stretch of time, or any of them.
     struct PitchedTaken
@@ -1535,6 +1563,7 @@ private:
     std::vector<core::Scale> userScales_;
     std::vector<core::OwnChord> ownChords_;
     std::string lastKey_ = "C major";
+    std::string lastMode_;                    // the scale a change of mode last went to
     std::vector<std::string> keySuggestions_; // for the range asked about, best first
     void askKey(const OperatorTarget& target, std::function<void(const core::Key&)> then);
     // Asks for a key for something, `offered` at Enter if there's one, or else the one these notes

@@ -509,6 +509,15 @@ std::vector<std::string> Workspace::choices(Choices kind, std::string_view word)
         return {"on", "off"};
     case Choices::TempoStrip:
         return {"hidden", "small", "large"};
+    case Choices::Scale:
+        for (const auto& scale : scales())
+        {
+            if (std::ranges::find(found, scale.name) == found.end())
+            {
+                found.push_back(scale.name);
+            }
+        }
+        return found;
     case Choices::Velocity:
         return dynamicChoices();
     case Choices::FreezePart:

@@ -695,3 +695,119 @@ TEST_CASE("transposing every pitched track asks whether the key moves too")
         CHECK(pitch() == 62);
     }
 }
+
+TEST_CASE("the leader then x and M changes the notes' mode, asking whether the song's key changes")
+{
+    Harmony t{MODAL_ANY_PPQN()};
+    t.set(0, 4 * t.bar, "D minor");
+    const auto pitches = [&]
+    {
+        const auto& song = t.document.song();
+        const auto& events = song.events(song.tracks()[0]->id());
+        std::vector<int> found;
+        for (std::size_t i = 0; i < events.size(); ++i)
+            found.push_back(std::get<core::Note>(events[i].data).pitch);
+        return found;
+    };
+    const std::vector before{62, 64, 65, 67, 69, 70, 72, 74, 69, 65, 62};
+    // Bar 2's Bb becomes a B in D dorian.
+    const std::vector dorian{62, 64, 65, 67, 69, 71, 72, 74, 69, 65, 62};
+    const std::string question = "Set the song's key to D dorian here too? (y/n)";
+
+    SECTION("asking for the key and then the scale, the notes and the key one step")
+    {
+        t.type(U"l,xMib\n");
+        CHECK(t.shows(U"from D minor to (major)"));
+        REQUIRE(t.ws.completions());
+        CHECK(std::ranges::count(t.ws.completions()->matches, "dorian") == 1);
+        t.type(U"dorian\n");
+        CHECK(t.ws.message() == question);
+        CHECK(pitches() == before); // until it's answered
+        t.type(U"y");
+        CHECK(pitches() == dorian);
+        CHECK(t.at(t.bar) == "D dorian");
+        CHECK(t.at(0) == "D minor"); // the bar's alone
+        CHECK(t.at(2 * t.bar) == "D minor");
+        t.type(U"u");
+        CHECK(pitches() == before);
+        CHECK(t.at(t.bar) == "D minor");
+
+        // The scale changed to is offered next time.
+        t.type(U",xMib\n");
+        CHECK(t.shows(U"from D minor to (dorian)"));
+    }
+    SECTION("no leaves the key, and Escape does nothing")
+    {
+        t.type(U"l,xMib\ndorian\nn");
+        CHECK(pitches() == dorian);
+        CHECK(t.at(t.bar) == "D minor");
+        t.type(U"u,xMib\ndorian\n\x1b");
+        CHECK(pitches() == before);
+    }
+    SECTION("as the : prompt says, a scale completed there")
+    {
+        t.type(U"l:mode dor\t key=D minor harmony=yes\n");
+        CHECK(pitches() == dorian);
+        CHECK(t.at(t.bar) == "D dorian");
+        t.type(U":mode minor key=D dorian harmony=no\n");
+        CHECK(pitches() == before);
+        CHECK(t.at(t.bar) == "D dorian");
+    }
+    SECTION("a key other than the song's leaving it without asking")
+    {
+        t.type(U"l:mode minor key=C major\n");
+        CHECK(pitches() != before);
+        CHECK(t.ws.message().empty());
+        CHECK(t.at(t.bar) == "D minor");
+    }
+    SECTION("refused between scales of different sizes, and for what isn't a scale")
+    {
+        t.type(U"l,xMib\nmajor-pentatonic\n");
+        CHECK(pitches() == before);
+        CHECK(t.ws.message() == "minor has 7 notes and major-pentatonic 5; the mode can change "
+                                "only between scales with as many notes");
+        t.type(U",xMib\nsideways\n");
+        CHECK(t.ws.message().starts_with("Not a scale: sideways"));
+        t.type(U",xMib\nminor\n");
+        CHECK(t.ws.message() == "D minor and D minor have the same notes; nothing changed");
+    }
+    SECTION("refused on a track with a drum map, before asking")
+    {
+        t.type(U"j,xMib");
+        CHECK(t.ws.message() == "Changing mode is for pitched notes, and Drums has a drum map");
+        CHECK(t.ws.mode() == Mode::Normal);
+    }
+    SECTION("chord objects change with the notes, where other tracks stay saying the key's left")
+    {
+        t.document.edit("Pad", {},
+                        [&](core::Song& song)
+                        {
+                            core::ChordObject object;
+                            object.chord = *core::parseChord("Gm");
+                            object.registerPitch = 55;
+                            object.start = t.bar;
+                            object.length = t.bar;
+                            song.addChordObject(song.addTrack("Pad"), object);
+                        });
+        t.ws.refresh();
+        const auto chord = [&]
+        {
+            const auto& song = t.document.song();
+            const auto objects = song.chordObjects(song.tracks()[2]->id());
+            return core::chordText(objects.front().chord, song.keyAt(t.bar));
+        };
+        t.type(U"l,xMib\ndorian\n"); // the piano's alone
+        CHECK(pitches() == dorian);
+        CHECK(chord() == "Gm");
+        CHECK(t.ws.message() ==
+              "D minor left as it is, as other tracks weren't changed; ,hk sets it");
+        // Every track's bar 2, the drums' left alone rather than refused, and not cut at its
+        // edges.
+        const auto drums = t.document.song().events(t.document.song().tracks()[1]->id());
+        t.type(U"uv,xM\ndorian\ny");
+        CHECK(pitches() == dorian);
+        CHECK(chord() == "G");
+        CHECK(t.at(t.bar) == "D dorian");
+        CHECK(t.document.song().events(t.document.song().tracks()[1]->id()) == drums);
+    }
+}

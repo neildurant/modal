@@ -99,6 +99,20 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
              .examples = "",
              .answer = "",
              .apply = &Workspace::applyKeyLine},
+            {.name = "transform-mode",
+             .aliases = "mode",
+             .usage = "[SCALE] [key=KEY] [harmony=yes|no]",
+             .description = "Change the mode of the notes a range or object takes, keeping each "
+                            "note's degree on the same tonic, asking for the key they're in and "
+                            "the scale to change to (C major to dorian makes each E an Eb and "
+                            "each B a Bb); asking whether the song's key changes too where every "
+                            "pitched track's notes do, or as harmony= says",
+             .asks = Asks::Key,
+             .label = "",
+             .examples = "",
+             .answer = "",
+             .apply = &Workspace::applyKeyLine,
+             .first = Choices::Scale},
             {.name = "transform-retrograde",
              .aliases = "retrograde",
              .usage = "",

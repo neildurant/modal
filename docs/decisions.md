@@ -1429,3 +1429,7 @@ See [design.md](design.md#keys-and-chords).
 **Notes outside the scale and chord objects go as in `, x T`,** so the two transforms agree: a chromatic note keeps its distance above the scale's note below, and a chord object's tones each keep their degree and it's named again.
 
 **Changing the song's key is asked, as transposing asks.** The question's wording should not say "the keys" alone, which could be read as a keyboard's.
+
+**Drum tracks are left out rather than refused (decided 17 December 2026, while building).** A Visual selection over every track takes the drums with the rest, and refusing the whole change for them would make changing a passage's mode across a song impossible without leaving them out by hand. They're left alone, not cut at the range's edges, and the change is refused only where they're all that's taken.
+
+**Only the key the notes were changed from follows them (decided 17 December 2026, while building).** Where the song's key in the range is another, the key asked for wasn't the song's, so the song's key has nothing to do with the change and is left without mention.
