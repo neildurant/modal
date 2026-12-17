@@ -47,6 +47,13 @@ int floorDivide(int a, int b)
     return a / b - (a % b != 0 && (a < 0) != (b < 0) ? 1 : 0);
 }
 
+// Whether two chords have the same notes, however their roots and basses are spelled, as a tie
+// joins them.
+bool sameChord(const Chord& a, const Chord& b)
+{
+    return a.root == b.root && a.above == b.above && a.bass == b.bass && a.altered == b.altered;
+}
+
 // A note's place on the staff, by letter: its octave times seven and its letter.
 int stepOf(int pitch)
 {
@@ -82,15 +89,26 @@ public:
         , start_(start)
         , length_(start.length)
         , step_(stepOf(start.nearest))
+        , quoted_(text.size(), false)
     {
         phrase_.end = start.at;
         phrase_.last = start.nearest;
+        // A chord's name, quotes and all, is one word, spaces and all.
+        for (auto open = text.find('"'); open != std::string_view::npos;)
+        {
+            const auto close = text.find('"', open + 1);
+            const auto to = close == std::string_view::npos ? text.size() : close + 1;
+            std::fill(quoted_.begin() + static_cast<std::ptrdiff_t>(open),
+                      quoted_.begin() + static_cast<std::ptrdiff_t>(to), true);
+            open = close == std::string_view::npos ? close : text.find('"', close + 1);
+        }
     }
 
     std::variant<Phrase, PhraseError> read()
     {
         auto result = readAll();
         tail_.struck = tiedNotes_;
+        tail_.chord = struckChord_;
         if (auto* error = std::get_if<PhraseError>(&result))
         {
             tail_.open = start_.unfinished && mendable_;
@@ -113,7 +131,7 @@ private:
         while (skipSpaces())
         {
             const char c = text_[at_];
-            if (letterIndex(c) || c == 'r' || c == '<')
+            if (letterIndex(c) || c == 'r' || c == '<' || c == '"')
             {
                 tail_ = {.from = at_};
             }
@@ -138,6 +156,13 @@ private:
                     return *error;
                 }
             }
+            else if (c == '"')
+            {
+                if (auto error = named())
+                {
+                    return *error;
+                }
+            }
             else if (c == '|')
             {
                 if (auto error = barCheck())
@@ -147,7 +172,7 @@ private:
             }
             else if (c == '>')
             {
-                return fail(at_, "\"" + word(at_) + "\" closes a chord that wasn't opened with <");
+                return fail(at_, quoted(at_) + " closes a chord that wasn't opened with <");
             }
             else
             {
@@ -157,7 +182,7 @@ private:
         }
         if (tied_ && !start_.unfinished)
         {
-            return fail(tiedAt_, "\"" + word(tiedAt_) + "\" is tied to nothing after it");
+            return fail(tiedAt_, quoted(tiedAt_) + " is tied to nothing after it");
         }
         return std::move(phrase_);
     }
@@ -178,21 +203,28 @@ private:
     }
     bool atEnd() const { return at_ == text_.size(); }
     bool peek(char c) const { return at_ < text_.size() && text_[at_] == c; }
+    bool separates(std::size_t place) const { return text_[place] == ' ' && !quoted_[place]; }
 
     // The space-separated word holding a place in the text, as a mistake is quoted.
     std::string word(std::size_t place) const
     {
         auto from = place;
-        while (from > 0 && text_[from - 1] != ' ')
+        while (from > 0 && !separates(from - 1))
         {
             --from;
         }
         auto to = place;
-        while (to < text_.size() && text_[to] != ' ')
+        while (to < text_.size() && !separates(to))
         {
             ++to;
         }
         return std::string{text_.substr(from, to - from)};
+    }
+    // The word in quotes, as a mistake is quoted, unless it's a chord's name, already in them.
+    std::string quoted(std::size_t place) const
+    {
+        auto said = word(place);
+        return said.starts_with('"') ? said : "\"" + said + "\"";
     }
     std::size_t wordNumber(std::size_t place) const
     {
@@ -200,7 +232,7 @@ private:
         bool inWord = false;
         for (std::size_t i = 0; i <= place && i < text_.size(); ++i)
         {
-            const bool space = text_[i] == ' ';
+            const bool space = separates(i);
             if (!space && !inWord)
             {
                 ++count;
@@ -215,7 +247,7 @@ private:
     }
     PhraseError unreadable(std::size_t place) const
     {
-        return fail(place, "Can't read \"" + word(place) + "\", the " + ordinal(wordNumber(place)) +
+        return fail(place, "Can't read " + quoted(place) + ", the " + ordinal(wordNumber(place)) +
                                " in the phrase");
     }
 
@@ -249,7 +281,7 @@ private:
         if (pitch < 0 || pitch > 127)
         {
             mendable_ = atEnd(); // by an octave mark, or a sharp or flat
-            return fail(begins, "\"" + word(begins) + "\" is " +
+            return fail(begins, quoted(begins) + " is " +
                                     (pitch < 0 ? "below the lowest note, C-1"
                                                : "above the highest note, G9"));
         }
@@ -270,7 +302,7 @@ private:
         if (given && std::ranges::find(kLengths, denominator) == kLengths.end())
         {
             mendable_ = atEnd() && (denominator == 3 || denominator == 6); // 32 or 64
-            return fail(begins, "\"" + word(begins) + "\": a length is 1, 2, 4, 8, 16, 32 or 64");
+            return fail(begins, quoted(begins) + ": a length is 1, 2, 4, 8, 16, 32 or 64");
         }
         int dots = 0;
         while (peek('.'))
@@ -285,12 +317,12 @@ private:
         }
         if (!given && (dots > 0 || triplet))
         {
-            return fail(begins, "\"" + word(begins) + "\": a " + (triplet ? "t" : "dot") +
+            return fail(begins, quoted(begins) + ": a " + (triplet ? "t" : "dot") +
                                     " goes after a length, as 8" + (triplet ? "t" : "."));
         }
         if (dots > 2 || (dots > 0 && triplet))
         {
-            return fail(begins, "\"" + word(begins) + "\": dotted once or twice, or a triplet");
+            return fail(begins, quoted(begins) + ": dotted once or twice, or a triplet");
         }
         if (given)
         {
@@ -318,6 +350,10 @@ private:
         auto after = elapsed_;
         after.add(length_);
         const auto ends = start_.at + after.ticks(start_.meter.ppqn());
+        if (tied_ && tiedChord_)
+        {
+            return fail(begins, quoted(begins) + " after a tie isn't the same chord");
+        }
         if (tied_)
         {
             auto sorted = pitches;
@@ -325,7 +361,7 @@ private:
             if (sorted != tiedPitches_)
             {
                 mendable_ = open || (atEnd() && !lengthGiven_ && text_.back() != '>');
-                return fail(begins, "\"" + word(begins) + "\" after a tie isn't the same note");
+                return fail(begins, quoted(begins) + " after a tie isn't the same note");
             }
             for (const auto i : tiedNotes_)
             {
@@ -346,6 +382,8 @@ private:
             }
         }
         tied_ = false;
+        chordRegister_.reset();
+        struckChord_.reset();
         if (open)
         {
             return std::nullopt; // an unfinished chord stays where it starts
@@ -356,6 +394,7 @@ private:
         {
             tied_ = true;
             tiedAt_ = at_++;
+            tiedChord_.reset();
             tiedPitches_ = pitches;
             std::ranges::sort(tiedPitches_);
         }
@@ -385,7 +424,8 @@ private:
         const auto begins = at_++;
         if (tied_)
         {
-            return fail(begins, "\"" + word(begins) + "\" after a tie isn't the same note");
+            return fail(begins, quoted(begins) + " after a tie isn't the same " +
+                                    (tiedChord_ ? "chord" : "note"));
         }
         if (auto error = length())
         {
@@ -394,6 +434,7 @@ private:
         elapsed_.add(length_);
         phrase_.end = now();
         tiedNotes_.clear();
+        struckChord_.reset();
         return std::nullopt;
     }
 
@@ -409,6 +450,7 @@ private:
             {
                 const std::string what = c == '<'   ? "A chord can't hold another"
                                          : c == 'r' ? "A chord holds notes, not rests"
+                                         : c == '"' ? "A chord's name can't go inside < >"
                                                     : "";
                 if (what.empty())
                 {
@@ -418,7 +460,7 @@ private:
                     }
                     return unreadable(at_);
                 }
-                return fail(at_, what + ": \"" + word(at_) + "\"");
+                return fail(at_, what + ": " + quoted(at_));
             }
             auto placed = head();
             if (auto* error = std::get_if<PhraseError>(&placed))
@@ -429,7 +471,7 @@ private:
             if (std::ranges::find(pitches, pitch) != pitches.end())
             {
                 mendable_ = atEnd();
-                return fail(at_ - 1, "A chord has \"" + word(at_ - 1) + "\"'s note twice");
+                return fail(at_ - 1, "A chord has " + quoted(at_ - 1) + "'s note twice");
             }
             pitches.push_back(pitch);
             step_ = step;
@@ -456,7 +498,7 @@ private:
         ++at_;
         if (pitches.empty())
         {
-            return fail(begins, "A chord needs notes: \"" + word(begins) + "\"");
+            return fail(begins, "A chord needs notes: " + quoted(begins));
         }
         // The note after a chord goes from its first.
         step_ = *firstStep;
@@ -465,6 +507,107 @@ private:
             return error;
         }
         return strike(pitches, begins);
+    }
+
+    // A chord's name in quotes, made a chord object, with octave marks moving its register and a
+    // length, as after a note.
+    std::optional<PhraseError> named()
+    {
+        const auto begins = at_++;
+        const auto closes = text_.find('"', at_);
+        if (closes == std::string_view::npos)
+        {
+            if (start_.unfinished)
+            {
+                tail_.naming = true; // nothing yet: it's heard once it's closed
+                at_ = text_.size();
+                return std::nullopt;
+            }
+            return fail(begins, "The chord's name " + std::string{text_.substr(begins)} +
+                                    " isn't closed with \"");
+        }
+        auto name = text_.substr(at_, closes - at_);
+        at_ = closes + 1;
+        while (!name.empty() && name.front() == ' ')
+        {
+            name.remove_prefix(1);
+        }
+        while (!name.empty() && name.back() == ' ')
+        {
+            name.remove_suffix(1);
+        }
+        if (name.empty())
+        {
+            return fail(begins, "A chord's name goes between the quotes, as \"Am7\"");
+        }
+        const auto chord = parseChord(name, start_.own);
+        if (!chord)
+        {
+            return fail(begins, "Can't read \"" + std::string{name} + "\" as a chord, the " +
+                                    ordinal(wordNumber(begins)) + " in the phrase");
+        }
+        // After a chord, its register, so a progression doesn't climb; otherwise the note before.
+        int registerPitch = chordRegister_.value_or(phrase_.last);
+        while (peek('\'') || peek(','))
+        {
+            registerPitch += text_[at_++] == '\'' ? 12 : -12;
+        }
+        if (registerPitch < 0 || registerPitch > 127)
+        {
+            mendable_ = atEnd(); // by an octave mark the other way
+            return fail(begins, quoted(begins) + " is " +
+                                    (registerPitch < 0 ? "below the lowest note, C-1"
+                                                       : "above the highest note, G9"));
+        }
+        if (auto error = length())
+        {
+            return error;
+        }
+
+        const auto at = now();
+        auto after = elapsed_;
+        after.add(length_);
+        const auto ends = start_.at + after.ticks(start_.meter.ppqn());
+        std::size_t index = phrase_.chords.size();
+        if (tied_)
+        {
+            if (!tiedChord_ || !sameChord(phrase_.chords[*tiedChord_].chord, *chord))
+            {
+                return fail(begins, quoted(begins) + " after a tie isn't the same " +
+                                        (tiedChord_ ? "chord" : "note"));
+            }
+            index = *tiedChord_;
+            auto& object = phrase_.chords[index];
+            object.length = ends - object.start;
+            registerPitch = object.registerPitch;
+        }
+        else
+        {
+            phrase_.chords.push_back({.start = at,
+                                      .length = ends - at,
+                                      .chord = *chord,
+                                      .registerPitch = registerPitch,
+                                      .velocity = start_.velocity});
+        }
+        tied_ = false;
+        tiedNotes_.clear();
+        struckChord_ = index;
+        chordRegister_ = registerPitch;
+        elapsed_ = after;
+        phrase_.end = ends;
+        // A note after it goes from its lowest note.
+        const auto voicing = baseVoicing(phrase_.chords[index].chord, registerPitch);
+        const int lowest = voicing.empty() ? registerPitch : voicing.front();
+        step_ = stepOf(lowest);
+        phrase_.last = lowest;
+        if (peek('~'))
+        {
+            tied_ = true;
+            tiedAt_ = at_++;
+            tiedChord_ = index;
+            tiedPitches_.clear();
+        }
+        return std::nullopt;
     }
 
     std::optional<PhraseError> barCheck()
@@ -497,12 +640,16 @@ private:
     Elapsed elapsed_;
     bool tied_ = false;
     std::size_t tiedAt_ = 0;
-    std::vector<int> tiedPitches_;       // rising
-    std::vector<std::size_t> tiedNotes_; // the last notes struck, lengthened by a tie
+    std::vector<int> tiedPitches_;           // rising
+    std::vector<std::size_t> tiedNotes_;     // the last notes struck, lengthened by a tie
+    std::optional<std::size_t> tiedChord_;   // a named chord a tie goes on from
+    std::optional<std::size_t> struckChord_; // the last thing struck, if a named chord
+    std::optional<int> chordRegister_;       // a named chord's, while it was the last pitched
     std::size_t barChecks_ = 0;
     PhraseTail tail_;
     bool lengthGiven_ = false; // on the note being read
     bool mendable_ = false;    // the mistake found could be put right by typing on
+    std::vector<bool> quoted_; // within a chord's name, quotes and all
 };
 
 } // namespace

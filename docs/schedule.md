@@ -475,7 +475,11 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 2: `, p` and `:phrase`: entered at the cursor as a put, one undo step, `.` repeating it, the cursor moving on. Trial.
     - [x] **Done** — Step 3: Insert mode on `i`: each note entered and heard as it's typed, Backspace, Escape keeping it as one undo step, `.` repeating it. Trial.
     - [x] **Done** — Step 4: grammar, README and the manual, explaining both. Review.
-- [ ] **To do** — Chord names in phrases: type names such as Em9 or G/B among a phrase's notes, at `, p` or in Insert mode, so a whole progression goes in at once (direction agreed 17 December 2026, narrowed from chords by name, and the design the same day: quoted names going in as chord objects; see [design.md](design.md#entering-phrases) and [decisions.md](decisions.md#chord-names-in-phrases-17-december-2026)). Agree a plan first.
+- [ ] **Doing** — Chord names in phrases: type names such as Em9 or G/B among a phrase's notes, at `, p` or in Insert mode, so a whole progression goes in at once (direction agreed 17 December 2026, narrowed from chords by name, and the design and plan the same day: quoted names going in as chord objects; see [design.md](design.md#entering-phrases) and [decisions.md](decisions.md#chord-names-in-phrases-17-december-2026)).
+    - [x] **Done** — Step 1: in the core: quoted names read into chord objects, their registers, octave marks, ties and mistakes. Tests. Internal.
+    - [ ] **To do** — Step 2: `, p` and `:phrase` entering them with the notes, refused where `, h c` is. Trial.
+    - [ ] **To do** — Step 3: Insert mode: heard at the closing quote, Backspace a character at a time. Trial.
+    - [ ] **To do** — Step 4: grammar, README and the manual. Review.
 - [x] **Done** — Editable inversions of performed chords: covered by chord objects, with nothing further to build (agreed 17 December 2026; see [decisions.md](decisions.md#chord-names-in-phrases-17-december-2026)).
 - [ ] **To do** — Change mode: move a phrase between modes by scale degree, e.g. major to Dorian, or minor to Phrygian. A quick way to recolour a theme.
 - [ ] **To do** — Negative harmony: mirror a passage around the key's axis, turning major-sounding harmony into its minor mirror image. Related to the existing invert, but harmonically aware.
