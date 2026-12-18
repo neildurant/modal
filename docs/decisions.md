@@ -1443,3 +1443,15 @@ With changing mode done, the remaining composition tools were weighed by how muc
 **It reads the whole song, not the current track.** On a melody track the track alone names nothing, yet that is where the harmony is most wanted, to write the line against the chords on other tracks. So it reads every pitched track that can be heard, as the harmony is heard, the current track included, as `, h f` already tells a tune's notes from the chords under them. Whether the current track should sometimes be left out is left to use.
 
 **Percussion as a track setting, not only a drum map.** Drum tracks must be left out of the harmony, but drums are often played on a track without a drum map, so a drum map alone can't say a track is percussion. A setting of its own, set by giving a track a drum map and toggled on its own, shown as a button in the Tracks view, says so; transposing and changing mode can then use it too.
+
+## Chord substitutions (18 December 2026)
+
+**Chord objects only, and one at a time**, to keep the problem contained. Substitutes that split a chord in two can follow.
+
+**Both neighbours count.** The first plan used only the chord after, as that's where the harmony is heading. But the change from the chord before matters as much to how a substitute sounds, so it has suggestions of its own, and each one offered shows how it connects on both sides. Suggestions the same as either neighbour are left out, as they'd only lengthen it.
+
+**Ordered by how little the notes move, with nothing hidden.** Smoothness is measured by how far each note is from the nearest in the other chord rather than by notes shared, as a tritone sub sliding down a semitone shares few notes and is still smooth. Smoothest isn't always best, so it only sets the order within a group.
+
+**The voicing is in the same panel.** The old chord's inversion may not suit the new one. Having Modal choose one for every substitute was considered and dropped: it would override an inversion chosen on purpose, and Leading already does it. With Register, Inversion, Shape and Leading beside the list, nothing changes unasked, and turning Leading on has each substitute voiced nearest the chord before.
+
+**Colours keep to the key** (decided while building), but for a dominant's tensions: E minor in C major isn't offered Em9, whose F# the key hasn't. At most six are offered.
