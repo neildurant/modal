@@ -808,28 +808,71 @@ Region Workspace::operatorHintRegion(const std::vector<Hint>& hints, std::size_t
     };
     if (!across)
     {
-        int line = 1;
-        int keys = 0;
-        for (const auto& hint : hints)
+        // The headings in the list, which goes on into more columns across rather than losing
+        // what doesn't fit in the window's height (decided 18 December 2026, after use), a heading
+        // never last in a column without anything under it.
+        struct Entry
         {
-            keys = std::max(keys, static_cast<int>(decodeUtf8(hint.keys).size()));
-        }
+            const Hint* hint = nullptr;
+            std::string_view heading;
+        };
+        std::vector<std::vector<Entry>> columns(1);
         for (const auto& [group, heading] :
              {std::pair{firsts, kObjects}, std::pair{seconds, kMotions}})
         {
-            if (group.empty() || line > shown)
+            if (group.empty())
             {
                 continue;
             }
-            region.text.push_back({x(0), y(line++), decodeUtf8(heading), groupStyle});
+            if (static_cast<int>(columns.back().size()) >= shown - 1)
+            {
+                columns.emplace_back();
+            }
+            columns.back().push_back({.hint = nullptr, .heading = heading});
             for (const auto& hint : group)
             {
-                if (line > shown)
+                if (static_cast<int>(columns.back().size()) >= shown)
                 {
-                    break;
+                    columns.emplace_back();
                 }
-                put(hint, 0, keys, line++);
+                columns.back().push_back({.hint = &hint, .heading = {}});
             }
+        }
+        int at = 0;
+        for (const auto& column : columns)
+        {
+            int keys = 0;
+            int titles = 0;
+            int headings = 0;
+            for (const auto& entry : column)
+            {
+                if (entry.hint == nullptr)
+                {
+                    headings = std::max(headings, static_cast<int>(entry.heading.size()));
+                    continue;
+                }
+                keys = std::max(keys, static_cast<int>(decodeUtf8(entry.hint->keys).size()));
+                titles = std::max(titles, static_cast<int>(decodeUtf8(entry.hint->title).size()));
+            }
+            const int width = std::max(headings, keys + 3 + titles);
+            if (at > 0 && at + width > room)
+            {
+                break; // no room for more, across or down
+            }
+            int line = 1;
+            for (const auto& entry : column)
+            {
+                if (entry.hint == nullptr)
+                {
+                    region.text.push_back(
+                        {x(at), y(line++), decodeUtf8(entry.heading), groupStyle});
+                }
+                else
+                {
+                    put(*entry.hint, at, keys, line++);
+                }
+            }
+            at += width + 4;
         }
         return region;
     }

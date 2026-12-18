@@ -2901,3 +2901,27 @@ TEST_CASE("Re-pedalling pedal regions selected in the sustain lane takes the cho
     CHECK(o.ws.message().starts_with("No chords in "));
     CHECK(o.pedals() == before);
 }
+
+TEST_CASE("in a window too short for the objects and motions side by side, the hint menu "
+          "goes on into more columns rather than losing any")
+{
+    Operating o;
+    o.ws.setHints(true, 0);
+    o.ws.resize(1000, 300, kCell);
+    o.type(U"gr,xt");
+    const auto frame = o.ws.frame();
+    std::vector<std::u32string> shown;
+    for (const auto& region : frame)
+    {
+        for (const auto& run : region.text)
+        {
+            shown.push_back(run.text);
+            CHECK(run.x + static_cast<int>(run.text.size()) * kCell.width <= 1000);
+        }
+    }
+    for (const auto* keys : {U"ac", U"gn", U"ib", U"ic", U"in", U"is", U"it"})
+    {
+        CAPTURE(encodeUtf8(keys));
+        CHECK(std::ranges::find(shown, std::u32string{keys}) != shown.end());
+    }
+}
