@@ -977,7 +977,8 @@ UngroupedWidths ungroupedWidths(const Inspection& inspection)
 {
     int label = 10;
     for (const auto& field : inspection.fields)
-        label = std::max(label, static_cast<int>(decodeUtf8(field.heading).size()) + 2);
+        if (!field.column) // whose heading is over its list
+            label = std::max(label, static_cast<int>(decodeUtf8(field.heading).size()) + 2);
     return {.label = label, .group = label + 17};
 }
 
@@ -987,6 +988,13 @@ const InspectorField* listedField(const Inspection& inspection)
 {
     const auto found = std::ranges::find_if(inspection.fields, &InspectorField::column);
     return found == inspection.fields.end() ? nullptr : &*found;
+}
+// How many of its choices show at once, the others scrolled to, so a long list, as a chord's
+// substitutes, leaves room for the view above the panel.
+constexpr int kMostListed = 9;
+int listedRows(const InspectorField& field)
+{
+    return std::min(static_cast<int>(field.choices.size()), kMostListed);
 }
 int listedWidth(const Inspection& inspection)
 {
@@ -1020,7 +1028,7 @@ int settingsPanelRows(const Inspection& inspection, int width, CellSize cell)
     const int columns = ungroupedColumns(inspection, width, cell);
     const auto* listed = listedField(inspection);
     const int others = static_cast<int>(inspection.fields.size()) - (listed != nullptr ? 1 : 0);
-    const int listRows = listed != nullptr ? 1 + static_cast<int>(listed->choices.size()) : 0;
+    const int listRows = listed != nullptr ? 1 + listedRows(*listed) : 0;
     return 2 + std::max((others + columns - 1) / columns, listRows);
 }
 
@@ -1087,15 +1095,21 @@ void addSettingsPanelRegion(Frame& frame, const Inspection& inspection, Rect bou
                                    top + cell.height,
                                    decodeUtf8(listed->heading),
                                    {Role::Dim, Role::Panel, kPlain}});
-            for (std::size_t c = 0; c < listed->choices.size(); ++c)
+            // Scrolled to have the one chosen in the middle, short of either end.
+            const int count = static_cast<int>(listed->choices.size());
+            const int rows = listedRows(*listed);
+            const auto at = static_cast<int>(std::ranges::find(listed->choices, listed->value) -
+                                             listed->choices.begin());
+            const int first = std::clamp(at - rows / 2, 0, count - rows);
+            for (int row = 0; row < rows; ++row)
             {
-                const bool chosen = listed->choices[c] == listed->value;
+                const auto& choice = listed->choices[static_cast<std::size_t>(first + row)];
+                const bool chosen = choice == listed->value;
                 const Style style = !chosen    ? Style{Role::Text, Role::Panel, kPlain}
                                     : choosing ? Style{Role::CursorText, Role::Cursor, kBold}
                                                : Style{Role::Accent, Role::Panel, kBold};
-                region.text.push_back(
-                    {margin, top + (2 + static_cast<int>(c)) * cell.height,
-                     (chosen ? U"▸" : U" ") + decodeUtf8(listed->choices[c]) + U" ", style});
+                region.text.push_back({margin, top + (2 + row) * cell.height,
+                                       (chosen ? U"▸" : U" ") + decodeUtf8(choice) + U" ", style});
             }
         }
         int placed = 0;

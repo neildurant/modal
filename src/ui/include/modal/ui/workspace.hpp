@@ -1218,6 +1218,9 @@ private:
     // , h f and :chord-find (agreed 15 December 2026): finds the chords in the notes of the
     // cursor's bar, or those a selection takes, its settings' panel open to say how.
     CommandResult findChords();
+    // , h s and :chord-substitute (agreed 18 December 2026): chords to try in place of the chord
+    // object at the cursor, in the settings panel with its voicing.
+    CommandResult substituteChord();
     struct ChordFindingSettings
     {
         bool toGrid = true; // rather than as played
@@ -1416,6 +1419,7 @@ private:
     friend class TransformDraft;
     friend class DefaultNoteDraft;
     friend class ChordFindDraft;
+    friend class ChordSubstituteDraft;
     friend class TempoRampDraft;
     friend class TempoEditDraft;
     friend class TempoScaleDraft;

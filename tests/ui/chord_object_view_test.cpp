@@ -1741,3 +1741,175 @@ TEST_CASE("a track with chord objects isn't given a drum map, nor are they baked
           "notes first");
     CHECK(t.document.version() == version);
 }
+
+TEST_CASE("the leader then h and s tries other chords in place of one, and keeps one")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    // C, G7 and F over bars 1 to 3, in C major.
+    t.document.edit("Set", {},
+                    [&](core::Song& song)
+                    {
+                        song.removeChordObject(id, 1);
+                        song.addChordObject(id, chordObject("G7", 4 * t.q, 4 * t.q));
+                        song.addChordObject(id, chordObject("F", 8 * t.q, 4 * t.q));
+                    });
+    t.ws.refresh();
+    t.type(U":key C major\n");
+    const auto before = t.document.song();
+    const auto object = [&](std::size_t i) { return t.document.song().chordObjects(id)[i]; };
+    const auto name = [&](std::size_t i) { return core::chordText(object(i).chord, nullptr); };
+    const auto press = [&](NamedKey key, int times = 1)
+    {
+        for (int i = 0; i < times; ++i)
+            t.ws.handle(Key::of(key), 0);
+    };
+    const auto keep = [&] { t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0); };
+    // Text anywhere in the window, as the panel's rows are each one run.
+    const auto shown = [&](std::u32string_view text)
+    {
+        for (const auto& region : t.ws.frame())
+            for (const auto& run : region.text)
+                if (run.text.find(text) != std::u32string::npos)
+                    return true;
+        return false;
+    };
+    // Down the list until the song has a chord.
+    const auto choose = [&](std::string_view wanted)
+    {
+        for (int i = 0; i < 20 && name(1) != wanted; ++i)
+            press(NamedKey::Down);
+        REQUIRE(name(1) == wanted);
+    };
+    t.goToBeat(4);
+    t.type(U"jj");
+    REQUIRE(t.view().currentChordObject() == 1);
+
+    SECTION("each shown in its place, the one kept as one undo step")
+    {
+        t.type(U",hs");
+        REQUIRE(t.ws.mode() == Mode::CommandLine);
+        CHECK(shown(U"Substitute for G7"));
+        CHECK(shown(U"as it is"));
+        CHECK(shown(U"From C"));
+        CHECK(shown(U"To F"));
+        // Its voicing beside the list, each value next to its heading.
+        int heading = 0;
+        int value = 0;
+        int ignored = 0;
+        for (const auto& region : t.ws.frame())
+            for (const auto& run : region.text)
+                if (region.background == Role::Panel && region.bounds.y > 300)
+                    (run.text == U"Register" ? heading
+                     : run.text == U"C4"     ? value
+                                             : ignored) = run.x;
+        CHECK(value - heading == 11 * kCell.width);
+        CHECK(name(1) == "G7");
+        press(NamedKey::Up); // the first already
+        CHECK(name(1) == "G7");
+        choose("Db7"); // scrolled down to
+        CHECK(shown(U"tritone sub of G7"));
+        CHECK(shown(U"0 shared, up m2"));
+        CHECK(shown(U"1 shared, up M3"));
+        keep();
+        CHECK(t.ws.mode() == Mode::Normal);
+        CHECK(name(1) == "Db7");
+        CHECK(t.ws.message() == "Db7 in place of G7");
+        CHECK(t.document.latestStep()->title == "Substitute Db7 for G7 in Keys");
+        CHECK(t.view().currentChordObject() == 1); // the cursor still on it
+        t.type(U"u");
+        CHECK(t.document.song() == before);
+    }
+    SECTION("cancelled, nothing changes")
+    {
+        t.type(U",hs");
+        choose("Db7");
+        t.type(U"\x1b");
+        CHECK(t.ws.mode() == Mode::Normal);
+        CHECK(t.document.song() == before);
+        t.type(U",hs");
+        keep(); // as it is
+        CHECK(t.document.song() == before);
+        CHECK(t.ws.message() == "The G7 is as it was");
+    }
+    SECTION("with its voicing, which goes from chord to chord")
+    {
+        t.type(U",hs\t\t"); // Register, then Inversion
+        press(NamedKey::Up);
+        CHECK(object(1).inversion == 1);
+        t.type(U"\t\t"); // Leading
+        press(NamedKey::Up);
+        CHECK(object(1).nearest);
+        t.ws.handle(Key::of(NamedKey::Tab, kShift), 0);
+        t.ws.handle(Key::of(NamedKey::Tab, kShift), 0);
+        t.ws.handle(Key::of(NamedKey::Tab, kShift), 0);
+        t.ws.handle(Key::of(NamedKey::Tab, kShift), 0); // back to the list
+        choose("Db7");
+        CHECK(object(1).inversion == 1);
+        CHECK(object(1).nearest);
+        keep();
+        CHECK(object(1).nearest);
+        t.type(U"u");
+        CHECK(t.document.song() == before);
+    }
+    SECTION("leading refused on the first, as its inspector does")
+    {
+        t.goToBeat(0);
+        REQUIRE(t.view().currentChordObject() == 0);
+        t.type(U",hs\t\t\t\t");
+        press(NamedKey::Up);
+        CHECK(t.ws.message() == "No chord object before this one to lead from");
+        CHECK_FALSE(object(0).nearest);
+        t.type(U"\x1b");
+    }
+    SECTION("a narrow window, with how it moves in the message row")
+    {
+        t.ws.resize(90 * kCell.width, 35 * kCell.height, kCell);
+        t.type(U",hs");
+        CHECK_FALSE(shown(U"From C"));
+        CHECK(shown(U"from C: 1 shared, down 4th"));
+        press(NamedKey::Down);
+        CHECK(name(1) != "G7");
+        // Widened while it's open, the list goes on.
+        const auto second = name(1);
+        t.ws.resize(140 * kCell.width, 35 * kCell.height, kCell);
+        press(NamedKey::Up);
+        CHECK(name(1) == "G7");
+        press(NamedKey::Down);
+        CHECK(name(1) == second);
+        t.type(U"\x1b");
+    }
+    SECTION("repeated, the panel opens for the chord there")
+    {
+        t.type(U",hs");
+        choose("Db7");
+        keep();
+        t.goToBeat(8);
+        for (int i = 0; i < 24 && t.view().currentChordObject() != 2; ++i)
+            t.type(U"k");
+        REQUIRE(t.view().currentChordObject() == 2);
+        t.type(U".");
+        CHECK(t.ws.mode() == Mode::CommandLine);
+        CHECK(shown(U"Substitute for F"));
+        CHECK(name(2) == "F");
+        t.type(U"\x1b");
+    }
+    SECTION("in the event list, by the command, and refused on a note")
+    {
+        t.ws.show(ViewKind::EventList);
+        t.type(U"gg");
+        for (int i = 0; i < 20 && !shown(U"Substitute for G7"); ++i)
+            t.type(U"\x1bj:chord-substitute\n");
+        CHECK(shown(U"Substitute for G7"));
+        press(NamedKey::Down);
+        keep();
+        CHECK(name(1) != "G7");
+        t.ws.show(ViewKind::PianoRoll);
+        t.goToBeat(2);
+        while (t.view().cursor().pitch < 80)
+            t.type(U"k");
+        t.type(U",hs");
+        CHECK(t.ws.mode() == Mode::Normal);
+        CHECK(t.ws.message().find("finds chords in notes") != std::string::npos);
+    }
+}

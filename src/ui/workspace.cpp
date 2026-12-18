@@ -138,16 +138,18 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                     return tempoStrip(call.arguments);
                 }
                 if (name == "key" || name == "key-transpose" || name == "harmony-delete" ||
-                    name == "chord" || name == "chord-bake" || name == "chord-find")
+                    name == "chord" || name == "chord-bake" || name == "chord-find" ||
+                    name == "chord-substitute")
                 {
                     if (!offered(name))
                         return {sayWhereFor(name)};
-                    return name == "key"             ? keyCommand(call.arguments)
-                           : name == "key-transpose" ? transposeKeysCommand(call.arguments)
-                           : name == "chord"         ? chordCommand(call.arguments)
-                           : name == "chord-bake"    ? bakeChords()
-                           : name == "chord-find"    ? findChords()
-                                                     : deleteHarmony();
+                    return name == "key"                ? keyCommand(call.arguments)
+                           : name == "key-transpose"    ? transposeKeysCommand(call.arguments)
+                           : name == "chord"            ? chordCommand(call.arguments)
+                           : name == "chord-bake"       ? bakeChords()
+                           : name == "chord-find"       ? findChords()
+                           : name == "chord-substitute" ? substituteChord()
+                                                        : deleteHarmony();
                 }
                 if (name == "tempo-scale")
                 {

@@ -491,6 +491,7 @@ vmap <leader>ad  tempo-dedupe      "Remove its repeated tempo changes"
 " key here, all of it, leaving the notes. , h b bakes the chord object
 " here, or else the bar's, or the selection's, into the notes they play. , h f goes the other
 " way, finding the chords in the bar's or the selection's notes, its panel saying how.
+" , h s offers chords to try in place of the chord object here.
 keysection "Harmony"
 ngroup <leader>h "Harmony"
 nmap <leader>hk  key               "Set the key from here"
@@ -499,6 +500,7 @@ nmap <leader>hd  harmony-delete    "Delete the key change here"
 nmap <leader>hc  chord             "Make a chord object"
 nmap <leader>hb  chord-bake        "Bake chord objects into notes"
 nmap <leader>hf  chord-find        "Find the chords in notes"
+nmap <leader>hs  chord-substitute  "Try other chords in its place"
 vgroup <leader>h "Harmony"
 vmap <leader>hk  key               "Set the selected time's key"
 vmap <leader>ht  key-transpose     "Transpose the selected time's keys"

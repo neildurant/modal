@@ -31,6 +31,7 @@ add_library(modal_ui STATIC
     dynamics.cpp
     workspace_default_note.cpp
     workspace_chord_finding.cpp
+    workspace_chord_substitutes.cpp
     workspace_harmony.cpp
     workspace_phrase.cpp
     workspace_labels.cpp

@@ -2293,6 +2293,41 @@ TEST_CASE("audition plays a chord object the piano roll's cursor lands on, all i
     p.press(Key::of(NamedKey::Tab, kShift));
     REQUIRE(roll.currentChordObject() == 0);
     CHECK(notesSent(p) == sounds(0));
+    // Chords tried in its place, each as it's chosen, and its voicing as it's changed.
+    const auto tried = [&]
+    {
+        const auto now = core::chordObjectVoicings(p.document.song().chordObjects(id));
+        std::vector<std::pair<int, int>> notes;
+        for (const int pitch : now[0])
+            notes.emplace_back(pitch + track.transpose, track.channel - 1);
+        return notes;
+    };
+    p.type(U",hs");
+    CHECK(notesSent(p).empty());
+    p.press(Key::of(NamedKey::Down));
+    const auto first = notesSent(p);
+    CHECK(first == tried());
+    CHECK(first != sounds(0));
+    p.press(Key::of(NamedKey::Tab));
+    p.press(Key::of(NamedKey::Tab));
+    p.press(Key::of(NamedKey::Up)); // Inversion
+    const auto inverted = notesSent(p);
+    CHECK(inverted == tried());
+    CHECK(inverted != first);
+    // Space plays the song with it, where the next is heard in its place and not by itself.
+    p.document.setListener([&](const core::Song& song) { p.player.update(song); });
+    p.type(U" ");
+    REQUIRE(p.player.playing());
+    p.runFor(50ms);
+    p.press(Key::of(NamedKey::Down));
+    CHECK(p.document.hasPreview());
+    CHECK(std::ranges::equal(p.ws.playbackSong().chordObjects(id),
+                             p.document.song().chordObjects(id)));
+    p.type(U" ");
+    p.press(Key::of(NamedKey::Escape));
+    CHECK_FALSE(p.document.hasPreview());
+    p.runFor(50ms);
+    notesSent(p);
     // Not as a Visual selection grows, nor with audition off.
     p.type(U"v");
     p.press(Key::of(NamedKey::Tab));

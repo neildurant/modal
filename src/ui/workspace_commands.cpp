@@ -885,6 +885,11 @@ constexpr std::array kSharedCommands{
                 .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
                 .range = true,
                 .where = onlyIn({Where::Tracks, Where::Strip, Where::PianoRoll, Where::EventList})},
+    CommandInfo{.name = "chord-substitute",
+                .description = "Try other chords in place of the chord object here, each with "
+                               "its reason, and its voicing beside them in the settings panel",
+                .modes = modeBit(Mode::Normal),
+                .where = onlyIn({Where::PianoRoll, Where::EventList})},
     CommandInfo{.name = "chord-bake",
                 .description = "Bake the chord object here, this bar's or the selection's into "
                                "the notes they play",
