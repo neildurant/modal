@@ -536,6 +536,20 @@ TEST_CASE("the keys and chords chapter's progression, led, transposed and baked"
         m.answer(U"2");
         CHECK(names() == "Em CMaj7 Am7 Bm7b5 ");
     }
+    SECTION("into C minor, the key following")
+    {
+        m.type(U"gags,xMie");
+        m.press(NamedKey::Enter); // C major, the song's
+        m.press(NamedKey::Enter); // minor, offered from major
+        CHECK(m.ws.message() == "Set the song's key to C minor here too? (y/n)");
+        m.type(U"y");
+        CHECK(names() == "Cm AbMaj7 Fm7 Gm7 ");
+        CHECK(keyAt(0) == "C minor");
+        std::string bass;
+        for (const auto& event : song.events(song.tracks()[1]->id()).all())
+            bass += std::to_string(int{std::get<core::Note>(event.data).pitch}) + " ";
+        CHECK(bass.starts_with("36 32 29 31 ")); // C, Ab, F, G in Phrase
+    }
 }
 
 TEST_CASE("the takes chapter's join holds take 1's G4 into the copy's G4", "[manual]")

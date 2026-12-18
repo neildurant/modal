@@ -392,6 +392,46 @@ key takes its usual name, so C major up a semitone becomes Db major, not C#.
 On the command line, `:transpose 2 harmony=yes` moves the keys without asking, and
 `harmony=no` leaves them.
 
+## Changing mode {#sec-changing-mode}
+
+A mode is the pattern of steps a scale takes up from its tonic. C major and C
+minor start on the same note but take different steps, and that difference is
+much of what makes one sound bright and the other dark. Changing mode keeps a
+tune's shape and its tonic, and gives it the other pattern.
+
+It works by scale degree. Each note keeps its place in the scale: the third stays
+the third, the sixth the sixth. Only the pitch of that degree changes. From C major
+to C minor, the third, sixth and seventh each fall a semitone, so E becomes E♭, A
+becomes A♭ and B becomes B♭, and every C, D, F and G stays where it is. A note
+outside the scale, such as a passing F♯ in C major, keeps its distance above the
+scale note below it.
+
+`, x M` (**M**ode) and then a range does this. It first asks which key the notes
+are in, offering the song's key there, as `, x T` does. Then it asks for the new
+scale: `minor` is offered from a major key, and `major` from anything else, so
+Enter alone swaps the two. Type another, such as `dorian`, or press Tab to list
+them. The next time, the scale you chose last is offered.
+
+Chord objects change with the notes, each chord tone keeping its degree, and are
+named again. Taking C, Am7, FMaj7 and G7 from C major into C minor gives Cm,
+AbMaj7, Fm7 and Gm7. The bass line under them, C, A, F and G, becomes C, A♭, F
+and G.
+
+The song's key is asked about as it is when transposing. When every pitched track
+with notes in that time is being changed, Modal asks, for example, `Set the song's
+key to C minor here too?` `y` changes the notes and the key as one undo step, `n`
+only the notes, and Escape neither. The key is only offered for changing where it
+is the one you said the notes were in.
+
+Some changes cannot be made. The tonic stays the same, so only the scale is
+typed. The scales must have as many notes as each other: a seven-note major scale
+has no pentatonic degree for every note, so that is refused, saying how many
+notes each has. Drum tracks are left out, as their notes are drums rather than
+pitches; on a drum track alone, Modal refuses before asking anything.
+
+On the command line, `:mode dorian key=C major harmony=yes` changes the
+selection or the cursor's bar into C dorian, setting the key too, without asking.
+
 ## A progression from start to finish
 
 The example song, First phrase, has a melody and a bass whose notes in Phrase

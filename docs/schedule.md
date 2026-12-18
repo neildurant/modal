@@ -484,8 +484,8 @@ Deliver in this order, building on linear recording:
 - [x] **Done** — Editable inversions of performed chords: covered by chord objects, with nothing further to build (agreed 17 December 2026; see [decisions.md](decisions.md#chord-names-in-phrases-17-december-2026)).
 - [ ] **Doing** — Change mode: move a phrase between modes by scale degree, e.g. major to Dorian, or minor to Phrygian. A quick way to recolour a theme. Plan agreed 17 December 2026: `, x M`; see [design.md](design.md#keys-and-chords) and [decisions.md](decisions.md#changing-mode-17-december-2026).
     - [x] **Done** — Step 1: in the core: notes and chord objects mapped from one scale to another by degree (`pitchInMode`, `changeMode`, `chordInMode`, `changeChordObjectMode`); scales of different sizes are refused in step 2. Tests. Internal.
-    - [ ] **Doing** — Step 2: `, x M` and `:mode`, asking for the key and the new scale, chord objects, asking whether to set the song's key too, drum tracks left out. Built, awaiting trial.
-    - [ ] **To do** — Step 3: grammar, README, configuration and the manual, with a worked example. Review.
+    - [x] **Done** — Step 2: `, x M` and `:mode`, asking for the key and the new scale, chord objects, asking whether to set the song's key too, drum tracks left out. Accepted after trial, 18 December 2026.
+    - [ ] **Doing** — Step 3: grammar, README, configuration and the manual, with a worked example. Review.
 - [ ] **To do** — Negative harmony: mirror a passage around the key's axis, turning major-sounding harmony into its minor mirror image. Related to the existing invert, but harmonically aware.
 - [ ] **To do** — Voice-leading: take a sequence of chords, or chord-track symbols, and re-voice them so each moves as little as possible to the next, within a range you set.
 - [ ] **To do** — A chord-name lane: a row showing the detected chord on each beat or bar across the page, e.g. Em9 · · · Cmaj7 · · · D/F# ·, so you can read the harmony of a dense piano part at a glance.

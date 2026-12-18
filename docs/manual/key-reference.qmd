@@ -155,6 +155,7 @@ after counts multiply.
 | `, x C t` and a range, `:voice-tensions` | Choose a `7alt`'s tensions, once, to suit the chord object before it |
 | `e` on a chord object | Chord, Tensions (for a `7alt`), Start, Length, Register, Inversion, Shape, Leading, Velocity |
 | `:transpose 2 harmony=yes` / `harmony=no` | Transpose with the keys, or leaving them, without being asked |
+| `, x M` and a range, `:mode dorian key=C major` | Change the notes and chord objects into another mode by degree, asking whether the song's key follows |
 
 @sec-keys-chords explains these.
 
