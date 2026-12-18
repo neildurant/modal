@@ -1433,3 +1433,13 @@ See [design.md](design.md#keys-and-chords).
 **Drum tracks are left out rather than refused (decided 17 December 2026, while building).** A Visual selection over every track takes the drums with the rest, and refusing the whole change for them would make changing a passage's mode across a song impossible without leaving them out by hand. They're left alone, not cut at the range's edges, and the change is refused only where they're all that's taken.
 
 **Only the key the notes were changed from follows them (decided 17 December 2026, while building).** Where the song's key in the range is another, the key asked for wasn't the song's, so the song's key has nothing to do with the change and is left without mention.
+
+## The schedule reordered (18 December 2026)
+
+With changing mode done, the remaining composition tools were weighed by how much they help in writing songs generally. The next steps, in order: chord substitutions; the chord-name lane, with a percussion setting for tracks; ghost notes and split piano-roll panes, brought forward from milestone 15; and a song-format compatibility policy, brought forward from milestone 16, as songs written in Modal should keep opening in later versions, and the policy is easier to settle before there are many. Negative harmony moved to milestone 17, as a niche tool to come back to. The rest of milestone 13 (voice-leading, pedalling that follows chord changes, polyrhythm spans, transposing by relative intervals) follows the new steps; voice-leading is largely covered already by chord objects' Leading and `, x C n`.
+
+## The chord-name lane's direction (18 December 2026)
+
+**It reads the whole song, not the current track.** On a melody track the track alone names nothing, yet that is where the harmony is most wanted, to write the line against the chords on other tracks. So it reads every pitched track that can be heard, as the harmony is heard, the current track included, as `, h f` already tells a tune's notes from the chords under them. Whether the current track should sometimes be left out is left to use.
+
+**Percussion as a track setting, not only a drum map.** Drum tracks must be left out of the harmony, but drums are often played on a track without a drum map, so a drum map alone can't say a track is percussion. A setting of its own, set by giving a track a drum map and toggled on its own, shown as a button in the Tracks view, says so; transposing and changing mode can then use it too.

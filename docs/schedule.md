@@ -486,11 +486,14 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 1: in the core: notes and chord objects mapped from one scale to another by degree (`pitchInMode`, `changeMode`, `chordInMode`, `changeChordObjectMode`); scales of different sizes are refused in step 2. Tests. Internal.
     - [x] **Done** — Step 2: `, x M` and `:mode`, asking for the key and the new scale, chord objects, asking whether to set the song's key too, drum tracks left out. Accepted after trial, 18 December 2026.
     - [x] **Done** — Step 3: grammar, README, configuration and the manual, with a worked example. Accepted on review, 18 December 2026.
-- [ ] **To do** — Negative harmony: mirror a passage around the key's axis, turning major-sounding harmony into its minor mirror image. Related to the existing invert, but harmonically aware.
+- [ ] **To do** — Chord substitutions: on a chord, offer common substitutes (relative minor, tritone sub, sus or add9 colours) to try in place, auditioned while looping. Next: propose its plan (order agreed 18 December 2026; see [decisions.md](decisions.md#the-schedule-reordered-18-december-2026)).
+- [ ] **To do** — A chord-name lane: a row showing the chords sounding across the page, e.g. Em9 · · · Cmaj7 · · · D/F# ·, so the harmony of a dense part, or of the parts a melody is written against, reads at a glance. With it, a track setting marking a track as percussion, which the lane and transposing leave out. Direction agreed 18 December 2026; see [design.md](design.md#keys-and-chords). Plan to be proposed.
+- [ ] **To do** — Ghost notes, with remembered per-track choices (brought forward from milestone 15, 18 December 2026). See [design.md](design.md#views).
+    - [ ] **To do** — A settings draft showing the notes a transform takes away (Split's, filter's) as ghosts where they were, so a draft that empties the view isn't disconcerting (asked for on trial, 4 December 2026).
+- [ ] **To do** — Split piano-roll panes synchronised in time, with independent pitch scrolling (brought forward from milestone 15, 18 December 2026).
+- [ ] **To do** — Song-format compatibility policy between versions, and how the format is versioned (brought forward from milestone 16, 18 December 2026). See design.md's [To decide](design.md#to-decide).
 - [ ] **To do** — Voice-leading: take a sequence of chords, or chord-track symbols, and re-voice them so each moves as little as possible to the next, within a range you set.
-- [ ] **To do** — A chord-name lane: a row showing the detected chord on each beat or bar across the page, e.g. Em9 · · · Cmaj7 · · · D/F# ·, so you can read the harmony of a dense piano part at a glance.
 - [ ] **To do** — Pedalling that follows chord changes over a range. Adjust the lift and re-pedal gap, hear it follow changes to the music, and bake the result into explicit sustain events.
-- [ ] **To do** — Chord substitutions: on a chord, offer common substitutes (relative minor, tritone sub, sus or add9 colours) to try in place, auditioned while looping.
 - [ ] **To do** — Polyrhythm spans: fill a range with n evenly spaced notes against the bar, e.g. 5 against 4 or 7 over two bars, as a starting rhythm.
 - [ ] **To do** — Transpose by relative intervals: (+m3, +5, −M2) in place of chromatic intervals.
 
@@ -505,10 +508,7 @@ Build on milestone 8's input and monitoring. Settle the Insert-mode palette/step
 
 ## 15. Views and section navigation
 
-- [ ] **To do** — Ghost notes, with remembered per-track choices.
-    - [ ] **To do** — A settings draft showing the notes a transform takes away (Split's, filter's) as ghosts where they were, so a draft that empties the view isn't disconcerting (asked for on trial, 4 December 2026).
 - [ ] **To do** — Open selected arrangement tracks as one editable track plus ghosts.
-- [ ] **To do** — Split piano-roll panes synchronised in time, with independent pitch scrolling.
 - [ ] **To do** — Extract the piano roll's controller lane before adding simultaneous lanes. See the [maintainability review](status.md#maintainability-review-30-november-2026). The lane reading and writing through a source comes first, in tempo shaping (milestone 12).
     - [ ] **To do** — Extract lane drawing with explicit inputs. Compare offscreen renders before and after. The drawing of values (held line, stems, dots) brought forward to tempo shaping's step 3d-1 (milestone 12), for the tempo strip (9 December 2026); ramps, pedal regions, the join's labels and the velocity lane remain.
     - [ ] **To do** — Review the ownership boundary for lane editing and ramp drafts against the shared cursor, selection, edit target, undo and playback.
@@ -540,7 +540,6 @@ Resolve the related [design questions](design.md#to-decide) before implementatio
 - [ ] **To do** — Hideable conventional menu bar, using registry commands and their current bindings.
 - [ ] **To do** — MIDI-export marker options, including labels as markers for programs that ignore cue points.
 - [ ] **To do** — Remaining settings, performance review and necessary improvements.
-- [ ] **To do** — Song-format compatibility policy between versions.
 - [ ] **To do** — Documentation, command reference and configuration examples.
 - [ ] **To do** — Complete outstanding desktop and hardware validation.
 
@@ -556,6 +555,7 @@ The version-1 completion point is here. Backups are earlier, in milestone 10. Re
 - [ ] **To do** — Free-time recording, then fitting a tempo map and bar lines. One way to fit it, Sequencer Plus Gold's Tap-Tempo: play the track back and tap a note on each beat, the tempo map following the taps; it also locks onto music recorded without a click.
 - [ ] **To do** — Release velocity tools: setting and adjusting note-off velocities over a range, as `^` does note-on velocities (Sequencer Plus Gold's Set-NoteOff and Adjust-NoteOff).
 - [ ] **To do** — Splitting by more than pitch: by velocity, duration, whether on or off the grid, and every nth note (Sequencer Plus Gold's Modulus); and, going beyond it (its Pitch Map does one note at a time, as remap does), a pitch map remapping many pitches at once as a table. How it does these is in design.md, Feature notes.
+- [ ] **To do** — Negative harmony: mirror a passage around the key's axis, turning major-sounding harmony into its minor mirror image. Related to the existing invert, but harmonically aware. (Moved from milestone 13, 18 December 2026, to come back to later.)
 - [ ] **To do** — Scale lock and a semitone motion that ignores it, after the chord/key track.
 - [ ] **To do** — Track-wide ripple editing.
 
