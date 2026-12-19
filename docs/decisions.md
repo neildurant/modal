@@ -1455,3 +1455,5 @@ With changing mode done, the remaining composition tools were weighed by how muc
 **The voicing is in the same panel.** The old chord's inversion may not suit the new one. Having Modal choose one for every substitute was considered and dropped: it would override an inversion chosen on purpose, and Leading already does it. With Register, Inversion, Shape and Leading beside the list, nothing changes unasked, and turning Leading on has each substitute voiced nearest the chord before.
 
 **Colours keep to the key** (decided while building), but for a dominant's tensions: E minor in C major isn't offered Em9, whose F# the key hasn't. At most six are offered.
+
+**Nothing taken out after trial** (19 December 2026). Some suggestions didn't suit the sequence they were tried in, but none sounded wrong, and the reasoning that offered them may be just what another sequence needs. So the list isn't trimmed for what suits one progression.
