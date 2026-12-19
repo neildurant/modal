@@ -4,6 +4,7 @@
 #include "support/playback.hpp"
 #include "support/ppqn.hpp"
 
+#include <modal/core/chord_substitutes.hpp>
 #include <modal/core/chords.hpp>
 #include <modal/core/document.hpp>
 #include <modal/core/player.hpp>
@@ -485,6 +486,60 @@ TEST_CASE("the keys and chords chapter's progression, led, transposed and baked"
         CHECK(keyAt(0) == "Db major");
         m.type(U",hd");
         CHECK(keyAt(0) == "none");
+    }
+    SECTION("chords tried in place of the Am7")
+    {
+        m.type(U"gg]b,hs");
+        // The list's rows, as each scrolls into view.
+        std::u32string listed;
+        for (int i = 0; i < 20; ++i)
+        {
+            for (const auto& region : m.ws.frame())
+                for (const auto& run : region.text)
+                    listed += run.text + U"\n";
+            m.ws.handle(Key::of(NamedKey::Down), 0);
+        }
+        const auto offers = [&](std::u32string_view chord, std::u32string_view why)
+        {
+            for (std::size_t at = listed.find(chord); at != std::u32string::npos;
+                 at = listed.find(chord, at + 1))
+                if (listed.substr(at, listed.find(U'\n', at) - at).find(why) !=
+                    std::u32string::npos)
+                    return true;
+            return false;
+        };
+        CHECK(offers(U"Am9 ", U"same root"));
+        CHECK(offers(U"CMaj7 ", U"relative major"));
+        CHECK(offers(U"AbMaj7 ", U"from C minor"));
+        CHECK(offers(U"C7 ", U"dominant of FMaj7"));
+        CHECK(offers(U"Gb7 ", U"tritone sub of C7"));
+        CHECK(offers(U"Edim7 ", U"a semitone below FMaj7"));
+        const auto tried = [&]
+        {
+            const auto& shown = m.document.song();
+            return core::chordText(shown.chordObjects(chords)[1].chord, shown.keyAt(bar));
+        };
+        for (int i = 0; i < 20 && tried() != "C7"; ++i)
+            m.ws.handle(Key::of(NamedKey::Up), 0);
+        m.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+        CHECK(names() == "C C7 FMaj7 G7 ");
+        m.type(U"u");
+        CHECK(names() == "C Am7 FMaj7 G7 ");
+        // The table's others.
+        const auto has = [&](std::string_view chord, std::string_view before,
+                             std::string_view other, std::string_view why)
+        {
+            const auto wanted = core::parseChord(other).value();
+            const auto previous = core::parseChord(before);
+            const auto all = core::chordSubstitutes(
+                core::parseChord(chord).value(),
+                {previous ? &*previous : nullptr, nullptr, song.keyAt(0), {}});
+            return std::ranges::any_of(all, [&](const core::ChordSubstitute& each)
+                                       { return each.chord == wanted && each.reason == why; });
+        };
+        CHECK(has("G7", "", "Db7", "tritone sub of G7"));
+        CHECK(has("F", "", "Fm", "from C minor"));
+        CHECK(has("Am", "E7", "A", "where E7 resolves, but major"));
     }
     SECTION("the key questions take a minor, and none")
     {

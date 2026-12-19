@@ -280,6 +280,60 @@ from a chord object, `ic` is still the notes struck together at the cursor.
 In the event list, a chord object is a row marked `chord`, whose fields
 are edited like a note's. In the arrangement it adds to its bar's shading.
 
+## Trying other chords {#sec-chord-substitutes}
+
+A chord in a progression can often be exchanged for another that does a similar job.
+It may share most of the notes, or lead to the next chord just as well, and yet
+change the colour of the whole phrase. `, h s` (**s**ubstitute) on a chord object lists
+some to try in its place.
+
+They come from a few long-used ideas, and the list says which one each is from:
+
+| Reason given | The idea | In C major |
+| --- | ------ | --- |
+| `same root` | The same chord, richer or plainer. Only notes of the key are added, except to dominants, which welcome others | Am7 to Am9 |
+| `relative major`, `a third below` and so on | A chord a third away, sharing most of the notes | Am7 to CMaj7 |
+| `tritone sub of G7` | The dominant whose root is three tones away. It has the same two notes that make a dominant want to move on | G7 to Db7 |
+| `from C minor` | The same degree borrowed from the minor key on the same tonic, or from the major in a minor key | F to Fm |
+| `where E7 resolves, but major`, `deceptive` | Where the chord before leads, or an ending it did not lead you to expect | Am to A after E7 |
+| `dominant of F`, `a semitone below F` | A chord that pulls towards the next one | Am7 to C7 before F |
+
+The chords on either side therefore matter as much as the chord itself. For
+each suggestion the list shows how it joins them, the notes shared and how far the
+root moves: `2 shared, up 4th`. Among chords offered for similar reasons, those whose
+notes move least come first. That is a guide to smoothness, not to merit, and
+a bolder change further down may be the one the song needs.
+
+Up and Down put each chord into the song in place of the original. While stopped, you
+hear it alone. Press Space to hear it where it belongs, and go on moving through
+the list as the song plays. A loop over a few bars suits this well.
+
+### The voicing, too
+
+An inversion that suited the old chord may not suit the new one. Beside the list are the
+chord's own Register, Inversion, Shape and Leading, reached with Tab. They start as they
+were, and stay as you set them while you go through the list. If the new
+chords jump about, turn Leading on, and each is voiced close to the chord before.
+
+Ctrl-Enter keeps the chord and its voicing as one undo step. Escape puts back both.
+Afterwards `.` on another chord object opens the list for that one.
+
+### An example
+
+In C, Am7, FMaj7, G7, put the cursor on the Am7 and press `, h s`. CMaj7 is there
+as the relative major, and AbMaj7 from C minor is a darker surprise. Three others lead to
+the FMaj7: C7 is its dominant, Gb7 the tritone sub of that C7, and Edim7 lies a
+semitone below. Choose C7, and the plain C before it seems to grow a note and
+set off towards F.
+
+Only the chord object changes. A melody or bass line written for the old
+chord stays as it was, and may now clash. In that example, a bass still playing
+A under the C7 softens its pull, and moving it to C or B♭ brings it out.
+
+If no key is set, nothing is borrowed, and the other suggestions go by the
+intervals alone. Setting the key first with `, h k` gives a better list
+(@sec-changing-mode explains how parallel keys relate).
+
 ## Turning chord objects into notes {#sec-chord-bake}
 
 A chord object holds all its notes together. For a strummed rhythm, a broken

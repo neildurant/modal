@@ -488,8 +488,8 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 3: grammar, README, configuration and the manual, with a worked example. Accepted on review, 18 December 2026.
 - [ ] **Doing** — Chord substitutions: on a chord object, offer common substitutes to try in place, heard while looping. Plan agreed 18 December 2026: `, h s`; see [design.md](design.md#keys-and-chords) and [decisions.md](decisions.md#chord-substitutions-18-december-2026).
     - [x] **Done** — Step 1: in the core: the substitutes for a chord from its key and the chords either side, with reasons and how each connects (`chordSubstitutes`). Tests. Internal.
-    - [ ] **Doing** — Step 2: `, h s` and `:chord-substitute`: the panel, its list and voicing fields, heard in place. Trial.
-    - [ ] **To do** — Step 3: grammar, README and the manual, with a worked example. Review.
+    - [x] **Done** — Step 2: `, h s` and `:chord-substitute`: the panel, its list and voicing fields, heard in place. Accepted on trial, 19 December 2026.
+    - [ ] **Doing** — Step 3: grammar, README and the manual, with a worked example. Written, awaiting review.
 - [ ] **To do** — A chord-name lane: a row showing the chords sounding across the page, e.g. Em9 · · · Cmaj7 · · · D/F# ·, so the harmony of a dense part, or of the parts a melody is written against, reads at a glance. With it, a track setting marking a track as percussion, which the lane and transposing leave out. Direction agreed 18 December 2026; see [design.md](design.md#keys-and-chords). Plan to be proposed.
 - [ ] **To do** — Ghost notes, with remembered per-track choices (brought forward from milestone 15, 18 December 2026). See [design.md](design.md#views).
     - [ ] **To do** — A settings draft showing the notes a transform takes away (Split's, filter's) as ghosts where they were, so a draft that empties the view isn't disconcerting (asked for on trial, 4 December 2026).
