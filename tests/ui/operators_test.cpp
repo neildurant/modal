@@ -1515,14 +1515,14 @@ TEST_CASE("The voicing transforms move a chord's notes by octaves, each keeping 
     o.type(U":voice-drop 4");
     o.press(NamedKey::Enter);
     CHECK(o.ws.message() == "Not a note to drop: 4; type 2 or 3");
-    // Not on a drum map's notes.
+    // Not on percussion.
     auto song = o.document.song();
     song.updateTrack(song.tracks()[0]->id(),
                      [](core::Track& track) { track.drumMap = core::DrumMap{.name = "Kit"}; });
     o.document.replace(std::move(song), std::nullopt);
     o.ws.showSong();
     o.type(U"gr!!Ck");
-    CHECK(o.ws.message() == "Voicing is for pitched notes, and Bass has a drum map");
+    CHECK(o.ws.message() == "Voicing is for pitched notes, and Bass is a percussion track");
     CHECK(chord() == Pitches{28, 31});
 }
 

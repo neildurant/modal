@@ -533,6 +533,13 @@ TEST_CASE("the inspector names the chord a note is in, its notes and velocities"
     text = inspectorText(l);
     CHECK(text.find(U"Name: C/E") != std::u32string::npos);
     CHECK(text.find(U"Vel: 70–96") != std::u32string::npos);
+    // Drums struck together have no name, only their number and velocities.
+    l.type(U",tu");
+    text = inspectorText(l);
+    CHECK(text.find(U"Chord") != std::u32string::npos);
+    CHECK(text.find(U"Name:") == std::u32string::npos);
+    CHECK(text.find(U"Vel: 70–96") != std::u32string::npos);
+    l.type(U"u");
     // On a note on its own, no Chord.
     l.type(U"3l");
     REQUIRE(l.view().pitch() == 45);

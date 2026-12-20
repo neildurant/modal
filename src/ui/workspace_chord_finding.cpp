@@ -304,7 +304,7 @@ CommandResult Workspace::findChords()
         std::erase_if(events, [&](std::size_t i) { return !all[i].isNote() || all[i].muted; });
         if (events.empty())
             return;
-        if (song.track(id)->drumMap)
+        if (song.track(id)->percussion)
             drums = true;
         else
             notes.emplace_back(id, std::move(events));
@@ -334,7 +334,7 @@ CommandResult Workspace::findChords()
         }
     }
     if (notes.empty())
-        return CommandResult::error(drums        ? "Chords aren't found on a track with a drum map"
+        return CommandResult::error(drums        ? "Chords aren't found on a percussion track"
                                     : selection_ ? "There are no notes in the selection"
                                     : where() == Where::Strip ? "There are no notes in this section"
                                                               : "There are no notes in this bar");

@@ -42,13 +42,13 @@ core::Tick keyEnd(const core::Song& song, core::Tick tick)
     return end;
 }
 
-// What the tracks without a drum map play from one tick to another, to suggest keys by.
+// What the pitched tracks play from one tick to another, to suggest keys by.
 std::vector<core::Sounding> pitchedNotes(const core::Song& song, core::Tick from, core::Tick to)
 {
     std::vector<core::Sounding> notes;
     for (const auto& track : song.tracks())
     {
-        if (track->drumMap)
+        if (track->percussion)
             continue;
         for (const auto& event : song.events(track->id()).startingIn(from, to))
             if (const auto* note = std::get_if<core::Note>(&event.data); note && !event.muted)

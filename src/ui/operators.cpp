@@ -739,6 +739,17 @@ std::string Workspace::firstOfType(std::string_view type, const OperatorTarget& 
     return (type == "controller" ? "cc" : "") + std::to_string(first->second);
 }
 
+namespace
+{
+// What a transform in a key is doing, to start a refusal.
+std::string_view keyedName(std::string_view op)
+{
+    return op == "transform-mode"         ? "Changing mode"
+           : op == "transform-invert-key" ? "Inverting in a key"
+                                          : "Transposing in a key";
+}
+} // namespace
+
 bool Workspace::askTransform(const TransformSpec& spec, const OperatorTarget& target)
 {
     // As it asks: nothing, a key and then the rest, its settings in turn, or one question.
@@ -747,19 +758,11 @@ bool Workspace::askTransform(const TransformSpec& spec, const OperatorTarget& ta
     case TransformSpec::Asks::Nothing:
         return (this->*spec.apply)(spec.name, target, {});
     case TransformSpec::Asks::Key:
-        if (spec.name == "transform-mode")
+        if (const auto pitched = pitchedPart(target, keyedName(spec.name)))
         {
-            const auto pitched = pitchedPart(target);
-            if (!pitched)
-            {
-                return true;
-            }
-            askKey(*pitched, [this, pitched = *pitched](const core::Key& key)
-                   { askKeyed("transform-mode", pitched, key); });
-            return true;
+            askKey(*pitched, [this, op = std::string{spec.name}, pitched = *pitched](
+                                 const core::Key& key) { askKeyed(op, pitched, key); });
         }
-        askKey(target, [this, op = std::string{spec.name}, target](const core::Key& key)
-               { askKeyed(op, target, key); });
         return true;
     case TransformSpec::Asks::InTurn:
         askSettings(std::string{spec.name}, target, {});
@@ -1122,12 +1125,12 @@ bool Workspace::velocityInChords(std::string_view name, const OperatorTarget& ta
         { return core::chordVelocity(events, part.events, together, how, amount, limits); });
 }
 
-bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target,
+bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& given,
                              const std::string& text)
 {
     const auto said = told(text, name);
     const bool combined = name == "transform-voice";
-    for (const auto& [option, given] : said.options)
+    for (const auto& [option, value] : said.options)
     {
         if (!combined || (option != "shape" && option != "leading"))
         {
@@ -1137,17 +1140,13 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& target
             return true;
         }
     }
-    const auto& song = songToChange();
-    for (const auto& part : target.parts)
+    const auto pitched = pitchedPart(given, "Voicing");
+    if (!pitched)
     {
-        const auto* track = song.track(part.target.track);
-        if (track != nullptr && track->drumMap)
-        {
-            refuse("Voicing is for pitched notes, and " + track->name + " has a drum map",
-                   MessageKind::Warning);
-            return true;
-        }
+        return true;
     }
+    const auto& target = *pitched;
+    const auto& song = songToChange();
     // Read once into plain values: GCC's Release build took the optional's value as perhaps
     // unset in the branches below.
     bool typed = false;
@@ -1648,11 +1647,6 @@ bool Workspace::applyKeyed(std::string_view op, const OperatorTarget& target, co
             }
             keys = value == "yes" ? KeysToo::Yes : KeysToo::No;
         }
-        const auto pitched = pitchedPart(target);
-        if (!pitched)
-        {
-            return true;
-        }
         const auto name = std::string{trimmed(said.amount)};
         const auto all = scales();
         const auto* scale = core::findScale(name, all);
@@ -1679,7 +1673,7 @@ bool Workspace::applyKeyed(std::string_view op, const OperatorTarget& target, co
                        MessageKind::Information);
             return true;
         }
-        return changeModeTo(*pitched, key, to, keys);
+        return changeModeTo(target, key, to, keys);
     }
     if (op == "transform-invert-key")
     {
@@ -1782,9 +1776,15 @@ bool Workspace::applyTransform(std::string_view name, const OperatorTarget& targ
     return (this->*spec->apply)(name, target, text);
 }
 
-bool Workspace::applyKeyLine(std::string_view name, const OperatorTarget& target,
+bool Workspace::applyKeyLine(std::string_view name, const OperatorTarget& given,
                              const std::string& text)
 {
+    const auto pitched = pitchedPart(given, keyedName(name));
+    if (!pitched)
+    {
+        return true;
+    }
+    const auto& target = *pitched;
     // key= with a tonic, and a scale if the next word names one; asking for it if not
     // given, and then for the amount if that isn't either.
     std::string rest = text;
@@ -2197,7 +2197,7 @@ Workspace::PitchedTaken Workspace::pitchedTaken(const OperatorTarget& target) co
     PitchedTaken taken;
     for (const auto& track : song.tracks())
     {
-        if (track->drumMap)
+        if (track->percussion)
         {
             continue;
         }
@@ -2242,13 +2242,23 @@ Workspace::PitchedTaken Workspace::pitchedTaken(const OperatorTarget& target) co
     return taken;
 }
 
-bool Workspace::transposeBy(const OperatorTarget& target, int semitones, KeysToo keys)
+bool Workspace::transposeBy(const OperatorTarget& given, int semitones, KeysToo keys)
 {
+    // Percussion stays as it is where pitched tracks are transposed with it, and by itself moves,
+    // as that takes a part to another drum (decided 20 December 2026).
+    const auto split = withoutPercussion(given);
+    const auto& target = split.any ? split.pitched : given;
+    const auto left = split.any && !split.left.empty()
+                          ? trackNames(songToChange(), split.left) + " left as " +
+                                (split.left.size() == 1 ? "it is, being" : "they are, being") +
+                                " percussion"
+                          : std::string{};
     const auto title = "Transpose " + target.what + (semitones > 0 ? " up " : " down ") +
                        times(std::abs(semitones), "a semitone", "semitones");
-    const auto change = [this, target, title, semitones]
+    const auto change = [this, target, title, semitones, left]
     {
-        return changeEvents(
+        const auto before = songToChange();
+        changeEvents(
             title, target, [&](const core::EventList& events, const auto& part)
             { return core::transpose(events, part.events, semitones); },
             [&](std::vector<core::ChordObject>& objects, const OperatorTarget::Part& part)
@@ -2264,6 +2274,11 @@ bool Workspace::transposeBy(const OperatorTarget& target, int semitones, KeysToo
                 }
                 return true;
             });
+        if (!left.empty() && songToChange() != before)
+        {
+            setMessage(left, MessageKind::Information);
+        }
+        return true;
     };
     // Octaves leave the key as it is, and there may be none.
     const auto stretches =
@@ -2278,6 +2293,7 @@ bool Workspace::transposeBy(const OperatorTarget& target, int semitones, KeysToo
         .done = "transposed",
         .command = "key-transpose",
         .does = "moves",
+        .left = left,
     };
     for (const auto& stretch : stretches)
     {
@@ -2381,7 +2397,8 @@ bool Workspace::changeWithKeys(const OperatorTarget& target, const std::string& 
         const bool one = keys.named.size() == 1;
         setMessage(
             (one ? keys.named.front().text() + " left as it is" : "The keys left as they are") +
-                why + "; " + keysOf(keys.command) + " " + keys.does + (one ? " it" : " them"),
+                why + "; " + keysOf(keys.command) + " " + keys.does + (one ? " it" : " them") +
+                (keys.left.empty() ? "" : "; " + keys.left),
             MessageKind::Information);
     }
     return true;
@@ -2443,42 +2460,50 @@ bool Workspace::changeModeTo(const OperatorTarget& target, const core::Key& from
     return changeWithKeys(target, title, change, follow, keys);
 }
 
-std::optional<OperatorTarget> Workspace::pitchedPart(const OperatorTarget& target)
+Workspace::WithoutPercussion Workspace::withoutPercussion(const OperatorTarget& target) const
 {
     const auto& song = songToChange();
-    const core::Track* drums = nullptr;
-    const auto isDrums = [&](const core::EditTarget& each)
+    const auto isPercussion = [&](const core::EditTarget& each)
     {
         const auto* track = song.track(each.track);
-        return track != nullptr && track->drumMap;
+        return track != nullptr && track->percussion;
     };
-    auto pitched = target;
-    std::erase_if(pitched.parts,
+    WithoutPercussion result{.pitched = target, .left = {}};
+    std::erase_if(result.pitched.parts,
                   [&](const OperatorTarget::Part& part)
                   {
-                      if (!isDrums(part.target))
+                      if (!isPercussion(part.target))
                       {
                           return false;
                       }
-                      if (drums == nullptr && !part.events.empty())
+                      if (!part.events.empty())
                       {
-                          drums = song.track(part.target.track);
+                          result.left.push_back(part.target.track);
                       }
                       return true;
                   });
-    if (pitched.cut)
+    if (result.pitched.cut)
     {
-        std::erase_if(pitched.cut->targets, isDrums);
+        std::erase_if(result.pitched.cut->targets, isPercussion);
     }
-    const bool any = std::ranges::any_of(pitched.parts, [](const OperatorTarget::Part& part)
-                                         { return !part.events.empty() || !part.chords.empty(); });
-    if (!any && drums != nullptr)
+    result.any = std::ranges::any_of(result.pitched.parts, [](const OperatorTarget::Part& part)
+                                     { return !part.events.empty() || !part.chords.empty(); });
+    return result;
+}
+
+std::optional<OperatorTarget> Workspace::pitchedPart(const OperatorTarget& target,
+                                                     std::string_view doing)
+{
+    auto split = withoutPercussion(target);
+    if (!split.any && !split.left.empty())
     {
-        refuse("Changing mode is for pitched notes, and " + drums->name + " has a drum map",
+        refuse(std::string{doing} + " is for pitched notes, and " +
+                   trackNames(songToChange(), split.left) +
+                   (split.left.size() == 1 ? " is a percussion track" : " are percussion tracks"),
                MessageKind::Warning);
         return std::nullopt;
     }
-    return pitched;
+    return std::move(split.pitched);
 }
 
 bool Workspace::applyLift(std::string_view name, const OperatorTarget& target,

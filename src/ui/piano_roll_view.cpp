@@ -984,14 +984,18 @@ void PianoRollView::addChord(Region& inspector) const
         low = std::min<int>(low, note.velocity);
         high = std::max<int>(high, note.velocity);
     }
-    const auto name =
-        core::chordName(pitches, keyAt(events[chord.front()].tick), host_.ownChords());
-    const std::array<std::pair<std::u32string, std::u32string>, 3> rows{{
-        {U"Name:", decodeUtf8(name.value_or("-"))},
-        {U"Notes:", decodeUtf8(std::to_string(chord.size()))},
-        {U"Vel:", decodeUtf8(low == high ? std::to_string(low)
-                                         : std::to_string(low) + "–" + std::to_string(high))},
-    }};
+    std::vector<std::pair<std::u32string, std::u32string>> rows;
+    // Drums struck together make no chord to name (decided 20 December 2026).
+    if (!document_.song().track(*trackId())->percussion)
+    {
+        const auto name =
+            core::chordName(pitches, keyAt(events[chord.front()].tick), host_.ownChords());
+        rows.emplace_back(U"Name:", decodeUtf8(name.value_or("-")));
+    }
+    rows.emplace_back(U"Notes:", decodeUtf8(std::to_string(chord.size())));
+    rows.emplace_back(U"Vel:",
+                      decodeUtf8(low == high ? std::to_string(low)
+                                             : std::to_string(low) + "–" + std::to_string(high)));
     // Read-only, so dim, as every value that can't be edited is (decided 17 November 2026).
     const Style label{Role::Dim, Role::Panel, kPlain};
     const Style value{Role::Dim, Role::Panel, kPlain};
@@ -1020,8 +1024,7 @@ void PianoRollView::addChord(Region& inspector) const
     {
         const int y = top + static_cast<int>(i + 1) * cell_.height;
         inspector.text.push_back({x, y, rows[i].first, label});
-        inspector.text.push_back(
-            {x + (kLabels + 1) * cell_.width, y, rows[i].second, i == 0 && !name ? label : value});
+        inspector.text.push_back({x + (kLabels + 1) * cell_.width, y, rows[i].second, value});
     }
 }
 

@@ -774,7 +774,8 @@ TEST_CASE("the leader then x and M changes the notes' mode, asking whether the s
     SECTION("refused on a track with a drum map, before asking")
     {
         t.type(U"j,xMib");
-        CHECK(t.ws.message() == "Changing mode is for pitched notes, and Drums has a drum map");
+        CHECK(t.ws.message() ==
+              "Changing mode is for pitched notes, and Drums is a percussion track");
         CHECK(t.ws.mode() == Mode::Normal);
     }
     SECTION("chord objects change with the notes, where other tracks stay saying the key's left")
@@ -809,5 +810,84 @@ TEST_CASE("the leader then x and M changes the notes' mode, asking whether the s
         CHECK(chord() == "G");
         CHECK(t.at(t.bar) == "D dorian");
         CHECK(t.document.song().events(t.document.song().tracks()[1]->id()) == drums);
+    }
+}
+
+TEST_CASE("percussion stays where it is as pitched tracks are transposed with it")
+{
+    Harmony t{MODAL_ANY_PPQN()};
+    // No map, so it's the setting that counts, and one hit, to be free to move.
+    t.document.edit("Percussion", {},
+                    [&](core::Song& song)
+                    {
+                        const auto drums = song.tracks()[1]->id();
+                        song.updateTrack(drums, [](core::Track& track) { track.drumMap.reset(); });
+                        song.updateEvents(drums,
+                                          [&](core::EventList& events)
+                                          {
+                                              events = {};
+                                              events.insert({0, core::Note{36, 90, t.bar / 4}});
+                                          });
+                    });
+    t.ws.refresh();
+    const auto pitch = [&](std::size_t track)
+    {
+        const auto& song = t.document.song();
+        return int{std::get<core::Note>(song.events(song.tracks()[track]->id())[0].data).pitch};
+    };
+    t.ws.show(ViewKind::Arrangement);
+    const std::string left = "Drums left as it is, being percussion";
+
+    SECTION("by semitones, saying so, by the transform and by >")
+    {
+        t.type(U"v,xt2\n");
+        CHECK(pitch(0) == 64);
+        CHECK(pitch(1) == 36);
+        CHECK(t.ws.message() == left);
+        t.type(U"v>");
+        CHECK(pitch(0) == 65);
+        CHECK(pitch(1) == 36);
+        CHECK(t.ws.message() == left);
+    }
+    SECTION("with a key there, whichever way its question is answered, or not asked")
+    {
+        t.type(U":key D minor\n");
+        t.type(U"v,xt2\nn");
+        CHECK(pitch(0) == 64);
+        CHECK(pitch(1) == 36);
+        CHECK(t.at(0) == "D minor");
+        CHECK(t.ws.message() == left);
+        t.type(U"uv>");
+        CHECK(t.ws.message() == "D minor left as it is; ,ht moves it; " + left);
+        t.type(U"uv,xt2\ny");
+        CHECK(pitch(0) == 64);
+        CHECK(pitch(1) == 36);
+        CHECK(t.at(0) == "E minor");
+    }
+    SECTION("but moves by itself, to another drum")
+    {
+        t.type(U"j>ib");
+        CHECK(pitch(0) == 62);
+        CHECK(pitch(1) == 37);
+    }
+    SECTION("in a key, left out with others and refused by itself")
+    {
+        t.type(U"v:transpose-key 2 key=D minor\n");
+        CHECK(pitch(0) == 65);
+        CHECK(pitch(1) == 36);
+        t.type(U"j,xTib");
+        CHECK(t.ws.message() ==
+              "Transposing in a key is for pitched notes, and Drums is a percussion track");
+        t.type(U",xIib");
+        CHECK(t.ws.message() ==
+              "Inverting in a key is for pitched notes, and Drums is a percussion track");
+        CHECK(pitch(1) == 36);
+    }
+    SECTION("and voicing leaves it out")
+    {
+        t.type(U"v:voice-close\n");
+        CHECK(t.ws.message().starts_with("Nothing changed"));
+        t.type(U"j,xCib");
+        CHECK(pitch(1) == 36);
     }
 }

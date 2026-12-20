@@ -766,6 +766,7 @@ private:
         std::string done;
         std::string command;
         std::string does;
+        std::string left = {}; // what else was left as it is, to say with the keys
     };
     // Makes a change to a target's notes, given as `change`, and to the song's keys with it as
     // `keys` says: asking where every pitched track's notes there are taken, unless told, and
@@ -776,11 +777,19 @@ private:
     // many notes, on the same tonic (agreed 17 December 2026).
     bool changeModeTo(const OperatorTarget& target, const core::Key& from, const core::Key& to,
                       KeysToo keys);
-    // A target without its tracks with drum maps, which changing mode leaves alone where it takes
-    // others' notes, refusing where they're all it takes, saying why (decided 17 December 2026,
-    // while building, as a selection over every track would otherwise be refused); none then.
-    std::optional<OperatorTarget> pitchedPart(const OperatorTarget& target);
-    // Whether a target takes all the notes and chord objects of every track without a drum map
+    // A target without its percussion tracks, and those it took events on (decided 17 and 20
+    // December 2026). Nothing left is its parts having neither events nor chord objects.
+    struct WithoutPercussion
+    {
+        OperatorTarget pitched;
+        std::vector<core::TrackId> left;
+        bool any = false;
+    };
+    WithoutPercussion withoutPercussion(const OperatorTarget& target) const;
+    // That, for what reads its notes as harmony, named as in "Changing mode": refusing, saying
+    // why, where percussion is all it takes; none then.
+    std::optional<OperatorTarget> pitchedPart(const OperatorTarget& target, std::string_view doing);
+    // Whether a target takes all the notes and chord objects of every pitched track
     // in its stretch of time, or any of them.
     struct PitchedTaken
     {
