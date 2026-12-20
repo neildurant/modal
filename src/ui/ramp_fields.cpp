@@ -240,7 +240,7 @@ std::string rampRefusal(const core::Song::RampEdit& edit, const core::Song& song
             at = song.ramps(*track)[edit.index].start;
         return "That would touch or overlap the ramp at " + positionText(meter, at);
     }
-    case Refusal::DrumTrack: // only chord objects are refused for it
+    case Refusal::Percussion: // only chord objects are refused for it
     case Refusal::NoTrack:
     case Refusal::NoRamp:
     case Refusal::None:

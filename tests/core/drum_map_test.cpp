@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "support/ppqn.hpp"
 #include "support/temp_directory.hpp"
 
 #include <modal/core/document.hpp>
@@ -167,6 +168,67 @@ TEST_CASE("song drum-map lines must belong to one header track and name each pit
     INFO(old.error);
     REQUIRE(old.song);
     CHECK_FALSE(old.song->track(TrackId{1})->drumMap);
+}
+
+TEST_CASE("a first drum map makes a track percussion, and it's set on its own after that")
+{
+    Song song{MODAL_ANY_PPQN()};
+    const auto id = song.addTrack("Drums");
+    const auto track = [&] { return *song.track(id); };
+    CHECK_FALSE(track().percussion);
+    song.updateTrack(id, [](Track& edited) { edited.drumMap = generalMidiDrumMap(); });
+    CHECK(track().percussion);
+    CHECK_FALSE(track().chaseNotes);
+    // Chasing can be turned back on, and setting it again doesn't turn it off.
+    song.updateTrack(id, [](Track& edited) { edited.chaseNotes = true; });
+    song.updateTrack(id, [](Track& edited) { edited.setPercussion(true); });
+    CHECK(track().chaseNotes);
+    // Off with its map kept, changing the map leaves it off, and taking the map away leaves
+    // it on.
+    song.updateTrack(id, [](Track& edited) { edited.setPercussion(false); });
+    song.updateTrack(id, [](Track& edited) { edited.drumMap->name = "Switches"; });
+    CHECK_FALSE(track().percussion);
+    song.updateTrack(id, [](Track& edited) { edited.setPercussion(true); });
+    song.updateTrack(id, [](Track& edited) { edited.drumMap.reset(); });
+    CHECK(track().percussion);
+}
+
+TEST_CASE("percussion is saved with a song, and songs from before it take it from drum maps")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Song song{ppqn};
+    for (const bool map : {false, true})
+        for (const bool percussion : {false, true})
+        {
+            const auto id = song.addTrack("Track");
+            song.updateTrack(id,
+                             [&](Track& track)
+                             {
+                                 if (map)
+                                     track.drumMap.emplace();
+                             });
+            song.updateTrack(id, [&](Track& track) { track.setPercussion(percussion); });
+        }
+    const auto text = writeSong(song);
+    const auto back = readSong(text, ppqn);
+    INFO(back.error);
+    REQUIRE(back.song);
+    CHECK(*back.song == song);
+    CHECK_FALSE(back.song->tracks()[0]->percussion);
+    CHECK(back.song->tracks()[1]->percussion);
+    CHECK_FALSE(back.song->tracks()[2]->percussion);
+    CHECK(back.song->tracks()[3]->percussion);
+
+    const std::string header = "modal-song 1\nsong \"Kit\" ppqn=960\n";
+    const std::string tail = "section \"A\" bars=1\nmeter 1:1:0 4/4\ntempo 1:1:0 120\n";
+    const auto old = readSong(header + "track 1 \"Drums\"\ndrum-map \"Kit\"\n" +
+                              "track 2 \"Kit\" ch=10\n" + tail);
+    INFO(old.error);
+    REQUIRE(old.song);
+    CHECK(old.song->tracks()[0]->percussion);
+    CHECK(old.song->tracks()[0]->chaseNotes); // as it was saved
+    CHECK_FALSE(old.song->tracks()[1]->percussion);
+    CHECK_FALSE(readSong(header + "track 1 \"Drums\" percussion=maybe\n" + tail).song);
 }
 
 TEST_CASE("drum maps survive track copying and undo without changing their source")

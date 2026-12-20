@@ -541,7 +541,8 @@ TEST_CASE("chords named in a phrase are refused where chord objects can't go")
             { song.updateTrack(t.track, [](core::Track& track) { track.drumMap.emplace(); }); });
         const auto version = t.document.version();
         t.type(U",p\"C\"\n");
-        CHECK(t.ws.message() == "Chord objects are for pitched tracks, and Lead has a drum map");
+        CHECK(t.ws.message() ==
+              "Chord objects are for pitched tracks, and Lead is a percussion track");
         CHECK(t.document.version() == version);
     }
 }

@@ -396,7 +396,7 @@ TEST_CASE("a chord object isn't made on a track with a drum map")
             REQUIRE(song.updateTrack(id, [](core::Track& track) { track.drumMap.emplace(); }));
         });
     t.type(U"]b]b:chord C\n");
-    CHECK(t.said == "Chord objects are for pitched tracks, and Keys has a drum map");
+    CHECK(t.said == "Chord objects are for pitched tracks, and Keys is a percussion track");
     CHECK(t.document.song().chordObjects(id).empty());
 }
 
@@ -1737,8 +1737,8 @@ TEST_CASE("a track with chord objects isn't given a drum map, nor are they baked
     t.ws.handle(Key::of(NamedKey::Down), 0); // to Kit
     t.type(U"\n");
     CHECK(t.ws.message() ==
-          "Chord objects are for pitched tracks, and Kit has a drum map: , h b bakes Keys's into "
-          "notes first");
+          "Chord objects are for pitched tracks, and Kit is a percussion track: , h b bakes Keys's "
+          "into notes first");
     CHECK(t.document.version() == version);
 }
 

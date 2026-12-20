@@ -348,6 +348,7 @@ private:
     RangeLine punchLine_;
     RangeLine loopLine_;
     std::vector<Track> tracks_;
+    std::optional<bool> percussionSaid_; // whether the last track's line said
     std::vector<Section> sections_;
     std::optional<OpenSection> section_;
     std::optional<OpenBlock> block_;
@@ -839,6 +840,8 @@ bool Reader::readDrumMap(std::span<const Token> tokens)
         }
         map.emplace();
         map->name = tokens[1].text;
+        // As songs from before the percussion setting need, one saying otherwise apart.
+        tracks_.back().percussion = percussionSaid_.value_or(true);
         return true;
     }
     if (!map)
@@ -894,6 +897,7 @@ bool Reader::readTrack(std::span<const Token> tokens)
     }
     Track track{id};
     track.name = tokens[2].text;
+    percussionSaid_.reset();
     for (const auto& token : tokens.subspan(3))
     {
         const auto [name, value] = settingOf(token);
@@ -934,6 +938,15 @@ bool Reader::readTrack(std::span<const Token> tokens)
                 return fail(std::string{name} + " should be on or off");
             }
             (name == "thru" ? track.thru : track.chaseNotes) = *value == "on";
+        }
+        else if (value && name == "percussion")
+        {
+            if (*value != "on" && *value != "off")
+            {
+                return fail("percussion should be on or off");
+            }
+            percussionSaid_ = *value == "on";
+            track.percussion = *percussionSaid_;
         }
         else if (value && (name == "bankmsb" || name == "banklsb" || name == "program"))
         {
@@ -2721,6 +2734,11 @@ std::string writeSong(const Song& song)
         text += track->arm ? " arm" : "";
         text += track->thru ? "" : " thru=off";
         text += track->chaseNotes ? "" : " chase=off";
+        // Said only where it isn't what having a drum map or none would mean.
+        if (track->percussion != track->drumMap.has_value())
+        {
+            text += track->percussion ? " percussion=on" : " percussion=off";
+        }
         const auto setting = [&text](std::string_view name, std::optional<std::uint8_t> number)
         {
             if (number)
@@ -3033,17 +3051,18 @@ SongReadResult readSong(std::string_view text, Ppqn ppqn)
         auto& song = *result.song;
         song.endLeadingFromNone();
         std::vector<std::shared_ptr<const Track>> drums;
-        std::ranges::copy_if(song.tracks(), std::back_inserter(drums), [&](const auto& track)
-                             { return track->drumMap && !song.chordObjects(track->id()).empty(); });
+        std::ranges::copy_if(
+            song.tracks(), std::back_inserter(drums), [&](const auto& track)
+            { return track->percussion && !song.chordObjects(track->id()).empty(); });
         for (const auto& track : drums)
         {
             const auto count = song.chordObjects(track->id()).size();
             std::vector<std::size_t> all(count);
             std::iota(all.begin(), all.end(), std::size_t{0});
             song.bakeChordObjects(track->id(), all);
-            result.warnings.push_back(
-                track->name + (count == 1 ? "'s chord object is" : "'s chord objects are") +
-                " notes now, as a track with a drum map can't have chord objects");
+            result.warnings.push_back(track->name +
+                                      (count == 1 ? "'s chord object is" : "'s chord objects are") +
+                                      " notes now, as a percussion track can't have chord objects");
         }
     }
     return result;

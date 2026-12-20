@@ -336,11 +336,12 @@ std::variant<Merged, MergeRefusal> mergeTracks(Song& song, std::span<const Track
         {
             return std::move(*refusal);
         }
-        if (const auto& chords = std::get<Prepared>(result).chords; to->drumMap && !chords.empty())
+        if (const auto& chords = std::get<Prepared>(result).chords;
+            to->percussion && !chords.empty())
         {
             return refuse(id, chords.front().start,
                           "Its chord objects can't go on " + to->name +
-                              ", which has a drum map: , h b bakes them into notes first");
+                              ", a percussion track: , h b bakes them into notes first");
         }
         prepared.push_back(std::get<Prepared>(std::move(result)));
     }

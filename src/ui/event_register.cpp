@@ -168,7 +168,7 @@ std::string rampRefusalText(const core::Song::RampEdit& edit)
         return "A ramp would run past the song's end";
     case Refusal::Invalid:
         return "A ramp wouldn't fit there";
-    case Refusal::DrumTrack: // only chord objects are refused for it
+    case Refusal::Percussion: // only chord objects are refused for it
     case Refusal::NoTrack:
     case Refusal::NoRamp:
     case Refusal::None:
@@ -190,8 +190,8 @@ std::string chordRefusalText(const core::Song::RampEdit& edit)
         return "A chord object would run past the song's end";
     case Refusal::Invalid:
         return "A chord object wouldn't fit there";
-    case Refusal::DrumTrack:
-        return "Chord objects are for pitched tracks, not one with a drum map";
+    case Refusal::Percussion:
+        return "Chord objects are for pitched tracks, not a percussion track";
     case Refusal::NoTrack:
     case Refusal::NoRamp:
     case Refusal::None:
@@ -204,8 +204,8 @@ std::optional<std::string> chordPlaceRefusal(const core::Track& track,
                                              const std::optional<core::EditTarget>& target,
                                              std::string_view made)
 {
-    if (track.drumMap)
-        return "Chord objects are for pitched tracks, and " + track.name + " has a drum map";
+    if (track.percussion)
+        return "Chord objects are for pitched tracks, and " + track.name + " is a percussion track";
     if (target && target->take)
         return "Chord objects belong to the part, not a take: " + std::string{made} +
                " on the comp";

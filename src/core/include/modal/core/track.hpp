@@ -195,7 +195,18 @@ public:
     bool thru = true;       // while armed, send MIDI input on to the track's port and channel
     bool chaseNotes = true; // off for drums and other sounds where a late attack sounds wrong
     ProgramSetup programSetup;
+    // Its notes are drums rather than pitches, so what reads or changes harmony leaves them out
+    // (decided 20 December 2026). A first drum map turns it on (see Song::updateTrack), and it
+    // can be on without one, or off with one that names a sampler's key switches.
+    bool percussion = false;
     std::optional<DrumMap> drumMap; // no map unless explicitly chosen; saved with the track
+
+    // Turns percussion on or off; on, chasing goes off with it, to be turned back on if wanted.
+    void setPercussion(bool on)
+    {
+        chaseNotes = chaseNotes && (!on || percussion);
+        percussion = on;
+    }
 
     // Applied at playback only; the stored events never change.
     int transpose = 0;

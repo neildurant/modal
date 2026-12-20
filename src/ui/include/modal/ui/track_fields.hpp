@@ -79,6 +79,11 @@ core::NoteFraction stepQuantizeGrid(core::NoteFraction grid, int steps);
 std::optional<std::string> stepTrackField(core::Track& track, TrackField field, int steps,
                                           bool fine, core::Ppqn ppqn);
 
+// Why a track can't be made percussion: its chord objects, to be baked or deleted before what's
+// asked for. Nothing where it can.
+std::optional<std::string> percussionRefusal(const core::Song& song, core::TrackId id,
+                                             std::string_view before);
+
 // A track's playback quantise in a few words: its grid, then anything not as a new track's.
 std::string quantizeSummary(const core::Track& track);
 

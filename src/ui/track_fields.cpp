@@ -477,6 +477,19 @@ std::optional<std::string> stepTrackField(core::Track& track, TrackField field, 
     return "Enter edits this field";
 }
 
+std::optional<std::string> percussionRefusal(const core::Song& song, core::TrackId id,
+                                             std::string_view before)
+{
+    const auto count = song.chordObjects(id).size();
+    if (count == 0)
+        return std::nullopt;
+    return song.track(id)->name + " has " +
+           (count == 1 ? std::string{"a chord object: bake it"}
+                       : std::to_string(count) + " chord objects: bake them") +
+           " into notes (, h b) or delete " + (count == 1 ? "it" : "them") + " before " +
+           std::string{before};
+}
+
 std::string quantizeSummary(const core::Track& track)
 {
     const auto& quantize = track.quantize;

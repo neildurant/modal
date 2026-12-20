@@ -4,6 +4,7 @@
 #include <modal/core/pitch.hpp>
 #include <modal/ui/config.hpp>
 #include <modal/ui/file_commands.hpp>
+#include <modal/ui/track_fields.hpp>
 #include <modal/ui/workspace.hpp>
 
 #include <algorithm>
@@ -68,19 +69,12 @@ bool songOrMidiFilename(const std::filesystem::path& file)
     return sameDrumMapName(extension, ".modal") || sameDrumMapName(extension, ".mid") ||
            sameDrumMapName(extension, ".midi");
 }
-// A track with chord objects can't have a drum map, as one with a drum map can't have chord
-// objects (decided 17 December 2026).
+// A first drum map makes a track percussion, which one with chord objects can't be (decided
+// 17 and 20 December 2026).
 std::optional<std::string> chordsKeepDrumMapOff(const core::Song& song, core::TrackId id)
 {
-    const auto count = song.chordObjects(id).size();
-    if (count == 0)
-        return std::nullopt;
-    const auto* track = song.track(id);
-    return track->name + " has " +
-           (count == 1 ? std::string{"a chord object: bake it"}
-                       : std::to_string(count) + " chord objects: bake them") +
-           " into notes (, h b) or delete " + (count == 1 ? "it" : "them") +
-           " before choosing a drum map";
+    return song.track(id)->drumMap ? std::nullopt
+                                   : percussionRefusal(song, id, "choosing a drum map");
 }
 
 } // namespace

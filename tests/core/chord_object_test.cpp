@@ -806,7 +806,7 @@ TEST_CASE("a song with chords of the user's own names is the same without them")
     CHECK(shown(0, other) == "Cfour");
 }
 
-TEST_CASE("a track can't have both chord objects and a drum map, by any edit")
+TEST_CASE("a percussion track can't have chord objects, by any edit")
 {
     const auto ppqn = MODAL_ANY_PPQN();
     Fixture f{ppqn};
@@ -818,21 +818,23 @@ TEST_CASE("a track can't have both chord objects and a drum map, by any edit")
     // A drum map on a track with chord objects.
     CHECK_FALSE(song.updateTrack(f.id, [](Track& track) { track.drumMap.emplace(); }));
     CHECK_FALSE(song.track(f.id)->drumMap);
+    CHECK_FALSE(song.updateTrack(f.id, [](Track& track) { track.setPercussion(true); }));
+    CHECK_FALSE(song.track(f.id)->percussion);
     // Its other settings still change.
     CHECK(song.updateTrack(f.id, [](Track& track) { track.transpose = 2; }));
 
     // Chord objects on a track with a drum map, made, put or merged.
-    CHECK(song.addChordObject(kit, object("C", 0, f.bar)).refusal == Song::RampRefusal::DrumTrack);
+    CHECK(song.addChordObject(kit, object("C", 0, f.bar)).refusal == Song::RampRefusal::Percussion);
     const auto put = song.updateTrackContent(kit, [&](EventList&, auto&, auto& chords)
                                              { chords.push_back(object("F", 0, f.bar)); });
-    CHECK(put.refusal == Song::RampRefusal::DrumTrack);
+    CHECK(put.refusal == Song::RampRefusal::Percussion);
     CHECK(put.chord);
     const std::vector sources{f.id};
     const auto before = song;
     const auto merged = mergeTracks(song, sources, kit, MergeSound::AsStored);
     REQUIRE(std::holds_alternative<MergeRefusal>(merged));
     CHECK(std::get<MergeRefusal>(merged).reason ==
-          "Its chord objects can't go on Kit, which has a drum map: , h b bakes them into notes "
+          "Its chord objects can't go on Kit, a percussion track: , h b bakes them into notes "
           "first");
     CHECK(song == before);
     // Baked to it from a comp, only where the comp has none in the range.
@@ -842,6 +844,12 @@ TEST_CASE("a track can't have both chord objects and a drum map, by any edit")
                               { events.insert({2 * f.bar, Note{60, 90, f.bar}}); }));
     CHECK(bakeCompToTrack(song, f.id, kit, 2 * f.bar, 3 * f.bar) != 0);
     CHECK(song.chordObjects(kit).empty());
+
+    // With percussion off its drum map only names pitches, so it can, and change its map.
+    REQUIRE(song.updateTrack(kit, [](Track& track) { track.setPercussion(false); }));
+    CHECK(song.addChordObject(kit, object("C", 0, f.bar)).done());
+    CHECK(song.updateTrack(kit, [](Track& track) { track.drumMap->name = "Switches"; }));
+    CHECK_FALSE(song.updateTrack(kit, [](Track& track) { track.setPercussion(true); }));
 }
 
 TEST_CASE("a song file's chord objects on a track with a drum map are read as notes")
@@ -864,9 +872,9 @@ TEST_CASE("a song file's chord objects on a track with a drum map are read as no
     CHECK(song.chordObjects(f.id).empty());
     CHECK(soundingAt(song, f.id, 0) == pitches(object("C", 0, f.bar)));
     CHECK(soundingAt(song, f.id, f.bar) == pitches(object("F", f.bar, f.bar)));
-    CHECK(read.warnings ==
-          std::vector<std::string>{"Keys's chord objects are notes now, as a track with a drum map "
-                                   "can't have chord objects"});
+    CHECK(read.warnings == std::vector<std::string>{
+                               "Keys's chord objects are notes now, as a percussion track can't "
+                               "have chord objects"});
     // And none to say for an ordinary song.
     CHECK(readSong(writeSong(f.song), ppqn).warnings.empty());
 }

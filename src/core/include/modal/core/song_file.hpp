@@ -33,7 +33,7 @@ struct SongReadResult
 {
     std::optional<Song> song; // none if the file couldn't be read
     std::string error;        // why, naming the line, when there's no song
-    // What was put right in reading it: chord objects on a track with a drum map, which can't
+    // What was put right in reading it: chord objects on a percussion track, which can't
     // have both, made notes (decided 17 December 2026).
     std::vector<std::string> warnings = {};
 };

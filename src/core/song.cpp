@@ -723,7 +723,11 @@ bool Song::updateTrack(TrackId id, const std::function<void(Track&)>& edit)
     auto copy = std::make_shared<Track>(*tracks_[index]);
     edit(*copy);
     assert(copy->id() == id);
-    if (copy->drumMap && !flattened_[index].chords.empty())
+    if (copy->drumMap && !tracks_[index]->drumMap)
+    {
+        copy->setPercussion(true);
+    }
+    if (copy->percussion && !flattened_[index].chords.empty())
     {
         return false;
     }
@@ -1938,9 +1942,9 @@ bool Song::convertRamp(TrackId id, std::size_t which)
 Song::RampEdit Song::checkChord(std::size_t index, std::span<const ChordObject> chords,
                                 const ChordObject& object, std::optional<std::size_t> except) const
 {
-    if (tracks_[index]->drumMap)
+    if (tracks_[index]->percussion)
     {
-        return {RampRefusal::DrumTrack};
+        return {RampRefusal::Percussion};
     }
     if (!object.valid() || object.start < 0)
     {
@@ -3266,7 +3270,7 @@ std::string Song::uniqueSectionName(std::string name, std::optional<std::size_t>
 const Key* spellingKey(const Song& song, std::optional<TrackId> track, Tick tick)
 {
     const auto* found = track ? song.track(*track) : nullptr;
-    return found && found->drumMap ? nullptr : song.keyAt(tick);
+    return found && found->percussion ? nullptr : song.keyAt(tick);
 }
 
 } // namespace modal::core

@@ -207,7 +207,7 @@ std::uint32_t bakeComp(Song& song, std::size_t section, TrackId track);
 // applied, and its choices gone. The source's ramps starting in the range go with their events,
 // still ramps, replacing the destination's that touch it; the source is left as it was. Returns
 // the take's number, one across the sections, or zero if nothing changed, as where the source's
-// chord objects in the range would go to a track with a drum map.
+// chord objects in the range would go to a percussion track.
 std::uint32_t bakeCompToTrack(Song& song, TrackId source, TrackId destination, Tick from, Tick to);
 
 // Discards a take, revealing what it covered: other takes, or silence.
