@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <modal/core/chord_object.hpp>
+#include <modal/core/chords.hpp>
 #include <modal/ui/demo_song.hpp>
 #include <modal/ui/settings.hpp>
 #include <modal/ui/window_commands.hpp>
@@ -541,6 +543,74 @@ TEST_CASE("chasing toggles from the palette command for the current track and un
     t.ws.run("track-chase-toggle", 0);
     CHECK(t.document.song() == before);
     CHECK(t.ws.message().find("Select a track") != std::string::npos);
+}
+
+TEST_CASE("the leader then t and u makes a track percussion, from any view with tracks")
+{
+    const auto view = GENERATE(as<std::u32string>{}, U"gt", U"ga", U"gr", U"ge");
+    Tracking t;
+    t.type(view);
+    const auto before = t.document.song();
+    REQUIRE_FALSE(t.track().percussion);
+    REQUIRE(t.track().chaseNotes);
+    t.type(U",tu");
+    CHECK(t.track().percussion);
+    CHECK_FALSE(t.track().chaseNotes);
+    CHECK_FALSE(t.track(1).percussion);
+    CHECK(t.ws.message() == "Percussion, chasing off: Drums");
+    t.type(U"u");
+    CHECK(t.document.song() == before);
+    // Chasing turned back on stays on as it's made pitched again.
+    t.type(U",tu,tc,tu");
+    CHECK_FALSE(t.track().percussion);
+    CHECK(t.track().chaseNotes);
+    CHECK(t.ws.message() == "Pitched: Drums");
+}
+
+TEST_CASE("the percussion button follows the cursor's track on a selection of tracks")
+{
+    const auto view = GENERATE(as<std::u32string>{}, U"gt", U"ga");
+    Tracking t;
+    t.type(view);
+    t.type(U"Vj,tu");
+    CHECK(t.track(0).percussion);
+    CHECK(t.track(1).percussion);
+    CHECK_FALSE(t.track(2).percussion);
+    CHECK(t.ws.message() == "Percussion, chasing off: Drums, Bass");
+}
+
+TEST_CASE("the percussion button is D, and is refused on a track with chord objects")
+{
+    Tracking t;
+    t.column(TrackField::Percussion);
+    t.type(U"e");
+    CHECK(t.track().percussion);
+    const auto frame = t.ws.frame();
+    CHECK(std::ranges::any_of(frame.front().text,
+                              [](const TextRun& run) { return run.text == U" D "; }));
+    CHECK(std::ranges::any_of(frame.front().under, [](const Shape& shape)
+                              { return shape.role == Role::TrackPercussion; }));
+    t.type(U"e");
+    CHECK_FALSE(t.track().percussion);
+
+    t.document.edit("Chord", {},
+                    [&](core::Song& song)
+                    {
+                        core::ChordObject chord;
+                        chord.chord = *core::parseChord("C");
+                        chord.length = song.ppqn().quarter();
+                        REQUIRE(song.addChordObject(t.track().id(), chord).done());
+                    });
+    t.ws.refresh();
+    const auto version = t.document.version();
+    for (const auto* keys : {U"e", U",tu", U"ggVj,tu", U"gakVj,tu"})
+    {
+        t.press(NamedKey::Escape);
+        t.type(keys);
+        CHECK(t.ws.message() == "Drums has a chord object: bake it into notes (, h b) or delete "
+                                "it before making it percussion");
+        CHECK(t.document.version() == version);
+    }
 }
 
 TEST_CASE("stepping a musical offset keeps the parts it was typed in")
@@ -1747,12 +1817,12 @@ TEST_CASE(
         return -1;
     };
     // The buttons have no headings, their letters showing whether on or off, a cell apart.
-    for (const auto heading : {U"Mute", U"Solo", U"Arm", U"Thru", U"Chase", U"Quant"})
+    for (const auto heading : {U"Mute", U"Solo", U"Arm", U"Thru", U"Chase", U"Drums", U"Quant"})
     {
         CHECK(headingX(heading) == -1);
     }
     std::vector<int> badges;
-    for (const auto letter : {U" M ", U" S ", U" A ", U" T ", U" C ", U" Q "})
+    for (const auto letter : {U" M ", U" S ", U" A ", U" T ", U" C ", U" D ", U" Q "})
     {
         const auto frame = t.ws.frame();
         const auto run =

@@ -243,6 +243,10 @@ std::optional<std::string> Workspace::toggleTitle(std::string_view command) cons
     {
         return "Chase notes on this track: " + onOff(track->chaseNotes);
     }
+    if (command == "track-percussion-toggle")
+    {
+        return "Percussion (drums) track: " + onOff(track->percussion);
+    }
     if (command == "track-quantize-toggle")
     {
         return "Quantise this track: " + onOff(track->quantize.on);

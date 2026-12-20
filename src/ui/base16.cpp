@@ -271,6 +271,7 @@ std::string base16ThemeText(const Base16Scheme& scheme)
         {Role::TrackMute, blend(red, base(0x05), 0.35)},
         {Role::TrackSolo, green},
         {Role::TrackChase, blue},
+        {Role::TrackPercussion, magenta},
         {Role::TrackQuantize, cyan},
         {Role::TrackArm, brightRed},
         {Role::TrackThru, yellow},

@@ -58,6 +58,7 @@ enum class Role : std::uint8_t
     TrackMute,    // active track toggle backgrounds
     TrackSolo,
     TrackChase,
+    TrackPercussion,
     TrackQuantize,
     TrackArm,
     TrackThru,

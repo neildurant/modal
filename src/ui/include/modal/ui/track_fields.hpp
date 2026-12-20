@@ -29,6 +29,7 @@ enum class TrackField
     VelocityOffset,
     TimeOffset,
     ChaseNotes,
+    Percussion, // its notes are drums, not pitches
     BankMsb,
     BankLsb,
     Program,
@@ -83,6 +84,12 @@ std::optional<std::string> stepTrackField(core::Track& track, TrackField field, 
 // asked for. Nothing where it can.
 std::optional<std::string> percussionRefusal(const core::Song& song, core::TrackId id,
                                              std::string_view before);
+
+// Tracks by name, in song order, or "track 3" for one without: "Bass, Piano".
+std::string trackNames(const core::Song& song, std::span<const core::TrackId> ids);
+
+// What to say on making the tracks named percussion, or pitched.
+std::string percussionMessage(std::string_view names, bool on);
 
 // A track's playback quantise in a few words: its grid, then anything not as a new track's.
 std::string quantizeSummary(const core::Track& track);

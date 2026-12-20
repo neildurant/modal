@@ -2436,16 +2436,18 @@ std::optional<bool> Workspace::runTrackCommand(std::string_view command, int cou
                    : toggleTracks(TrackField::Mute);
     }
     if ((command == "tracks-mute-toggle" || command == "tracks-solo-toggle" ||
-         command == "tracks-arm-toggle") &&
+         command == "tracks-arm-toggle" || command == "tracks-percussion-toggle") &&
         where() == Where::Tracks)
     {
         return toggleTracks(command == "tracks-mute-toggle"   ? TrackField::Mute
                             : command == "tracks-solo-toggle" ? TrackField::Solo
-                                                              : TrackField::Arm);
+                            : command == "tracks-arm-toggle"  ? TrackField::Arm
+                                                              : TrackField::Percussion);
     }
     if (command == "tracks-mute-toggle" || command == "tracks-solo-toggle" ||
         command == "tracks-chase-toggle" || command == "tracks-quantize-toggle" ||
-        command == "tracks-arm-toggle" || command == "tracks-thru-toggle")
+        command == "tracks-arm-toggle" || command == "tracks-thru-toggle" ||
+        command == "tracks-percussion-toggle")
     {
         return view().run(command, count).value_or(false);
     }
@@ -2573,6 +2575,30 @@ std::optional<bool> Workspace::runTrackCommand(std::string_view command, int cou
         setMessage(on ? "Chase on: start notes already held at the playback position"
                       : "Chase off: wait for subsequent notes",
                    MessageKind::Information);
+        return true;
+    }
+    if (command == "track-percussion-toggle")
+    {
+        const auto id = view().cursor().track;
+        if (!id)
+        {
+            refuse("Select a track to make percussion");
+            return true;
+        }
+        const auto* track = document_.song().track(*id);
+        const bool on = !track->percussion;
+        if (const auto why = on ? percussionRefusal(document_.song(), *id, "making it percussion")
+                                : std::nullopt)
+        {
+            refuse(*why);
+            return true;
+        }
+        const auto name = track->name;
+        document_.edit(
+            on ? "Make percussion" : "Make pitched", view().place(), [&](core::Song& song)
+            { song.updateTrack(*id, [&](core::Track& edited) { edited.setPercussion(on); }); });
+        refresh(); // for its notes' names
+        setMessage(percussionMessage(name, on), MessageKind::Information);
         return true;
     }
     return std::nullopt;
@@ -3585,25 +3611,6 @@ bool Workspace::transport(std::string_view command)
     showPlayhead();
     return true;
 }
-
-namespace
-{
-// Tracks by name, in song order, or "track 3" for one without: "Bass, Piano".
-std::string trackNames(const core::Song& song, std::span<const core::TrackId> ids)
-{
-    std::string text;
-    const auto tracks = song.tracks();
-    for (std::size_t i = 0; i < tracks.size(); ++i)
-    {
-        if (std::ranges::find(ids, tracks[i]->id()) != ids.end())
-        {
-            text += (text.empty() ? "" : ", ") +
-                    (tracks[i]->name.empty() ? "track " + std::to_string(i + 1) : tracks[i]->name);
-        }
-    }
-    return text;
-}
-} // namespace
 
 bool Workspace::record()
 {
@@ -5129,22 +5136,30 @@ bool Workspace::toggleTracks(TrackField field)
         ids.push_back(song.tracks()[block->first + i]->id());
     }
     const bool on = !trackButtonOn(field, *song.track(*cursor));
+    if (on && field == TrackField::Percussion)
+    {
+        for (const auto id : ids)
+        {
+            if (const auto why = percussionRefusal(song, id, "making it percussion"))
+            {
+                refuse(*why);
+                return true;
+            }
+        }
+    }
     const auto names = trackNames(song, ids);
     const std::string_view what = field == TrackField::Mute   ? "mute"
                                   : field == TrackField::Solo ? "solo"
-                                                              : "arm";
+                                  : field == TrackField::Arm  ? "arm"
+                                                              : "percussion";
     document_.edit("Toggle " + std::string{what}, view().place(),
                    [&](core::Song& edited)
                    {
                        for (const auto id : ids)
                        {
-                           edited.updateTrack(id,
-                                              [&](core::Track& track)
-                                              {
-                                                  (field == TrackField::Mute   ? track.mute
-                                                   : field == TrackField::Solo ? track.solo
-                                                                               : track.arm) = on;
-                                              });
+                           edited.updateTrack(
+                               id, [&](core::Track& track)
+                               { setTrackField(track, field, on ? "on" : "off", edited.ppqn()); });
                        }
                    });
     endVisual();
@@ -5153,6 +5168,10 @@ bool Workspace::toggleTracks(TrackField field)
     {
         const auto said = armedMessage(document_.song(), ids, on);
         setMessage(said.text, said.warning ? MessageKind::Warning : MessageKind::Information);
+    }
+    else if (field == TrackField::Percussion)
+    {
+        setMessage(percussionMessage(names, on), MessageKind::Information);
     }
     else
     {

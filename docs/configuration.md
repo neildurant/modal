@@ -151,7 +151,7 @@ The roles are:
 | `panel` | the background of the inspector |
 | `chrome` | the window around the view (the event list, piano roll or arrangement) and the gaps between bars; the view itself is on `background` |
 | `mode`, `mode-text` | the mode indicator, such as NORMAL |
-| `track-mute`, `track-solo`, `track-chase`, `track-quantize`, `track-arm`, `track-thru`, `toggle-text` | active Mute/Solo/Chase/Quant/Arm/Thru button backgrounds and their text |
+| `track-mute`, `track-solo`, `track-chase`, `track-percussion`, `track-quantize`, `track-arm`, `track-thru`, `toggle-text` | active Mute/Solo/Chase/Percussion/Quant/Arm/Thru button backgrounds and their text |
 | `event-sign` | a sign in a ruler for a program change, and the tempo strip |
 | `indicator`, `indicator-text` | a status line indicator that's off, and its text |
 | `indicator-lit-text` | the text of an indicator that's lit |

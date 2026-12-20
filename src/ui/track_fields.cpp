@@ -24,6 +24,7 @@ constexpr std::array kColumns{
     TrackColumn{TrackField::Arm, "Arm", 4},
     TrackColumn{TrackField::Thru, "Thru", 4},
     TrackColumn{TrackField::ChaseNotes, "Chase", 4},
+    TrackColumn{TrackField::Percussion, "Drums", 4},
     // Three blank cells after the buttons, setting them apart from the ports.
     TrackColumn{TrackField::Quantize, "Quant", 6, false, 3},
     // Input before Output, as MIDI flows, beside Arm and Thru; Output beside the channel, bank
@@ -86,7 +87,7 @@ bool isTrackButton(TrackField field)
 {
     return field == TrackField::Mute || field == TrackField::Solo || field == TrackField::Arm ||
            field == TrackField::Thru || field == TrackField::ChaseNotes ||
-           field == TrackField::Quantize;
+           field == TrackField::Percussion || field == TrackField::Quantize;
 }
 
 bool trackButtonOn(TrackField field, const core::Track& track)
@@ -96,6 +97,7 @@ bool trackButtonOn(TrackField field, const core::Track& track)
            : field == TrackField::Arm        ? track.arm
            : field == TrackField::Thru       ? track.thru
            : field == TrackField::ChaseNotes ? track.chaseNotes
+           : field == TrackField::Percussion ? track.percussion
                                              : track.quantize.on;
 }
 
@@ -131,6 +133,8 @@ std::string trackFieldText(TrackField field, const core::Track& track, std::size
         return core::offsetText(track.timeOffset);
     case TrackField::ChaseNotes:
         return track.chaseNotes ? "C" : "-";
+    case TrackField::Percussion:
+        return track.percussion ? "D" : "-";
     case TrackField::DrumMap:
         return track.drumMap ? track.drumMap->name : "None";
     case TrackField::Program:
@@ -169,6 +173,8 @@ std::string_view toggleLetter(TrackField field)
         return "T";
     case TrackField::ChaseNotes:
         return "C";
+    case TrackField::Percussion:
+        return "D";
     case TrackField::Quantize:
         return "Q";
     default:
@@ -194,6 +200,8 @@ std::string_view trackFieldDescription(TrackField field)
         return "Thru: send MIDI input on to this track while it's armed";
     case TrackField::ChaseNotes:
         return "Chase: start notes already held where playback starts";
+    case TrackField::Percussion:
+        return "Percussion: its notes are drums, left out of harmony and transposing";
     case TrackField::Quantize:
         return "Quantise notes live during playback";
     case TrackField::Port:
@@ -261,6 +269,15 @@ std::optional<std::string> setTrackField(core::Track& track, TrackField field,
             return "Use on or off";
         }
         track.quantize.on = text == "on";
+        return {};
+    }
+    if (field == TrackField::Percussion)
+    {
+        if (text != "on" && text != "off")
+        {
+            return "Use on or off";
+        }
+        track.setPercussion(text == "on");
         return {};
     }
     if (field == TrackField::Mute || field == TrackField::Solo || field == TrackField::Arm ||
@@ -443,7 +460,7 @@ std::optional<std::string> stepTrackField(core::Track& track, TrackField field, 
     }
     if (field == TrackField::Mute || field == TrackField::Solo || field == TrackField::Arm ||
         field == TrackField::Thru || field == TrackField::ChaseNotes ||
-        field == TrackField::Quantize)
+        field == TrackField::Percussion || field == TrackField::Quantize)
     {
         return setTrackField(track, field, steps > 0 ? "on" : "off", ppqn);
     }
@@ -488,6 +505,26 @@ std::optional<std::string> percussionRefusal(const core::Song& song, core::Track
                        : std::to_string(count) + " chord objects: bake them") +
            " into notes (, h b) or delete " + (count == 1 ? "it" : "them") + " before " +
            std::string{before};
+}
+
+std::string trackNames(const core::Song& song, std::span<const core::TrackId> ids)
+{
+    std::string text;
+    const auto tracks = song.tracks();
+    for (std::size_t i = 0; i < tracks.size(); ++i)
+    {
+        if (std::ranges::find(ids, tracks[i]->id()) != ids.end())
+        {
+            text += (text.empty() ? "" : ", ") +
+                    (tracks[i]->name.empty() ? "track " + std::to_string(i + 1) : tracks[i]->name);
+        }
+    }
+    return text;
+}
+
+std::string percussionMessage(std::string_view names, bool on)
+{
+    return (on ? "Percussion, chasing off: " : "Pitched: ") + std::string{names};
 }
 
 std::string quantizeSummary(const core::Track& track)

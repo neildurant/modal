@@ -704,6 +704,10 @@ constexpr std::array kSharedCommands{
                 .description = "Chase notes on the selected tracks or stop, as the cursor's "
                                "track doesn't",
                 .modes = modeBit(Mode::Visual)},
+    CommandInfo{.name = "tracks-percussion-toggle",
+                .description = "Make the selected tracks percussion, or pitched, as the cursor's "
+                               "track isn't",
+                .modes = modeBit(Mode::Visual)},
     CommandInfo{.name = "tracks-quantize-toggle",
                 .description = "Quantise the selected tracks as they play, or stop, as the "
                                "cursor's track doesn't",
@@ -789,6 +793,10 @@ constexpr std::array kSharedCommands{
         .description =
             "Toggle note chasing on this track: start notes already held at the playback position",
         .modes = modeBit(Mode::Normal)},
+    CommandInfo{.name = "track-percussion-toggle",
+                .description = "Make this track percussion, its notes drums left out of harmony "
+                               "and transposing, or pitched",
+                .modes = modeBit(Mode::Normal)},
     CommandInfo{.name = "quantize-bypass-toggle",
                 .description = "Play every track as stored, to compare with its playback "
                                "quantise, or stop"},
@@ -1036,13 +1044,14 @@ std::span<const CommandInfo> Workspace::commands()
         // Where the views' commands do something, kept here beside each other, since a view
         // runs commands others describe; a test runs each binding offered in each place.
         using enum Where;
-        const std::array<std::pair<std::string_view, std::uint8_t>, 157> where{{
+        const std::array<std::pair<std::string_view, std::uint8_t>, 159> where{{
             {"track-import", onlyIn({Tracks, Strip, PianoRoll, EventList, TrackList, Lane})},
             {"ports-refresh", onlyIn({PortList})},
             {"tracks-mute-toggle", onlyIn({Tracks, TrackList})},
             {"bars-mute-toggle", onlyIn({Tracks})},
             {"tracks-solo-toggle", onlyIn({Tracks, TrackList})},
             {"tracks-chase-toggle", onlyIn({TrackList})},
+            {"tracks-percussion-toggle", onlyIn({Tracks, TrackList})},
             {"tracks-quantize-toggle", onlyIn({TrackList})},
             {"tracks-arm-toggle", onlyIn({Tracks, TrackList})},
             {"tracks-thru-toggle", onlyIn({TrackList})},
@@ -1063,6 +1072,7 @@ std::span<const CommandInfo> Workspace::commands()
             {"note-unmute", onlyIn({PianoRoll, EventList, Lane})},
             {"track-solo-toggle", onlyIn({Tracks, PianoRoll, EventList, TrackList})},
             {"track-chase-toggle", onlyIn({Tracks, PianoRoll, EventList, TrackList})},
+            {"track-percussion-toggle", onlyIn({Tracks, PianoRoll, EventList, TrackList})},
             {"scroll-page-left", onlyIn({Tracks, PianoRoll})},
             {"visual", onlyIn({Tracks, Strip, PianoRoll, EventList})},
             {"visual-rows", onlyIn({Tracks, Strip, PianoRoll, EventList, TrackList})},

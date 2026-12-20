@@ -43,6 +43,7 @@ constexpr std::array<std::string_view, kRoleCount> kRoleNames{
     "track-mute",
     "track-solo",
     "track-chase",
+    "track-percussion",
     "track-quantize",
     "track-arm",
     "track-thru",

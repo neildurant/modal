@@ -482,6 +482,7 @@ void addTrackButton(Region& region, int x, int y, CellSize cell, TrackField fiel
                         : field == TrackField::Arm        ? Role::TrackArm
                         : field == TrackField::Thru       ? Role::TrackThru
                         : field == TrackField::ChaseNotes ? Role::TrackChase
+                        : field == TrackField::Percussion ? Role::TrackPercussion
                                                           : Role::TrackQuantize;
     const auto letter = field == TrackField::Arm && track.arm && recording
                             ? std::u32string{U"R"}

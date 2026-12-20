@@ -43,6 +43,7 @@ highlight match        #7dcfff
 highlight track-mute #f7a1b4
 highlight track-solo #9ece6a
 highlight track-chase #7aa2f7
+highlight track-percussion #bb9af7
 highlight track-quantize #73daca
 highlight track-arm #ff2a2a
 highlight track-thru #e0af68

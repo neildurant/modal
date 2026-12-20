@@ -421,6 +421,7 @@ std::optional<std::string> TracksView::edit(TrackField field, std::string_view t
     {
         return "Rename one track at a time";
     }
+    const auto& song = document_.song();
     std::vector<core::Track> edited;
     for (const auto id : ids)
     {
@@ -430,6 +431,13 @@ std::optional<std::string> TracksView::edit(TrackField field, std::string_view t
         if (why)
         {
             return why;
+        }
+        if (track.percussion && !song.track(id)->percussion)
+        {
+            if (auto chords = percussionRefusal(song, id, "making it percussion"))
+            {
+                return chords;
+            }
         }
         edited.push_back(std::move(track));
     }
@@ -792,6 +800,10 @@ std::optional<bool> TracksView::run(std::string_view command, int count)
     {
         toggle(TrackField::ChaseNotes);
     }
+    else if (command == "tracks-percussion-toggle")
+    {
+        toggle(TrackField::Percussion);
+    }
     else if (command == "tracks-arm-toggle")
     {
         toggle(TrackField::Arm);
@@ -846,6 +858,11 @@ void TracksView::toggle(TrackField field)
     {
         const auto said = armedMessage(document_.song(), ids, on);
         host_.setMessage(said.text, said.warning ? MessageKind::Warning : MessageKind::Information);
+    }
+    if (field == TrackField::Percussion)
+    {
+        host_.setMessage(percussionMessage(trackNames(document_.song(), ids), on),
+                         MessageKind::Information);
     }
 }
 
