@@ -490,8 +490,19 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 1: in the core: the substitutes for a chord from its key and the chords either side, with reasons and how each connects (`chordSubstitutes`). Tests. Internal.
     - [x] **Done** — Step 2: `, h s` and `:chord-substitute`: the panel, its list and voicing fields, heard in place. Accepted on trial, 19 December 2026.
     - [x] **Done** — Step 3: grammar, README and the manual, with a worked example. Accepted 19 December 2026.
-- [ ] **To do** — A chord-name lane: a row showing the chords sounding across the page, e.g. Em9 · · · Cmaj7 · · · D/F# ·, so the harmony of a dense part, or of the parts a melody is written against, reads at a glance. With it, a track setting marking a track as percussion, which the lane and transposing leave out. Direction agreed 18 December 2026; see [design.md](design.md#keys-and-chords). Plan to be proposed.
+- [ ] **Doing** — Percussion tracks: a track setting saying its notes are drums, which the chord-name lane, transposing and the harmony commands leave out (plan agreed 20 December 2026). See [design.md](design.md#keys-and-chords) and [decisions.md](decisions.md#percussion-tracks-and-the-chord-name-lane-planned-20-december-2026).
+    - [ ] **Doing** — Step 1: in the core: the setting, saved with the song, turned on by a first drum map, and chord objects refused by it. Tests. Internal.
+    - [ ] **To do** — Step 2: the `D` button and `, t u`. Trial.
+    - [ ] **To do** — Step 3: what follows it: the harmony commands, transposing, and the inspector's Chord block. Trial.
+    - [ ] **To do** — Step 4: `importch10asdrums`.
+- [ ] **To do** — A chord-name lane: a row showing the chords sounding across the page, e.g. Em9 · · · Cmaj7 · · · D/F# ·, so the harmony of a dense part, or of the parts a melody is written against, reads at a glance (plan agreed 20 December 2026). See [design.md](design.md#keys-and-chords).
+    - [ ] **To do** — Step 1: in the core: the chords across every pitched track heard. Tests. Internal.
+    - [ ] **To do** — Step 2: its rules settled on real songs, the names printed bar by bar. Trial, repeated as needed.
+    - [ ] **To do** — Step 3: the ruler row, its look chosen from renders, and measured on a large song.
+    - [ ] **To do** — Step 4: `, T c` and the `chordnames` setting. Trial.
+    - [ ] **To do** — Step 5: grammar, configuration, README and the manual, for percussion tracks too. Review.
 - [ ] **To do** — Ghost notes, with remembered per-track choices (brought forward from milestone 15, 18 December 2026). See [design.md](design.md#views).
+    - [ ] **To do** — Decide whether percussion tracks' ghosts are ticks in time rather than at their pitches (suggested 20 December 2026).
     - [ ] **To do** — A settings draft showing the notes a transform takes away (Split's, filter's) as ghosts where they were, so a draft that empties the view isn't disconcerting (asked for on trial, 4 December 2026).
 - [ ] **To do** — Split piano-roll panes synchronised in time, with independent pitch scrolling (brought forward from milestone 15, 18 December 2026).
 - [ ] **To do** — Song-format compatibility policy between versions, and how the format is versioned (brought forward from milestone 16, 18 December 2026). See design.md's [To decide](design.md#to-decide).
@@ -505,6 +516,7 @@ Deliver in this order, building on linear recording:
 - [ ] **To do** — Detailed per-input channel, message-type and range filtering.
 - [ ] **To do** — MIDI keyboard step entry: notes, chords, rests, ties and cursor advancement.
 - [ ] **To do** — Computer-keyboard step entry: `c` as change followed by entry, and Insert mode's other keys (Insert mode itself, typing phrases, brought forward to milestone 13, 16 December 2026).
+- [ ] **To do** — Drum entry on percussion tracks: a key toggling a hit of one grid step at the cursor (suggested 20 December 2026).
 - [ ] **To do** — Playable computer keyboard, with note-off on key release.
 
 Build on milestone 8's input and monitoring. Settle the Insert-mode palette/step-entry keys before binding them.
@@ -524,6 +536,7 @@ Build on milestone 8's input and monitoring. Settle the Insert-mode palette/step
 - [ ] **To do** — Section recolouring and remaining section-length commands.
 - [ ] **To do** — Broader search across arrangement tracks.
 - [ ] **To do** — Hand-picked note selections.
+- [ ] **To do** — Drum hits drawn as symbols, such as diamonds, on percussion tracks, a drum's length rarely mattering (suggested 20 December 2026).
 - [ ] **To do** — Remaining pitch-navigation commands: next sounding note above/below and direct pitch jumps.
 
 Resolve the related [design questions](design.md#to-decide) before implementation. Cueing follows the transport work and can be delivered independently of the outline.
@@ -552,6 +565,7 @@ The version-1 completion point is here. Backups are earlier, in milestone 10. Re
 
 - [ ] **To do** — Arbitrary and nested tuplets.
 - [ ] **To do** — Euclidean rhythm generation.
+- [ ] **To do** — Humanising and accents by drum, e.g. hi-hats looser than the kick (suggested 20 December 2026).
 - [x] **Done** — Existing time-stretch transform with ratio/percentage input, delivered with the full grammar.
 - [ ] **To do** — Extend time stretching/compression with a target length in beats or bars; settle range and ripple semantics before implementation.
 - [ ] **To do** — Half-speed recording, independently usable before free-time tempo fitting.
@@ -559,7 +573,7 @@ The version-1 completion point is here. Backups are earlier, in milestone 10. Re
 - [ ] **To do** — Release velocity tools: setting and adjusting note-off velocities over a range, as `^` does note-on velocities (Sequencer Plus Gold's Set-NoteOff and Adjust-NoteOff).
 - [ ] **To do** — Splitting by more than pitch: by velocity, duration, whether on or off the grid, and every nth note (Sequencer Plus Gold's Modulus); and, going beyond it (its Pitch Map does one note at a time, as remap does), a pitch map remapping many pitches at once as a table. How it does these is in design.md, Feature notes.
 - [ ] **To do** — Negative harmony: mirror a passage around the key's axis, turning major-sounding harmony into its minor mirror image. Related to the existing invert, but harmonically aware. (Moved from milestone 13, 18 December 2026, to come back to later.)
-- [ ] **To do** — Scale lock and a semitone motion that ignores it, after the chord/key track.
+- [ ] **To do** — Scale lock and a semitone motion that ignores it, after the chord/key track; off on percussion tracks.
 - [ ] **To do** — Track-wide ripple editing.
 
 ## 18. Takes, alternatives and reusable material

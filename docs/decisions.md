@@ -1457,3 +1457,13 @@ With changing mode done, the remaining composition tools were weighed by how muc
 **Colours keep to the key** (decided while building), but for a dominant's tensions: E minor in C major isn't offered Em9, whose F# the key hasn't. At most six are offered.
 
 **Nothing taken out after trial** (19 December 2026). Some suggestions didn't suit the sequence they were tried in, but none sounded wrong, and the reasoning that offered them may be just what another sequence needs. So the list isn't trimmed for what suits one progression.
+
+## Percussion tracks and the chord-name lane planned (20 December 2026)
+
+**The percussion setting decides, not the drum map.** Until now a drum map made a track a drum track, so drums played without one were taken for a melody, and adding a map changed what other commands did. A setting of its own says it outright, and leaves a map free for naming key switches on a pitched track. The map still turns it on when first given, as that's nearly always meant.
+
+**Ordinary transforms aren't refused.** Retrograde, stretching and the rest can be useful on drums, so only what reads notes as harmony leaves percussion out. Transposing percussion by itself stays, as it's how a part moves to another drum; shifting the drums along with the rest of the song, as `, x t` over every track did even with a drum map, is never wanted.
+
+**Channel 10 counts only when importing a MIDI file.** Some use channel 10 for drums and others don't, and the channel means less where each part plays its own plugin. Making new tracks on channel 10 percussion would raise what happens when the channel changes, so nothing follows the channel: `importch10asdrums` is read once, as a file is imported, where the convention is still widely kept, and the track's own setting is what counts afterwards. The name was chosen over `importdrums`, which sounded like whether to import drums at all, and `ch10isdrums`, which sounded like a rule for every track.
+
+**The chord-name lane's rules come before its drawing.** It needs a balance between losing the harmony and cluttering it, above all with melodies over it, which is likely to take several tries. So the names are first printed and compared with what's heard, each passage settled becoming a test. It starts on the simple side, as a chord missed is easier to notice than one of too many names. A setting for how much it shows waits until use shows one balance won't do.
