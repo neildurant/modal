@@ -164,6 +164,10 @@ Settings::Settings()
                   std::int64_t{1}, 0, 16),
           setting("ownportname", "The name of Modal's own ports; several are numbered after it",
                   std::string{"Modal"}),
+          setting("importch10asdrums",
+                  "Whether tracks on channel 10 of an imported MIDI file are made percussion "
+                  "tracks; nothing else goes by the channel",
+                  true),
           setting("thru", "Send MIDI input through to armed tracks with Thru enabled", true),
           setting("quantizemarks",
                   "Whether the piano roll marks where a note of a track quantised as it plays "

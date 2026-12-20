@@ -460,6 +460,8 @@ public:
         return view_.songsFolder();
     }
 
+    bool importCh10AsDrums() const override { return view_.importCh10AsDrums(); }
+
     std::string backUp(const std::filesystem::path& file) override { return view_.backUp(file); }
     void songShown(std::uint64_t id) override { view_.songShown(id); }
     void songClosed(std::uint64_t id) override { view_.songClosed(id); }
@@ -763,7 +765,7 @@ int main(int argc, char* argv[])
     bool songOpened = false;
     if (songFile)
     {
-        auto loaded = ui::openFile(document, *songFile);
+        auto loaded = ui::openFile(document, *songFile, settings.flag("importch10asdrums"));
         songOpened = loaded.opened;
         if (!loaded.message.empty())
         {

@@ -13,6 +13,7 @@
 #include <modal/ui/workspace.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <fstream>
@@ -82,6 +83,7 @@ struct Pickers final : FileHost
     {
         return workspace.songsFolder();
     }
+    bool importCh10AsDrums() const override { return workspace.importCh10AsDrums(); }
     void songUsed(const std::filesystem::path& file,
                   const std::optional<std::filesystem::path>& replacing,
                   const std::string& title) override
@@ -969,6 +971,53 @@ std::vector<std::string> trackNames(const core::Song& song)
 }
 
 } // namespace
+
+TEST_CASE("channel 10 in a MIDI file is read as percussion, as importch10asdrums says")
+{
+    Pickers p;
+    const bool asDrums = GENERATE(true, false);
+    Settings settings;
+    CHECK(settings.flag("importch10asdrums")); // on until it's turned off
+    REQUIRE(settings.set("importch10asdrums", asDrums ? "on" : "off").empty());
+    p.workspace.setSettings(&settings);
+    auto song = newSong();
+    for (const int channel : {10, 9})
+    {
+        const auto id = song.addTrack("Part " + std::to_string(channel));
+        song.updateTrack(id, [&](core::Track& track) { track.channel = channel; });
+        song.updateEvents(id, [&](core::EventList& events)
+                          { events.insert({0, core::Note{36, 100, song.ppqn().quarter()}}); });
+    }
+    REQUIRE(core::exportSmfFile(song, p.temporary / "Kit.mid").error.empty());
+    REQUIRE(core::writeSongFile(song, p.temporary / "Kit.modal").empty());
+    const auto part = [&](std::string_view name)
+    {
+        const auto tracks = p.document.song().tracks();
+        const auto found =
+            std::ranges::find_if(tracks, [&](const auto& track) { return track->name == name; });
+        REQUIRE(found != tracks.end());
+        return **found;
+    };
+
+    SECTION("opened")
+    {
+        p.type(U":e Kit.mid\n");
+        CHECK(part("Part 10").percussion == asDrums);
+        CHECK(part("Part 10").chaseNotes != asDrums);
+        CHECK_FALSE(part("Part 9").percussion);
+    }
+    SECTION("or its tracks brought into a song")
+    {
+        p.type(U":read Kit.mid all\n");
+        CHECK(part("Part 10").percussion == asDrums);
+        CHECK_FALSE(part("Part 9").percussion);
+    }
+    SECTION("but a song file says for itself")
+    {
+        p.type(U":e Kit.modal\n");
+        CHECK_FALSE(part("Part 10").percussion);
+    }
+}
 
 TEST_CASE("track-import reads chosen tracks from a song file after the cursor's track")
 {

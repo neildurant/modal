@@ -77,6 +77,11 @@ std::optional<std::filesystem::path> Workspace::songsFolder() const
                      home_.value_or(std::filesystem::current_path(error)), home_);
 }
 
+bool Workspace::importCh10AsDrums() const
+{
+    return settings_ == nullptr || settings_->flag("importch10asdrums");
+}
+
 std::filesystem::path Workspace::songsHere() const
 {
     return songFolder(document_, home_, songsFolder());

@@ -354,6 +354,13 @@ The conductor holds tempo and meter, while imported labels can describe
 places in the song. `:label-to-section` (`, s l`) can turn those places into an
 editable section structure once their meaning is understood.
 
+MIDI files usually keep drums on channel 10, so a track on that channel comes
+in as a percussion track, its `D` button lit in the Tracks view. Where a file
+uses the channel for something else, `, t u` makes the track pitched. If that's
+most of the files you import, `set noimportch10asdrums` in `modalrc` stops it.
+The channel is looked at only as a file is imported: changing a track's channel
+later never changes whether it's percussion.
+
 Imported data is retained honestly, including unusual timing and overlapping
 notes. An edit may refuse a new collision even though imported overlaps
 already exist: preserving supplied data and creating more of it are separate

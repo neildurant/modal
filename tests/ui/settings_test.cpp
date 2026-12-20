@@ -20,7 +20,7 @@ TEST_CASE("every setting has a unique name, a description and its default to beg
         CHECK(names.insert(setting.name).second);
         CHECK_FALSE(setting.description.empty());
         CHECK(setting.value == setting.defaultValue);
-        CHECK(setting.name.find_first_not_of("abcdefghijklmnopqrstuvwxyz") ==
+        CHECK(setting.name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789") ==
               std::string_view::npos);
     }
     CHECK(settings.integer("timeoutlen") == 500);
@@ -70,6 +70,11 @@ TEST_CASE("on-or-off settings take on or off, or a word as in Vim")
     CHECK(settings.set("rewind", "yes") == "rewind must be on or off");
     CHECK(settings.setFlag("rewind").empty());
     CHECK(settings.flag("rewind"));
+    // Digits in a name are read as any other part of it.
+    CHECK(settings.setFlag("noimportch10asdrums").empty());
+    CHECK_FALSE(settings.flag("importch10asdrums"));
+    CHECK(settings.setFlag("importch10asdrums!").empty());
+    CHECK(settings.flag("importch10asdrums"));
     CHECK(settings.setFlag("norewind").empty());
     CHECK_FALSE(settings.flag("rewind"));
     CHECK(settings.setFlag("rewind!").empty());

@@ -400,7 +400,7 @@ public:
         if (!file)
             return CommandResult::error("Name the file to open a copy of");
         auto song = std::make_unique<core::Document>();
-        auto result = openFile(*song, *file);
+        auto result = openFile(*song, *file, host_.importCh10AsDrums());
         if (!result.opened)
             return CommandResult::error(std::move(result.message));
         auto copy = song->underlying();
@@ -652,7 +652,7 @@ private:
             return {true, "Opened " + named(file), false};
         }
         auto song = std::make_unique<core::Document>();
-        auto result = openFile(*song, file);
+        auto result = openFile(*song, file, host_.importCh10AsDrums());
         if (!result.opened)
         {
             return CommandResult::error(std::move(result.message));
@@ -863,7 +863,7 @@ std::filesystem::path songFolder(const core::Document& document,
     return std::filesystem::current_path(error);
 }
 
-OpenResult openFile(core::Document& document, const std::filesystem::path& file)
+OpenResult openFile(core::Document& document, const std::filesystem::path& file, bool ch10AsDrums)
 {
     if (namesMidi(file))
     {
@@ -872,7 +872,18 @@ OpenResult openFile(core::Document& document, const std::filesystem::path& file)
         {
             return {false, "Can't import " + named(file) + ": " + result.error};
         }
-        document.replace(std::move(*result.song), std::nullopt, file);
+        auto& song = *result.song;
+        const std::vector<std::shared_ptr<const core::Track>> tracks{song.tracks().begin(),
+                                                                     song.tracks().end()};
+        for (const auto& track : tracks)
+        {
+            if (ch10AsDrums && track->channel == 10)
+            {
+                song.updateTrack(track->id(),
+                                 [](core::Track& edited) { edited.setPercussion(true); });
+            }
+        }
+        document.replace(std::move(song), std::nullopt, file);
         if (result.warnings.empty())
         {
             return {true, {}};

@@ -30,6 +30,7 @@
 | `` undolevels `` | `` 1000 `` | How many changes can be undone. Range: 0 to 100000 |
 | `` ownports `` | `` 1 `` | How many MIDI output ports of its own Modal makes, for other programs to connect to (where the system lets it: Linux, not Windows). Range: 0 to 16 |
 | `` ownportname `` | `` Modal `` | The name of Modal's own ports; several are numbered after it |
+| `` importch10asdrums `` | `` on `` | Whether tracks on channel 10 of an imported MIDI file are made percussion tracks; nothing else goes by the channel |
 | `` thru `` | `` on `` | Send MIDI input through to armed tracks with Thru enabled |
 | `` quantizemarks `` | `` on `` | Whether the piano roll marks where a note of a track quantised as it plays will be heard, when that's far from where it's stored |
 | `` sustaintails `` | `` on `` | Whether the piano roll draws a tail after each note the sustain pedal holds past its end, to where the pedal lifts |

@@ -371,6 +371,8 @@ public:
 
     // The songfolder setting's folder, if it's set (decided 20 November 2026).
     std::optional<std::filesystem::path> songsFolder() const;
+    // The importch10asdrums setting, on without settings, as its default is.
+    bool importCh10AsDrums() const;
     // Where a song's files are looked for: its own folder, or else the Songs folder or home.
     std::filesystem::path songsHere() const;
 

@@ -98,7 +98,7 @@ CommandResult Workspace::importTracksFrom(const std::filesystem::path& file,
     // Read from disk, as a song of its own, never opened in the window (decided 20 November
     // 2026: an open song's tracks can be yanked instead).
     core::Document read;
-    if (auto opened = openFile(read, file); !opened.opened)
+    if (auto opened = openFile(read, file, importCh10AsDrums()); !opened.opened)
         return CommandResult::error(std::move(opened.message));
     auto from = read.song();
     const auto name = utf8Text(file.filename());

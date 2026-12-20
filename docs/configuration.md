@@ -121,6 +121,7 @@ After keys that start longer bindings, such as `g`, `z`, `]` or the leader, and 
 | `undolevels` | `1000`  | How many changes can be undone (0 to 100000) |
 | `ownports`   | `1`     | How many MIDI output ports of its own Modal makes, for other programs such as a plugin host to connect to (0 to 16; Linux only, since Windows can't) |
 | `ownportname` | `Modal` | The name of Modal's own ports: one is `Modal`, several are `Modal 1`, `Modal 2` and so on |
+| `importch10asdrums` | `on` | Make tracks on channel 10 of an imported MIDI file percussion tracks, as they're read, whether the file is opened or its tracks brought into a song. Nothing else goes by the channel: a track made percussion or not keeps to that whatever channel it's given |
 | `thru`       | `on` | Send MIDI input through to armed tracks whose own Thru is on; `, T t` switches it. Held notes and pedals still finish when switched off. This is a machine setting, independent of the song |
 | `quantizemarks` | `on` | Whether the piano roll marks where a note of a track quantised as it plays will be heard, when that's far from where it's stored; `, T m` turns it on or off |
 | `sustaintails` | `on` | Whether the piano roll draws a thin tail after each note the sustain pedal holds past its end, to where the pedal lifts; `, T s` turns it on or off |

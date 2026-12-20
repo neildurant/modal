@@ -497,7 +497,7 @@ TEST_CASE("opening a song with chord objects on a track with a drum map says the
     std::ofstream{file, std::ios::binary} << text;
 
     core::Document document{newSong()};
-    const auto opened = openFile(document, file);
+    const auto opened = openFile(document, file, true);
     CHECK(opened.opened);
     CHECK(opened.message == "kit.modal: Kit's chord object is notes now, as a percussion track "
                             "can't have chord objects");

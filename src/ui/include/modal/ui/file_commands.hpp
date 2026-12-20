@@ -92,6 +92,9 @@ public:
     // The songfolder setting's folder, if set: where a song without a file starts.
     virtual std::optional<std::filesystem::path> songsFolder() const { return std::nullopt; }
 
+    // The importch10asdrums setting, for openFile().
+    virtual bool importCh10AsDrums() const { return true; }
+
     // Before another song is shown, what the window keeps of the active one (its views and
     // places), opaque here; and, after, showing a song returned to with what was kept, or as
     // a new one if nothing was.
@@ -154,13 +157,15 @@ std::filesystem::path songFolder(const core::Document& document,
                                  const std::optional<std::filesystem::path>& songs = std::nullopt);
 
 // Opens a song file, or imports a MIDI file, into the document, replacing its song: whether
-// it did, and what went wrong, or else the first warning and how many more, if any.
+// it did, and what went wrong, or else the first warning and how many more, if any. With
+// ch10AsDrums a MIDI file's tracks on channel 10 are made percussion (decided 20 December 2026),
+// the only use made of the channel; a song file says which of its tracks are.
 struct OpenResult
 {
     bool opened = false;
     std::string message;
 };
-OpenResult openFile(core::Document& document, const std::filesystem::path& file);
+OpenResult openFile(core::Document& document, const std::filesystem::path& file, bool ch10AsDrums);
 
 // The song a new song starts as: one empty track, Track 1 on channel 1, and the conductor's
 // one section at 120 BPM in 4/4.
