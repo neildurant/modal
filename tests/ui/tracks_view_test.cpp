@@ -560,11 +560,14 @@ TEST_CASE("the leader then t and u makes a track percussion, from any view with 
     CHECK(t.ws.message() == "Percussion, chasing off: Drums");
     t.type(U"u");
     CHECK(t.document.song() == before);
-    // Chasing turned back on stays on as it's made pitched again.
-    t.type(U",tu,tc,tu");
-    CHECK_FALSE(t.track().percussion);
+    // Twice is as it was, chasing included.
+    t.type(U",tu,tu");
+    CHECK(t.document.song() == before);
+    CHECK(t.ws.message() == "Pitched, chasing on: Drums");
+    // Chasing can still be set on its own.
+    t.type(U",tu,tc");
+    CHECK(t.track().percussion);
     CHECK(t.track().chaseNotes);
-    CHECK(t.ws.message() == "Pitched: Drums");
 }
 
 TEST_CASE("the percussion button follows the cursor's track on a selection of tracks")

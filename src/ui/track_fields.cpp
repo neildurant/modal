@@ -524,7 +524,7 @@ std::string trackNames(const core::Song& song, std::span<const core::TrackId> id
 
 std::string percussionMessage(std::string_view names, bool on)
 {
-    return (on ? "Percussion, chasing off: " : "Pitched: ") + std::string{names};
+    return (on ? "Percussion, chasing off: " : "Pitched, chasing on: ") + std::string{names};
 }
 
 std::string quantizeSummary(const core::Track& track)

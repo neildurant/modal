@@ -201,10 +201,14 @@ public:
     bool percussion = false;
     std::optional<DrumMap> drumMap; // no map unless explicitly chosen; saved with the track
 
-    // Turns percussion on or off; on, chasing goes off with it, to be turned back on if wanted.
+    // Turns percussion on or off, and chasing the other way with it, as each kind of track
+    // usually wants (decided after use, 20 December 2026); chasing can be set on its own after.
     void setPercussion(bool on)
     {
-        chaseNotes = chaseNotes && (!on || percussion);
+        if (on != percussion)
+        {
+            chaseNotes = !on;
+        }
         percussion = on;
     }
 

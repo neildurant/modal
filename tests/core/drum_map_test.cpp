@@ -183,6 +183,12 @@ TEST_CASE("a first drum map makes a track percussion, and it's set on its own af
     song.updateTrack(id, [](Track& edited) { edited.chaseNotes = true; });
     song.updateTrack(id, [](Track& edited) { edited.setPercussion(true); });
     CHECK(track().chaseNotes);
+    // Made pitched, it chases, whatever was set before.
+    song.updateTrack(id, [](Track& edited) { edited.chaseNotes = false; });
+    song.updateTrack(id, [](Track& edited) { edited.setPercussion(false); });
+    CHECK(track().chaseNotes);
+    song.updateTrack(id, [](Track& edited) { edited.setPercussion(true); });
+    CHECK_FALSE(track().chaseNotes);
     // Off with its map kept, changing the map leaves it off, and taking the map away leaves
     // it on.
     song.updateTrack(id, [](Track& edited) { edited.setPercussion(false); });
