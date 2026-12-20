@@ -490,12 +490,12 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 1: in the core: the substitutes for a chord from its key and the chords either side, with reasons and how each connects (`chordSubstitutes`). Tests. Internal.
     - [x] **Done** — Step 2: `, h s` and `:chord-substitute`: the panel, its list and voicing fields, heard in place. Accepted on trial, 19 December 2026.
     - [x] **Done** — Step 3: grammar, README and the manual, with a worked example. Accepted 19 December 2026.
-- [ ] **Doing** — Percussion tracks: a track setting saying its notes are drums, which the chord-name lane, transposing and the harmony commands leave out (plan agreed 20 December 2026). See [design.md](design.md#keys-and-chords) and [decisions.md](decisions.md#percussion-tracks-and-the-chord-name-lane-planned-20-december-2026).
+- [x] **Done** — Percussion tracks: a track setting saying its notes are drums, which the chord-name lane, transposing and the harmony commands leave out (plan agreed 20 December 2026); their manual comes with the chord-name lane's. See [design.md](design.md#keys-and-chords) and [decisions.md](decisions.md#percussion-tracks-and-the-chord-name-lane-planned-20-december-2026).
     - [x] **Done** — Step 1: in the core: the setting, saved with the song, turned on by a first drum map, and chord objects refused by it. Tests. Internal.
     - [x] **Done** — Step 2: the `D` button and `, t u`. Accepted on trial 20 December 2026.
     - [x] **Done** — Step 3: what follows it: the harmony commands, transposing, and the inspector's Chord block. Accepted on trial 20 December 2026.
     - [x] **Done** — From that trial: percussion sets Chase both ways, and `C`, `D` and `T` in the Tracks view, with `, t t`. Accepted on trial 20 December 2026.
-    - [ ] **Doing** — Step 4: `importch10asdrums`. Built, awaiting trial.
+    - [x] **Done** — Step 4: `importch10asdrums`. Accepted on trial 20 December 2026.
 - [ ] **To do** — A chord-name lane: a row showing the chords sounding across the page, e.g. Em9 · · · Cmaj7 · · · D/F# ·, so the harmony of a dense part, or of the parts a melody is written against, reads at a glance (plan agreed 20 December 2026). See [design.md](design.md#keys-and-chords).
     - [ ] **To do** — Step 1: in the core: the chords across every pitched track heard. Tests. Internal.
     - [ ] **To do** — Step 2: its rules settled on real songs, the names printed bar by bar. Trial, repeated as needed.
