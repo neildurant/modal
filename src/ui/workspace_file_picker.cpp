@@ -322,9 +322,9 @@ void Workspace::submitFilePicker()
         return;
     }
     if (picker.kind != PickerKind::Config && !path.has_extension())
-        path += picker.kind == PickerKind::Song   ? ".modal"
-                : picker.kind == PickerKind::Midi ? ".mid"
-                                                  : ".drum-map";
+        path += picker.kind == PickerKind::Song || picker.kind == PickerKind::Tracks ? ".modal"
+                : picker.kind == PickerKind::Midi                                    ? ".mid"
+                                                                                     : ".drum-map";
     error.clear();
     if (!picker.save)
     {
@@ -436,9 +436,11 @@ Region Workspace::filePickerRegion() const
     const auto title = picker.choosingPlace                ? "Places"
                        : picker.kind == PickerKind::Config ? "Write configuration"
                        : picker.kind == PickerKind::Midi   ? "Export MIDI"
-                       : picker.kind == PickerKind::Song   ? picker.save ? "Save song" : "Open song"
-                       : picker.save                       ? "Save drum map"
-                                                           : "Load drum map";
+                       : picker.kind == PickerKind::Tracks ? "Import tracks into this song"
+                       : picker.kind == PickerKind::Song
+                           ? picker.save ? "Save song" : "Open song or MIDI file"
+                       : picker.save ? "Save drum map"
+                                     : "Load drum map";
     draw(0, title, label);
     // The folder listed, labelled as such.
     const std::string in = "Folder: ";

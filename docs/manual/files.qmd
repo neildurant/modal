@@ -100,14 +100,14 @@ The everyday file commands have keys in the leader's **Files** group,
 
 | Keys | Does | Same as |
 | --- | --- | --- |
-| `, f f` | Open a song or import a MIDI file, choosing it in the picker (**f**ind a file) | `:e` |
+| `, f f` | Open a song or MIDI file, choosing it in the picker (**f**ind a file) | `:e` |
 | `, f o` | Switch to another **o**pen song | `:song-select` |
 | `, f n` | Start a **n**ew song alongside the others | `:new` |
 | `, f s` | **S**ave | `:w` |
 | `, f S` | Save as another file (a capital for the bigger save) | `:song-save-as` |
 | `, f c` | **C**lose this song | `:song-close` |
 | `, f x` | E**x**port a Standard MIDI File | `:export` |
-| `, f i` | **I**mport tracks from a song or MIDI file | `:track-import` |
+| `, f i` | **I**mport tracks into this song from another song or MIDI file | `:track-import` |
 | `, f r` | Open a **r**ecently used song | `:song-recent` |
 | `, f t` | Set the song's **t**itle | `:song-title` |
 | `, f b` | Open a **b**ackup of this song as a new song | `:song-backups` |
@@ -405,7 +405,7 @@ ending `.modal`, each saying which command writes that kind.
 | `:song-close[!]` | Close the current song, with `!` to discard its unsaved edits |
 | `:w` / `:w FILE` | Save the native song, or save to a chosen path |
 | `:song-save-as[!] [FILE]` | Save as another file, choosing it in the picker without FILE |
-| `:track-import [FILE [TRACKS]]` | Import tracks from a song or MIDI file, choosing which (also `:read`) |
+| `:track-import [FILE [TRACKS]]` | Import tracks into this song from a song or MIDI file, choosing which (also `:read`) |
 | `:export` / `:export FILE.mid` | Write a MIDI interchange copy |
 | `:q` / `:qa` | Quit, protecting unsaved changes in every open song |
 | `:wq` | Save and quit |

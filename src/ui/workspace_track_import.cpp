@@ -74,19 +74,19 @@ CommandResult Workspace::importTracks(const CommandCall& call)
     if (fileHost_ == nullptr)
         return CommandResult::error("No file picker: give a filename");
     const auto version = document_.version();
-    fileHost_->chooseOpen(
-        [this, version](std::optional<std::filesystem::path> file)
-        {
-            if (!file)
-                return;
-            if (version != document_.version())
-            {
-                report(
-                    CommandResult::error("The song changed while choosing a file; import again"));
-                return;
-            }
-            report(importTracksFrom(*file, std::nullopt));
-        });
+    fileHost_->chooseOpenFile(FileHost::FileKind::Tracks, {},
+                              [this, version](std::optional<std::filesystem::path> file)
+                              {
+                                  if (!file)
+                                      return;
+                                  if (version != document_.version())
+                                  {
+                                      report(CommandResult::error(
+                                          "The song changed while choosing a file; import again"));
+                                      return;
+                                  }
+                                  report(importTracksFrom(*file, std::nullopt));
+                              });
     return {true};
 }
 

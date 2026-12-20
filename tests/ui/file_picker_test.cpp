@@ -55,8 +55,10 @@ struct Pickers final : FileHost
     }
     void chooseOpenFile(FileKind kind, const std::filesystem::path&, Chosen done) override
     {
-        REQUIRE(kind == FileKind::DrumMap);
-        workspace.pickFile(Workspace::PickerKind::DrumMap, std::nullopt, std::move(done));
+        REQUIRE((kind == FileKind::DrumMap || kind == FileKind::Tracks));
+        workspace.pickFile(kind == FileKind::DrumMap ? Workspace::PickerKind::DrumMap
+                                                     : Workspace::PickerKind::Tracks,
+                           std::nullopt, std::move(done));
     }
     void chooseSave(FileKind kind, const std::filesystem::path& suggested, Chosen done) override
     {
@@ -1084,6 +1086,19 @@ TEST_CASE("the track-import chooser ticks tracks and runs the line that imports 
     p.type(U",fiGroove\n\n");
     CHECK(p.document.song().tracks().size() == 4);
     CHECK(p.workspace.message().starts_with("Read 1 track from Groove.modal: Track 1 (2)"));
+}
+
+TEST_CASE("the file picker says whether it opens a song or imports tracks into this one")
+{
+    Pickers p;
+    writeGroove(p);
+    p.type(U",ff");
+    CHECK(p.shows(U"Open song or MIDI file"));
+    p.press(NamedKey::Escape);
+    p.type(U",fi");
+    CHECK(p.shows(U"Import tracks into this song"));
+    p.type(U"Groove\n"); // .modal understood, as when opening
+    CHECK(p.shows(U"Import from Groove.modal: 0 of 3 ticked"));
 }
 
 TEST_CASE("track-import reads tracks from a MIDI file")

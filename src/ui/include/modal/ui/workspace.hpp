@@ -379,6 +379,7 @@ public:
     enum class PickerKind
     {
         Song,
+        Tracks, // to import tracks from into this song
         DrumMap,
         Config,
         Midi, // exporting a Standard MIDI File (decided 20 November 2026)

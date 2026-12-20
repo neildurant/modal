@@ -223,9 +223,9 @@ after counts multiply.
 | `, l v`, `:label-move [NAME]` | Move a label to the cursor, keeping its name, chosen from a list or named |
 | `, l m`, `, l x` | List marks, delete marks by name |
 | `, m m`, `, m c`, `, m s` | Click mode, lead-in mode, Metronome settings |
-| `, f f`, `, f o`, `, f n` | Open a file, switch open songs, new song |
+| `, f f`, `, f o`, `, f n` | Open a song or MIDI file, switch open songs, new song |
 | `, f s`, `, f S`, `, f c`, `, f x` | Save, save as, close the song, export MIDI |
-| `, f i` | Import tracks from a file, ticking which |
+| `, f i` | Import tracks into this song from a song or MIDI file, ticking which |
 | `, f r` | Recent songs: open one, Delete takes it off the list |
 | `, f t` | Set the song's title |
 | `Ctrl-g`, `:file` | Say the song's title, file, whether it's modified and its length |

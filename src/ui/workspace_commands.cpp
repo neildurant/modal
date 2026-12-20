@@ -765,8 +765,9 @@ constexpr std::array kSharedCommands{
                 .description = "List the song files opened or saved lately, to open one",
                 .modes = modeBit(Mode::Normal)},
     CommandInfo{.name = "track-import",
-                .description = "Import tracks from a song or MIDI file, after this track; "
-                               "without TRACKS (1,3-5,7 or all), choose them",
+                .description =
+                    "Import tracks into this song from a song or MIDI file, after this track; "
+                    "without TRACKS (1,3-5,7 or all), choose them",
                 .aliases = "read r",
                 .usage = "[FILE [TRACKS]]",
                 .modes = modeBit(Mode::Normal),

@@ -26,7 +26,7 @@ namespace
 
 constexpr std::array<CommandInfo, 15> kFileCommands{{
     {.name = "edit",
-     .description = "Open a song, or import a MIDI file; with no file, choose one",
+     .description = "Open a song or MIDI file as a song of its own; with no file, choose one",
      .aliases = "e",
      .usage = "[FILE]",
      .bang = true,

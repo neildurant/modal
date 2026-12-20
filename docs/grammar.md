@@ -379,7 +379,7 @@ The leader is `,` (the `leader` setting). Its groups:
 | `, p` | Enter a phrase at the cursor, asking for it (see [Phrases](#phrases)) |
 | `, k` | Takes: `o` keep only the playing take, `d` discard it |
 | `, h` | Harmony: `k` set the key, `t` transpose it, `d` delete the key change, `c` make a chord object, `b` bake chord objects into notes, `f` find the chords in notes (see Keys and chords) |
-| `, f` | Files: `f` open a file (`:e`), `o` switch to an open song (`:song-select`), `n` new song, `s` save, `S` save as, `c` close this song, `x` export MIDI, `i` import tracks from a file (`:track-import`), `r` recent songs (`:song-recent`), `t` the song's title (`:song-title`), `b` open a backup of the song's file as a new song (`:song-backups`) |
+| `, f` | Files: `f` open a song or MIDI file (`:e`), `o` switch to an open song (`:song-select`), `n` new song, `s` save, `S` save as, `c` close this song, `x` export MIDI, `i` import tracks into this song from a song or MIDI file (`:track-import`), `r` recent songs (`:song-recent`), `t` the song's title (`:song-title`), `b` open a backup of the song's file as a new song (`:song-backups`) |
 | `, s` | Sections, on the cursor's section |
 | `, t` | Tracks: `a` add after, `i` add before, `d` delete, `r` rename, `m` mute, `s` solo, `c` chase, `q` quantise as it plays, `o` reorder, `f` freeze playback transforms, `g` merge into another track |
 | `, v m` `gm` | The Ports view: this machine's MIDI ports, to enable, alias and choose the default input and output |

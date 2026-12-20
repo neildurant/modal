@@ -420,6 +420,8 @@ public:
     {
         if (kind == FileKind::DrumMap)
             view_.pickFile(ui::Workspace::PickerKind::DrumMap, std::nullopt, std::move(done));
+        else if (kind == FileKind::Tracks)
+            view_.pickFile(ui::Workspace::PickerKind::Tracks, std::nullopt, std::move(done));
         else
             chooseOpen(std::move(done));
     }

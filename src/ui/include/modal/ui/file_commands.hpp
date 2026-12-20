@@ -49,6 +49,7 @@ public:
     enum class FileKind : std::uint8_t
     {
         Song,   // a song to open: .modal, or a MIDI file to import
+        Tracks, // either, to import tracks from into this song
         Midi,   // a MIDI file to export
         Config, // a config file, written by write-config
         DrumMap,
