@@ -1479,3 +1479,13 @@ With changing mode done, the remaining composition tools were weighed by how muc
 Trying a recorded song, B D# G over an A bass was found as `B7/A`, its G taken for a melody. `7#5` and `7b5` are now found over any bass: the other rare chords stay found on their root alone, as a plain chord with a melody over it would otherwise take their names, but these two have no plain chord in them.
 
 Names were added for chords that had none: `9#5`, `9b5`, `7b9#5`, `7b9b5`, `7#9#5`, `7#9b5`, `13b9`, `13#11`, `7sus4b9`, `m7#5` and `Maj9#5`. Those with two alterations have the notes of a `7alt` with its usual tensions, and notes played are still found as `7alt`: finding the exact names was tried, but they have the altered fifth an octave lower than a `b13` or `#11`, so the chord object wouldn't play what was played. `C5`, a bare fifth, was left out: finding needs three different notes, and naming every fifth would clutter the chord-name lane.
+
+## How the chord-name lane finds chords (20 December 2026)
+
+**Not `, h f`'s rules.** Tried on three recorded songs, they left the bass out of the name and named the chord afresh as often as every half beat, having been made for one player's hands. Weighing how long each pitch class sounds across every track, and taking the parting into chords that fits best for the changes it makes, read the same passages as their harmony.
+
+**The flavour, not every detail.** Which notes are a tune and which bass notes are roots can't always be told from the notes, so a name more likely right is worth more than an exact one often wrong. So a chord is found as a basic kind, and a note it adds is named only where it's heard through most of its time; a slash only where the whole band's bass is clearly on that note, as `/B` from one part's voicing, with the bass guitar on A, misled. Naming every passing chord was considered and left: a song whose chords move under a tune-like top line, as in threes with the first pushed, shows the chord it moves within.
+
+**Changes where chords are struck.** A pushed chord belongs where it's played, so a change costs less where several notes strike together, whatever beat that is, than where nothing is struck.
+
+**Tried and dropped:** keeping a short bass note as the bass for a while after it's let go, in three forms; each righted one passage and upset others. Weighing the bass twice as much in choosing a root, which turned `B7#5/A` into `Am7b5` and `D/G` into `Gsus2`.

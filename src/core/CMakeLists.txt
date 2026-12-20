@@ -35,6 +35,7 @@ add_library(modal_core STATIC
     scheduler.cpp
     smf.cpp
     smf_export.cpp
+    song_chords.cpp
     song_file.cpp
     song.cpp
     takes.cpp

@@ -28,6 +28,7 @@ add_executable(modal_tests
     core/recording_session_test.cpp
     core/scale_test.cpp
     core/chord_finding_test.cpp
+    core/song_chords_test.cpp
     core/phrase_test.cpp
     core/chord_object_test.cpp
     core/chord_substitutes_test.cpp
