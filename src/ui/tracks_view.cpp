@@ -800,7 +800,7 @@ std::optional<bool> TracksView::run(std::string_view command, int count)
     {
         toggle(TrackField::ChaseNotes);
     }
-    else if (command == "tracks-percussion-toggle")
+    else if (command == "tracks-percussion-toggle" || command == "percussion-button-toggle")
     {
         toggle(TrackField::Percussion);
     }

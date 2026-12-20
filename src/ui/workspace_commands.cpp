@@ -701,9 +701,13 @@ constexpr std::array kSharedCommands{
                 .description = "Solo the selected tracks or stop, as the cursor's track isn't",
                 .modes = modeBit(Mode::Visual)},
     CommandInfo{.name = "tracks-chase-toggle",
-                .description = "Chase notes on the selected tracks or stop, as the cursor's "
-                               "track doesn't",
-                .modes = modeBit(Mode::Visual)},
+                .description = "Chase notes on this track or the selected tracks, or stop, as "
+                               "the cursor's track doesn't",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual)},
+    CommandInfo{.name = "percussion-button-toggle",
+                .description = "Make this track or the selected tracks percussion, or pitched, as "
+                               "the cursor's track isn't, in the Tracks view",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual)},
     CommandInfo{.name = "tracks-percussion-toggle",
                 .description = "Make the selected tracks percussion, or pitched, as the cursor's "
                                "track isn't",
@@ -717,9 +721,9 @@ constexpr std::array kSharedCommands{
                                "track isn't",
                 .modes = modeBit(Mode::Visual)},
     CommandInfo{.name = "tracks-thru-toggle",
-                .description = "Send MIDI input on to the selected tracks while armed, or stop, "
-                               "as the cursor's track doesn't",
-                .modes = modeBit(Mode::Visual)},
+                .description = "Send MIDI input on to this track or the selected tracks while "
+                               "armed, or stop, as the cursor's track doesn't",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual)},
     CommandInfo{.name = "track-arm-toggle",
                 .description = "Arm this track to record, or disarm it",
                 .modes = modeBit(Mode::Normal)},
@@ -1044,7 +1048,7 @@ std::span<const CommandInfo> Workspace::commands()
         // Where the views' commands do something, kept here beside each other, since a view
         // runs commands others describe; a test runs each binding offered in each place.
         using enum Where;
-        const std::array<std::pair<std::string_view, std::uint8_t>, 159> where{{
+        const std::array<std::pair<std::string_view, std::uint8_t>, 160> where{{
             {"track-import", onlyIn({Tracks, Strip, PianoRoll, EventList, TrackList, Lane})},
             {"ports-refresh", onlyIn({PortList})},
             {"tracks-mute-toggle", onlyIn({Tracks, TrackList})},
@@ -1052,6 +1056,7 @@ std::span<const CommandInfo> Workspace::commands()
             {"tracks-solo-toggle", onlyIn({Tracks, TrackList})},
             {"tracks-chase-toggle", onlyIn({TrackList})},
             {"tracks-percussion-toggle", onlyIn({Tracks, TrackList})},
+            {"percussion-button-toggle", onlyIn({TrackList})},
             {"tracks-quantize-toggle", onlyIn({TrackList})},
             {"tracks-arm-toggle", onlyIn({Tracks, TrackList})},
             {"tracks-thru-toggle", onlyIn({TrackList})},

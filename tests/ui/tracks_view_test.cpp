@@ -570,6 +570,46 @@ TEST_CASE("the leader then t and u makes a track percussion, from any view with 
     CHECK(t.track().chaseNotes);
 }
 
+TEST_CASE("C, D and T switch their buttons in the Tracks view, as M, S and A do")
+{
+    Tracking t;
+    const auto before = t.document.song();
+    const bool visual = GENERATE(false, true);
+    const auto press = [&](std::u32string_view key)
+    {
+        t.type(visual ? U"ggVj" : U"gg");
+        t.type(key);
+        t.press(NamedKey::Escape);
+    };
+    press(U"C");
+    CHECK_FALSE(t.track(0).chaseNotes);
+    CHECK(t.track(1).chaseNotes != visual);
+    CHECK(t.track(2).chaseNotes);
+    t.type(U"u");
+    press(U"D");
+    CHECK(t.track(0).percussion);
+    CHECK(t.track(1).percussion == visual);
+    CHECK_FALSE(t.track(2).percussion);
+    t.type(U"u");
+    press(U"T");
+    CHECK_FALSE(t.track(0).thru);
+    CHECK(t.track(1).thru != visual);
+    CHECK(t.track(2).thru);
+    press(U",tt");
+    CHECK(t.document.song() == before);
+}
+
+TEST_CASE("the leader then t twice switches thru where the leader then r and t does")
+{
+    const auto view = GENERATE(as<std::u32string>{}, U"gt", U"ga", U"gr", U"ge");
+    Tracking t;
+    t.type(view);
+    t.type(U",tt");
+    CHECK_FALSE(t.track().thru);
+    t.type(U",rt");
+    CHECK(t.track().thru);
+}
+
 TEST_CASE("the percussion button follows the cursor's track on a selection of tracks")
 {
     const auto view = GENERATE(as<std::u32string>{}, U"gt", U"ga");

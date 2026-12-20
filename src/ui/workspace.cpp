@@ -2447,7 +2447,7 @@ std::optional<bool> Workspace::runTrackCommand(std::string_view command, int cou
     if (command == "tracks-mute-toggle" || command == "tracks-solo-toggle" ||
         command == "tracks-chase-toggle" || command == "tracks-quantize-toggle" ||
         command == "tracks-arm-toggle" || command == "tracks-thru-toggle" ||
-        command == "tracks-percussion-toggle")
+        command == "tracks-percussion-toggle" || command == "percussion-button-toggle")
     {
         return view().run(command, count).value_or(false);
     }
