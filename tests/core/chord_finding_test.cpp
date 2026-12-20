@@ -486,6 +486,28 @@ TEST_CASE("chords played unevenly, long then short, are found as recorded")
     CHECK(p.found.inexact == 0);
 }
 
+TEST_CASE("a seventh with its fifth altered is found over another bass")
+{
+    Playing p{kPpqn};
+    p.play({57, 59, 63, 67}, 0, 8 * p.s);
+    p.play({60, 64, 67, 68}, 16 * p.s, 8 * p.s); // but a plain chord isn't hidden by a rare one
+    p.find();
+    CHECK(p.names() == Names{"B7#5/A", "C"});
+
+    // A guitar part as recorded, its chords broken and then struck.
+    Playing guitar{kPpqn};
+    const auto s = guitar.s;
+    guitar.play({56, 60}, 0, 2 * s);
+    guitar.play({67, 65}, 1 * s, 3 * s);
+    guitar.play({56, 60}, 3 * s, 2 * s);
+    guitar.play({68, 63}, 4 * s, 2 * s);
+    guitar.play({56, 60}, 6 * s, 2 * s);
+    guitar.play({57, 59, 63, 67}, 8 * s, s / 2);
+    guitar.play({57, 59, 63, 67}, 10 * s, 4 * s);
+    guitar.find();
+    CHECK(guitar.names().back() == "B7#5/A");
+}
+
 TEST_CASE("stabbed chords over a walking bass are found without it, as recorded")
 {
     Playing p{kPpqn};

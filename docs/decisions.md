@@ -1473,3 +1473,9 @@ With changing mode done, the remaining composition tools were weighed by how muc
 ## The Tracks view's buttons by their letters (20 December 2026)
 
 `C`, `D` and `T` switch Chase, Percussion and Thru in the Tracks view, as `M`, `S` and `A` already did their buttons, since each button shows its letter. They work in that view alone: `T` shifts notes earlier and Visual `D` takes time out elsewhere. Quantise stays on `, t q`, as `Q` records a macro in every view. Thru is also on `, t t`, as it's a setting of the track, beside `, r t` with recording.
+
+## More chord names (20 December 2026)
+
+Trying a recorded song, B D# G over an A bass was found as `B7/A`, its G taken for a melody. `7#5` and `7b5` are now found over any bass: the other rare chords stay found on their root alone, as a plain chord with a melody over it would otherwise take their names, but these two have no plain chord in them.
+
+Names were added for chords that had none: `9#5`, `9b5`, `7b9#5`, `7b9b5`, `7#9#5`, `7#9b5`, `13b9`, `13#11`, `7sus4b9`, `m7#5` and `Maj9#5`. Those with two alterations have the notes of a `7alt` with its usual tensions, and notes played are still found as `7alt`: finding the exact names was tried, but they have the altered fifth an octave lower than a `b13` or `#11`, so the chord object wouldn't play what was played. `C5`, a bare fifth, was left out: finding needs three different notes, and naming every fifth would clutter the chord-name lane.

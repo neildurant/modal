@@ -218,6 +218,18 @@ const std::vector<Quality>& qualities()
         Row{"13", "1 3 5 b7 9 13"},
         Row{"Maj13", "1 3 5 7 9 13", "maj13 ma13 M13"},
         Row{"m13", "1 b3 5 b7 9 13", "min13 mi13 -13"},
+        // Agreed 20 December 2026.
+        Row{"9#5", "1 3 #5 b7 9", "aug9 +9"},
+        Row{"9b5", "1 3 b5 b7 9"},
+        Row{"7b9#5", "1 3 #5 b7 b9", "7#5b9 7b9b13"},
+        Row{"7b9b5", "1 3 b5 b7 b9", "7b5b9"},
+        Row{"7#9#5", "1 3 #5 b7 #9", "7#5#9 7#9b13"},
+        Row{"7#9b5", "1 3 b5 b7 #9", "7b5#9"},
+        Row{"13b9", "1 3 5 b7 b9 13"},
+        Row{"13#11", "1 3 5 b7 9 #11 13"},
+        Row{"7sus4b9", "1 4 5 b7 b9", "7b9sus4"},
+        Row{"m7#5", "1 b3 #5 b7", "min7#5 mi7#5 -7#5"},
+        Row{"Maj9#5", "1 3 #5 7 9", "maj9#5 M9#5"},
     };
     static const auto kAll = []
     {
@@ -468,7 +480,7 @@ std::optional<Chord> chordOf(Classes classes, int bass, bool rarer = false)
         return std::nullopt;
     }
     // Roots from the bass up, so the bass is tried first.
-    for (int step = 0; step < (rarer ? 1 : 12); ++step)
+    for (int step = 0; step < 12; ++step)
     {
         const int root = (bass + step) % 12;
         if (!classes[static_cast<std::size_t>(root)])
@@ -485,7 +497,12 @@ std::optional<Chord> chordOf(Classes classes, int bass, bool rarer = false)
         }
         for (const auto& quality : qualities())
         {
-            if (quality.finds != rarer && quality.classes == above)
+            // A rarer one on another root could hide a plain chord with a note over it, C with an
+            // Ab as AbMaj7#5/C; but a seventh with its fifth altered has no plain chord in it.
+            const bool allowed =
+                quality.finds != rarer &&
+                (!rarer || step == 0 || quality.name == "7#5" || quality.name == "7b5");
+            if (allowed && quality.classes == above)
             {
                 return makeChord(std::string{kNames[static_cast<std::size_t>(root)]}, quality.above,
                                  std::string{kNames[static_cast<std::size_t>(bass)]});
@@ -850,12 +867,8 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer
     }
     if (rarer)
     {
-        if (auto chord = chordOf(pitchClasses(sorted), bass, true))
-        {
-            return chord;
-        }
-        // Then an altered dominant on its root with the usual tensions, whose notes have no
-        // other name.
+        // An altered dominant on its root with the usual tensions comes before 7b9#5 and the
+        // others with the same notes, whose fifth is in the octave below its b13 or #11.
         for (const auto tensions : kUsualTensions)
         {
             auto above = alteredNotes(tensions).value();
@@ -870,6 +883,10 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer
                 return makeChord(std::string{kNames[static_cast<std::size_t>(bass)]},
                                  std::move(above), std::nullopt, true);
             }
+        }
+        if (auto chord = chordOf(pitchClasses(sorted), bass, true))
+        {
+            return chord;
         }
     }
     if (auto chord = ownChordOf(exactly, own, true, false))

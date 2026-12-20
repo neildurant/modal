@@ -132,6 +132,14 @@ TEST_CASE("a chord is read as a root, a name or another for it, and a bass")
     CHECK(shown("C7+9") == "C7#9");
     CHECK(shown("C9+11") == "C9#11");
     CHECK(shown("CMaj7+5") == "CMaj7#5");
+    for (const auto* text : {"C7b9#5", "C7-9+5", "C7(b9#5)", "C7+5-9", "C7(b9 b13)"})
+        CHECK(shown(text) == "C7b9#5");
+    CHECK(shown("C9+5") == "C9#5");
+    CHECK(shown("C9-5") == "C9b5");
+    CHECK(shown("C13-9") == "C13b9");
+    CHECK(shown("C13+11") == "C13#11");
+    CHECK(shown("C7b9sus4") == "C7sus4b9");
+    CHECK(shown("Cm7+5") == "Cm7#5");
     CHECK(shown("C-7") == "Cm7");
     CHECK(shown("Am") == "Am");
     CHECK(shown("AM") == "A");
@@ -186,11 +194,13 @@ TEST_CASE("a chord is written so as to be read as the same one")
     for (const auto* root : {"C", "C#", "Db", "F#", "Gb", "B", "Cb"})
     {
         for (const auto* suffix :
-             {"",        "m",    "dim",     "aug",    "sus2",  "sus4",   "6",     "m6",    "7",
-              "Maj7",    "m7",   "mMaj7",   "m7b5",   "dim7",  "7sus4",  "add9",  "madd9", "9",
-              "Maj9",    "m9",   "69",      "m69",    "add11", "madd11", "7sus2", "9sus4", "13sus4",
-              "7b5",     "7#5",  "Maj7b5",  "Maj7#5", "7b9",   "7#9",    "7#11",  "7b13",  "mMaj9",
-              "Maj7#11", "9#11", "Maj9#11", "11",     "m11",   "13",     "Maj13", "m13"})
+             {"",      "m",     "dim",    "aug",   "sus2",    "sus4",   "6",       "m6",
+              "7",     "Maj7",  "m7",     "mMaj7", "m7b5",    "dim7",   "7sus4",   "add9",
+              "madd9", "9",     "Maj9",   "m9",    "69",      "m69",    "add11",   "madd11",
+              "7sus2", "9sus4", "13sus4", "7b5",   "7#5",     "Maj7b5", "Maj7#5",  "7b9",
+              "7#9",   "7#11",  "7b13",   "mMaj9", "Maj7#11", "9#11",   "Maj9#11", "11",
+              "m11",   "13",    "Maj13",  "m13",   "9#5",     "9b5",    "7b9#5",   "7b9b5",
+              "7#9#5", "7#9b5", "13b9",   "13#11", "7sus4b9", "m7#5",   "Maj9#5"})
         {
             for (const auto* bass : {"", "/E", "/Ab"})
             {

@@ -110,7 +110,7 @@ Symbols are typed much as they are written on a chart:
 | `C`, `Cm`, `Cdim`, `C+` | Major, minor, diminished and augmented triads |
 | `C7`, `Cmaj7`, `CM7`, `Cm7` | Sevenths |
 | `Bm7b5`, `Bø` | Half-diminished |
-| `Em9`, `G13`, `C7#9` | Extended and altered chords |
+| `Em9`, `G13`, `C7#9`, `C7b9#5` | Extended and altered chords. An altered note can be written with `+` and `-` too: `C7+5`, `C9-5` |
 | `C7alt`, `Calt` | An altered dominant, whose tensions you choose (@sec-altered) |
 | `Csus2`, `Csus4` | Suspended chords; plain `sus` is refused, as it means different notes to different people, unless you name it yourself |
 | `G/B`, `G/A` | A chord over a bass note, which need not belong to it |

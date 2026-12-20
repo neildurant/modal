@@ -118,8 +118,8 @@ std::string writtenChord(const Chord& chord);
 // out, as a melody over a chord, and tried again. None for fewer than three pitch classes, or
 // none that match. Its notes are spelled as lead sheets usually are: Db, Eb, F#, Ab and Bb.
 // With rarer, the chords that are otherwise only read, such as 7b5 and 7#9, are looked for too,
-// on the lowest note alone, before leaving any note out, and after them altered dominants with
-// the usual tensions.
+// on the lowest note alone but for 7#5 and 7b5, B7#5/A, before leaving any note out; and before
+// them altered dominants with the usual tensions.
 // The user's own names come before any of those where the notes are exactly one's, from the lowest
 // up; or, for one with an 8, exactly an inversion of it, C8/E. Other inversions of them come after
 // the standard names, which would otherwise lose Fsus4 to Csus/F.
