@@ -7,7 +7,12 @@
 #include <modal/core/tick.hpp>
 #include <modal/core/track.hpp>
 
+#include <chrono>
+#include <cstddef>
 #include <functional>
+#include <map>
+#include <memory>
+#include <span>
 #include <vector>
 
 namespace modal::core
@@ -30,5 +35,39 @@ struct LaneChord
 std::vector<LaneChord> trackChords(const Song& song, TrackId id,
                                    const std::function<bool(Tick first, Tick tick)>& together,
                                    OwnChords own = {});
+
+// Each track's chords as last found, for the lane to draw without finding them again: a track's
+// are found again only when what they're found from changes, its events, chord objects, meter,
+// grid or percussion setting, the song's sections or tempo, the chord window or the user's own
+// chord names. A few are kept for each track, so undoing an edit finds none again.
+class TrackChordCache
+{
+public:
+    std::span<const LaneChord> chords(const Song& song, TrackId id,
+                                      std::chrono::milliseconds window, OwnChords own = {});
+    // How many times chords have been found rather than kept, for tests.
+    std::size_t found() const { return found_; }
+
+private:
+    struct Entry
+    {
+        std::shared_ptr<const EventList> events;
+        std::vector<ChordObject> objects;
+        MeterMap meter;
+        std::vector<Tick> sections;
+        Tick grid = 0;
+        bool percussion = false;
+        std::vector<TempoChange> tempo;
+        std::chrono::milliseconds window{};
+        std::vector<OwnChord> own;
+        std::vector<LaneChord> chords;
+
+        bool operator==(const Entry& other) const;
+    };
+    static constexpr std::size_t kKept = 4;
+
+    std::map<TrackId, std::vector<Entry>> entries_; // each track's, the latest first
+    std::size_t found_ = 0;
+};
 
 } // namespace modal::core

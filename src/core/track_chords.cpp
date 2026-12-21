@@ -91,4 +91,57 @@ std::vector<LaneChord> trackChords(const Song& song, TrackId id,
     return held;
 }
 
+bool TrackChordCache::Entry::operator==(const Entry& other) const
+{
+    // All but the chords found from them.
+    return events == other.events && objects == other.objects && meter == other.meter &&
+           sections == other.sections && grid == other.grid && percussion == other.percussion &&
+           tempo == other.tempo && window == other.window && own == other.own;
+}
+
+std::span<const LaneChord> TrackChordCache::chords(const Song& song, TrackId id,
+                                                   std::chrono::milliseconds window, OwnChords own)
+{
+    // Forgets tracks the song no longer has.
+    std::erase_if(entries_, [&](const auto& entry) { return !song.track(entry.first); });
+    const auto track = song.track(id);
+    if (!track)
+    {
+        return {};
+    }
+    const auto objects = song.chordObjects(id);
+    const auto tempo = song.tempo().changes();
+    Entry key{.events = song.eventSnapshot(id),
+              .objects = {objects.begin(), objects.end()},
+              .meter = song.meter(id),
+              .sections = {},
+              .grid = track->grid.toTicks(song.ppqn()),
+              .percussion = track->percussion,
+              .tempo = {tempo.begin(), tempo.end()},
+              .window = window,
+              .own = {own.begin(), own.end()},
+              .chords = {}};
+    for (std::size_t s = 0; s <= song.sections().size(); ++s)
+    {
+        key.sections.push_back(song.sectionStart(s));
+    }
+    auto& kept = entries_[id];
+    if (const auto at = std::ranges::find(kept, key); at != kept.end())
+    {
+        std::rotate(kept.begin(), at, at + 1);
+        return kept.front().chords;
+    }
+    const auto& tempoMap = song.tempo();
+    key.chords = trackChords(
+        song, id, [&](Tick first, Tick tick)
+        { return tempoMap.toTime(tick) - tempoMap.toTime(first) <= window; }, own);
+    ++found_;
+    kept.insert(kept.begin(), std::move(key));
+    if (kept.size() > kKept)
+    {
+        kept.pop_back();
+    }
+    return kept.front().chords;
+}
+
 } // namespace modal::core

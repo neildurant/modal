@@ -162,6 +162,54 @@ TEST_CASE("a percussion track has no chords")
     CHECK(band.names(kit).empty());
 }
 
+TEST_CASE("a track's chords are kept until what they're found from changes")
+{
+    Band band{kPpqn};
+    const auto keys = band.part({60, 64, 67}, 0, 4);
+    const auto pad = band.part({62, 65, 69}, 0, 4);
+    TrackChordCache cache;
+    const std::chrono::milliseconds window{30};
+    const auto name = [&](const Song& song, TrackId id)
+    {
+        const auto chords = cache.chords(song, id, window);
+        return chords.empty() ? std::string{} : chordText(chords.front().chord, nullptr);
+    };
+    CHECK(name(band.song, keys) == "C");
+    CHECK(name(band.song, pad) == "Dm");
+    CHECK(name(band.song, keys) == "C");
+    CHECK(cache.found() == 2);
+
+    SECTION("an edit finds only its own track's again, and the song before it none")
+    {
+        const auto before = band.song;
+        band.play(keys, {72}, 0, 4);
+        band.play(keys, {70}, 0, 4);
+        CHECK(name(band.song, keys) == "C7");
+        CHECK(name(band.song, pad) == "Dm");
+        CHECK(cache.found() == 3);
+        CHECK(name(before, keys) == "C");
+        CHECK(cache.found() == 3);
+    }
+    SECTION("a chord object added finds them again")
+    {
+        band.write(keys, "G", 8, 4);
+        CHECK(cache.chords(band.song, keys, window).size() == 2);
+        CHECK(cache.found() == 3);
+    }
+    SECTION("the track's grid, the chord window and the user's names find them again")
+    {
+        band.song.updateTrack(keys, [](Track& track) { track.grid = NoteFraction{1, 8}; });
+        CHECK(name(band.song, keys) == "C");
+        CHECK(cache.found() == 3);
+        CHECK(cache.chords(band.song, keys, std::chrono::milliseconds{60}).size() == 1);
+        CHECK(cache.found() == 4);
+        const std::vector<OwnChord> own{{"Home", {4, 7}}};
+        CHECK(chordText(cache.chords(band.song, keys, window, own).front().chord, nullptr, own) ==
+              "CHome");
+        CHECK(cache.found() == 5);
+    }
+}
+
 // Prints each track's chords in a MIDI file bar by bar, to compare with what's heard:
 // MODAL_CHORDS_FILE names the file, and MODAL_CHORDS_LEAVE the tracks to leave out besides
 // channel 10, by parts of their names, with commas between.
