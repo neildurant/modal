@@ -496,9 +496,9 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 3: what follows it: the harmony commands, transposing, and the inspector's Chord block. Accepted on trial 20 December 2026.
     - [x] **Done** — From that trial: percussion sets Chase both ways, and `C`, `D` and `T` in the Tracks view, with `, t t`. Accepted on trial 20 December 2026.
     - [x] **Done** — Step 4: `importch10asdrums`. Accepted on trial 20 December 2026.
-- [ ] **To do** — A chord-name lane: a row showing the chords sounding across the page, e.g. Em9 · · · Cmaj7 · · · D/F# ·, so the harmony of a dense part, or of the parts a melody is written against, reads at a glance (plan agreed 20 December 2026). See [design.md](design.md#keys-and-chords).
-    - [ ] **To do** — Step 1: in the core: the chords across every pitched track heard. Tests. Internal.
-    - [ ] **To do** — Step 2: its rules settled on real songs, the names printed bar by bar. Trial, repeated as needed.
+- [ ] **Doing** — A chord-name lane: a row showing the cursor's track's chords across the page, e.g. Em9 · · · Cmaj7 · · · D/F# ·, so the harmony of a dense part reads at a glance (plan agreed 20 December 2026; one track's, 21 December 2026). See [design.md](design.md#keys-and-chords).
+    - [x] **Done** — Step 1: in the core: one track's chords, by `, h f`'s rules a bar at a time (`core::trackChords`). Tests, and the names printed bar by bar on real songs (`[.chords]`). Internal.
+    - [ ] **To do** — Step 2: kept for each track, found again only for a track that changes, and only while shown. Tests.
     - [ ] **To do** — Step 3: the ruler row, its look chosen from renders, and measured on a large song.
     - [ ] **To do** — Step 4: `, T c` and the `chordnames` setting. Trial.
     - [ ] **To do** — Step 5: grammar, configuration, README and the manual, for percussion tracks too. Review.

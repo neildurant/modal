@@ -42,6 +42,7 @@ add_library(modal_core STATIC
     tempo_shaping.cpp
     thru.cpp
     track.cpp
+    track_chords.cpp
     transforms.cpp
     version.cpp
 )

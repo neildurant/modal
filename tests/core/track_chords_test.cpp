@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The chords of one track, for the chord-name lane.
+
+#include "support/ppqn.hpp"
+
+#include <modal/core/chords.hpp>
+#include <modal/core/smf.hpp>
+#include <modal/core/song.hpp>
+#include <modal/core/track_chords.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+
+#include <chrono>
+#include <cstdint>
+#include <cstdlib>
+#include <initializer_list>
+#include <iostream>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+using namespace modal::core;
+
+namespace
+{
+
+// Notes within a thirty-second of each other are struck together.
+bool together(Tick first, Tick tick, Tick q)
+{
+    return tick - first <= q / 8;
+}
+
+// A song of several tracks in 4/4, its times in beats.
+struct Band
+{
+    explicit Band(Ppqn ppqn)
+        : q{ppqn.quarter()}
+        , song{ppqn}
+    {
+    }
+
+    TrackId part(std::initializer_list<int> pitches, Tick beat, Tick beats)
+    {
+        const auto id = song.addTrack("Part");
+        play(id, pitches, beat, beats);
+        return id;
+    }
+    void play(TrackId id, std::initializer_list<int> pitches, Tick beat, Tick beats)
+    {
+        song.updateEvents(id,
+                          [&](EventList& events)
+                          {
+                              for (const int pitch : pitches)
+                              {
+                                  events.insert({beat * q, Note{static_cast<std::uint8_t>(pitch),
+                                                                80, beats * q}});
+                              }
+                          });
+    }
+    void write(TrackId id, std::string_view name, Tick beat, Tick beats, bool muted = false)
+    {
+        ChordObject object;
+        object.start = beat * q;
+        object.length = beats * q;
+        object.chord = parseChord(name).value();
+        object.muted = muted;
+        song.addChordObject(id, object);
+    }
+
+    std::vector<std::string> names(TrackId id) const
+    {
+        std::vector<std::string> result;
+        const auto struck = [this](Tick first, Tick tick) { return together(first, tick, q); };
+        for (const auto& chord : trackChords(song, id, struck))
+        {
+            result.push_back(std::to_string(chord.start / q) + " " +
+                             chordText(chord.chord, nullptr) + " " + std::to_string(chord.end / q));
+        }
+        return result;
+    }
+
+    Tick q;
+    Song song;
+};
+
+using Names = std::vector<std::string>;
+
+bool named(const Track& track, std::string_view list)
+{
+    while (!list.empty())
+    {
+        const auto comma = std::min(list.find(','), list.size());
+        if (!list.substr(0, comma).empty() &&
+            track.name.find(list.substr(0, comma)) != std::string::npos)
+        {
+            return true;
+        }
+        list.remove_prefix(std::min(comma + 1, list.size()));
+    }
+    return false;
+}
+
+} // namespace
+
+TEST_CASE("a track's chords are found in its notes")
+{
+    const auto ppqn = GENERATE(kPpqn, Ppqn{96});
+    Band band{ppqn};
+    const auto keys = band.part({60, 64, 67}, 0, 4);
+    band.play(keys, {57, 60, 65}, 4, 4);
+    CHECK(band.names(keys) == Names{"0 C 4", "4 F/A 8"});
+}
+
+TEST_CASE("a track's chords are its own, whatever other tracks play")
+{
+    Band band{kPpqn};
+    const auto keys = band.part({60, 64, 67}, 0, 4);
+    const auto bass = band.part({45}, 0, 4);
+    band.part({62, 65, 69}, 0, 4);
+    CHECK(band.names(keys) == Names{"0 C 4"});
+    // A line of single notes has none.
+    CHECK(band.names(bass).empty());
+}
+
+TEST_CASE("a tune over a track's own chords isn't taken for part of them")
+{
+    Band band{kPpqn};
+    const auto keys = band.part({53, 57, 60}, 0, 4);
+    band.play(keys, {67}, 0, 1);
+    band.play(keys, {65}, 1, 1);
+    band.play(keys, {69}, 2, 2);
+    CHECK(band.names(keys) == Names{"0 F 4"});
+}
+
+TEST_CASE("a chord struck again is held in a track's chords")
+{
+    Band band{kPpqn};
+    const auto keys = band.part({60, 64, 67}, 0, 1);
+    band.play(keys, {60, 64, 67}, 2, 1);
+    band.play(keys, {62, 65, 69}, 4, 2);
+    CHECK(band.names(keys) == Names{"0 C 3", "4 Dm 6"});
+}
+
+TEST_CASE("a track's chord objects are named as written among its chords")
+{
+    Band band{kPpqn};
+    const auto keys = band.song.addTrack("Keys");
+    band.write(keys, "Am7", 0, 4);
+    band.write(keys, "G", 8, 4, true); // muted, so not heard
+    band.play(keys, {60, 64, 67}, 4, 4);
+    CHECK(band.names(keys) == Names{"0 Am7 4", "4 C 8"});
+}
+
+TEST_CASE("a percussion track has no chords")
+{
+    Band band{kPpqn};
+    const auto kit = band.part({36, 38, 42}, 0, 4);
+    band.song.updateTrack(kit, [](Track& track) { track.setPercussion(true); });
+    CHECK(band.names(kit).empty());
+}
+
+// Prints each track's chords in a MIDI file bar by bar, to compare with what's heard:
+// MODAL_CHORDS_FILE names the file, and MODAL_CHORDS_LEAVE the tracks to leave out besides
+// channel 10, by parts of their names, with commas between.
+TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]")
+{
+    const char* file = std::getenv("MODAL_CHORDS_FILE");
+    REQUIRE(file != nullptr);
+    const char* leave = std::getenv("MODAL_CHORDS_LEAVE");
+    auto imported = importSmfFile(file);
+    REQUIRE(imported.song);
+    const auto& song = *imported.song;
+    const auto struck = [&](Tick first, Tick tick)
+    {
+        const auto& tempo = song.tempo();
+        return tempo.toTime(tick) - tempo.toTime(first) <= std::chrono::milliseconds{30};
+    };
+    const auto& meter = song.meter();
+    for (const auto& track : song.tracks())
+    {
+        if (track->channel == 10 || (leave != nullptr && named(*track, leave)))
+        {
+            continue;
+        }
+        const auto began = std::chrono::steady_clock::now();
+        const auto chords = trackChords(song, track->id(), struck);
+        const std::chrono::duration<double, std::milli> took =
+            std::chrono::steady_clock::now() - began;
+        if (chords.empty())
+        {
+            continue;
+        }
+        std::cout << "\n== " << track->name << ": " << chords.size() << " chords in "
+                  << took.count() << " ms";
+        std::int64_t bar = -1;
+        for (const auto& chord : chords)
+        {
+            const auto at = meter.toBarBeatTick(chord.start);
+            if (at.bar != bar)
+            {
+                bar = at.bar;
+                std::cout << "\n" << bar << ":";
+            }
+            const auto beat = meter.signatureAt(chord.start).beatLength().toTicks(meter.ppqn());
+            const auto tenths = [&](Tick ticks) { return (10 * ticks + beat / 2) / beat; };
+            const auto from = 10 * (at.beat - 1) + tenths(at.tick);
+            const auto length = tenths(chord.end - chord.start);
+            std::cout << "  [" << from / 10 + 1 << "." << from % 10 << "] "
+                      << chordText(chord.chord, spellingKey(song, track->id(), chord.start)) << " ("
+                      << length / 10 << "." << length % 10 << ")";
+        }
+        std::cout << "\n";
+    }
+}
