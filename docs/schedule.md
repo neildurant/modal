@@ -499,8 +499,9 @@ Deliver in this order, building on linear recording:
 - [ ] **Doing** — A chord-name lane: a row showing the cursor's track's chords across the page, e.g. Em9 · · · Cmaj7 · · · D/F# ·, so the harmony of a dense part reads at a glance (plan agreed 20 December 2026; one track's, 21 December 2026). See [design.md](design.md#keys-and-chords).
     - [x] **Done** — Step 1: in the core: one track's chords, by `, h f`'s rules a bar at a time (`core::trackChords`). Tests, and the names printed bar by bar on real songs (`[.chords]`). Internal.
     - [x] **Done** — Step 2: kept for each track, found again only for a track that changes (`core::TrackChordCache`). Tests.
-    - [ ] **Doing** — Step 3: the ruler row, its look chosen from renders (blocks in teal, one chord per bar in the arrangement where they don't fit), and measured on a large song. Trial, with step 4.
-    - [ ] **Doing** — Step 4: `, T c` and the `chordnames` setting. Trial.
+    - [x] **Done** — Step 3: the ruler row, its look chosen from renders (blocks in teal, one chord per bar in the arrangement where they don't fit), and measured on a large song. Accepted on trial, 22 December 2026.
+    - [x] **Done** — Step 4: `, T c` and the `chordnames` setting. Accepted on trial, 22 December 2026.
+    - [ ] **To do** — Step 4a: the delay on first showing a long track, felt on trial: find only the bars edited, or those in view, or off the UI thread. Measure first.
     - [ ] **To do** — Step 5: grammar, configuration, README and the manual, for percussion tracks too. Review.
 - [ ] **To do** — Ghost notes, with remembered per-track choices (brought forward from milestone 15, 18 December 2026). See [design.md](design.md#views).
     - [ ] **To do** — Decide whether percussion tracks' ghosts are ticks in time rather than at their pitches (suggested 20 December 2026).
