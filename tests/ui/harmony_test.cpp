@@ -477,6 +477,159 @@ TEST_CASE("the key strip takes a row of the ruler only where the song has keys")
     CHECK(t.names().empty());
 }
 
+TEST_CASE("the chord-name lane has a named block for each chord")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const auto bar = ppqn.whole();
+    core::Song song{ppqn};
+    const auto piano = song.addTrack("Piano");
+    const std::vector<core::LaneChord> chords{
+        {0, 2 * bar, *core::parseChord("C")},
+        {2 * bar + bar / 4, 4 * bar, *core::parseChord("F#m7")},
+    };
+    const auto toX = [&](core::Tick tick) { return static_cast<int>(tick * 40 / bar); };
+    Region region;
+    addChordStrip(region, chords, song, piano, 0, 4 * bar, 60, toX, kCell, {});
+    REQUIRE(region.under.size() == 2);
+    CHECK(region.under[0].rect == Rect{1, 62, 79, 17});
+    CHECK(region.under[1].rect == Rect{91, 62, 69, 17}); // its odd start shows
+    REQUIRE(region.text.size() == 2);
+    CHECK(region.text[0].text == U"C");
+    CHECK(region.text[0].x == 2);
+    CHECK(region.text[1].text == U"F#m7");
+    CHECK(region.text[1].x == 92);
+
+    // Scrolled, it's named from the left edge.
+    Region scrolled;
+    addChordStrip(scrolled, chords, song, piano, bar, 4 * bar, 0,
+                  [&](core::Tick tick) { return toX(tick - bar); }, kCell, {});
+    REQUIRE(scrolled.text.size() == 2);
+    CHECK(scrolled.text[0].text == U"C");
+    CHECK(scrolled.text[0].x == 2);
+
+    // With little room, cut short keeping its root, or left out, the block staying.
+    Region narrow;
+    addChordStrip(narrow, chords, song, piano, 0, 4 * bar, 0,
+                  [&](core::Tick tick) { return toX(tick) / 2; }, kCell, {});
+    REQUIRE(narrow.text.size() == 2);
+    CHECK(narrow.text[1].text == U"F#\u2026");
+    Region narrower;
+    addChordStrip(narrower, chords, song, piano, 0, 4 * bar, 0,
+                  [&](core::Tick tick) { return toX(tick) / 4; }, kCell, {});
+    CHECK(narrower.under.size() == 2);
+    REQUIRE(narrower.text.size() == 1);
+    CHECK(narrower.text[0].text == U"C");
+}
+
+TEST_CASE("the chord-name lane in bars too short for their chords shows one heard for half the bar")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const auto bar = ppqn.whole();
+    const auto beat = ppqn.quarter();
+    core::Song song{ppqn};
+    const auto piano = song.addTrack("Piano");
+    const auto chord = [](std::string_view name) { return *core::parseChord(name); };
+    const std::vector<core::LaneChord> chords{
+        {0, 3 * beat, chord("Am7")}, // three beats of the first bar
+        {3 * beat, bar, chord("D7")},
+        {bar, bar + beat, chord("G")}, // none for half the second
+        {bar + beat, bar + 2 * beat + beat / 2, chord("Em")},
+        {bar + 2 * beat + beat / 2, 2 * bar, chord("A7")},
+        {2 * bar, 4 * bar, chord("Dm")}, // two bars, with room enough
+    };
+    // Five cells to a bar.
+    const auto toX = [&](core::Tick tick) { return static_cast<int>(tick * 50 / bar); };
+    Region region;
+    addChordStrip(region, chords, song, piano, 0, 4 * bar, 0, toX, kCell, {}, true);
+    std::vector<std::u32string> names;
+    for (const auto& run : region.text)
+        names.push_back(run.text);
+    CHECK(names == std::vector<std::u32string>{U"Am7", U"Dm"});
+    REQUIRE(region.under.size() == 2);
+    CHECK(region.under[0].rect.width == 49); // the whole bar
+    CHECK(region.under[1].rect.x == 101);
+
+    // Wide enough for each, each.
+    Region wide;
+    addChordStrip(
+        wide, chords, song, piano, 0, 4 * bar, 0, [&](core::Tick tick) { return toX(tick) * 8; },
+        kCell, {}, true);
+    CHECK(wide.text.size() == chords.size());
+}
+
+TEST_CASE("the chord-name lane shows the cursor's track's chords in a ruler row while it's on")
+{
+    Harmony t;
+    const auto piano = t.document.song().tracks()[0]->id();
+    t.document.edit(
+        "Chords", {},
+        [&](core::Song& song)
+        {
+            song.updateEvents(
+                piano,
+                [&](core::EventList& events)
+                {
+                    events = {};
+                    for (const int pitch : {64, 68, 71})
+                        events.insert({0, core::Note{static_cast<std::uint8_t>(pitch), 90, t.bar}});
+                    for (const int pitch : {62, 65, 69})
+                        events.insert(
+                            {t.bar, core::Note{static_cast<std::uint8_t>(pitch), 90, t.bar}});
+                });
+        });
+    t.ws.refresh();
+    // The lane's names.
+    const auto chords = [&]
+    {
+        std::vector<std::pair<int, std::u32string>> found;
+        for (const auto& region : t.ws.frame())
+            for (const auto& run : region.text)
+                if (run.style.foreground == Role::Density4)
+                    found.emplace_back(run.x, run.text);
+        std::ranges::sort(found);
+        std::vector<std::u32string> result;
+        for (auto& [x, text] : found)
+            result.push_back(std::move(text));
+        return result;
+    };
+    const auto rows = [&] { return t.ws.arrangement().page().rulerRows(); };
+    const int without = rows();
+    CHECK(chords().empty());
+    t.ws.setChordNames(true);
+    CHECK(rows() == without + 1);
+    CHECK(chords() == std::vector<std::u32string>{U"E", U"Dm"});
+    t.type(U"j"); // the drums: none
+    CHECK(chords().empty());
+    CHECK(rows() == without + 1);
+    t.type(U"k");
+    t.ws.show(ViewKind::PianoRoll);
+    CHECK(chords() == std::vector<std::u32string>{U"E", U"Dm"});
+    // An edit shows at once.
+    t.document.edit("More", {},
+                    [&](core::Song& song)
+                    {
+                        song.updateEvents(piano, [&](core::EventList& events)
+                                          { events.insert({0, core::Note{74, 90, t.bar}}); });
+                    });
+    t.ws.refresh();
+    CHECK(chords() == std::vector<std::u32string>{U"E7", U"Dm"});
+    // Not in a window with no room for it.
+    t.ws.resize(140 * kCell.width, 12 * kCell.height, kCell);
+    CHECK(chords().empty());
+    t.ws.resize(140 * kCell.width, 35 * kCell.height, kCell);
+    t.ws.setChordNames(false);
+    CHECK(chords().empty());
+
+    // , T c toggles it.
+    t.ws.setLineHandler({});
+    t.type(U",Tc");
+    CHECK(t.ws.message() == "The cursor's track's chords named in the ruler");
+    CHECK(chords() == std::vector<std::u32string>{U"E7", U"Dm"});
+    t.type(U",Tc");
+    CHECK(t.ws.message() == "Chord names hidden");
+    CHECK(chords().empty());
+}
+
 TEST_CASE("the leader then h and t transposes all of the key here, leaving the notes")
 {
     Harmony t{MODAL_ANY_PPQN()};

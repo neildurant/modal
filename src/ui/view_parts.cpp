@@ -1394,6 +1394,142 @@ void addKeyStrip(Region& region, const core::Song& song, core::Tick from, core::
     }
 }
 
+namespace
+{
+
+// A chord's name as the lane shows it.
+std::u32string laneName(const core::LaneChord& chord, const core::Song& song,
+                        std::optional<core::TrackId> track, core::OwnChords own)
+{
+    return decodeUtf8(
+        core::chordText(chord.chord, core::spellingKey(song, track, chord.start), own));
+}
+
+// The chords as shown where a bar's are too close to name: in each bar where a chord starts with
+// no room for its name, the one heard for half the bar or more over the whole bar, or none.
+std::vector<core::LaneChord> byBar(std::span<const core::LaneChord> chords,
+                                   const core::MeterMap& meter, core::Tick from, core::Tick to,
+                                   const std::function<bool(const core::LaneChord&)>& fits)
+{
+    std::vector<core::LaneChord> shown;
+    auto next = std::ranges::find_if(chords, [&](const auto& c) { return c.end > from; });
+    if (next == chords.end())
+        return shown;
+    for (auto bar = meter.toBarBeatTick(std::max(next->start, from)).bar;
+         meter.barStart(bar) < to && next != chords.end(); ++bar)
+    {
+        const auto start = meter.barStart(bar);
+        const auto end = meter.barStart(bar + 1);
+        auto after = next;
+        while (after != chords.end() && after->start < end)
+            ++after;
+        const bool crowded =
+            std::any_of(next, after, [&](const auto& c) { return c.start >= start && !fits(c); });
+        if (!crowded)
+        {
+            for (auto c = next; c != after; ++c)
+            {
+                if (c->start >= start)
+                    shown.push_back(*c);
+                // One carried in, where the bar before didn't show it.
+                else if (shown.empty() || shown.back().end <= start)
+                    shown.push_back({start, c->end, c->chord});
+            }
+        }
+        else
+        {
+            // What's carried in from before stops at the bar.
+            if (!shown.empty() && shown.back().end > start)
+                shown.back().end = start;
+            const core::LaneChord* most = nullptr;
+            core::Tick longest = 0;
+            for (auto c = next; c != after; ++c)
+            {
+                const auto heard = std::min(c->end, end) - std::max(c->start, start);
+                if (heard > longest)
+                {
+                    longest = heard;
+                    most = &*c;
+                }
+            }
+            if (most != nullptr && 2 * longest >= end - start)
+                shown.push_back({start, end, most->chord});
+        }
+        // The last may carry on into the next bar.
+        next = after;
+        if (next != chords.begin() && std::prev(next)->end > end)
+            --next;
+    }
+    // One held across bars is one.
+    std::vector<core::LaneChord> joined;
+    for (auto& chord : shown)
+    {
+        if (chord.end <= chord.start)
+            continue;
+        if (!joined.empty() && joined.back().end == chord.start &&
+            joined.back().chord == chord.chord)
+            joined.back().end = chord.end;
+        else
+            joined.push_back(std::move(chord));
+    }
+    return joined;
+}
+
+} // namespace
+
+void addChordStrip(Region& region, std::span<const core::LaneChord> chords, const core::Song& song,
+                   std::optional<core::TrackId> track, core::Tick from, core::Tick to, int y,
+                   const std::function<int(core::Tick)>& toX, CellSize cell, core::OwnChords own,
+                   bool bars)
+{
+    constexpr std::uint8_t kBlock = 120;
+    const int line = std::max(hairline(cell), 1);
+    const int edge = region.bounds.width > 0 ? std::min(toX(to), region.bounds.width) : toX(to);
+    // The cells a chord's name has, from where it starts or comes into view to where it ends.
+    const auto room = [&](const core::LaneChord& chord)
+    {
+        const int x0 = toX(std::max(chord.start, from)) + line;
+        const int x1 = std::min(toX(std::min(chord.end, to)), edge);
+        return static_cast<std::size_t>(std::max(x1 - x0 - line, 0) / cell.width);
+    };
+    std::vector<core::LaneChord> barred;
+    if (bars)
+    {
+        barred = byBar(chords, track ? song.meter(*track) : song.meter(), from, to,
+                       [&](const core::LaneChord& chord)
+                       { return laneName(chord, song, track, own).size() <= room(chord); });
+        chords = barred;
+    }
+    for (const auto& chord : chords)
+    {
+        if (chord.end <= from || chord.start >= to)
+            continue;
+        const int x0 = toX(std::max(chord.start, from)) + line;
+        const int x1 = std::min(toX(std::min(chord.end, to)), edge);
+        if (x1 <= x0)
+            continue;
+        region.under.push_back(
+            {{x0, y + 2 * line, x1 - x0, cell.height - 3 * line}, Role::Density2, kBlock});
+        auto name = laneName(chord, song, track, own);
+        const auto cells = room(chord);
+        if (name.size() > cells)
+        {
+            // Its root: a letter, and a sharp or flat after it.
+            const std::size_t root =
+                name.size() > 1 && (name[1] == U'#' || name[1] == U'b' || name[1] == U'\u266F' ||
+                                    name[1] == U'\u266D')
+                    ? 2
+                    : 1;
+            if (cells < root + 1)
+                continue;
+            name.resize(cells - 1);
+            name += U'\u2026';
+        }
+        region.text.push_back(
+            {x0 + line, y, std::move(name), {Role::Density4, Role::Background, kBold}});
+    }
+}
+
 void addRangeBracket(Region& region, const RangeBracket& bracket, int bottom, CellSize cell)
 {
     if (bracket.x1 <= bracket.x0)

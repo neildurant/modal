@@ -2669,6 +2669,17 @@ std::optional<bool> Workspace::runToggleCommand(std::string_view command)
                    MessageKind::Information);
         return true;
     }
+    if (command == "chord-names-toggle")
+    {
+        if (lineHandler_)
+            lineHandler_("set chordnames!");
+        else
+            setChordNames(!chordNames_);
+        setMessage(chordNames_ ? "The cursor's track's chords named in the ruler"
+                               : "Chord names hidden",
+                   MessageKind::Information);
+        return true;
+    }
     if (command == "note-names-toggle")
     {
         if (lineHandler_)
@@ -3851,6 +3862,20 @@ void Workspace::setThru(bool on)
     thru_ = on;
     if (player_)
         player_->setThru(on);
+}
+
+void Workspace::setChordNames(bool shown)
+{
+    chordNames_ = shown;
+    refresh();
+    layOut();
+}
+
+std::span<const core::LaneChord> Workspace::laneChords(core::TrackId id) const
+{
+    if (!chordNames_)
+        return {};
+    return chordCache_.chords(document_.song(), id, chordWindow_, ownChords_);
 }
 
 void Workspace::setRewind(bool rewind)

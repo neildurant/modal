@@ -38,6 +38,7 @@
 | `` ownmeter `` | `` on `` | Whether the arrangement tints a track's bars where it has a meter of its own, rather than following the song's |
 | `` notenames `` | `` on `` | Whether wide piano-roll notes show their names |
 | `` scalerows `` | `` off `` | Whether the piano roll tints the rows in the key's scale, its tonic's more, rather than shading the black keys' |
+| `` chordnames `` | `` off `` | Whether the piano roll's and arrangement's rulers name the chords of the cursor's track |
 | `` rewind `` | `` on `` | Whether the play-from marker, which Space plays from, stays put when playback stops (on), or moves to where it stopped (off) |
 
 : Application settings and startup defaults. {#tbl-settings tbl-colwidths="[26,12,62]"}

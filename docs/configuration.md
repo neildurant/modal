@@ -129,6 +129,7 @@ After keys that start longer bindings, such as `g`, `z`, `]` or the leader, and 
 | `ownmeter` | `on` | Whether the arrangement tints a track's bars where it has a meter of its own, rather than following the song's; `, T b` turns it on or off |
 | `notenames` | `on` | Show the pitch or drum name inside piano-roll notes when it fits. `, T n` toggles it |
 | `scalerows` | `off` | Tint the piano roll's rows in the key's scale, its tonic's more, rather than shading the black keys'. `zs` or `, T k` toggles it |
+| `chordnames` | `off` | Name the cursor's track's chords in a row of the piano roll's and arrangement's rulers, the chord-name lane. `, T c` toggles it |
 | `rewind`     | `on`    | Whether the play-from marker, which Space plays from, stays put when playback stops (`on`), or moves to where it stopped (`off`) |
 
 ## Themes

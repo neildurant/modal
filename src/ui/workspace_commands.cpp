@@ -820,6 +820,9 @@ constexpr std::array kSharedCommands{
     CommandInfo{.name = "scale-rows-toggle",
                 .description = "Tint the piano roll's rows in the key's scale, or shade the "
                                "black keys'"},
+    CommandInfo{.name = "chord-names-toggle",
+                .description = "Show or hide the chord-name lane: the cursor's track's chords, in "
+                               "the ruler"},
     CommandInfo{.name = "note-names-toggle",
                 .description = "Show or hide names inside piano-roll notes"},
     CommandInfo{.name = "thru-toggle", .description = "Turn MIDI Thru on or off for every track"},

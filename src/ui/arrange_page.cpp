@@ -288,6 +288,19 @@ int ArrangePage::keyRows() const
                                                                                              : 0;
 }
 
+int ArrangePage::chordRows() const
+{
+    // Where it leaves room for two tracks below the ruler, as the key strip does.
+    return chordLane_ && main_.height >= (5 + tempoRows() + keyRows() + 1 + 2) * cell_.height ? 1
+                                                                                              : 0;
+}
+
+void ArrangePage::setChordLane(bool shown)
+{
+    chordLane_ = shown;
+    follow();
+}
+
 int ArrangePage::trackRowsInView() const
 {
     return std::max(main_.height / cell_.height - rulerRows(), 1);
@@ -537,7 +550,8 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
                              std::optional<Selected> selected,
                              const std::vector<core::TrackId>& moving, bool ownMeters,
                              bool recording, const core::ArmedSpans& ranges,
-                             const TakeChoice* choice) const
+                             const TakeChoice* choice, std::span<const core::LaneChord> laneChords,
+                             core::OwnChords own) const
 {
     const int columns = (main_.width + cell_.width - 1) / cell_.width;
     const int rows = (main_.height + cell_.height - 1) / cell_.height;
@@ -1077,6 +1091,13 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
         addKeyStrip(
             timeline, song_, leftTick_, shownEnd, (kTempoRow + tempoRows()) * cell_.height,
             [&](core::Tick tick) { return scale.toX(tick); }, cell_);
+    }
+    if (chordRows() > 0 && track_ < tracks.size())
+    {
+        addChordStrip(
+            timeline, laneChords, song_, tracks[track_]->id(), leftTick_, shownEnd,
+            (kTempoRow + tempoRows() + keyRows()) * cell_.height,
+            [&](core::Tick tick) { return scale.toX(tick); }, cell_, own, true);
     }
     // The labels' lines through the ruler and the section strip, over its blocks, a row at a
     // time, broken only where a caption of the row sits across a line, so the line never runs

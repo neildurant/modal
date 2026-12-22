@@ -12,6 +12,7 @@
 #include <modal/core/song.hpp>
 #include <modal/core/tick.hpp>
 #include <modal/core/track.hpp>
+#include <modal/core/track_chords.hpp>
 #include <modal/ui/command_line.hpp>
 #include <modal/ui/commands.hpp>
 #include <modal/ui/frame.hpp>
@@ -381,6 +382,10 @@ public:
 
     // The modalrc's own names for chords, by which they're shown and read before the standard ones.
     virtual core::OwnChords ownChords() const { return {}; }
+    // Whether the rulers show the chord-name lane (chordnames), and a track's chords for it,
+    // found only while it shows.
+    virtual bool chordNames() const { return false; }
+    virtual std::span<const core::LaneChord> laneChords(core::TrackId) const { return {}; }
 
     // A meter the user chose, typed in a field or at the prompt, offered from now on if it
     // isn't among the built-in ones.

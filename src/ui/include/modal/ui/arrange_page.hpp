@@ -6,6 +6,7 @@
 #include <modal/core/note_fraction.hpp>
 #include <modal/core/song.hpp>
 #include <modal/core/tick.hpp>
+#include <modal/core/track_chords.hpp>
 #include <modal/ui/frame.hpp>
 #include <modal/ui/track_fields.hpp>
 
@@ -35,8 +36,9 @@ class ArrangePage
 public:
     // The rows above the tracks, from the song's largest divisions to its smallest: the
     // section strip, labels' names, the play-from marker and the conductor's marks, the
-    // conductor's meters, the tempo strip while it shows, the keys where the song has any, and
-    // bar numbers, directly above the bars they number and beside the track column's heading.
+    // conductor's meters, the tempo strip while it shows, the keys where the song has any, the
+    // cursor's track's chords while the chord-name lane shows, and bar numbers, directly above
+    // the bars they number and beside the track column's heading.
     static constexpr int kSectionRow = 0;
     static constexpr int kLabelRow = 1;
     static constexpr int kSignRow = 2;
@@ -44,8 +46,11 @@ public:
     static constexpr int kTempoRow = 4;
     int tempoRows() const; // the tempo strip's, none while it's hidden
     int keyRows() const;   // the key strip's: one, or none without keys or the room
-    int rulerRows() const { return 5 + tempoRows() + keyRows(); }
-    int numberRow() const { return 4 + tempoRows() + keyRows(); }
+    int chordRows() const; // the chord-name lane's: one while it shows and there's room
+    int rulerRows() const { return 5 + tempoRows() + keyRows() + chordRows(); }
+    int numberRow() const { return 4 + tempoRows() + keyRows() + chordRows(); }
+    // Shows or hides the chord-name lane's row.
+    void setChordLane(bool shown);
     // The track column: the track's number, its name, its buttons, then a line, as wide as
     // they need. The name's width and the buttons are settings rather than fixed, so they can
     // later be configured.
@@ -143,7 +148,9 @@ public:
                     std::optional<Selected> selected = std::nullopt,
                     const std::vector<core::TrackId>& moving = {}, bool ownMeters = true,
                     bool recording = false, const core::ArmedSpans& ranges = {},
-                    const TakeChoice* choice = nullptr) const;
+                    const TakeChoice* choice = nullptr,
+                    std::span<const core::LaneChord> laneChords = {},
+                    core::OwnChords own = {}) const;
 
     // The cursor's track, bar (of the track's last) and meter, and the length of time in a
     // column, for the status line.
@@ -197,6 +204,7 @@ private:
     std::vector<TrackField> columns_{arrangementColumns().begin(), arrangementColumns().end()};
     std::vector<core::TrackId> takeTracks_;
     std::vector<core::TrackId> expandedTakeTracks_;
+    bool chordLane_ = false;
     std::optional<std::pair<core::TrackId, std::size_t>> choosingTake_;
     Rect main_;
     CellSize cell_{1, 1};

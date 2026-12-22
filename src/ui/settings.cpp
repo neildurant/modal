@@ -190,6 +190,10 @@ Settings::Settings()
                   "Whether the piano roll tints the rows in the key's scale, its tonic's more, "
                   "rather than shading the black keys'",
                   false),
+          setting("chordnames",
+                  "Whether the piano roll's and arrangement's rulers name the chords of the "
+                  "cursor's track",
+                  false),
           setting("rewind",
                   "Whether the play-from marker, which Space plays from, stays put when "
                   "playback stops (on), or moves to where it stopped (off)",

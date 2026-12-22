@@ -127,6 +127,7 @@ void ArrangeView::resize(const WindowLayout& layout, int width, CellSize cell)
     width_ = width;
     cell_ = cell;
     page_.setTakeLanes(host_.expandedTakeTracks(), host_.takeChoice());
+    page_.setChordLane(host_.chordNames());
     page_.resize(layout.main, cell);
 }
 
@@ -134,6 +135,12 @@ const core::MeterMap& ArrangeView::meter() const
 {
     const auto id = trackId();
     return id ? document_.song().meter(*id) : document_.song().meter();
+}
+
+std::span<const core::LaneChord> ArrangeView::chordsHere() const
+{
+    const auto id = trackId();
+    return host_.chordNames() && id ? host_.laneChords(*id) : std::span<const core::LaneChord>{};
 }
 
 std::optional<core::TrackId> ArrangeView::trackId() const
@@ -1747,7 +1754,7 @@ void ArrangeView::addRegions(Frame& frame) const
     page_.addRegions(frame, player != nullptr ? std::optional{player->marker()} : std::nullopt,
                      selected, host_.movingTracks(), host_.ownMeter(),
                      player != nullptr && player->recording(), host_.armedRanges(),
-                     host_.takeChoice());
+                     host_.takeChoice(), chordsHere(), host_.ownChords());
     if (layout_.top.empty())
         return;
     if (layout_.top.size() > 1)
@@ -1845,12 +1852,14 @@ void ArrangeView::restore(const core::EditPlace& place)
 void ArrangeView::refresh()
 {
     page_.setSong(document_.song());
+    page_.setChordLane(host_.chordNames());
 }
 
 void ArrangeView::showSong()
 {
     page_ = ArrangePage{document_.song()};
     page_.setTakeLanes(host_.expandedTakeTracks(), host_.takeChoice());
+    page_.setChordLane(host_.chordNames());
     page_.resize(layout_.main, cell_);
     pitches_.clear();
 }

@@ -7,6 +7,7 @@
 #include <modal/core/document.hpp>
 #include <modal/core/drum_map_file.hpp>
 #include <modal/core/player.hpp>
+#include <modal/core/smf.hpp>
 #include <modal/core/song_file.hpp>
 #include <modal/core/takes.hpp>
 #include <modal/ui/arrange_page.hpp>
@@ -1110,6 +1111,45 @@ TEST_CASE("a sample of the key strip", "[.sample]")
         {
             window->draw(view.frame(), *builtInTheme(theme));
             CHECK(window->saveFrame(base + "-keys-" + name + "-" + theme + ".bmp"));
+        }
+    }
+}
+
+TEST_CASE("a sample of the chord-name lane", "[.sample]")
+{
+    // MODAL_CHORDS_FILE names a MIDI file, MODAL_CHORDS_TRACK part of a track's name and
+    // MODAL_CHORDS_BAR the bar to start at.
+    auto window = offscreen(1400, 560);
+    const char* path = std::getenv("MODAL_SAMPLE_BMP");
+    std::string base = path != nullptr ? path : "sample.bmp";
+    base = base.substr(0, base.rfind('.'));
+    const char* file = std::getenv("MODAL_CHORDS_FILE");
+    REQUIRE(file != nullptr);
+    const char* named = std::getenv("MODAL_CHORDS_TRACK");
+    const char* at = std::getenv("MODAL_CHORDS_BAR");
+    auto imported = modal::core::importSmfFile(file);
+    REQUIRE(imported.song);
+    modal::core::Document document{std::move(*imported.song)};
+    CommandRegistry registry;
+    Workspace view{registry, document};
+    view.resize(window->pixelWidth(), window->pixelHeight(), window->cellSize());
+    view.setChordNames(true);
+    view.run("view-arrangement", 0);
+    for (const auto& track : document.song().tracks())
+    {
+        if (named == nullptr || track->name.find(named) != std::string::npos)
+            break;
+        view.handle(Key::typed(U'j'), 0);
+    }
+    for (int bar = 1; at != nullptr && bar < std::atoi(at); ++bar)
+        view.handle(Key::typed(U'l'), 0);
+    for (const auto* name : {"view-arrangement", "view-piano-roll"})
+    {
+        view.run(name, 0);
+        for (const auto* theme : {"darker", "light"})
+        {
+            window->draw(view.frame(), *builtInTheme(theme));
+            CHECK(window->saveFrame(base + "-chords-" + name + "-" + theme + ".bmp"));
         }
     }
 }

@@ -298,6 +298,8 @@ public:
     }
     // How far apart notes can start and still be a chord, for the chord tools.
     void setChordWindow(std::chrono::milliseconds window) { chordWindow_ = window; }
+    // Shows or hides the chord-name lane (chordnames).
+    void setChordNames(bool shown);
     // How velocity changes keep within their limits: the velclip and velfloor settings.
     void setVelocityLimits(core::VelocityLimits limits) { velocityLimits_ = limits; }
     // Whether q moves the pedalling with its notes, keeps it where it is, or asks (the
@@ -641,6 +643,8 @@ private:
     bool scaleRows() const override { return scaleRows_; }
     bool sustainTails() const override { return sustainTails_; }
     bool sustainTint() const override { return sustainTint_; }
+    bool chordNames() const override { return chordNames_; }
+    std::span<const core::LaneChord> laneChords(core::TrackId id) const override;
     std::vector<std::string> outputPorts() const override
     {
         return portFinder_ ? portFinder_("").ports : std::vector<std::string>{};
@@ -1607,8 +1611,10 @@ private:
     bool sustainTails_ = true; // sustaintails
     bool sustainTint_ = false; // sustaintint
     bool noteNames_ = true;
-    bool scaleRows_ = false; // scalerows
-    bool refused_ = false;   // the last key's command, refused or given up
+    bool scaleRows_ = false;  // scalerows
+    bool chordNames_ = false; // chordnames
+    mutable core::TrackChordCache chordCache_;
+    bool refused_ = false; // the last key's command, refused or given up
     std::chrono::milliseconds humanizeTime_{10};
     int humanizeVelocity_ = 8;
     std::mt19937_64 random_{std::random_device{}()};

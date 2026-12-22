@@ -1487,3 +1487,11 @@ Names were added for chords that had none: `9#5`, `9b5`, `7b9#5`, `7b9b5`, `7#9#
 **A bar at a time.** `, h f` decides once, for all the notes it's given, whether a tune runs on top and a bass line under. Over a whole track one passage's tune then took the top note out of chords everywhere (`B7/A` for `B7#5/A` in a passage with none). Found bar by bar, each name is the one `, h f` gives on that bar, and an edit need only find its own bar again.
 
 **Only while shown, and kept.** The lane is off by default, so it costs nothing unless wanted; while shown, each track's chords are kept until its events, chord objects or the user's chord names change, as an edit replaces only the track it changes.
+
+## The chord-name lane's look (22 December 2026)
+
+**Blocks, not dots.** A name where each chord starts with a dot on each beat while it held, as first sketched, was rendered beside a block over each chord's length, as the key strip has. The blocks were chosen: in a part played by hand chords often stop short and start late, and a block shows where each ends, where dots made a chord that had stopped look like one still held.
+
+**Teal, not the labels' orange.** The names were first in the section labels' orange on a brownish block, loud beside the key strip. They're now in shades of the notes' colour, the density colours the arrangement already uses, a deeper block and a lighter name, so the row tones with the key strip above it, as the light theme's green does there.
+
+**One chord per bar in the arrangement where they don't fit.** At the arrangement's usual zoom a bar is a few cells wide, and a part changing chord within most bars left most names out and the row in fragments. Where a chord starting in a bar has no room for its name, the bar shows the chord heard for half of it or more, over the whole bar, and nothing where none is: the bar's harmony at a glance, not a guess at it.

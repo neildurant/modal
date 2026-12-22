@@ -145,6 +145,8 @@ private:
     // The bars of the cursor's track holding an event a query matches, in order.
     std::vector<std::int64_t> matchBars(const core::EventQuery& query) const;
     std::optional<core::TrackId> trackId() const;
+    // The cursor's track's chords, while the chord-name lane shows.
+    std::span<const core::LaneChord> chordsHere() const;
     Inspection inspection() const;
     // Sets the section's name or length from the inspector, or says why it can't.
     std::optional<std::string> setSectionField(std::size_t section, const std::string& heading,
