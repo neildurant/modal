@@ -51,6 +51,7 @@ std::vector<LaneChord> trackChords(const Song& song, TrackId id,
         const auto grid = std::max<Tick>(track->grid.toTicks(song.ppqn()), 1);
         // A bar at a time, as , h f finds them, so that whether there's a tune on top or a bass
         // line under is decided for each bar, not once for the whole track.
+        const auto pedals = sustainHeard(events, sections.back());
         std::vector<ChordObject> known(objects.begin(), objects.end());
         std::size_t next = 0;
         while (next < notes.size())
@@ -65,6 +66,8 @@ std::vector<LaneChord> trackChords(const Song& song, TrackId id,
             ChordFinding how{
                 .meter = meter, .sections = sections, .existing = known, .together = together};
             how.own = own;
+            how.pedals = pedals;
+            how.voiced = false;
             how.snap = [&meter, grid](Tick tick) { return nearestGridLine(meter, tick, grid); };
             how.shortest = grid;
             for (auto& found : findChords(events, inBar, how).objects)

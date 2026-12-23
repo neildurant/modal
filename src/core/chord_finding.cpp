@@ -160,15 +160,10 @@ bool chordStruck(std::span<const Played> played, const Pool& pool, OwnChords own
 std::vector<Played> notesPlayed(const EventList& events, std::span<const std::size_t> which,
                                 const ChordFinding& how)
 {
-    EventList heard;
-    for (const auto& event : events.all())
-    {
-        if (!event.muted)
-        {
-            heard.insert(event);
-        }
-    }
-    const auto pedals = pedalRegions(heard, 64, how.sections.empty() ? 0 : how.sections.back());
+    const auto read = how.pedals
+                          ? std::vector<PedalRegion>{}
+                          : sustainHeard(events, how.sections.empty() ? 0 : how.sections.back());
+    const auto pedals = how.pedals.value_or(read);
     auto pedal = pedals.begin();
     std::vector<Played> played;
     for (const auto i : which)
@@ -1084,6 +1079,15 @@ FoundChords Finder::found() const
             continue;
         }
         const auto end = endOf(run, start, limit);
+        if (!how_.voiced)
+        {
+            ChordObject named;
+            named.chord = run.chord;
+            named.start = start;
+            named.length = end - start;
+            result.objects.push_back(std::move(named));
+            continue;
+        }
         const auto pitches = pitchesOf(run.opening);
         int loudness = 0;
         for (const auto n : run.notes)
@@ -1205,6 +1209,19 @@ ChordObject voicedNearest(const Chord& chord, std::span<const int> pitches)
         }
     }
     return best;
+}
+
+std::vector<PedalRegion> sustainHeard(const EventList& events, Tick songEnd)
+{
+    EventList heard;
+    for (const auto& event : events.all())
+    {
+        if (!event.muted)
+        {
+            heard.insert(event);
+        }
+    }
+    return pedalRegions(heard, kSustain, songEnd);
 }
 
 FoundChords findChords(const EventList& events, std::span<const std::size_t> which,

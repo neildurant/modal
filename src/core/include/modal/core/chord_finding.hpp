@@ -5,11 +5,13 @@
 #include <modal/core/chord_object.hpp>
 #include <modal/core/event.hpp>
 #include <modal/core/meter_map.hpp>
+#include <modal/core/pedalling.hpp>
 #include <modal/core/tick.hpp>
 #include <modal/core/track.hpp>
 
 #include <cstddef>
 #include <functional>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -46,6 +48,12 @@ struct ChordFinding
     Line bass = Line::Auto;
     // The user's own names, found for three different notes or more, as they're played.
     OwnChords own = {};
+    // Where the sustain pedal holds notes on, as sustainHeard() gives them, for a caller finding
+    // a track's chords a part at a time; nothing to read them from the events here.
+    std::optional<std::span<const PedalRegion>> pedals = {};
+    // Whether to voice each object as nearly as it was played and say which notes it replaces;
+    // without, only each chord and its time, for naming them, which is much quicker.
+    bool voiced = true;
 };
 
 struct FoundChords
@@ -60,6 +68,10 @@ struct FoundChords
 // muted notes and those starting within an existing object are passed over.
 FoundChords findChords(const EventList& events, std::span<const std::size_t> which,
                        const ChordFinding& how);
+
+// Where the sustain pedal is down in a track's events, its muted events left out, to the song's
+// end.
+std::vector<PedalRegion> sustainHeard(const EventList& events, Tick songEnd);
 
 // The chord object, at no time yet, whose Register, Inversion and Shape play nearest these
 // pitches, lowest first; with Leading off.

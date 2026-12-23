@@ -68,6 +68,13 @@ struct Playing
         how.melody = melody;
         how.bass = bass;
         how.own = own;
+        how.voiced = voiced;
+        // Read here, as a caller finding a track a part at a time reads them once for it.
+        const auto pedals = sustainHeard(events, sections.back());
+        if (pedalsGiven)
+        {
+            how.pedals = pedals;
+        }
         found = findChords(events, all, how);
     }
 
@@ -138,6 +145,8 @@ struct Playing
     ChordFinding::Line bass = ChordFinding::Line::Auto;
     std::vector<OwnChord> own;
     bool asPlayed = false;
+    bool voiced = true;
+    bool pedalsGiven = false;
     FoundChords found;
 };
 
@@ -365,6 +374,32 @@ TEST_CASE("a chord broken over the pedal is found, and the pedal doesn't blur tw
         CHECK(p.names() == Names{"C", "Dm"});
         CHECK(p.times() == Ticks{0, 16, 16, 32});
     }
+}
+
+TEST_CASE("chords found only to be named, with the pedal read once, are the ones found to be made")
+{
+    Playing p{MODAL_ANY_PPQN()};
+    const auto s = p.s;
+    p.pedal(0, 15 * s);
+    for (const auto& [pitch, at] : {std::pair{48, 0}, {55, 2}, {64, 4}, {55, 6}})
+    {
+        p.play({pitch}, at * s, 2 * s);
+    }
+    p.play({50, 53, 57}, 16 * s, 12 * s);
+    p.play({72}, 20 * s, 2 * s);
+    p.play({43, 53, 59, 62}, 32 * s, 16 * s);
+    p.find();
+    const auto names = p.names();
+    const auto times = p.times();
+    REQUIRE(names == Names{"C", "Dm", "G7"});
+    REQUIRE_FALSE(p.found.used.empty());
+
+    p.voiced = false;
+    p.pedalsGiven = true;
+    p.find();
+    CHECK(p.names() == names);
+    CHECK(p.times() == times);
+    CHECK(p.found.used.empty());
 }
 
 TEST_CASE("notes that make no known chord stay, and are counted")
