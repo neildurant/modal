@@ -1513,3 +1513,7 @@ Names were added for chords that had none: `9#5`, `9b5`, `7b9#5`, `7b9b5`, `7#9#
 - *A chord struck again, voiced differently, starts a new block* rather than showing the one before held on (`B` in *Behind The Lines* bar 58, struck again with its fifth gone and an octave added, shown as one `B` from bar 57). The same voicing struck again stays one block, so a strummed or repeated chord doesn't become a row of the same name. Added the same day.
 
 These come before the lane's documents, as they change what it shows.
+
+## A section's key found from its notes (23 December 2026)
+
+**A section at a time, not the whole song.** Finding the keys across a whole song would have to decide where each key change falls, and a passing chord or a borrowed one could be read as a change. A section is the unit in which music most often keeps one key, so finding a single key for the cursor's section, and refusing where it's too uncertain or seems to change within the section, is simpler and more likely to be right. It goes in the Sections group as `, s k`, as it works on a whole section. The same key-finding would also give the chord-name lane a key to spell by where the song has none.
