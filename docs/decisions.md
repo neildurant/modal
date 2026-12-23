@@ -1495,3 +1495,19 @@ Names were added for chords that had none: `9#5`, `9b5`, `7b9#5`, `7b9b5`, `7#9#
 **Teal, not the labels' orange.** The names were first in the section labels' orange on a brownish block, loud beside the key strip. They're now in shades of the notes' colour, the density colours the arrangement already uses, a deeper block and a lighter name, so the row tones with the key strip above it, as the light theme's green does there.
 
 **One chord per bar in the arrangement where they don't fit.** At the arrangement's usual zoom a bar is a few cells wide, and a part changing chord within most bars left most names out and the row in fragments. Where a chord starting in a bar has no room for its name, the bar shows the chord heard for half of it or more, over the whole bar, and nothing where none is: the bar's harmony at a glance, not a guess at it.
+
+## Where the chord-name lane cuts a track, and its rules to tune (23 December 2026)
+
+**Bars with their neighbours, notes where they were meant.** Found strictly a bar at a time, the lane went wrong at bar lines in two ways, seen on trial. Notes played fractionally before a bar line, as a downbeat chord's often are, were found with the bar before, so the chord was named without them (`Cm7/Eb` for the `Eb6` played twice after it, *Melt* bar 45) or not at all. And a bar's last chord, unable to see where the next bar's begin, ran on over the bars after and hid their chords (a `BMaj7` of 13½ beats hiding four in *Behind The Lines*, bars 56–59). Five ways were compared on three recorded songs: the bar alone; each note in the bar of its nearest grid line; that with the notes sounding into the bar; each bar found with the bars either side, keeping the chords starting in it; and the whole track in one pass. The whole track mended both faults but decided once whether a tune ran on top, taking sixths and sevenths out of chords everywhere (`Eb` for `Eb6`) and losing bars. Chosen: each note in the bar of its nearest grid line, found with the bars either side, which is a three-bar window moving a bar at a time; it mended both, and on the bars checked by ear gave the names heard where the cut decides (`C`, `Dm/A`, `G/B` in *Behind The Lines* bars 89–91; `Ab/Eb` under a tune in *Melt* bar 42, which the bar before shows is one). Finding with the next bar alone gave almost the same names.
+
+**The rules, from the same trial.** What was still wrong came from `, h f`'s rules, which the lane shares, not from the cut. Agreed to tune, each with a test from the passage:
+
+- *A separate bass.* A note more than an octave below the next note up is named apart from the chord above it: the root where it can be one (C2 under E♭ G B♭ is `Cm7`, not `Eb`), otherwise left out (C F G B♭ over a low A♭ is `C7sus4`, not `Fmadd9/Ab`). A low note never supplies a chord's third or seventh, as a pianist's left hand doesn't.
+- *A slash is the inversion of the notes above,* never a separate bass: F♯ B D♯ over a low E is `B/F#`.
+- *The bass as root,* where the notes allow a name on it: `Eb7sus4` rather than `Absus4/Eb`; C E F♯ A♭ as C with ♭5 and ♯5 rather than `Ab7#5/C`; `Eb6` rather than `Cm7/Eb`. Triads over another of their notes stay inversions (`Ab/Eb`, `Dm/A`, `G/B`).
+- *A tune can dip below the chord's top note* (C4 under a held D♭, *Melt* bar 41).
+- *A new bass under the same chord is a new name,* arpeggiated too (`Ab/C` then `Ab/Eb`, *Behind The Lines* bars 121–122).
+- *A note held from one chord into the next counts in both,* as a common tone (D♯ held from `Bbsus4/F` into `B/F#`, *Melt* bars 121–122).
+- *Spelling agrees with the chords around it* where no key is set (`Gbm7/Db` beside `DbMaj7`, not `F#m7/C#`).
+
+These come before the lane's documents, as they change what it shows.
