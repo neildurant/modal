@@ -5,8 +5,10 @@
 #include <modal/core/transforms.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <span>
 #include <utility>
 
@@ -17,10 +19,42 @@ std::vector<LaneChord> trackChords(const Song& song, TrackId id,
                                    const std::function<bool(Tick first, Tick tick)>& together,
                                    OwnChords own)
 {
+    return findTrackChords(song, id, together, own).chords;
+}
+
+namespace
+{
+
+// A bar's notes, or none outside the bars kept.
+std::span<const Event> notesIn(const TrackChordBars& bars, std::int64_t bar)
+{
+    if (bar < bars.first || bar >= bars.first + std::ssize(bars.bars))
+    {
+        return {};
+    }
+    return bars.bars[static_cast<std::size_t>(bar - bars.first)].notes;
+}
+
+const TrackChordBars::Bar* barIn(const TrackChordBars& bars, std::int64_t bar)
+{
+    if (bar < bars.first || bar >= bars.first + std::ssize(bars.bars))
+    {
+        return nullptr;
+    }
+    return &bars.bars[static_cast<std::size_t>(bar - bars.first)];
+}
+
+} // namespace
+
+TrackChords findTrackChords(const Song& song, TrackId id,
+                            const std::function<bool(Tick first, Tick tick)>& together,
+                            OwnChords own, const TrackChordBars* before)
+{
+    TrackChords result;
     const auto track = song.track(id);
     if (!track || track->percussion)
     {
-        return {};
+        return result;
     }
     const auto& events = song.events(id);
     const auto all = events.all();
@@ -61,8 +95,19 @@ std::vector<LaneChord> trackChords(const Song& song, TrackId id,
         {
             bars.push_back(meter.toBarBeatTick(snap(all[i].tick)).bar);
         }
-        const auto pedals = sustainHeard(events, sections.back());
+        auto& kept = result.bars;
+        kept.first = bars.front();
+        kept.bars.resize(static_cast<std::size_t>(bars.back() - bars.front() + 1));
+        for (std::size_t n = 0; n < notes.size(); ++n)
+        {
+            kept.bars[static_cast<std::size_t>(bars[n] - kept.first)].notes.push_back(
+                all[notes[n]]);
+        }
+        kept.pedals = sustainHeard(events, sections.back());
+        // The pedal holds notes on past their bars, so a change to it finds every bar again.
+        const bool comparable = before != nullptr && before->pedals == kept.pedals;
         std::vector<ChordObject> known(objects.begin(), objects.end());
+        std::vector<ChordObject> found;
         // A bar at a time, as , h f finds them, so that whether there's a tune on top or a bass
         // line under is decided near each bar, not once for the whole track; but each found with
         // the bars either side, so a chord at a bar's end sees where the next begins, and one
@@ -76,51 +121,79 @@ std::vector<LaneChord> trackChords(const Song& song, TrackId id,
             {
                 continue;
             }
-            const auto from = meter.barStart(bar);
-            const auto to = meter.barStart(bar + 1);
-            const std::span<const std::size_t> window{notes.begin() + (first - bars.begin()),
-                                                      notes.begin() + (last - bars.begin())};
-            ChordFinding how{
-                .meter = meter, .sections = sections, .existing = known, .together = together};
-            how.own = own;
-            how.pedals = pedals;
-            how.voiced = false;
-            how.snap = snap;
-            how.shortest = grid;
-            for (auto& found : findChords(events, window, how).objects)
+            auto& record = kept.bars[static_cast<std::size_t>(bar - kept.first)];
+            record.searched = true;
+            // The chords found before it that its window's notes could fall within.
+            const auto reach = meter.barStart(std::max(bar - 1, kept.first));
+            std::ranges::copy_if(found, std::back_inserter(record.before),
+                                 [reach](const ChordObject& chord) { return chord.end() > reach; });
+            const auto* was = comparable ? barIn(*before, bar) : nullptr;
+            const bool same =
+                was != nullptr && was->searched && was->before == record.before &&
+                std::ranges::all_of(
+                    std::array{bar - 1, bar, bar + 1}, [&](std::int64_t near)
+                    { return std::ranges::equal(notesIn(*before, near), notesIn(kept, near)); });
+            if (same)
             {
-                if (found.start < from || found.start >= to)
+                record.chords = was->chords;
+            }
+            else
+            {
+                ++result.searched;
+                const auto from = meter.barStart(bar);
+                const auto to = meter.barStart(bar + 1);
+                const std::span<const std::size_t> window{notes.begin() + (first - bars.begin()),
+                                                          notes.begin() + (last - bars.begin())};
+                ChordFinding how{
+                    .meter = meter, .sections = sections, .existing = known, .together = together};
+                how.own = own;
+                how.pedals = kept.pedals;
+                how.voiced = false;
+                how.snap = snap;
+                how.shortest = grid;
+                for (auto& chord : findChords(events, window, how).objects)
                 {
-                    continue;
+                    if (chord.start >= from && chord.start < to)
+                    {
+                        record.chords.push_back(std::move(chord));
+                    }
                 }
-                chords.push_back({found.start, found.end(), found.chord});
-                known.insert(std::ranges::upper_bound(known, found.start, {}, &ChordObject::start),
-                             std::move(found));
+            }
+            for (const auto& chord : record.chords)
+            {
+                chords.push_back({chord.start, chord.end(), chord.chord});
+                known.insert(std::ranges::upper_bound(known, chord.start, {}, &ChordObject::start),
+                             chord);
+                found.push_back(chord);
             }
         }
     }
     std::ranges::sort(chords, {}, &LaneChord::start);
-    std::vector<LaneChord> held;
     for (auto& chord : chords)
     {
-        if (!held.empty() && held.back().chord == chord.chord)
+        if (!result.chords.empty() && result.chords.back().chord == chord.chord)
         {
-            held.back().end = std::max(held.back().end, chord.end);
+            result.chords.back().end = std::max(result.chords.back().end, chord.end);
         }
         else
         {
-            held.push_back(std::move(chord));
+            result.chords.push_back(std::move(chord));
         }
     }
-    return held;
+    return result;
 }
 
 bool TrackChordCache::Entry::operator==(const Entry& other) const
 {
     // All but the chords found from them.
-    return events == other.events && objects == other.objects && meter == other.meter &&
-           sections == other.sections && grid == other.grid && percussion == other.percussion &&
-           tempo == other.tempo && window == other.window && own == other.own;
+    return events == other.events && sameButNotes(other);
+}
+
+bool TrackChordCache::Entry::sameButNotes(const Entry& other) const
+{
+    return objects == other.objects && meter == other.meter && sections == other.sections &&
+           grid == other.grid && percussion == other.percussion && tempo == other.tempo &&
+           window == other.window && own == other.own;
 }
 
 std::span<const LaneChord> TrackChordCache::chords(const Song& song, TrackId id,
@@ -144,7 +217,8 @@ std::span<const LaneChord> TrackChordCache::chords(const Song& song, TrackId id,
               .tempo = {tempo.begin(), tempo.end()},
               .window = window,
               .own = {own.begin(), own.end()},
-              .chords = {}};
+              .chords = {},
+              .bars = {}};
     for (std::size_t s = 0; s <= song.sections().size(); ++s)
     {
         key.sections.push_back(song.sectionStart(s));
@@ -155,11 +229,18 @@ std::span<const LaneChord> TrackChordCache::chords(const Song& song, TrackId id,
         std::rotate(kept.begin(), at, at + 1);
         return kept.front().chords;
     }
+    // The latest found from the same song but for the notes, to keep the bars an edit leaves.
+    const auto like =
+        std::ranges::find_if(kept, [&](const Entry& entry) { return entry.sameButNotes(key); });
     const auto& tempoMap = song.tempo();
-    key.chords = trackChords(
+    auto found = findTrackChords(
         song, id, [&](Tick first, Tick tick)
-        { return tempoMap.toTime(tick) - tempoMap.toTime(first) <= window; }, own);
+        { return tempoMap.toTime(tick) - tempoMap.toTime(first) <= window; }, own,
+        like != kept.end() ? &like->bars : nullptr);
+    key.chords = std::move(found.chords);
+    key.bars = std::move(found.bars);
     ++found_;
+    searched_ += found.searched;
     kept.insert(kept.begin(), std::move(key));
     if (kept.size() > kKept)
     {

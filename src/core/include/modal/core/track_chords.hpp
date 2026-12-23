@@ -2,13 +2,17 @@
 
 #pragma once
 
+#include <modal/core/chord_object.hpp>
 #include <modal/core/chords.hpp>
+#include <modal/core/event.hpp>
+#include <modal/core/pedalling.hpp>
 #include <modal/core/song.hpp>
 #include <modal/core/tick.hpp>
 #include <modal/core/track.hpp>
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -37,6 +41,37 @@ std::vector<LaneChord> trackChords(const Song& song, TrackId id,
                                    const std::function<bool(Tick first, Tick tick)>& together,
                                    OwnChords own = {});
 
+// What a track's chords were found from, bar by bar, so that after an edit to its notes only the
+// bars the edit could change are found again (decided 23 December 2026).
+struct TrackChordBars
+{
+    struct Bar
+    {
+        std::vector<Event> notes;        // those in it, by their nearest grid line
+        std::vector<ChordObject> before; // chords found in earlier bars reaching into its window
+        std::vector<ChordObject> chords; // those found starting in it
+        bool searched = false;           // whether there were notes to search around it
+    };
+    std::int64_t first = 0; // the bar bars.front() is
+    std::vector<Bar> bars;
+    std::vector<PedalRegion> pedals;
+};
+
+struct TrackChords
+{
+    std::vector<LaneChord> chords;
+    TrackChordBars bars;
+    std::size_t searched = 0; // bars searched, rather than kept from before
+};
+
+// As trackChords, keeping a bar's chords from `before`, found in the same song but for the
+// track's notes, where its notes, its neighbours' and the chords reaching it are unchanged: as
+// each bar is found with the bars either side, after the chords before it, a bar further on is
+// found again only where the change carries on to it.
+TrackChords findTrackChords(const Song& song, TrackId id,
+                            const std::function<bool(Tick first, Tick tick)>& together,
+                            OwnChords own = {}, const TrackChordBars* before = nullptr);
+
 // Each track's chords as last found, for the lane to draw without finding them again: a track's
 // are found again only when what they're found from changes, its events, chord objects, meter,
 // grid or percussion setting, the song's sections or tempo, the chord window or the user's own
@@ -48,6 +83,8 @@ public:
                                       std::chrono::milliseconds window, OwnChords own = {});
     // How many times chords have been found rather than kept, for tests.
     std::size_t found() const { return found_; }
+    // How many bars have been searched in finding them, for tests.
+    std::size_t searched() const { return searched_; }
 
 private:
     struct Entry
@@ -62,13 +99,17 @@ private:
         std::chrono::milliseconds window{};
         std::vector<OwnChord> own;
         std::vector<LaneChord> chords;
+        TrackChordBars bars;
 
         bool operator==(const Entry& other) const;
+        // Whether all but its notes are the same, so its bars can be kept where they're unchanged.
+        bool sameButNotes(const Entry& other) const;
     };
     static constexpr std::size_t kKept = 4;
 
     std::map<TrackId, std::vector<Entry>> entries_; // each track's, the latest first
     std::size_t found_ = 0;
+    std::size_t searched_ = 0;
 };
 
 } // namespace modal::core

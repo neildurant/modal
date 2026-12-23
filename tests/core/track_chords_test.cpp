@@ -12,6 +12,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
@@ -246,6 +247,78 @@ TEST_CASE("a track's chords are kept until what they're found from changes")
         CHECK(chordText(cache.chords(band.song, keys, window, own).front().chord, nullptr, own) ==
               "CHome");
         CHECK(cache.found() == 5);
+    }
+}
+
+TEST_CASE("after an edit only the bars it could change are searched again")
+{
+    const auto ppqn = GENERATE(kPpqn, Ppqn{96});
+    Band band{ppqn};
+    const auto q = band.q;
+    const auto keys = band.song.addTrack("Keys");
+    // Sixteen bars, a chord to each, some held over the bar line.
+    const std::vector<std::vector<int>> progression{{60, 64, 67}, {57, 60, 65}, {55, 59, 62},
+                                                    {57, 60, 64}, {53, 57, 60}, {55, 59, 62, 65},
+                                                    {52, 55, 60}, {50, 53, 57}};
+    for (Tick bar = 0; bar < 16; ++bar)
+    {
+        const auto& chord = progression[static_cast<std::size_t>(bar) % progression.size()];
+        for (const int pitch : chord)
+        {
+            band.playTicks(keys, {pitch}, 4 * bar * q, bar % 3 == 0 ? 4 * q + q / 2 : 3 * q);
+        }
+    }
+    TrackChordCache cache;
+    const std::chrono::milliseconds window{30};
+    const auto fresh = [&]
+    {
+        const auto& tempo = band.song.tempo();
+        return trackChords(band.song, keys, [&](Tick first, Tick tick)
+                           { return tempo.toTime(tick) - tempo.toTime(first) <= window; });
+    };
+    const auto same = [&]
+    {
+        const auto kept = cache.chords(band.song, keys, window);
+        const auto again = fresh();
+        return std::ranges::equal(kept, again);
+    };
+    REQUIRE(same());
+    REQUIRE(cache.searched() == 16);
+
+    SECTION("a note added in one bar searches it and its neighbours")
+    {
+        band.play(keys, {71}, 33, 1);
+        CHECK(same());
+        CHECK(cache.searched() <= 16 + 4);
+    }
+    SECTION("a chord held on into the next bar searches on while what's found changes")
+    {
+        band.song.updateEvents(
+            keys,
+            [&](EventList& events)
+            {
+                for (const int pitch : {53, 57, 60})
+                {
+                    events.insert({16 * q, Note{static_cast<std::uint8_t>(pitch), 80, 7 * q}});
+                }
+            });
+        CHECK(same());
+        CHECK(cache.searched() <= 16 + 5);
+    }
+    SECTION("a note taken away, and the pedal")
+    {
+        band.song.updateEvents(keys, [](EventList& events) { events.erase(0); });
+        CHECK(same());
+        const auto searched = cache.searched();
+        band.song.updateEvents(keys,
+                               [&](EventList& events)
+                               {
+                                   events.insert({40 * q, ControlChange{64, 127}});
+                                   events.insert({44 * q, ControlChange{64, 0}});
+                               });
+        CHECK(same());
+        // The pedal holds notes on past their bars, so every bar is searched.
+        CHECK(cache.searched() == searched + 16);
     }
 }
 
