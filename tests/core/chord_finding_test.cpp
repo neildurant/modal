@@ -444,6 +444,23 @@ TEST_CASE("chords found keep to their sections and clear of the chord objects th
         CHECK(p.times() == Ticks{0, 8, 16, 24});
         CHECK(p.left() == Pitches{62, 65, 69});
     }
+    SECTION("a note struck fractionally before an object ends, meant for after it")
+    {
+        ChordObject there;
+        there.start = 0;
+        there.length = 16 * s;
+        there.chord = *parseChord("C");
+        p.existing = {there};
+        p.play({53}, 16 * s - s / 4, 8 * s + s / 4);
+        p.play({57, 60}, 16 * s, 8 * s);
+        p.find();
+        CHECK(p.names() == Names{"F"});
+        CHECK(p.times() == Ticks{16, 24});
+        // Left as played, it's within the object.
+        p.asPlayed = true;
+        p.find();
+        CHECK(p.names().empty());
+    }
 }
 
 TEST_CASE("a chord found is voiced as near as its settings allow to the pitches played")

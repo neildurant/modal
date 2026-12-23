@@ -172,8 +172,9 @@ std::vector<Played> notesPlayed(const EventList& events, std::span<const std::si
         const auto* note = std::get_if<Note>(&event.data);
         if (note == nullptr || event.muted ||
             std::ranges::any_of(
-                how.existing, [&](const ChordObject& object)
-                { return object.start <= event.tick && event.tick < object.end(); }))
+                how.existing,
+                [&, at = how.snap ? how.snap(event.tick) : event.tick](const ChordObject& object)
+                { return object.start <= at && at < object.end(); }))
         {
             continue;
         }

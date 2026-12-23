@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <span>
 #include <utility>
 
 namespace modal::core
@@ -49,29 +51,48 @@ std::vector<LaneChord> trackChords(const Song& song, TrackId id,
         }
         const auto& meter = song.meter(id);
         const auto grid = std::max<Tick>(track->grid.toTicks(song.ppqn()), 1);
-        // A bar at a time, as , h f finds them, so that whether there's a tune on top or a bass
-        // line under is decided for each bar, not once for the whole track.
+        const auto snap = [&meter, grid](Tick tick) { return nearestGridLine(meter, tick, grid); };
+        // Each note in the bar it was meant for, by its nearest grid line, as a downbeat's notes
+        // are often played fractionally before the bar line (decided 23 December 2026). Snapping
+        // keeps their order, so a bar's notes stay together.
+        std::vector<std::int64_t> bars;
+        bars.reserve(notes.size());
+        for (const auto i : notes)
+        {
+            bars.push_back(meter.toBarBeatTick(snap(all[i].tick)).bar);
+        }
         const auto pedals = sustainHeard(events, sections.back());
         std::vector<ChordObject> known(objects.begin(), objects.end());
-        std::size_t next = 0;
-        while (next < notes.size())
+        // A bar at a time, as , h f finds them, so that whether there's a tune on top or a bass
+        // line under is decided near each bar, not once for the whole track; but each found with
+        // the bars either side, so a chord at a bar's end sees where the next begins, and one
+        // starting a bar sees the line it continues. Only the chords starting in the bar are kept.
+        auto first = bars.begin();
+        for (auto bar = bars.front(); bar <= bars.back(); ++bar)
         {
-            const auto bar = meter.toBarBeatTick(all[notes[next]].tick).bar;
-            const auto end = meter.barStart(bar + 1);
-            std::vector<std::size_t> inBar;
-            for (; next < notes.size() && all[notes[next]].tick < end; ++next)
+            first = std::ranges::lower_bound(first, bars.end(), bar - 1);
+            const auto last = std::ranges::upper_bound(first, bars.end(), bar + 1);
+            if (first == last)
             {
-                inBar.push_back(notes[next]);
+                continue;
             }
+            const auto from = meter.barStart(bar);
+            const auto to = meter.barStart(bar + 1);
+            const std::span<const std::size_t> window{notes.begin() + (first - bars.begin()),
+                                                      notes.begin() + (last - bars.begin())};
             ChordFinding how{
                 .meter = meter, .sections = sections, .existing = known, .together = together};
             how.own = own;
             how.pedals = pedals;
             how.voiced = false;
-            how.snap = [&meter, grid](Tick tick) { return nearestGridLine(meter, tick, grid); };
+            how.snap = snap;
             how.shortest = grid;
-            for (auto& found : findChords(events, inBar, how).objects)
+            for (auto& found : findChords(events, window, how).objects)
             {
+                if (found.start < from || found.start >= to)
+                {
+                    continue;
+                }
                 chords.push_back({found.start, found.end(), found.chord});
                 known.insert(std::ranges::upper_bound(known, found.start, {}, &ChordObject::start),
                              std::move(found));

@@ -65,7 +65,8 @@ struct FoundChords
 };
 
 // The chords in some of a track's events, by index, rising, the pedal read from all of them;
-// muted notes and those starting within an existing object are passed over.
+// muted notes and those starting within an existing object, or snapping into one, are passed
+// over.
 FoundChords findChords(const EventList& events, std::span<const std::size_t> which,
                        const ChordFinding& how);
 

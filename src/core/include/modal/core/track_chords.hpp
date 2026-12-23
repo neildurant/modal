@@ -29,9 +29,10 @@ struct LaneChord
 
 // The chords of one track, for the chord-name lane (decided 21 December 2026): its chord objects
 // as written, and between them the chords , h f would find in its notes, as played, a melody or
-// bass line kept out where it moves by itself. One chord found again with nothing between is one
-// held. Nothing for a percussion track. `together` says whether a note at a tick is struck with
-// one at an earlier tick, as chordwindow does.
+// bass line kept out where it moves by itself, a bar at a time with the bars either side, each
+// note in the bar of its nearest grid line (decided 23 December 2026). One chord found again with
+// nothing between is one held. Nothing for a percussion track. `together` says whether a note at a
+// tick is struck with one at an earlier tick, as chordwindow does.
 std::vector<LaneChord> trackChords(const Song& song, TrackId id,
                                    const std::function<bool(Tick first, Tick tick)>& together,
                                    OwnChords own = {});

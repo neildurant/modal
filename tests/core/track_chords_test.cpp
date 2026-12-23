@@ -60,6 +60,19 @@ struct Band
                               }
                           });
     }
+    // As play, but in ticks, to play a note a little early or late.
+    void playTicks(TrackId id, std::initializer_list<int> pitches, Tick start, Tick length)
+    {
+        song.updateEvents(id,
+                          [&](EventList& events)
+                          {
+                              for (const int pitch : pitches)
+                              {
+                                  events.insert(
+                                      {start, Note{static_cast<std::uint8_t>(pitch), 80, length}});
+                              }
+                          });
+    }
     void write(TrackId id, std::string_view name, Tick beat, Tick beats, bool muted = false)
     {
         ChordObject object;
@@ -142,6 +155,31 @@ TEST_CASE("a chord struck again is held in a track's chords")
     band.play(keys, {60, 64, 67}, 2, 1);
     band.play(keys, {62, 65, 69}, 4, 2);
     CHECK(band.names(keys) == Names{"0 C 3", "4 Dm 6"});
+}
+
+TEST_CASE("a note played fractionally before the bar line is in the chord it was meant for")
+{
+    const auto ppqn = GENERATE(kPpqn, Ppqn{96});
+    Band band{ppqn};
+    const auto q = band.q;
+    const auto keys = band.part({56, 60, 63}, 0, 3);
+    // The G meant for the downbeat, struck a little early: Eb6, not Cm7/Eb without it.
+    band.playTicks(keys, {67}, 4 * q - q / 16, 4 * q + q / 16);
+    band.play(keys, {63, 70, 72}, 4, 4);
+    CHECK(band.names(keys) == Names{"0 Ab 3", "4 Eb6 8"});
+}
+
+TEST_CASE("a bar's last chord ends where the next bar's first begins")
+{
+    const auto ppqn = GENERATE(kPpqn, Ppqn{96});
+    Band band{ppqn};
+    const auto q = band.q;
+    const auto keys = band.part({57, 62, 65}, 0, 2);
+    // Held a little past the bar line, as a hand often is.
+    band.playTicks(keys, {57, 60, 65}, 2 * q, 2 * q + q / 2);
+    band.play(keys, {57, 60, 64}, 4, 1);
+    band.play(keys, {53, 58, 62}, 6, 2);
+    CHECK(band.names(keys) == Names{"0 Dm/A 2", "2 F/A 4", "4 Am 5", "6 Bb/F 8"});
 }
 
 TEST_CASE("a track's chord objects are named as written among its chords")
