@@ -1509,5 +1509,7 @@ Names were added for chords that had none: `9#5`, `9b5`, `7b9#5`, `7b9b5`, `7#9#
 - *A new bass under the same chord is a new name,* arpeggiated too (`Ab/C` then `Ab/Eb`, *Behind The Lines* bars 121–122).
 - *A note held from one chord into the next counts in both,* as a common tone (D♯ held from `Bbsus4/F` into `B/F#`, *Melt* bars 121–122).
 - *Spelling agrees with the chords around it* where no key is set (`Gbm7/Db` beside `DbMaj7`, not `F#m7/C#`).
+- *A chord lacking its third or fifth is still named* where the notes it has point to it: E B D♯ as `EMaj7` without its third (*Melt* bar 119), B D♯ B as `B` without its fifth (*Behind The Lines* bar 56); neither is named now. Added after the trial of the cut, the same day.
+- *A chord struck again, voiced differently, starts a new block* rather than showing the one before held on (`B` in *Behind The Lines* bar 58, struck again with its fifth gone and an octave added, shown as one `B` from bar 57). Added the same day.
 
 These come before the lane's documents, as they change what it shows.
