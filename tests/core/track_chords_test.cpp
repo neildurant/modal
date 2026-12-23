@@ -20,6 +20,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 using namespace modal::core;
@@ -250,7 +251,8 @@ TEST_CASE("a track's chords are kept until what they're found from changes")
 
 // Prints each track's chords in a MIDI file bar by bar, to compare with what's heard:
 // MODAL_CHORDS_FILE names the file, and MODAL_CHORDS_LEAVE the tracks to leave out besides
-// channel 10, by parts of their names, with commas between.
+// channel 10, by parts of their names, with commas between. MODAL_CHORDS_NOTES names a bar whose
+// notes, and those sounding into it, are printed after each track's chords.
 TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]")
 {
     const char* file = std::getenv("MODAL_CHORDS_FILE");
@@ -299,5 +301,39 @@ TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]"
                       << length / 10 << "." << length % 10 << ")";
         }
         std::cout << "\n";
+        if (const char* notesIn = std::getenv("MODAL_CHORDS_NOTES"); notesIn != nullptr)
+        {
+            const std::int64_t wanted = std::atoll(notesIn);
+            const auto signature = meter.signatureAt(meter.barStart(wanted));
+            const auto beat = signature.beatLength().toTicks(meter.ppqn());
+            const auto beats = [&](Tick ticks)
+            { return static_cast<double>(ticks) / static_cast<double>(beat); };
+            std::cout << "  bar " << wanted << " in " << signature.numerator << "/"
+                      << signature.denominator << ", next bar line after "
+                      << beats(meter.barStart(wanted + 1) - meter.barStart(wanted)) << " beats\n";
+            const auto from = meter.barStart(wanted);
+            for (const auto& event : song.events(track->id()).all())
+            {
+                const auto* note = std::get_if<Note>(&event.data);
+                if (note == nullptr)
+                {
+                    continue;
+                }
+                const auto at = meter.toBarBeatTick(event.tick);
+                if (at.bar == wanted)
+                {
+                    std::cout << "  note " << static_cast<int>(note->pitch) << " at beat "
+                              << static_cast<double>(at.beat) + beats(at.tick) << " for "
+                              << beats(note->duration) << " vel "
+                              << static_cast<int>(note->velocity) << "\n";
+                }
+                else if (event.tick < from && event.tick + note->duration > from)
+                {
+                    std::cout << "  note " << static_cast<int>(note->pitch) << " from bar "
+                              << at.bar << ", sounding for "
+                              << beats(event.tick + note->duration - from) << " beats into it\n";
+                }
+            }
+        }
     }
 }
