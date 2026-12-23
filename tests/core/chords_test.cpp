@@ -77,6 +77,29 @@ TEST_CASE("a chord's root is on its bass where it can be, and a slash names an i
     CHECK(name("G2 F3 B3") == "G7");
 }
 
+TEST_CASE("a bass more than an octave below the rest is its root where it can be, or left out")
+{
+    // Agreed 23 December 2026: a low note gives a chord its root, as C2 under Eb G Bb does, but
+    // never its third or seventh, as a pianist's left hand doesn't.
+    CHECK(name("C2 Eb4 G4 Bb4") == "Cm7");
+    CHECK(name("G1 B3 D4 G4") == "G");
+    CHECK(name("Ab2 C4 F4 G4 Bb4") == "C7sus4");
+    // A slash is the inversion of the notes above, never the separate bass.
+    CHECK(name("E1 E2 F#4 B4 D#5") == "B/F#");
+    CHECK(name("D2 G3 B3 D4") == "G");
+    CHECK(name("E2 C4 E4 G4") == "C");
+    // Within an octave, the bass is the chord's own, as before.
+    CHECK(name("E3 G3 C4") == "C/E");
+}
+
+TEST_CASE("a seventh with a fourth and no fifth is named on its bass")
+{
+    // Agreed 23 December 2026: Eb7sus4 rather than Absus4/Eb.
+    CHECK(name("Eb3 Ab3 Db4") == "Eb7sus4");
+    CHECK(name("Ab3 Db4 Eb4") == "Absus4");
+    CHECK(name("Db3 Eb3 Ab3") == "Dbsus2");
+}
+
 TEST_CASE("a melody note over a chord is left out when the chord won't name with it")
 {
     // A1 E2 G2 with C4 on top is Am7, all of it; with D4 on top, Am over the bass and a melody

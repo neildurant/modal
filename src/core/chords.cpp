@@ -192,6 +192,8 @@ const std::vector<Quality>& qualities()
         Row{"7", "1 3 b7"},
         Row{"Maj7", "1 3 7"},
         Row{"m7", "1 b3 b7"},
+        // Named on its bass rather than as a sus4 over its seventh (agreed 23 December 2026).
+        Row{"7sus4", "1 4 b7"},
     };
     static constexpr std::array kWritten{
         Row{"69", "1 3 5 6 9", "6/9 6add9"},
@@ -473,14 +475,15 @@ std::optional<Chord> ownChordOf(std::span<const int> pitches, OwnChords own, boo
     return std::nullopt;
 }
 
-std::optional<Chord> chordOf(Classes classes, int bass, bool rarer = false)
+// The chord those notes make over that bass, the rarer ones as well, or only on the bass.
+std::optional<Chord> chordOf(Classes classes, int bass, bool rarer = false, bool onBass = false)
 {
     if (classes.count() < 3)
     {
         return std::nullopt;
     }
     // Roots from the bass up, so the bass is tried first.
-    for (int step = 0; step < 12; ++step)
+    for (int step = 0; step < (onBass ? 1 : 12); ++step)
     {
         const int root = (bass + step) % 12;
         if (!classes[static_cast<std::size_t>(root)])
@@ -857,6 +860,25 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer
          {std::pair{false, true}, std::pair{false, false}, std::pair{true, true}})
     {
         if (auto chord = ownChordOf(exactly, own, inverted, octaves))
+        {
+            return chord;
+        }
+    }
+    // A bass more than an octave below the next note up stands apart from the chord over it
+    // (agreed 23 December 2026): its root where it can be one, or else left out, so it never
+    // gives the chord a third or a seventh, and a slash names the inversion of the notes above.
+    if (const auto above =
+            std::ranges::find_if(sorted, [&](int pitch) { return pitch % 12 != bass; });
+        above != sorted.end() && *above - *(above - 1) > 12)
+    {
+        for (const bool rarerToo : {false, rarer})
+        {
+            if (auto chord = chordOf(pitchClasses(sorted), bass, rarerToo, true))
+            {
+                return chord;
+            }
+        }
+        if (auto chord = findChord(std::span{above, sorted.end()}, rarer, own))
         {
             return chord;
         }

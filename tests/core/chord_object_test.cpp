@@ -779,7 +779,7 @@ TEST_CASE("a chord's 8 is the octave of whichever note is lowest")
 
 TEST_CASE("a song with chords of the user's own names is the same without them")
 {
-    const std::vector<OwnChord> own{{"458", {5, 7, 12}}, {"sus", {5, 10}}};
+    const std::vector<OwnChord> own{{"458", {5, 7, 12}}, {"sus", {5, 11}}};
     const std::vector<OwnChord> other{{"four", {5, 7, 12}}};
     const auto ppqn = MODAL_ANY_PPQN();
     Fixture f{ppqn};
@@ -802,7 +802,7 @@ TEST_CASE("a song with chords of the user's own names is the same without them")
     CHECK(shown(0, own) == "C458");
     CHECK(shown(1, own) == "Gsus");
     CHECK(shown(0, {}) == "C(1 4 5 8)");
-    CHECK(shown(1, {}) == "G(1 4 b7)");
+    CHECK(shown(1, {}) == "G(1 4 7)");
     CHECK(shown(0, other) == "Cfour");
 }
 
