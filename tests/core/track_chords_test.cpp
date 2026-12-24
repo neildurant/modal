@@ -5,6 +5,7 @@
 #include "support/ppqn.hpp"
 
 #include <modal/core/chords.hpp>
+#include <modal/core/pedalling.hpp>
 #include <modal/core/smf.hpp>
 #include <modal/core/song.hpp>
 #include <modal/core/track_chords.hpp>
@@ -324,11 +325,76 @@ TEST_CASE("after an edit only the bars it could change are searched again")
     }
 }
 
+// Prints a track's bars, FROM-TO, as a passage for chord_verdicts_test.cpp: their meters, their
+// notes and the sustain pedal, in ticks from the first bar's start at the song's quarter note, a
+// note or the pedal from before it starting there.
+void printExcerpt(const Song& song, const Track& track, std::string_view range)
+{
+    const auto dash = range.find('-');
+    const auto first = std::atoll(std::string{range.substr(0, dash)}.c_str());
+    const auto last = std::atoll(std::string{range.substr(dash + 1)}.c_str());
+    const auto& meter = song.meter();
+    const auto from = meter.barStart(first);
+    const auto to = meter.barStart(last + 1);
+    std::cout << "  // " << track.name << ", bars " << first << "-" << last << ", a quarter "
+              << song.ppqn().quarter() << " ticks\n  {{";
+    for (auto bar = first; bar <= last; ++bar)
+    {
+        const auto signature = meter.signatureAt(meter.barStart(bar));
+        std::cout << (bar == first ? "" : ", ") << "{" << signature.numerator << ", "
+                  << signature.denominator << "}";
+    }
+    std::cout << "},\n   {";
+    int pedal = -1;
+    bool any = false;
+    for (const auto& event : song.events(track.id()).all())
+    {
+        if (event.muted || event.tick >= to)
+        {
+            continue;
+        }
+        if (const auto* change = std::get_if<ControlChange>(&event.data);
+            change != nullptr && change->controller == kSustain)
+        {
+            if (event.tick < from)
+            {
+                pedal = change->value;
+                continue;
+            }
+            if (pedal >= 0)
+            {
+                std::cout << (any ? ", " : "") << "{-1, 0, 0, " << pedal << "}";
+                any = true;
+                pedal = -1;
+            }
+            std::cout << (any ? ", " : "") << "{-1, " << event.tick - from << ", 0, "
+                      << static_cast<int>(change->value) << "}";
+            any = true;
+        }
+        else if (const auto* note = std::get_if<Note>(&event.data); note != nullptr)
+        {
+            const auto end = event.tick + note->duration;
+            if (end <= from)
+            {
+                continue;
+            }
+            const auto start = std::max(event.tick, from);
+            std::cout << (any ? ",\n    " : "") << "{" << static_cast<int>(note->pitch) << ", "
+                      << start - from << ", " << std::min(end, to) - start << ", "
+                      << static_cast<int>(note->velocity) << "}";
+            any = true;
+        }
+    }
+    std::cout << "}},\n";
+}
+
 // Prints each track's chords in a MIDI file bar by bar, to compare with what's heard:
 // MODAL_CHORDS_FILE names the file, and MODAL_CHORDS_LEAVE the tracks to leave out besides
 // channel 10, by parts of their names, with commas between. MODAL_CHORDS_NOTES names a bar whose
 // notes, and those sounding into it, are printed after each track's chords. MODAL_CHORDS_OWN names
-// a modalrc whose chordname lines name chords of the user's own, as the lane would.
+// a modalrc whose chordname lines name chords of the user's own, as the lane would, and
+// MODAL_CHORDS_EXCERPT TRACK:FROM-TO a track's bars, by its index from 0, to print as a passage for
+// chord_verdicts_test.cpp.
 TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]")
 {
     const char* file = std::getenv("MODAL_CHORDS_FILE");
@@ -367,8 +433,10 @@ TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]"
         }
     }
     const auto& meter = song.meter();
+    int index = -1;
     for (const auto& track : song.tracks())
     {
+        ++index;
         if (track->channel == 10 || (leave != nullptr && named(*track, leave)))
         {
             continue;
@@ -401,6 +469,11 @@ TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]"
                       << " (" << length / 10 << "." << length % 10 << ")";
         }
         std::cout << "\n";
+        if (const char* range = std::getenv("MODAL_CHORDS_EXCERPT");
+            range != nullptr && std::string_view{range}.starts_with(std::to_string(index) + ":"))
+        {
+            printExcerpt(song, *track, std::string_view{range}.substr(range[1] == ':' ? 2 : 3));
+        }
         if (const char* notesIn = std::getenv("MODAL_CHORDS_NOTES"); notesIn != nullptr)
         {
             const std::int64_t wanted = std::atoll(notesIn);

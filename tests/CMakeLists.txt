@@ -49,6 +49,7 @@ add_executable(modal_tests
     core/time_offset_test.cpp
     core/timing_stats_test.cpp
     core/track_chords_test.cpp
+    core/chord_verdicts_test.cpp
     core/track_test.cpp
     core/ramp_test.cpp
     core/transforms_test.cpp
