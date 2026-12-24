@@ -392,6 +392,8 @@ TEST_CASE("notes played are named by the user's own names where they're exactly 
     // The octave isn't at the top, so it's only a C.
     CHECK(named("C4 G4 C5 E5") == "C");
     CHECK(named("C4 F4 G4 Bb4") == "C7sus4");
+    // A bass apart from two notes over it doesn't leave them a chord of their own: F Ab isn't Fm3.
+    CHECK(named("Eb3 F4 Ab4") == "Fm7/Eb");
     // An inversion of one without an 8 leaves the standard name first.
     CHECK(named("F4 Bb4 C5") == "Fsus4");
     CHECK(named("E4 F4 C5") == "C34/E");

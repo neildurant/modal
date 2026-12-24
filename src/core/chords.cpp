@@ -9,6 +9,7 @@
 #include <cctype>
 #include <cstddef>
 #include <iterator>
+#include <set>
 #include <utility>
 
 namespace modal::core
@@ -878,9 +879,14 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer
                 return chord;
             }
         }
-        if (auto chord = findChord(std::span{above, sorted.end()}, rarer, own))
+        // Only where three notes or more are left, as two over a bass aren't a chord.
+        const std::span upper{above, sorted.end()};
+        if (std::set<std::uint8_t>(upper.begin(), upper.end()).size() >= 3)
         {
-            return chord;
+            if (auto chord = findChord(upper, rarer, own))
+            {
+                return chord;
+            }
         }
     }
     if (auto chord = chordOf(pitchClasses(sorted), bass))
