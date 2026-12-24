@@ -112,7 +112,7 @@ const std::vector<Passage> kPassages{
     // A bass in octaves, not the chord's ninth though within an octave of it (24 December 2026)
     {"Melt, Piano, bars 67",
      65,
-     true,
+     false,
      {"67 [4.5] FMaj7", "67 [7.0] *"},
      {67},
      {{7, 8}, {7, 8}, {7, 8}, {7, 8}, {7, 8}},

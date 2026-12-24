@@ -92,6 +92,20 @@ TEST_CASE("a bass more than an octave below the rest is its root where it can be
     CHECK(name("E3 G3 C4") == "C/E");
 }
 
+TEST_CASE("a low note under a close chord, or in octaves, stands apart nearer than an octave")
+{
+    // Agreed 24 December 2026: three or four notes within an octave are a close chord, a ninth
+    // over them too, and a low note more than a fifth below is the left hand's.
+    CHECK(name("G2 F3 A3 C4 E4") == "FMaj7");
+    CHECK(name("Eb3 F4 Ab4 Db5") == "Db/F");
+    CHECK(name("A2 C4 E4 G4 B4") == "Am9"); // its root, as it can be
+    // A fifth below, it's the chord's own.
+    CHECK(name("A2 E3 G3 C4") == "Am7");
+    // In octaves, it stands apart however near.
+    CHECK(name("G1 G2 F3 A3 C4 E4") == "FMaj7");
+    CHECK(name("G2 F3 A3 C4 E4 G4") == "FMaj9"); // a ninth above them, the G apart
+}
+
 TEST_CASE("a seventh with a fourth and no fifth is named on its bass")
 {
     // Agreed 23 December 2026: Eb7sus4 rather than Absus4/Eb.

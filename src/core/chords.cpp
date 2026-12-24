@@ -865,12 +865,30 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer
             return chord;
         }
     }
-    // A bass more than an octave below the next note up stands apart from the chord over it
-    // (agreed 23 December 2026): its root where it can be one, or else left out, so it never
+    // A low note stands apart from the chord over it (agreed 23 and 24 December 2026): where three
+    // notes or more over it sit within an octave, a close chord, and it's more than a fifth below
+    // them; below a chord spread wider, more than an octave; or where it's played in octaves with
+    // nothing between. It's then the root where it can be one, or else left out, so it never
     // gives the chord a third or a seventh, and a slash names the inversion of the notes above.
-    if (const auto above =
-            std::ranges::find_if(sorted, [&](int pitch) { return pitch % 12 != bass; });
-        above != sorted.end() && *above - *(above - 1) > 12)
+    const auto upperStart =
+        std::ranges::find_if(sorted, [&](int pitch) { return pitch % 12 != bass; });
+    const auto stands = [&]
+    {
+        if (upperStart == sorted.end())
+        {
+            return false;
+        }
+        std::set<std::uint8_t> low(sorted.begin(), upperStart);
+        if (low.size() >= 2)
+        {
+            return true;
+        }
+        const std::set<std::uint8_t> close(upperStart,
+                                           std::find_if(upperStart, sorted.end(), [&](int pitch)
+                                                        { return pitch - *upperStart > 12; }));
+        return *upperStart - *(upperStart - 1) > (close.size() >= 3 ? 7 : 12);
+    };
+    if (stands())
     {
         for (const bool rarerToo : {false, rarer})
         {
@@ -880,7 +898,7 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer
             }
         }
         // Only where three notes or more are left, as two over a bass aren't a chord.
-        const std::span upper{above, sorted.end()};
+        const std::span upper{upperStart, sorted.end()};
         if (std::set<std::uint8_t>(upper.begin(), upper.end()).size() >= 3)
         {
             if (auto chord = findChord(upper, rarer, own))
