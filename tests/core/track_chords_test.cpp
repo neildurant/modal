@@ -16,11 +16,13 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <fstream>
 #include <initializer_list>
 #include <iostream>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -325,7 +327,8 @@ TEST_CASE("after an edit only the bars it could change are searched again")
 // Prints each track's chords in a MIDI file bar by bar, to compare with what's heard:
 // MODAL_CHORDS_FILE names the file, and MODAL_CHORDS_LEAVE the tracks to leave out besides
 // channel 10, by parts of their names, with commas between. MODAL_CHORDS_NOTES names a bar whose
-// notes, and those sounding into it, are printed after each track's chords.
+// notes, and those sounding into it, are printed after each track's chords. MODAL_CHORDS_OWN names
+// a modalrc whose chordname lines name chords of the user's own, as the lane would.
 TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]")
 {
     const char* file = std::getenv("MODAL_CHORDS_FILE");
@@ -339,6 +342,30 @@ TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]"
         const auto& tempo = song.tempo();
         return tempo.toTime(tick) - tempo.toTime(first) <= std::chrono::milliseconds{30};
     };
+    std::vector<OwnChord> own;
+    if (const char* rc = std::getenv("MODAL_CHORDS_OWN"); rc != nullptr)
+    {
+        std::ifstream in{rc};
+        for (std::string line; std::getline(in, line);)
+        {
+            if (!line.starts_with("chordname "))
+            {
+                continue;
+            }
+            const auto name = line.find_first_not_of(' ', 10);
+            const auto space = line.find(' ', name);
+            if (name == std::string::npos || space == std::string::npos)
+            {
+                continue;
+            }
+            const std::string_view text{line};
+            auto parsed = parseOwnChord(text.substr(name, space - name), text.substr(space + 1));
+            if (auto* chord = std::get_if<OwnChord>(&parsed))
+            {
+                own.push_back(std::move(*chord));
+            }
+        }
+    }
     const auto& meter = song.meter();
     for (const auto& track : song.tracks())
     {
@@ -347,7 +374,7 @@ TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]"
             continue;
         }
         const auto began = std::chrono::steady_clock::now();
-        const auto chords = trackChords(song, track->id(), struck);
+        const auto chords = trackChords(song, track->id(), struck, own);
         const std::chrono::duration<double, std::milli> took =
             std::chrono::steady_clock::now() - began;
         if (chords.empty())
@@ -370,8 +397,8 @@ TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]"
             const auto from = 10 * (at.beat - 1) + tenths(at.tick);
             const auto length = tenths(chord.end - chord.start);
             std::cout << "  [" << from / 10 + 1 << "." << from % 10 << "] "
-                      << chordText(chord.chord, spellingKey(song, track->id(), chord.start)) << " ("
-                      << length / 10 << "." << length % 10 << ")";
+                      << chordText(chord.chord, spellingKey(song, track->id(), chord.start), own)
+                      << " (" << length / 10 << "." << length % 10 << ")";
         }
         std::cout << "\n";
         if (const char* notesIn = std::getenv("MODAL_CHORDS_NOTES"); notesIn != nullptr)
