@@ -1500,12 +1500,18 @@ void addChordStrip(Region& region, std::span<const core::LaneChord> chords, cons
                        { return laneName(chord, song, track, own).size() <= room(chord); });
         chords = barred;
     }
-    for (const auto& chord : chords)
+    // Where a chord starts as the one before ends, a gap a third of a cell wide shows the change
+    // (asked for on trial, 24 December 2026): a hairline's was too thin to see.
+    const int gap = std::max(2 * line, cell.width / 3);
+    for (std::size_t i = 0; i < chords.size(); ++i)
     {
+        const auto& chord = chords[i];
         if (chord.end <= from || chord.start >= to)
             continue;
         const int x0 = toX(std::max(chord.start, from)) + line;
-        const int x1 = std::min(toX(std::min(chord.end, to)), edge);
+        int x1 = std::min(toX(std::min(chord.end, to)), edge);
+        if (i + 1 < chords.size() && chords[i + 1].start <= chord.end && chords[i + 1].start < to)
+            x1 = std::min(x1, toX(chords[i + 1].start) + line - gap);
         if (x1 <= x0)
             continue;
         region.under.push_back(

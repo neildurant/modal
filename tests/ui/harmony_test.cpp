@@ -557,6 +557,27 @@ TEST_CASE("the chord-name lane in bars too short for their chords shows one hear
     CHECK(wide.text.size() == chords.size());
 }
 
+TEST_CASE("the chord-name lane leaves a gap where one chord starts as another ends")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const auto bar = ppqn.whole();
+    core::Song song{ppqn};
+    const auto piano = song.addTrack("Piano");
+    const std::vector<core::LaneChord> chords{
+        {0, bar, *core::parseChord("C")},
+        {bar, 2 * bar, *core::parseChord("F")},
+        {2 * bar + bar / 2, 3 * bar, *core::parseChord("G")},
+    };
+    const auto toX = [&](core::Tick tick) { return static_cast<int>(tick * 40 / bar); };
+    Region region;
+    addChordStrip(region, chords, song, piano, 0, 3 * bar, 0, toX, kCell, {});
+    REQUIRE(region.under.size() == 3);
+    // Three pixels between C and F; F, followed by a rest, keeps its length.
+    CHECK(region.under[0].rect == Rect{1, 2, 37, 17});
+    CHECK(region.under[1].rect.x == 41);
+    CHECK(region.under[1].rect.width == 39);
+}
+
 TEST_CASE("the chord-name lane shows the cursor's track's chords in a ruler row while it's on")
 {
     Harmony t;
