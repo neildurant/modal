@@ -555,8 +555,25 @@ void Finder::markBass(bool always)
 
 Pool Finder::under(const Pool& pool) const
 {
+    // A tune is one line: of the notes it could have, the highest is left out, and those struck at
+    // other times, but not those struck with the highest, which are the chord's.
+    std::optional<std::size_t> highest;
+    for (const auto n : pool)
+    {
+        if (!played_[n].bass && !under(n) &&
+            (!highest || played_[n].pitch > played_[*highest].pitch))
+        {
+            highest = n;
+        }
+    }
     Pool result;
-    std::ranges::copy_if(pool, std::back_inserter(result), [&](std::size_t n) { return under(n); });
+    std::ranges::copy_if(
+        pool, std::back_inserter(result),
+        [&](std::size_t n)
+        {
+            return !played_[n].bass &&
+                   (under(n) || (n != *highest && played_[n].group == played_[*highest].group));
+        });
     return result;
 }
 
@@ -694,8 +711,8 @@ Finder::Named Finder::gather(std::size_t s, std::size_t& last, Pool pool)
 Finder::Named Finder::struckAlone(const Pool& struck) const
 {
     Pool pool;
-    std::ranges::copy_if(struck, std::back_inserter(pool),
-                         [&](std::size_t n) { return under(n) && played_[n].struck; });
+    std::ranges::copy_if(under(struck), std::back_inserter(pool),
+                         [&](std::size_t n) { return played_[n].struck; });
     if (pool.size() < 3 ||
         std::ranges::any_of(pool, [&](std::size_t n)
                             { return played_[n].group != played_[pool[0]].group; }))
