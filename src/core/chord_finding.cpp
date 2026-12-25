@@ -346,6 +346,11 @@ public:
 private:
     using Named = std::optional<std::pair<Chord, Pool>>;
 
+    // Whether three different pitches of a pool sound at once, held or by the pedal: a run of
+    // notes each overlapping the next, as a fast line played legato does, isn't a chord
+    // (decided on trial, 25 December 2026).
+    bool together(const Pool& pool) const;
+
     // The notes in a stretch, by how surely they belong to its chord.
     struct Heard
     {
@@ -553,6 +558,28 @@ void Finder::markBass(bool always)
     }
 }
 
+bool Finder::together(const Pool& pool) const
+{
+    for (const auto n : pool)
+    {
+        const auto at = played_[n].start;
+        std::vector<int> sounding;
+        for (const auto other : pool)
+        {
+            if (played_[other].start <= at && played_[other].heard > at &&
+                std::ranges::find(sounding, played_[other].pitch) == sounding.end())
+            {
+                sounding.push_back(played_[other].pitch);
+            }
+        }
+        if (sounding.size() >= 3)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 Pool Finder::under(const Pool& pool) const
 {
     // A tune is one line: of the notes it could have, the highest is left out, and those struck at
@@ -637,6 +664,10 @@ Finder::Named Finder::name(const Pool& pool) const
             }
             Pool notes;
             std::ranges::copy_if(tried, std::back_inserter(notes), in);
+            if (!together(notes))
+            {
+                continue;
+            }
             return std::pair{std::move(*chord), std::move(notes)};
         }
     }
@@ -722,7 +753,7 @@ Finder::Named Finder::struckAlone(const Pool& struck) const
     const auto whole = [&](const Pool& tried) -> Named
     {
         auto chord = named(played_, tried, how_.own);
-        if (!chord || (classesOf(played_, tried) & ~classesOf(*chord)).any())
+        if (!chord || (classesOf(played_, tried) & ~classesOf(*chord)).any() || !together(tried))
         {
             return std::nullopt;
         }

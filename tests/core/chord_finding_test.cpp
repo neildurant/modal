@@ -910,3 +910,21 @@ TEST_CASE("whether a top note is a tune's is decided by what's near it")
         CHECK(p.names() == Names{"Baug", "C"});
     }
 }
+
+TEST_CASE("a fast run of notes each overlapping the next isn't a chord")
+{
+    // Decided on trial, 25 December 2026: as a monophonic line played legato does, no three of
+    // its notes ever sounding at once, though struck within chordwindow of each other.
+    const auto ppqn = MODAL_ANY_PPQN();
+    Playing p{ppqn};
+    const auto s = p.s;
+    p.voiced = false;
+    Tick at = 8 * s;
+    for (const int pitch : {50, 52, 53, 55, 57, 59, 60})
+    {
+        p.play({pitch}, at, s / 4 + s / 16);
+        at += s / 4;
+    }
+    p.find();
+    CHECK(p.names().empty());
+}
