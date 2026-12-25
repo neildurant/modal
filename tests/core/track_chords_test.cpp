@@ -445,6 +445,11 @@ TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]"
         const auto chords = trackChords(song, track->id(), struck, own);
         const std::chrono::duration<double, std::milli> took =
             std::chrono::steady_clock::now() - began;
+        if (const char* range = std::getenv("MODAL_CHORDS_EXCERPT");
+            range != nullptr && std::string_view{range}.starts_with(std::to_string(index) + ":"))
+        {
+            printExcerpt(song, *track, std::string_view{range}.substr(range[1] == ':' ? 2 : 3));
+        }
         if (chords.empty())
         {
             continue;
@@ -469,11 +474,6 @@ TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]"
                       << " (" << length / 10 << "." << length % 10 << ")";
         }
         std::cout << "\n";
-        if (const char* range = std::getenv("MODAL_CHORDS_EXCERPT");
-            range != nullptr && std::string_view{range}.starts_with(std::to_string(index) + ":"))
-        {
-            printExcerpt(song, *track, std::string_view{range}.substr(range[1] == ':' ? 2 : 3));
-        }
         if (const char* notesIn = std::getenv("MODAL_CHORDS_NOTES"); notesIn != nullptr)
         {
             const std::int64_t wanted = std::atoll(notesIn);
