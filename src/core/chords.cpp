@@ -865,6 +865,23 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer
             return chord;
         }
     }
+    // A top note more than an octave over a close chord, three notes or more within an octave
+    // below it, is a tune's, left out where those name a chord (agreed 25 December 2026).
+    if (sorted.size() >= 4)
+    {
+        const int top = sorted.back();
+        const int next = sorted[sorted.size() - 2];
+        const std::span<const std::uint8_t> below{sorted.data(), sorted.size() - 1};
+        const auto close = std::ranges::count_if(std::set<std::uint8_t>(below.begin(), below.end()),
+                                                 [&](int pitch) { return next - pitch <= 12; });
+        if (top - next > 12 && close >= 3)
+        {
+            if (auto chord = findChord(below, rarer, own))
+            {
+                return chord;
+            }
+        }
+    }
     // A low note stands apart from the chord over it (agreed 23 and 24 December 2026): where three
     // notes or more over it sit within an octave, a close chord, and it's more than a fifth below
     // them; below a chord spread wider, more than an octave; or where it's played in octaves with

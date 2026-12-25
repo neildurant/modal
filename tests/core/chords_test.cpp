@@ -101,6 +101,9 @@ TEST_CASE("a low note under a close chord, or in octaves, stands apart nearer th
     CHECK(name("A2 C4 E4 G4 B4") == "Am9"); // its root, as it can be
     // A fifth below, it's the chord's own.
     CHECK(name("A2 E3 G3 C4") == "Am7");
+    // A top note more than an octave over a close chord is a tune's (agreed 25 December 2026).
+    CHECK(name("B3 D#4 G4 G#5") == "Baug");
+    CHECK(name("C4 E4 G4 D5") == "Cadd9"); // a ninth over them is the chord's
     // In octaves, it stands apart however near.
     CHECK(name("G1 G2 F3 A3 C4 E4") == "FMaj7");
     CHECK(name("G2 F3 A3 C4 E4 G4") == "FMaj9"); // a ninth above them, the G apart
