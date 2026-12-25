@@ -928,3 +928,51 @@ TEST_CASE("a fast run of notes each overlapping the next isn't a chord")
     p.find();
     CHECK(p.names().empty());
 }
+
+TEST_CASE("a chord struck again is held on unless voiced anew")
+{
+    // Agreed 23 December 2026, and on trial 25 December 2026: a player reads a new block as a
+    // new chord, though its name is the same, so a new bass or other notes start one.
+    const auto ppqn = MODAL_ANY_PPQN();
+    Playing p{ppqn};
+    const auto s = p.s;
+    p.voiced = false;
+    SECTION("the same notes struck again are one chord")
+    {
+        p.play({53, 65, 68, 73}, 0, 8 * s);
+        p.play({53, 65, 68, 73}, 8 * s, 8 * s);
+        p.find();
+        CHECK(p.names() == Names{"Db/F"});
+    }
+    SECTION("and so are those of a strummed chord with fewer or more of the same in octaves")
+    {
+        p.play({48, 52, 55, 60}, 0, 8 * s);
+        p.play({48, 52, 55, 60, 64}, 8 * s, 8 * s);
+        p.find();
+        CHECK(p.names() == Names{"C"});
+    }
+    SECTION("but struck again over another bass apart below it, it's a new chord")
+    {
+        p.play({53, 65, 68, 73}, 0, 8 * s);
+        p.play({51, 65, 68, 73}, 8 * s, 8 * s);
+        p.find();
+        CHECK(p.names() == Names{"Db/F", "Db/F"});
+        CHECK(p.times() == Ticks{0, 8, 8, 16});
+    }
+    SECTION("and so is one held over a new bass struck under it")
+    {
+        p.play({65, 68, 73}, 0, 16 * s);
+        p.play({53}, 0, 4 * s);
+        p.play({25, 37}, 8 * s, 4 * s);
+        p.find();
+        CHECK(p.names() == Names{"Db/F", "Db"});
+    }
+    SECTION("but not one ending as the next note of a line is struck under it")
+    {
+        p.play({65, 68, 73}, 0, 8 * s + s / 2);
+        p.play({53}, 0, 4 * s);
+        p.play({49}, 8 * s, 4 * s);
+        p.find();
+        CHECK(p.names() == Names{"Db/F"});
+    }
+}

@@ -61,6 +61,7 @@ struct Run
     Pool opening;         // the notes it's voiced from
     Pool notes;           // and all that make it
     bool broken = false;  // its notes struck one by one over the pedal
+    ChordVoicing voicing; // how it's voiced where it starts
 };
 
 std::size_t classOf(int pitch)
@@ -926,6 +927,46 @@ std::size_t Finder::look(std::size_t s)
         before->lastStart = in.start;
         add(before->notes, notes);
     };
+    // A bass sounding apart below a chord's notes here, more than a fifth down.
+    const auto bassUnder = [&](const Pool& notes) -> std::optional<std::size_t>
+    {
+        if (notes.empty())
+        {
+            return std::nullopt;
+        }
+        const auto pitch = [&](std::size_t n) { return played_[n].pitch; };
+        const auto lowest = pitch(std::ranges::min(notes, {}, pitch));
+        std::optional<std::size_t> result;
+        for (const auto& sounding : {heard.struck, heard.held})
+        {
+            for (const auto n : sounding)
+            {
+                if (pitch(n) + 7 < lowest && (!result || pitch(n) < pitch(*result)))
+                {
+                    result = n;
+                }
+            }
+        }
+        return result;
+    };
+    const auto voicingOf = [&](const Pool& notes)
+    {
+        ChordVoicing result;
+        if (notes.empty())
+        {
+            return result;
+        }
+        const auto bass = bassUnder(notes).value_or(
+            std::ranges::min(notes, {}, [&](std::size_t n) { return played_[n].pitch; }));
+        result.bass = static_cast<int>(classOf(played_[bass].pitch));
+        result.bassStruck = holds(heard.struck, bass);
+        Pool struck;
+        std::ranges::copy_if(heard.struck, std::back_inserter(struck),
+                             [&](std::size_t n) { return holds(notes, n); });
+        result.pitches = pitchesOf(notes);
+        result.struck = pitchesOf(struck).size();
+        return result;
+    };
     const auto take = [&](std::size_t last, Chord chord, const Pool& notes, bool broken = false)
     {
         runs_.push_back({.chord = std::move(chord),
@@ -934,7 +975,8 @@ std::size_t Finder::look(std::size_t s)
                          .lastStart = stretches_[last].start,
                          .opening = notes,
                          .notes = notes,
-                         .broken = broken});
+                         .broken = broken,
+                         .voicing = voicingOf(notes)});
     };
 
     auto held = heard.held;
@@ -946,8 +988,36 @@ std::size_t Finder::look(std::size_t s)
                                     { return !takesBass(n) && holds(before->notes, n); })
             : 0;
     const auto struck = under(heard.struck);
+    // A new bass struck under the chord before, held on for half a beat or more over it, is a
+    // new chord; one struck as the chord ends is the next note of a line.
+    const auto newBass = [&]
+    {
+        if (before == nullptr)
+        {
+            return false;
+        }
+        Pool still;
+        std::ranges::copy_if(held, std::back_inserter(still),
+                             [&](std::size_t n) { return holds(before->notes, n); });
+        const auto bass = bassUnder(still);
+        const auto heldOn = [&](std::size_t n)
+        { return 2 * (played_[n].end - played_[*bass].start) >= in.beat; };
+        if (!bass || !holds(heard.struck, *bass) || !std::ranges::all_of(still, heldOn) ||
+            !voicedAnew(before->voicing, voicingOf(still)))
+        {
+            return false;
+        }
+        // The chord held keeps its name, over the new bass where that's one of its notes.
+        auto chord = overBass(before->chord, static_cast<int>(classOf(played_[*bass].pitch)));
+        take(s, chord ? std::move(*chord) : before->chord, still);
+        return true;
+    };
     if (struck.empty() && stillHeld > 0)
     {
+        if (newBass())
+        {
+            return s;
+        }
         goOn({}); // nothing new but the top line, or passing notes
         return s;
     }
@@ -967,19 +1037,22 @@ std::size_t Finder::look(std::size_t s)
         add(moved, heard.struck);
         if (auto found = keysHeld > 1 ? settled(name(moved)) : std::nullopt)
         {
-            if (sameChord(before->chord, found->first))
-            {
-                goOn(found->second);
-            }
-            else
+            if (!sameChord(before->chord, found->first))
             {
                 take(s, std::move(found->first), found->second);
+            }
+            else if (!newBass())
+            {
+                goOn(found->second);
             }
             return s;
         }
         if (stillHeld > 0)
         {
-            goOn({});
+            if (!newBass())
+            {
+                goOn({});
+            }
             return s;
         }
         // Or be a chord broken over the pedal.
@@ -1030,7 +1103,8 @@ std::size_t Finder::look(std::size_t s)
         // Struck with a note in another octave, or without one, a name of the user's own is
         // another chord.
         if (before != nullptr && sameChord(before->chord, found->first) &&
-            doubles(before->chord) == doubles(found->first) && !stabbed)
+            doubles(before->chord) == doubles(found->first) && !stabbed &&
+            !voicedAnew(before->voicing, voicingOf(found->second)))
         {
             goOn(found->second);
         }
@@ -1043,6 +1117,10 @@ std::size_t Finder::look(std::size_t s)
     // Part of the chord before struck again, or something moving against it.
     if (partOfBefore())
     {
+        if (newBass())
+        {
+            return s;
+        }
         goOn(struck);
         return s;
     }
@@ -1211,6 +1289,7 @@ FoundChords Finder::found() const
             named.start = start;
             named.length = end - start;
             result.objects.push_back(std::move(named));
+            result.voicings.push_back(run.voicing);
             continue;
         }
         const auto pitches = pitchesOf(run.opening);
@@ -1257,6 +1336,7 @@ FoundChords Finder::found() const
             covered[n] += std::max<Tick>(std::min(note.end, end) - std::max(note.start, start), 0);
         }
         result.objects.push_back(std::move(object));
+        result.voicings.push_back(run.voicing);
     }
     // A note the objects leave mostly unheard, such as a long bass under chords not found, stays,
     // unless the bass is to be taken in.
@@ -1347,6 +1427,28 @@ std::vector<PedalRegion> sustainHeard(const EventList& events, Tick songEnd)
         }
     }
     return pedalRegions(heard, kSustain, songEnd);
+}
+
+bool voicedAnew(const ChordVoicing& before, const ChordVoicing& after)
+{
+    if (before.bass < 0 || after.bass < 0)
+    {
+        return false;
+    }
+    if (before.bassStruck && after.bassStruck && after.bass != before.bass)
+    {
+        return true;
+    }
+    const auto classes = [](std::span<const int> pitches)
+    {
+        Classes result;
+        for (const int pitch : pitches)
+        {
+            result.set(classOf(pitch));
+        }
+        return result;
+    };
+    return after.struck >= 3 && classes(after.pitches) != classes(before.pitches);
 }
 
 FoundChords findChords(const EventList& events, std::span<const std::size_t> which,

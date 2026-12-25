@@ -747,6 +747,26 @@ std::string tensionsText(const Chord& chord)
     return text;
 }
 
+std::optional<Chord> overBass(const Chord& chord, int bass)
+{
+    if (bass == chord.root)
+    {
+        auto result = chord;
+        result.bass = chord.root;
+        result.bassName = chord.rootName;
+        return result;
+    }
+    auto name = chordToneName(chord, chord.rootName, bass);
+    if (!name)
+    {
+        return std::nullopt;
+    }
+    auto result = chord;
+    result.bass = bass;
+    result.bassName = std::move(*name);
+    return result;
+}
+
 std::optional<Chord> withTensions(const Chord& chord, std::string_view tensions)
 {
     auto above = chord.altered ? alteredNotes(tensions) : std::nullopt;

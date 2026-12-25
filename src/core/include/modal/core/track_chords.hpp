@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <modal/core/chord_finding.hpp>
 #include <modal/core/chord_object.hpp>
 #include <modal/core/chords.hpp>
 #include <modal/core/event.hpp>
@@ -47,10 +48,11 @@ struct TrackChordBars
 {
     struct Bar
     {
-        std::vector<Event> notes;        // those in it, by their nearest grid line
-        std::vector<ChordObject> before; // chords found in earlier bars reaching into its window
-        std::vector<ChordObject> chords; // those found starting in it
-        bool searched = false;           // whether there were notes to search around it
+        std::vector<Event> notes;           // those in it, by their nearest grid line
+        std::vector<ChordObject> before;    // chords found in earlier bars reaching into its window
+        std::vector<ChordObject> chords;    // those found starting in it
+        std::vector<ChordVoicing> voicings; // how each is voiced where it starts
+        bool searched = false;              // whether there were notes to search around it
     };
     std::int64_t first = 0; // the bar bars.front() is
     std::vector<Bar> bars;

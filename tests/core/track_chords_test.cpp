@@ -162,6 +162,16 @@ TEST_CASE("a chord struck again is held in a track's chords")
     CHECK(band.names(keys) == Names{"0 C 3", "4 Dm 6"});
 }
 
+TEST_CASE("a chord struck again over a new bass is a new one in a track's chords")
+{
+    // Agreed 23 December 2026: a new block says the chord is the same over the bass that moves.
+    Band band{kPpqn};
+    const auto keys = band.part({53, 65, 68, 73}, 0, 4);
+    band.play(keys, {51, 65, 68, 73}, 4, 4);
+    band.play(keys, {51, 65, 68, 73}, 8, 4);
+    CHECK(band.names(keys) == Names{"0 Db/F 4", "4 Db/F 12"});
+}
+
 TEST_CASE("a note played fractionally before the bar line is in the chord it was meant for")
 {
     const auto ppqn = GENERATE(kPpqn, Ppqn{96});

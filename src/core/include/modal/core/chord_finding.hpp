@@ -56,13 +56,30 @@ struct ChordFinding
     bool voiced = true;
 };
 
+// How a chord is voiced where it starts, to tell it struck again voiced anew from held.
+struct ChordVoicing
+{
+    int bass = -1;            // the pitch class of its lowest note, or of a bass apart below it
+    bool bassStruck = false;  // whether that is struck there
+    std::vector<int> pitches; // those of its notes there, held or struck, rising
+    std::size_t struck = 0;   // how many different pitches of them are struck there
+};
+
 struct FoundChords
 {
     std::vector<ChordObject> objects;
     std::vector<std::size_t> used; // the notes they take the place of, by index, rising
     std::size_t inexact = 0;       // objects playing other pitches than those played
     std::size_t unnamed = 0;       // places with three or more different notes but no known chord
+    // For each object, how it's voiced where it starts.
+    std::vector<ChordVoicing> voicings;
 };
+
+// Whether a chord struck again voiced so, after voiced so, is voiced anew: over a bass struck
+// other than the one struck where it began, or with three or more of its notes struck and other
+// pitch classes among them, not only the same in other octaves (agreed 23 December 2026). It's then
+// a new chord, though its name is the same.
+bool voicedAnew(const ChordVoicing& before, const ChordVoicing& after);
 
 // The chords in some of a track's events, by index, rising, the pedal read from all of them;
 // muted notes and those starting within an existing object, or snapping into one, are passed

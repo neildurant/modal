@@ -73,6 +73,10 @@ std::string tensionsText(const Chord& chord);
 // the chord isn't one.
 std::optional<Chord> withTensions(const Chord& chord, std::string_view tensions);
 
+// The chord over another of its own notes, a pitch class from 0 to 11, spelled as the chord
+// spells it; none if the note isn't one of the chord's.
+std::optional<Chord> overBass(const Chord& chord, int bass);
+
 // Whether text says there's no chord: N.C. or NC, in either case.
 bool isNoChord(std::string_view text);
 

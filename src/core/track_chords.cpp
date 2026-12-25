@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <numeric>
 #include <span>
 #include <utility>
 
@@ -68,11 +69,13 @@ TrackChords findTrackChords(const Song& song, TrackId id,
     }
     const auto objects = song.chordObjects(id);
     std::vector<LaneChord> chords;
+    std::vector<ChordVoicing> voicings; // how each is voiced where it starts
     for (const auto& object : objects)
     {
         if (!object.muted)
         {
             chords.push_back({object.start, object.end(), object.chord});
+            voicings.emplace_back();
         }
     }
     if (!notes.empty())
@@ -136,6 +139,7 @@ TrackChords findTrackChords(const Song& song, TrackId id,
             if (same)
             {
                 record.chords = was->chords;
+                record.voicings = was->voicings;
             }
             else
             {
@@ -151,33 +155,43 @@ TrackChords findTrackChords(const Song& song, TrackId id,
                 how.voiced = false;
                 how.snap = snap;
                 how.shortest = grid;
-                for (auto& chord : findChords(events, window, how).objects)
+                auto inWindow = findChords(events, window, how);
+                for (std::size_t i = 0; i < inWindow.objects.size(); ++i)
                 {
-                    if (chord.start >= from && chord.start < to)
+                    if (inWindow.objects[i].start >= from && inWindow.objects[i].start < to)
                     {
-                        record.chords.push_back(std::move(chord));
+                        record.chords.push_back(std::move(inWindow.objects[i]));
+                        record.voicings.push_back(std::move(inWindow.voicings[i]));
                     }
                 }
             }
-            for (const auto& chord : record.chords)
+            for (std::size_t i = 0; i < record.chords.size(); ++i)
             {
+                const auto& chord = record.chords[i];
                 chords.push_back({chord.start, chord.end(), chord.chord});
+                voicings.push_back(record.voicings[i]);
                 known.insert(std::ranges::upper_bound(known, chord.start, {}, &ChordObject::start),
                              chord);
                 found.push_back(chord);
             }
         }
     }
-    std::ranges::sort(chords, {}, &LaneChord::start);
-    for (auto& chord : chords)
+    std::vector<std::size_t> order(chords.size());
+    std::iota(order.begin(), order.end(), std::size_t{0});
+    std::ranges::stable_sort(order, {}, [&](std::size_t i) { return chords[i].start; });
+    // A chord struck again is shown held, unless voiced anew; each compared with the one shown.
+    const ChordVoicing* shown = nullptr;
+    for (const auto i : order)
     {
-        if (!result.chords.empty() && result.chords.back().chord == chord.chord)
+        if (!result.chords.empty() && result.chords.back().chord == chords[i].chord &&
+            !(shown != nullptr && voicedAnew(*shown, voicings[i])))
         {
-            result.chords.back().end = std::max(result.chords.back().end, chord.end);
+            result.chords.back().end = std::max(result.chords.back().end, chords[i].end);
         }
         else
         {
-            result.chords.push_back(std::move(chord));
+            result.chords.push_back(chords[i]);
+            shown = &voicings[i];
         }
     }
     return result;

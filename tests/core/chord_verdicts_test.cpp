@@ -139,11 +139,12 @@ const std::vector<Passage> kPassages{
       {41, 15112, 648, 96},   {65, 15600, 752, 105},  {69, 15608, 752, 89},  {64, 15608, 736, 78},
       {41, 15832, 512, 86},   {43, 16320, 480, 78}}},
     // A held top note with no tune near is the chord's, over a low bass apart from it (24 December
-    // 2026)
+    // 2026); a new block where the bass moves, from the stab before the bar line that brings it,
+    // and where a bass in octaves is struck under it (25 December 2026)
     {"Melt, Piano, bars 74",
      72,
-     true,
-     {"74 [2.0] Db/F", "74 [6.0] Db"},
+     false,
+     {"74 [1.0] Db/F", "74 [6.0] Db"},
      {},
      {{7, 8}, {7, 8}, {7, 8}, {8, 8}, {8, 8}},
      {{43, 0, 16, 72},        {68, 0, 112, 60},       {72, 0, 128, 80},
