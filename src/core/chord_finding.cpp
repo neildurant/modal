@@ -334,7 +334,7 @@ public:
         {
             markBass(how.bass == Line::Keep);
         }
-        keepTop_ = how.melody == Line::Keep || (how.melody == Line::Auto && hasMelody());
+        markTune(how.melody);
         for (std::size_t s = 0; s < stretches_.size(); ++s)
         {
             s = look(s);
@@ -355,8 +355,11 @@ private:
         Pool passing; // short ones struck off the beat
     };
 
-    // Whether the top line has a note of its own over a struck chord.
-    bool hasMelody() const;
+    // Marks the notes near a tune: one where the top line has a note of its own over a struck
+    // chord, sounding with them or within a beat of them (decided 24 December 2026, rather than
+    // once for every note given, as a held top note with no tune near is the chord's own); and
+    // those a tune plays above while they're held, which are the chord's (25 December 2026).
+    void markTune(ChordFinding::Line melody);
     // Whether the bottom line has one under a struck chord.
     bool hasBass() const;
     // Marks the bottom line's notes as a bass line's: those struck by themselves, and those
@@ -364,7 +367,10 @@ private:
     // a different time from it.
     void markBass(bool always);
     // Whether a note is one to name a chord from first: not in the top line, where that's kept.
-    bool under(std::size_t n) const { return !played_[n].bass && (!keepTop_ || !played_[n].top); }
+    bool under(std::size_t n) const
+    {
+        return !played_[n].bass && (!nearTune_[n] || !played_[n].top || underTune_[n]);
+    }
     Pool under(const Pool& pool) const;
 
     Heard hear(const Stretch& in);
@@ -403,15 +409,23 @@ private:
     std::vector<Played> played_;
     std::vector<Stretch> stretches_;
     std::vector<Run> runs_;
-    bool keepTop_ = true;
+    std::vector<bool> nearTune_;
+    std::vector<bool> underTune_;
     std::size_t next_ = 0; // the first note not struck yet
     Pool sounding_;        // those struck that may still be heard
     std::size_t unnamed_ = 0;
     std::optional<std::size_t> lastUnnamed_;
 };
 
-bool Finder::hasMelody() const
+void Finder::markTune(ChordFinding::Line melody)
 {
+    nearTune_.assign(played_.size(), melody == ChordFinding::Line::Keep);
+    underTune_.assign(played_.size(), false);
+    if (melody != ChordFinding::Line::Auto)
+    {
+        return;
+    }
+    Pool tune;
     Pool chord; // the notes last struck together that may still sound
     for (std::size_t n = 0; n < played_.size(); ++n)
     {
@@ -425,10 +439,58 @@ bool Finder::hasMelody() const
                  std::ranges::count_if(chord, [&](std::size_t other)
                                        { return played_[other].pitch < note.pitch; }) > 1)
         {
-            return true;
+            tune.push_back(n);
         }
     }
-    return false;
+    // A top note struck with a chord but gone well before it, stepping on to the next top note
+    // within a beat, is a tune's too (agreed 25 December 2026).
+    for (std::size_t n = 0; n < played_.size(); ++n)
+    {
+        const auto& note = played_[n];
+        if (!note.struck || !note.top)
+        {
+            continue;
+        }
+        Tick shortest = std::numeric_limits<Tick>::max();
+        for (std::size_t other = 0; other < played_.size(); ++other)
+        {
+            if (other != n && played_[other].group == note.group)
+            {
+                shortest = std::min(shortest, played_[other].end - played_[other].start);
+            }
+        }
+        const auto in = std::ranges::upper_bound(stretches_, note.at, {}, &Stretch::start);
+        const auto beat = in == stretches_.begin() ? shortest : std::prev(in)->beat;
+        const auto steps = [&](const Played& next)
+        {
+            return next.top && next.start >= note.end && next.start <= note.end + beat &&
+                   next.pitch != note.pitch && std::abs(next.pitch - note.pitch) <= 2;
+        };
+        if (3 * (note.end - note.start) <= 2 * shortest && std::ranges::any_of(played_, steps))
+        {
+            tune.push_back(n);
+        }
+    }
+    for (std::size_t n = 0; n < played_.size(); ++n)
+    {
+        const auto& note = played_[n];
+        const auto in = std::ranges::upper_bound(stretches_, note.at, {}, &Stretch::start);
+        const auto beat = in == stretches_.begin() ? note.end - note.start : std::prev(in)->beat;
+        nearTune_[n] = std::ranges::any_of(
+            tune, [&](std::size_t m)
+            { return played_[m].start < note.end + beat && played_[m].end + beat > note.start; });
+        underTune_[n] = std::ranges::any_of(tune,
+                                            [&](std::size_t m)
+                                            {
+                                                // Struck while it's held, half a beat or more
+                                                // before it ends, not one ending as it starts, as a
+                                                // tune played legato does.
+                                                return played_[m].pitch > note.pitch &&
+                                                       played_[m].start > note.start &&
+                                                       2 * (note.end - played_[m].start) >= beat &&
+                                                       played_[m].end > note.start;
+                                            });
+    }
 }
 
 bool Finder::hasBass() const
@@ -538,9 +600,21 @@ Finder::Named Finder::name(const Pool& pool) const
             const auto in = [&](std::size_t n) { return classes.test(classOf(played_[n].pitch)); };
             // With no melody seen, a note struck with the chord is left out only where the notes
             // struck make none whole: struckAlone.
-            if (how_.melody == ChordFinding::Line::Auto && !keepTop_ &&
-                std::ranges::any_of(tried,
-                                    [&](std::size_t n) { return played_[n].struck && !in(n); }))
+            // A note the name leaves out, standing apart below the chord or over it, is
+            // accounted for.
+            const auto lowest = std::ranges::min(tried, {}, [&](std::size_t n)
+                                                 { return in(n) ? played_[n].pitch : 128; });
+            const auto highest = std::ranges::max(tried, {}, [&](std::size_t n)
+                                                  { return in(n) ? played_[n].pitch : -1; });
+            const auto apart = [&](std::size_t n)
+            {
+                return played_[n].pitch < played_[lowest].pitch ||
+                       played_[n].pitch > played_[highest].pitch + 12;
+            };
+            if (how_.melody == ChordFinding::Line::Auto &&
+                std::ranges::none_of(tried, [&](std::size_t n) { return nearTune_[n]; }) &&
+                std::ranges::any_of(tried, [&](std::size_t n)
+                                    { return played_[n].struck && !in(n) && !apart(n); }))
             {
                 continue;
             }
@@ -986,8 +1060,10 @@ std::optional<Tick> Finder::struckAt(const Run& run, bool middle) const
         return std::nullopt;
     }
     std::ranges::sort(struck);
-    // A broken chord starts with its first, its others being beats away.
-    return struck[middle && !run.broken ? struck.size() / 2 : 0];
+    // A broken chord starts with its first, its others being beats away; of two in the middle,
+    // the earlier, as a chord counts from its first notes heard together (decided on trial,
+    // 25 December 2026: a seventh joining a chord counted from the note after it).
+    return struck[middle && !run.broken ? (struck.size() - 1) / 2 : 0];
 }
 
 std::vector<Tick> Finder::starts() const
@@ -1124,7 +1200,7 @@ FoundChords Finder::found() const
             const bool again =
                 std::ranges::binary_search(voiced, note.pitch) ||
                 // or, with no melody to keep, in another octave
-                (run.broken && !keepTop_ && classesOf(run.chord).test(classOf(note.pitch)));
+                (run.broken && !nearTune_[n] && classesOf(run.chord).test(classOf(note.pitch)));
             if (again && !note.bass && (run.broken || under(n)) && note.start >= start &&
                 note.end <= end)
             {

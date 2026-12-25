@@ -861,3 +861,52 @@ TEST_CASE("chords of the user's own are found as they're played, of three notes 
         CHECK(p.left() == Pitches{72});
     }
 }
+
+TEST_CASE("whether a top note is a tune's is decided by what's near it")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Playing p{ppqn};
+    const auto s = p.s;
+    p.voiced = false;
+    SECTION("a held top note with no tune near is the chord's, though one plays bars before")
+    {
+        p.play({48, 52, 55}, 0, 16 * s);
+        p.play({72}, 4 * s, 4 * s);
+        p.play({74}, 8 * s, 4 * s);
+        p.play({76}, 12 * s, 4 * s);
+        p.play({53, 57, 60, 62}, 32 * s, 16 * s);
+        p.find();
+        CHECK(p.names() == Names{"C", "F6"});
+    }
+    SECTION("a low note apart from the chord over it is accounted for, not a note too many")
+    {
+        p.play({51, 65, 68, 73}, 0, 16 * s);
+        p.find();
+        CHECK(p.names() == Names{"Db/F"});
+    }
+    SECTION("a note held while a tune is struck over it is the chord's")
+    {
+        p.play({59, 63, 67, 70}, 0, 16 * s);
+        p.play({73}, 8 * s, 2 * s);
+        p.play({75}, 10 * s, 2 * s);
+        p.play({73}, 12 * s, 2 * s);
+        p.find();
+        CHECK(p.names() == Names{"BMaj7#5"});
+    }
+    SECTION("but not one of the tune's, overlapped as the tune goes on legato")
+    {
+        p.play({60, 64, 67}, 0, 16 * s);
+        p.play({74}, 4 * s, 4 * s + s / 4);
+        p.play({71}, 8 * s, 4 * s);
+        p.find();
+        CHECK(p.names() == Names{"C"});
+    }
+    SECTION("a short top note struck with a chord, stepping on to the next, is a tune's")
+    {
+        p.play({59, 63, 67}, 0, 4 * s);
+        p.play({73}, 0, s);
+        p.play({48, 52, 55, 72}, 4 * s, 8 * s);
+        p.find();
+        CHECK(p.names() == Names{"Baug", "C"});
+    }
+}
