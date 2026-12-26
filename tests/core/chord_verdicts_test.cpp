@@ -7,6 +7,7 @@
 
 #include "support/ppqn.hpp"
 
+#include <modal/core/chord_scoring.hpp>
 #include <modal/core/chords.hpp>
 #include <modal/core/pedalling.hpp>
 #include <modal/core/song.hpp>
@@ -460,8 +461,9 @@ const std::vector<Passage> kPassages{
       {65, 16312, 488, 110}}},
 };
 
-// The chords the lane finds in a passage, as "bar [beat] name".
-std::vector<std::string> found(const Passage& passage, Ppqn ppqn)
+// The chords the lane finds in a passage, as "bar [beat] name"; or, on the trial branch, those
+// found by scoring.
+std::vector<std::string> found(const Passage& passage, Ppqn ppqn, bool scoring = false)
 {
     const auto scaled = [&](std::int64_t ticks) { return (ticks * ppqn.quarter() + 480) / 960; };
     Song song{ppqn};
@@ -498,7 +500,8 @@ std::vector<std::string> found(const Passage& passage, Ppqn ppqn)
     const auto struck = [&](Tick first, Tick tick) { return tick - first <= ppqn.quarter() / 16; };
     const auto& meter = song.meter();
     std::vector<std::string> result;
-    for (const auto& chord : trackChords(song, id, struck))
+    const auto chords = scoring ? scoreTrackChords(song, id).chords : trackChords(song, id, struck);
+    for (const auto& chord : chords)
     {
         const auto at = meter.toBarBeatTick(chord.start);
         const auto beat = meter.signatureAt(chord.start).beatLength().toTicks(ppqn);
@@ -562,12 +565,23 @@ TEST_CASE("chords are named as they were heard in recorded passages")
 // has done.
 TEST_CASE("the chords of each recorded passage, beside those heard", "[.verdicts]")
 {
+    int rules = 0;
+    int scored = 0;
     for (const auto& passage : kPassages)
     {
         const auto chords = found(passage, kPpqn);
+        rules += asHeard(passage, chords) ? 1 : 0;
         std::cout << (asHeard(passage, chords) ? "as heard " : "not yet  ") << passage.name
                   << (passage.pending ? " (pending)" : "") << "\n  found:";
         for (const auto& chord : chords)
+        {
+            std::cout << "  " << chord;
+        }
+        // On the trial branch, those found by scoring.
+        const auto byScore = found(passage, kPpqn, true);
+        scored += asHeard(passage, byScore) ? 1 : 0;
+        std::cout << "\n  scored" << (asHeard(passage, byScore) ? " (as heard):" : ":");
+        for (const auto& chord : byScore)
         {
             std::cout << "  " << chord;
         }
@@ -578,4 +592,6 @@ TEST_CASE("the chords of each recorded passage, beside those heard", "[.verdicts
         }
         std::cout << "\n";
     }
+    std::cout << "as heard: " << rules << " by the rules, " << scored << " by scoring, of "
+              << kPassages.size() << "\n";
 }

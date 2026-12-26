@@ -23,6 +23,7 @@ add_library(modal_core STATIC
     chord_finding.cpp
     phrase.cpp
     chord_object.cpp
+    chord_scoring.cpp
     chord_substitutes.cpp
     pitch.cpp
     ramp.cpp

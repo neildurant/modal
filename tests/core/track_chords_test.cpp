@@ -4,6 +4,7 @@
 
 #include "support/ppqn.hpp"
 
+#include <modal/core/chord_scoring.hpp>
 #include <modal/core/chords.hpp>
 #include <modal/core/pedalling.hpp>
 #include <modal/core/section_keys.hpp>
@@ -406,7 +407,8 @@ void printExcerpt(const Song& song, const Track& track, std::string_view range)
 // a modalrc whose chordname lines name chords of the user's own, as the lane would, and
 // MODAL_CHORDS_EXCERPT TRACK:FROM-TO a track's bars, by its index from 0, to print as a passage for
 // chord_verdicts_test.cpp. Chords are spelled as the lane spells them, each section's guessed key
-// printed first.
+// printed first. On the trial branch, MODAL_CHORDS_SCORED finds them by scoring instead, and
+// MODAL_CHORDS_WHY TRACK:BAR prints how each half beat of a track's bar was scored.
 TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]")
 {
     const char* file = std::getenv("MODAL_CHORDS_FILE");
@@ -463,7 +465,10 @@ TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]"
             continue;
         }
         const auto began = std::chrono::steady_clock::now();
-        const auto chords = trackChords(song, track->id(), struck, own);
+        // On the trial branch, found by scoring instead.
+        const bool scoring = std::getenv("MODAL_CHORDS_SCORED") != nullptr;
+        const auto scored = scoring ? scoreTrackChords(song, track->id()) : ScoredChords{};
+        const auto chords = scoring ? scored.chords : trackChords(song, track->id(), struck, own);
         const std::chrono::duration<double, std::milli> took =
             std::chrono::steady_clock::now() - began;
         if (const char* range = std::getenv("MODAL_CHORDS_EXCERPT");
@@ -498,6 +503,39 @@ TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]"
                       << " (" << length / 10 << "." << length % 10 << ")";
         }
         std::cout << "\n";
+        if (const char* why = std::getenv("MODAL_CHORDS_WHY");
+            scoring && why != nullptr &&
+            std::string_view{why}.starts_with(std::to_string(index) + ":"))
+        {
+            const auto wanted =
+                std::atoll(std::string_view{why}.substr(why[1] == ':' ? 2 : 3).data());
+            const auto show = [](double value)
+            {
+                const auto text = std::to_string(value);
+                return text.substr(0, text.find('.') + 3);
+            };
+            for (const auto& slice : scored.slices)
+            {
+                const auto at = meter.toBarBeatTick(slice.start);
+                if (at.bar != wanted)
+                {
+                    continue;
+                }
+                const auto beat = meter.signatureAt(slice.start).beatLength().toTicks(meter.ppqn());
+                std::cout << "  beat " << at.beat << (at.tick * 2 >= beat ? ".5" : ".0")
+                          << (slice.changed ? " changed (cost " + show(slice.change) + ")"
+                                            : " carried on")
+                          << " to " << (slice.taken ? chordText(*slice.taken, nullptr) : "-")
+                          << "\n";
+                for (const auto& each : slice.best)
+                {
+                    std::cout << "      " << chordText(each.chord, nullptr) << " "
+                              << show(each.total) << " = notes " << show(each.present) << " extra "
+                              << show(each.extra) << " missing " << show(each.missing) << " bass "
+                              << show(each.bass) << " rarer " << show(each.simpler) << "\n";
+                }
+            }
+        }
         if (const char* notesIn = std::getenv("MODAL_CHORDS_NOTES"); notesIn != nullptr)
         {
             const std::int64_t wanted = std::atoll(notesIn);
