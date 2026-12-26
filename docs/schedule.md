@@ -643,6 +643,7 @@ These support the milestones rather than forming a separate feature milestone. S
 
 No milestone or implementation commitment. Keep these unchecked unless they are explicitly promoted into the schedule.
 
+- [ ] **Unscheduled** — A piano-roll key to scroll vertically so that as many of the current bar's notes as possible are in view (suggested 26 December 2026), as a chord is often half off the top on arriving at a bar.
 - [ ] **Unscheduled** — Punch recording within a loop (suggested 25 November 2026): with a punch range inside an armed loop, `R` records only the punch range on each pass, to retake a fill while hearing the bars around it.
 - [ ] **Unscheduled** — Adjust transforms by ear while a selection loops, with transform presets and palette support where needed (deferred 24 November 2026). See [design.md](design.md#midi-transforms).
 - [ ] **Unscheduled** — Editable groove regions. Adjust swing or follow the timing and accents of a recorded phrase over a range, then bake the resulting note timing and velocities.
