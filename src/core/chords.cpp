@@ -885,6 +885,23 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer
             return chord;
         }
     }
+    // A root and its third alone, one of them in two octaves or more, is the chord without its
+    // fifth, as a missing fifth changes little (agreed 23 December 2026): B D# B is B. Two
+    // notes alone are too many chords to name.
+    if (exactly.size() >= 3 && pitchClasses(sorted).count() == 2)
+    {
+        for (int root = 0; root < 12; ++root)
+        {
+            const auto has = [&](int pc)
+            { return pitchClasses(sorted)[static_cast<std::size_t>(pc % 12)]; };
+            if (has(root) && (has(root + 3) || has(root + 4)))
+            {
+                auto classes = pitchClasses(sorted);
+                classes.set(static_cast<std::size_t>((root + 7) % 12));
+                return chordOf(classes, bass);
+            }
+        }
+    }
     // A top note more than an octave over a close chord, three notes or more within an octave
     // below it, is a tune's, left out where those name a chord (agreed 25 December 2026).
     if (sorted.size() >= 4)

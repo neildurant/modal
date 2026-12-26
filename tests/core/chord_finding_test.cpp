@@ -976,3 +976,17 @@ TEST_CASE("a chord struck again is held on unless voiced anew")
         CHECK(p.names() == Names{"Db/F"});
     }
 }
+
+TEST_CASE("a root and its third struck with one doubled is a chord")
+{
+    // Agreed 23 December 2026: B D# B is B, while two notes alone stay a line's.
+    const auto ppqn = MODAL_ANY_PPQN();
+    Playing p{ppqn};
+    const auto s = p.s;
+    p.voiced = false;
+    p.play({71, 75, 83}, 0, 8 * s);
+    p.play({71, 75}, 16 * s, 8 * s);
+    p.find();
+    CHECK(p.names() == Names{"B"});
+    CHECK(p.times() == Ticks{0, 8});
+}

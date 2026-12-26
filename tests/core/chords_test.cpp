@@ -109,6 +109,18 @@ TEST_CASE("a low note under a close chord, or in octaves, stands apart nearer th
     CHECK(name("G2 F3 A3 C4 E4 G4") == "FMaj9"); // a ninth above them, the G apart
 }
 
+TEST_CASE("a root and its third with one of them doubled is the chord without its fifth")
+{
+    // Agreed 23 December 2026: three notes, though only two different ones, look like a chord.
+    CHECK(name("B3 D#4 B4") == "B");
+    CHECK(name("B3 D4 B4") == "Bm");
+    CHECK(name("D#3 B3 D#4") == "B/D#");
+    CHECK(name("C4 E4 E5") == "C");
+    // Two notes alone aren't named, nor a root and its fifth.
+    CHECK_FALSE(name("B3 D#4"));
+    CHECK_FALSE(name("C4 G4 C5"));
+}
+
 TEST_CASE("a seventh with a fourth and no fifth is named on its bass")
 {
     // Agreed 23 December 2026: Eb7sus4 rather than Absus4/Eb.
@@ -344,9 +356,9 @@ std::vector<modal::core::OwnChord> ownNames()
 {
     std::vector<modal::core::OwnChord> own;
     const std::vector<std::pair<std::string, std::string>> names{
-        {"8", "1 3 5 8"}, {"sus", "1 4 b7"},  {"34", "1 3 4"},     {"m34", "1 b3 4"},
-        {"3", "1 3"},     {"m3", "1 b3"},     {"4", "1 4"},        {"5", "1 5"},
-        {"58", "1 5 8"},  {"458", "1 4 5 8"}, {"8sus4", "1 4 5 8"}};
+        {"8", "1 3 5 8"}, {"sus", "1 4 b7"},  {"34", "1 3 4"},      {"m34", "1 b3 4"},
+        {"3", "1 3"},     {"m3", "1 b3"},     {"4", "1 4"},         {"5", "1 5"},
+        {"58", "1 5 8"},  {"458", "1 4 5 8"}, {"8sus4", "1 4 5 8"}, {"8no5", "1 3 8"}};
     for (const auto& [name, degrees] : names)
         own.push_back(std::get<modal::core::OwnChord>(modal::core::parseOwnChord(name, degrees)));
     return own;
@@ -405,6 +417,7 @@ TEST_CASE("notes played are named by the user's own names where they're exactly 
     CHECK(named("C4 F4") == "C4");
     CHECK(named("C4 G4") == "C5");
     CHECK(named("C4 G4 C5") == "C58");
+    CHECK(named("C4 E4 C5") == "C8no5"); // the user's own before the chord without its fifth
     CHECK(named("C4 F4 G4 C5") == "C458");
     // The octave isn't at the top, so it's only a C.
     CHECK(named("C4 G4 C5 E5") == "C");

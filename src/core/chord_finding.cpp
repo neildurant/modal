@@ -143,7 +143,7 @@ std::optional<Chord> named(std::span<const Played> played, const Pool& pool, Own
     std::ranges::sort(different);
     const auto repeats = std::ranges::unique(different);
     different.erase(repeats.begin(), repeats.end());
-    if (different.size() < 3 || (own.empty() && classesOf(played, pool).count() < 3))
+    if (different.size() < 3)
     {
         return std::nullopt;
     }
@@ -151,10 +151,11 @@ std::optional<Chord> named(std::span<const Played> played, const Pool& pool, Own
 }
 
 // Whether notes struck together are a chord rather than a line: three different pitch classes,
-// or a name of the user's own, which may have only two, C G C.
+// or two named even so, a root and its third with one doubled, B D# B, or a name of the user's
+// own, C G C.
 bool chordStruck(std::span<const Played> played, const Pool& pool, OwnChords own)
 {
-    return classesOf(played, pool).count() >= 3 || (!own.empty() && named(played, pool, own));
+    return classesOf(played, pool).count() >= 3 || named(played, pool, own);
 }
 
 // The notes to look at, in order, with where each is heard to.

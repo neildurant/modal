@@ -236,7 +236,7 @@ const std::vector<Passage> kPassages{
     // December 2026)
     {"Behind The Lines, keys, bars 56",
      54,
-     true,
+     false,
      {"56 [1.0] B", "56 [3.0] BMaj7", "57 [1.0] B", "58 [1.0] B", "58 [3.0] BMaj7", "59 [1.0] E/B",
       "59 [3.0] Em/B"},
      {56, 57, 58, 59},
