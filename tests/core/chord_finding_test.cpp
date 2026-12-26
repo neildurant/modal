@@ -1006,6 +1006,33 @@ TEST_CASE("a root and its third struck with one doubled is a chord")
     CHECK(p.times() == Ticks{0, 8});
 }
 
+TEST_CASE("a chord broken under one the pedal holds is a new one where it rises from its bass")
+{
+    // Agreed 26 December 2026: Eb Ab C broken under Ab/C held by the pedal is Ab/Eb.
+    const auto ppqn = MODAL_ANY_PPQN();
+    Playing p{ppqn};
+    const auto s = p.s;
+    p.voiced = false;
+    p.pedal(0, 30 * s);
+    p.play({60, 63, 68}, 8 * s, 3 * s);
+    SECTION("rising from its bass")
+    {
+        p.play({63}, 16 * s, 8 * s);
+        p.play({68}, 20 * s, 4 * s);
+        p.play({72}, 24 * s, 4 * s);
+        p.find();
+        CHECK(p.names() == Names{"Ab/C", "Ab/Eb"});
+    }
+    SECTION("a tune falling over it")
+    {
+        p.play({72}, 16 * s, 4 * s);
+        p.play({69}, 20 * s, 4 * s);
+        p.play({65}, 24 * s, 4 * s);
+        p.find();
+        CHECK(p.names() == Names{"Ab/C"});
+    }
+}
+
 TEST_CASE("a seventh without its third is found only where nothing else is")
 {
     // Agreed 26 December 2026.

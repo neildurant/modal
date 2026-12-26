@@ -443,6 +443,7 @@ private:
     // Either of those, where it's called for.
     Named settled(Named found) const;
     std::vector<int> pitchesOf(const Pool& pool) const;
+    bool rising(const Pool& notes) const;
     bool takesBass(std::size_t n) const
     {
         return how_.bass == ChordFinding::Line::TakeIn && played_[n].bottom;
@@ -855,6 +856,24 @@ Finder::Named Finder::struckAlone(const Pool& struck) const
     return std::nullopt;
 }
 
+// Whether the notes, in the order they start, each rise from the one before, within an octave and
+// a half of the first: a chord broken upwards from its bass.
+bool Finder::rising(const Pool& notes) const
+{
+    auto sorted = notes;
+    std::ranges::sort(sorted, {},
+                      [&](std::size_t n) { return std::pair{played_[n].start, played_[n].pitch}; });
+    for (std::size_t i = 1; i < sorted.size(); ++i)
+    {
+        const int pitch = played_[sorted[i]].pitch;
+        if (pitch <= played_[sorted[i - 1]].pitch || pitch - played_[sorted[0]].pitch > 18)
+        {
+            return false;
+        }
+    }
+    return !sorted.empty();
+}
+
 std::vector<int> Finder::pitchesOf(const Pool& pool) const
 {
     std::vector<int> pitches;
@@ -1121,19 +1140,16 @@ std::size_t Finder::look(std::size_t s)
             }
             return s;
         }
-        if (stillHeld > 0)
-        {
-            if (!newBass())
-            {
-                goOn({});
-            }
-            return s;
-        }
         // Or be a chord broken over the pedal.
-        auto pool = heard.struck;
-        add(pool, heard.passing);
-        auto last = s;
-        if (auto found = gather(s, last, std::move(pool)))
+        const auto broken = [&]
+        {
+            auto pool = heard.struck;
+            add(pool, heard.passing);
+            auto last = s;
+            auto found = gather(s, last, std::move(pool));
+            return std::pair{std::move(found), last};
+        };
+        const auto takeBroken = [&](Named found, std::size_t last)
         {
             for (auto passed = s + 1; passed <= last; ++passed)
             {
@@ -1141,6 +1157,29 @@ std::size_t Finder::look(std::size_t s)
             }
             take(last, std::move(found->first), found->second, true);
             return last;
+        };
+        if (stillHeld > 0)
+        {
+            // Under a chord the pedal alone holds, notes broken rising from the first, within an
+            // octave and a half, make a new chord where they make another than that one (agreed 26
+            // December 2026); a tune over it doesn't.
+            if (keysHeld == 0 && !heard.struck.empty())
+            {
+                auto [found, last] = broken();
+                if (found && !sameChord(before->chord, found->first) && rising(found->second))
+                {
+                    return takeBroken(std::move(found), last);
+                }
+            }
+            if (!newBass())
+            {
+                goOn({});
+            }
+            return s;
+        }
+        if (auto [found, last] = broken(); found)
+        {
+            return takeBroken(std::move(found), last);
         }
         return s;
     }

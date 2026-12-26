@@ -294,7 +294,7 @@ const std::vector<Passage> kPassages{
     // A new bass under the same chord, arpeggiated, a new name (23 December 2026)
     {"Behind The Lines, keys, bars 121",
      119,
-     true,
+     false,
      {"120 [4.0] Bb/D", "121 [3.0] Ab/C", "122 [1.0] Ab/Eb"},
      {121},
      {{4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}},
