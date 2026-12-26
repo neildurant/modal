@@ -290,6 +290,10 @@ public:
     // The modalrc's own names for chords.
     void setOwnChords(std::vector<core::OwnChord> chords) { ownChords_ = std::move(chords); }
     core::OwnChords ownChords() const override { return ownChords_; }
+    const core::Key* guessedKey(const core::Song& song, core::Tick tick) const override
+    {
+        return sectionKeys_.at(song, tick);
+    }
     // How long before a change the pedalling tools lift the pedal, and after it press it.
     void setPedalTiming(std::chrono::milliseconds lift, std::chrono::milliseconds press)
     {
@@ -1614,6 +1618,7 @@ private:
     bool scaleRows_ = false;  // scalerows
     bool chordNames_ = false; // chordnames
     mutable core::TrackChordCache chordCache_;
+    mutable core::SectionKeys sectionKeys_;
     bool refused_ = false; // the last key's command, refused or given up
     std::chrono::milliseconds humanizeTime_{10};
     int humanizeVelocity_ = 8;

@@ -4,6 +4,7 @@
 
 #include <modal/core/armed_range.hpp>
 #include <modal/core/note_fraction.hpp>
+#include <modal/core/section_keys.hpp>
 #include <modal/core/song.hpp>
 #include <modal/core/tick.hpp>
 #include <modal/core/track_chords.hpp>
@@ -149,8 +150,8 @@ public:
                     const std::vector<core::TrackId>& moving = {}, bool ownMeters = true,
                     bool recording = false, const core::ArmedSpans& ranges = {},
                     const TakeChoice* choice = nullptr,
-                    std::span<const core::LaneChord> laneChords = {},
-                    core::OwnChords own = {}) const;
+                    std::span<const core::LaneChord> laneChords = {}, core::OwnChords own = {},
+                    const core::GuessedKey& guessed = {}) const;
 
     // The cursor's track, bar (of the track's last) and meter, and the length of time in a
     // column, for the status line.

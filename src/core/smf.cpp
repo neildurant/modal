@@ -679,6 +679,20 @@ Song buildSong(ParsedFile& file)
     // Key signatures, which some files repeat on every track: the first track's, where they
     // differ at one time, as a transposing instrument's does.
     std::ranges::stable_sort(file.keys, {}, &KeyAt::tick);
+    // A lone C major at the start, as many programs write when no key was chosen, is left out, so
+    // chords are spelled by the key the notes suggest (decided 26 December 2026).
+    const bool lone =
+        !file.keys.empty() &&
+        std::ranges::all_of(file.keys,
+                            [&](const KeyAt& each)
+                            {
+                                return rescale(each.tick) == 0 &&
+                                       keySignature(each.key) == KeySignature{0, false};
+                            });
+    if (lone)
+    {
+        file.keys.clear();
+    }
     std::optional<Tick> lastKey;
     for (const auto& [tick, key] : file.keys)
     {

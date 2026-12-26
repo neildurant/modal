@@ -4,6 +4,7 @@
 
 #include <modal/core/event.hpp>
 #include <modal/core/meter_map.hpp>
+#include <modal/core/section_keys.hpp>
 #include <modal/core/song.hpp>
 #include <modal/core/tick.hpp>
 #include <modal/ui/event_list.hpp>
@@ -70,7 +71,8 @@ struct Inspection
     bool muted = false; // an event muted, said beside its kind
 };
 
-Inspection inspect(const EventList& list, std::size_t row, core::OwnChords own = {});
+Inspection inspect(const EventList& list, std::size_t row, core::OwnChords own = {},
+                   const core::GuessedKey& guessed = {});
 
 // A note's fields after its position: its pitch, velocity, length, end and release,
 // as the event list's inspector and the piano roll's show them, its pitch spelled by the key.

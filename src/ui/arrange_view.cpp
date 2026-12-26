@@ -1754,7 +1754,8 @@ void ArrangeView::addRegions(Frame& frame) const
     page_.addRegions(frame, player != nullptr ? std::optional{player->marker()} : std::nullopt,
                      selected, host_.movingTracks(), host_.ownMeter(),
                      player != nullptr && player->recording(), host_.armedRanges(),
-                     host_.takeChoice(), chordsHere(), host_.ownChords());
+                     host_.takeChoice(), chordsHere(), host_.ownChords(),
+                     host_.guessed(document_.song()));
     if (layout_.top.empty())
         return;
     if (layout_.top.size() > 1)

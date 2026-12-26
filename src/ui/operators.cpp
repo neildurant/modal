@@ -1438,8 +1438,7 @@ bool Workspace::applyTensions(std::string_view name, const OperatorTarget& targe
                 object.chord = *chosen;
             const auto name = [&](const core::ChordObject& each)
             {
-                return core::chordText(each.chord,
-                                       core::spellingKey(song, part.target.track, each.start),
+                return core::chordText(each.chord, chordKey(song, part.target.track, each.start),
                                        ownChords());
             };
             one = name(object) + ": " + core::tensionsText(object.chord) + ", closest to " +

@@ -121,6 +121,24 @@ TEST_CASE("a root and its third with one of them doubled is the chord without it
     CHECK_FALSE(name("C4 G4 C5"));
 }
 
+TEST_CASE("a chord's root outside a key with flats is a flat")
+{
+    // Agreed 26 December 2026.
+    const auto in = [](std::string_view chord, std::string_view key)
+    {
+        const auto found = modal::core::parseKey(key, modal::core::builtInScales());
+        return chordText(*parseChord(chord), &*found);
+    };
+    CHECK(in("F#m7/C#", "Eb major") == "Gbm7/Db");
+    CHECK(in("F#", "D minor") == "Gb");
+    CHECK(in("Dbm", "E major") == "C#m"); // in the key, as it spells it
+    // Elsewhere the usual root: a sharp key's chords borrowed from its minor are flats.
+    CHECK(in("Bb", "G major") == "Bb");
+    CHECK(in("Bb", "E major") == "Bb");
+    CHECK(in("Bb", "C major") == "Bb");
+    CHECK(in("F#", "A minor") == "F#");
+}
+
 TEST_CASE("a seventh without its third is marked no3")
 {
     // Agreed 26 December 2026.

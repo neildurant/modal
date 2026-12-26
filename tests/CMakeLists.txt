@@ -37,6 +37,7 @@ add_executable(modal_tests
     core/smf_test.cpp
     core/snapshot_exchange_test.cpp
     core/song_file_test.cpp
+    core/section_keys_test.cpp
     core/section_ops_test.cpp
     core/song_test.cpp
     core/take_test.cpp

@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <modal/core/section_keys.hpp>
 #include <modal/core/song.hpp>
 #include <modal/core/tick.hpp>
 #include <modal/ui/event_text.hpp>
@@ -87,7 +88,8 @@ public:
 
     std::span<const EventRow> rows() const { return rows_; }
     // Its chord objects named by the user's own names first.
-    RowText text(std::size_t row, core::OwnChords own = {}) const;
+    RowText text(std::size_t row, core::OwnChords own = {},
+                 const core::GuessedKey& guessed = {}) const;
 
     // The first row at or after a tick, or the end row.
     std::size_t rowAt(core::Tick tick) const;

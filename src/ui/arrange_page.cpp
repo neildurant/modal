@@ -551,7 +551,7 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
                              const std::vector<core::TrackId>& moving, bool ownMeters,
                              bool recording, const core::ArmedSpans& ranges,
                              const TakeChoice* choice, std::span<const core::LaneChord> laneChords,
-                             core::OwnChords own) const
+                             core::OwnChords own, const core::GuessedKey& guessed) const
 {
     const int columns = (main_.width + cell_.width - 1) / cell_.width;
     const int rows = (main_.height + cell_.height - 1) / cell_.height;
@@ -1097,7 +1097,7 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
         addChordStrip(
             timeline, laneChords, song_, tracks[track_]->id(), leftTick_, shownEnd,
             (kTempoRow + tempoRows() + keyRows()) * cell_.height,
-            [&](core::Tick tick) { return scale.toX(tick); }, cell_, own, true);
+            [&](core::Tick tick) { return scale.toX(tick); }, cell_, own, true, guessed);
     }
     // The labels' lines through the ruler and the section strip, over its blocks, a row at a
     // time, broken only where a caption of the row sits across a line, so the line never runs

@@ -836,8 +836,16 @@ std::string typedChord(const Chord& chord, const Key* key, OwnChords own)
 
 std::string chordText(const Chord& chord, const Key* key, OwnChords own)
 {
+    // A root in the key as the key spells it; one outside it in a key with flats as a flat (agreed
+    // 26 December 2026), Gb in Eb major; and elsewhere as it was typed or found, Bb in C major and
+    // Eb in G major, the chords sharp keys borrow from their minor being written with flats.
+    const auto flat = [&]
+    {
+        const auto signature = key ? keySignature(*key) : std::nullopt;
+        return signature && signature->sharps < 0;
+    }();
     const auto spelled = [&](int note, const std::string& name)
-    { return key && key->holds(note + 60) ? pitchClassName(note, key) : name; };
+    { return key && (key->holds(note + 60) || flat) ? pitchClassName(note, key) : name; };
     const auto root = spelled(chord.root, chord.rootName);
     const auto bass =
         chordToneName(chord, root, chord.bass).value_or(spelled(chord.bass, chord.bassName));

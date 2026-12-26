@@ -578,6 +578,52 @@ TEST_CASE("the chord-name lane leaves a gap where one chord starts as another en
     CHECK(region.under[1].rect.width == 39);
 }
 
+TEST_CASE("the chord-name lane spells chords by the key their section's notes suggest")
+{
+    // Agreed 26 December 2026: with no key set, E then C#m, not Dbm.
+    Harmony t;
+    const auto piano = t.document.song().tracks()[0]->id();
+    t.document.edit(
+        "Chords", {},
+        [&](core::Song& song)
+        {
+            song.updateEvents(
+                piano,
+                [&](core::EventList& events)
+                {
+                    events = {};
+                    for (const int pitch : {64, 68, 71})
+                        events.insert({0, core::Note{static_cast<std::uint8_t>(pitch), 90, t.bar}});
+                    for (const int pitch : {61, 64, 68})
+                        events.insert(
+                            {t.bar, core::Note{static_cast<std::uint8_t>(pitch), 90, t.bar}});
+                });
+        });
+    t.ws.refresh();
+    const auto chords = [&]
+    {
+        std::vector<std::pair<int, std::u32string>> found;
+        for (const auto& region : t.ws.frame())
+            for (const auto& run : region.text)
+                if (run.style.foreground == Role::Density4)
+                    found.emplace_back(run.x, run.text);
+        std::ranges::sort(found);
+        std::vector<std::u32string> result;
+        for (auto& [x, text] : found)
+            result.push_back(std::move(text));
+        return result;
+    };
+    t.ws.setChordNames(true);
+    CHECK(chords() == std::vector<std::u32string>{U"E", U"C#m"});
+    t.ws.show(ViewKind::PianoRoll);
+    CHECK(chords() == std::vector<std::u32string>{U"E", U"C#m"});
+    // A key set comes first.
+    t.document.edit("Key", {}, [&](core::Song& song)
+                    { song.setKey(0, core::parseKey("Ab major", core::builtInScales())); });
+    t.ws.refresh();
+    CHECK(chords() == std::vector<std::u32string>{U"E", U"Dbm"});
+}
+
 TEST_CASE("the chord-name lane shows the cursor's track's chords in a ruler row while it's on")
 {
     Harmony t;

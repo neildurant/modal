@@ -123,7 +123,7 @@ const core::MeterMap& EventList::meter() const
     return track_ ? song_.meter(*track_) : song_.meter();
 }
 
-RowText EventList::text(std::size_t row, core::OwnChords own) const
+RowText EventList::text(std::size_t row, core::OwnChords own, const core::GuessedKey& guessed) const
 {
     const auto& r = rows_[row];
     RowText text;
@@ -169,7 +169,10 @@ RowText EventList::text(std::size_t row, core::OwnChords own) const
         set(Column::Event, "chord");
         set(Column::Data,
             (links.led ? "→" : "") +
-                core::chordText(object.chord, core::spellingKey(song_, track_, object.start), own) +
+                core::chordText(object.chord,
+                                core::chordSpellingKey(song_, track_, object.start,
+                                                       guessed ? guessed(object.start) : nullptr),
+                                own) +
                 (links.leads ? "→" : ""));
         set(Column::Value, std::to_string(object.velocity));
         set(Column::Length,

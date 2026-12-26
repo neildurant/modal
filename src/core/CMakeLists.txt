@@ -33,6 +33,7 @@ add_library(modal_core STATIC
     recording_session.cpp
     scale.cpp
     scheduler.cpp
+    section_keys.cpp
     smf.cpp
     smf_export.cpp
     song_file.cpp

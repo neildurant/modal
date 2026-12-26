@@ -1399,10 +1399,12 @@ namespace
 
 // A chord's name as the lane shows it.
 std::u32string laneName(const core::LaneChord& chord, const core::Song& song,
-                        std::optional<core::TrackId> track, core::OwnChords own)
+                        std::optional<core::TrackId> track, core::OwnChords own,
+                        const core::GuessedKey& guessed)
 {
-    return decodeUtf8(
-        core::chordText(chord.chord, core::spellingKey(song, track, chord.start), own));
+    const auto* key =
+        core::chordSpellingKey(song, track, chord.start, guessed ? guessed(chord.start) : nullptr);
+    return decodeUtf8(core::chordText(chord.chord, key, own));
 }
 
 // The chords as shown where a bar's are too close to name: in each bar where a chord starts with
@@ -1480,7 +1482,7 @@ std::vector<core::LaneChord> byBar(std::span<const core::LaneChord> chords,
 void addChordStrip(Region& region, std::span<const core::LaneChord> chords, const core::Song& song,
                    std::optional<core::TrackId> track, core::Tick from, core::Tick to, int y,
                    const std::function<int(core::Tick)>& toX, CellSize cell, core::OwnChords own,
-                   bool bars)
+                   bool bars, const core::GuessedKey& guessed)
 {
     constexpr std::uint8_t kBlock = 120;
     const int line = std::max(hairline(cell), 1);
@@ -1495,9 +1497,10 @@ void addChordStrip(Region& region, std::span<const core::LaneChord> chords, cons
     std::vector<core::LaneChord> barred;
     if (bars)
     {
-        barred = byBar(chords, track ? song.meter(*track) : song.meter(), from, to,
-                       [&](const core::LaneChord& chord)
-                       { return laneName(chord, song, track, own).size() <= room(chord); });
+        barred =
+            byBar(chords, track ? song.meter(*track) : song.meter(), from, to,
+                  [&](const core::LaneChord& chord)
+                  { return laneName(chord, song, track, own, guessed).size() <= room(chord); });
         chords = barred;
     }
     // Where a chord starts as the one before ends, a gap a third of a cell wide shows the change
@@ -1516,7 +1519,7 @@ void addChordStrip(Region& region, std::span<const core::LaneChord> chords, cons
             continue;
         region.under.push_back(
             {{x0, y + 2 * line, x1 - x0, cell.height - 3 * line}, Role::Density2, kBlock});
-        auto name = laneName(chord, song, track, own);
+        auto name = laneName(chord, song, track, own, guessed);
         const auto cells = room(chord);
         if (name.size() > cells)
         {

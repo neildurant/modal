@@ -9,6 +9,7 @@
 #include <modal/core/event.hpp>
 #include <modal/core/event_query.hpp>
 #include <modal/core/player.hpp>
+#include <modal/core/section_keys.hpp>
 #include <modal/core/song.hpp>
 #include <modal/core/tick.hpp>
 #include <modal/core/track.hpp>
@@ -382,6 +383,21 @@ public:
 
     // The modalrc's own names for chords, by which they're shown and read before the standard ones.
     virtual core::OwnChords ownChords() const { return {}; }
+    // The key the notes of a song's section suggest at a time, by which chords are spelled where
+    // it sets none; and the key a chord's name is spelled by at a time, that or the song's.
+    virtual const core::Key* guessedKey(const core::Song& /*song*/, core::Tick /*tick*/) const
+    {
+        return nullptr;
+    }
+    const core::Key* chordKey(const core::Song& song, std::optional<core::TrackId> track,
+                              core::Tick tick) const
+    {
+        return core::chordSpellingKey(song, track, tick, guessedKey(song, tick));
+    }
+    core::GuessedKey guessed(const core::Song& song) const
+    {
+        return [this, &song](core::Tick tick) { return guessedKey(song, tick); };
+    }
     // Whether the rulers show the chord-name lane (chordnames), and a track's chords for it,
     // found only while it shows.
     virtual bool chordNames() const { return false; }

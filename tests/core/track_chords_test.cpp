@@ -6,6 +6,7 @@
 
 #include <modal/core/chords.hpp>
 #include <modal/core/pedalling.hpp>
+#include <modal/core/section_keys.hpp>
 #include <modal/core/smf.hpp>
 #include <modal/core/song.hpp>
 #include <modal/core/track_chords.hpp>
@@ -404,7 +405,8 @@ void printExcerpt(const Song& song, const Track& track, std::string_view range)
 // notes, and those sounding into it, are printed after each track's chords. MODAL_CHORDS_OWN names
 // a modalrc whose chordname lines name chords of the user's own, as the lane would, and
 // MODAL_CHORDS_EXCERPT TRACK:FROM-TO a track's bars, by its index from 0, to print as a passage for
-// chord_verdicts_test.cpp.
+// chord_verdicts_test.cpp. Chords are spelled as the lane spells them, each section's guessed key
+// printed first.
 TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]")
 {
     const char* file = std::getenv("MODAL_CHORDS_FILE");
@@ -443,6 +445,15 @@ TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]"
         }
     }
     const auto& meter = song.meter();
+    // Spelled as the lane spells them, by the key each section's notes suggest where none is set.
+    SectionKeys guessed;
+    for (std::size_t section = 0; section < song.sections().size(); ++section)
+    {
+        const auto start = song.sectionStart(section);
+        const auto* key = guessed.at(song, start);
+        std::cout << "section " << section + 1 << " from bar " << meter.toBarBeatTick(start).bar
+                  << ": " << (key != nullptr ? key->text() : std::string{"no key guessed"}) << "\n";
+    }
     int index = -1;
     for (const auto& track : song.tracks())
     {
@@ -480,7 +491,10 @@ TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]"
             const auto from = 10 * (at.beat - 1) + tenths(at.tick);
             const auto length = tenths(chord.end - chord.start);
             std::cout << "  [" << from / 10 + 1 << "." << from % 10 << "] "
-                      << chordText(chord.chord, spellingKey(song, track->id(), chord.start), own)
+                      << chordText(chord.chord,
+                                   chordSpellingKey(song, track->id(), chord.start,
+                                                    guessed.at(song, chord.start)),
+                                   own)
                       << " (" << length / 10 << "." << length % 10 << ")";
         }
         std::cout << "\n";

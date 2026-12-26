@@ -186,6 +186,8 @@ public:
     int rulerRows() const;
     // The song's key at a time as this track's notes are spelled by it, and a pitch named by it.
     const core::Key* keyAt(core::Tick tick) const;
+    // The key a chord's name is spelled by there: that, or the one its section's notes suggest.
+    const core::Key* chordKeyAt(core::Tick tick) const;
     std::string pitchNameAt(std::uint8_t pitch, core::Tick tick) const;
     int keyRows() const;      // the key strip's, after the tempo's, none without keys
     int chordRows() const;    // the chord-name lane's, after the keys, while it shows

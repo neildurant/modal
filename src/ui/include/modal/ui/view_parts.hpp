@@ -4,6 +4,7 @@
 
 #include <modal/core/edit_target.hpp>
 #include <modal/core/meter_map.hpp>
+#include <modal/core/section_keys.hpp>
 #include <modal/core/song.hpp>
 #include <modal/core/tick.hpp>
 #include <modal/core/track_chords.hpp>
@@ -268,14 +269,14 @@ void addKeyStrip(Region& region, const core::Song& song, core::Tick from, core::
 // The chord-name lane (decided 21 December 2026, its look chosen from renders 22 December 2026):
 // a ruler's row of one track's chords, at y, from one tick to another, each a block in a shade of
 // the notes' colour over as long as it lasts, named from where it starts or comes into view,
-// spelled in the key there. A name with no room is cut short, keeping its root, or left out.
-// Where there's no chord, nothing. With `bars`, as in the arrangement, a bar where a chord starts
-// with no room for its name shows the one heard for half the bar or more over the whole bar, or
-// none.
+// spelled in the key there, or the one guessed from its section's notes. A name with no room is cut
+// short, keeping its root, or left out. Where there's no chord, nothing. With `bars`, as in the
+// arrangement, a bar where a chord starts with no room for its name shows the one heard for half
+// the bar or more over the whole bar, or none.
 void addChordStrip(Region& region, std::span<const core::LaneChord> chords, const core::Song& song,
                    std::optional<core::TrackId> track, core::Tick from, core::Tick to, int y,
                    const std::function<int(core::Tick)>& toX, CellSize cell, core::OwnChords own,
-                   bool bars = false);
+                   bool bars = false, const core::GuessedKey& guessed = {});
 
 struct TimeScale;
 

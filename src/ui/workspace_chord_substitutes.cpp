@@ -102,6 +102,10 @@ public:
         const auto objects = song.chordObjects(track);
         if (const auto* key = core::spellingKey(song, track, original_.start))
             key_ = *key;
+        // Its names spelled as the chord-name lane spells them, by the key its section's notes
+        // suggest where the song sets none; the substitutes themselves still go by the song's.
+        if (const auto* key = workspace.chordKey(song, track, original_.start))
+            spelling_ = *key;
         // The chords heard either side: past any that are muted.
         for (std::size_t i = index; i-- > 0 && !before_;)
             if (!objects[i].muted)
@@ -138,8 +142,9 @@ public:
                                  .column = true});
         // The voicing as the chord object's own inspector has it.
         const auto& song = workspace_.document_.underlying();
-        const auto all = chordObjectInspection(object_, {}, song.meter(track_), song.ppqn(),
-                                               key_ ? &*key_ : nullptr, workspace_.ownChords());
+        const auto all =
+            chordObjectInspection(object_, {}, song.meter(track_), song.ppqn(),
+                                  spelling_ ? &*spelling_ : nullptr, workspace_.ownChords());
         for (const auto& field : all.fields)
             if (std::ranges::find(kVoicing, field.heading) != kVoicing.end())
                 result.fields.push_back(field);
@@ -256,7 +261,7 @@ private:
 
     std::string name(const core::Chord& chord) const
     {
-        return core::chordText(chord, key_ ? &*key_ : nullptr, workspace_.ownChords());
+        return core::chordText(chord, spelling_ ? &*spelling_ : nullptr, workspace_.ownChords());
     }
 
     // A line of the list: the chord, why, and how it moves from the one before and to the next.
@@ -340,6 +345,7 @@ private:
     core::ChordObject original_;
     core::ChordObject object_;
     std::optional<core::Key> key_;
+    std::optional<core::Key> spelling_;
     std::optional<core::Chord> before_;
     std::optional<core::Chord> after_;
     std::vector<Offered> offered_; // the chord as it is first

@@ -1232,7 +1232,8 @@ bool PianoRollView::put(bool insert, bool ending, bool atPitch)
                 if (to < 0 || to > 127)
                 {
                     host_.refuse(
-                        "The " + core::chordText(chord.chord, keyAt(time_), host_.ownChords()) +
+                        "The " +
+                            core::chordText(chord.chord, chordKeyAt(time_), host_.ownChords()) +
                             " would go out of range, " + (by > 0 ? "above G9" : "below C-1"),
                         MessageKind::Warning);
                     return true;
@@ -1655,7 +1656,7 @@ std::string PianoRollView::notesAndChords(const std::vector<std::size_t>& notes,
     const auto chordText =
         chords.size() == 1
             ? "the " + core::chordText(objects[chords.front()].chord,
-                                       keyAt(objects[chords.front()].start), host_.ownChords())
+                                       chordKeyAt(objects[chords.front()].start), host_.ownChords())
             : std::to_string(chords.size()) + " chord objects";
     return chords.empty() ? noteText : notes.empty() ? chordText : noteText + " and " + chordText;
 }
@@ -2090,6 +2091,11 @@ int PianoRollView::tempoRows() const
 const core::Key* PianoRollView::keyAt(core::Tick tick) const
 {
     return core::spellingKey(document_.song(), trackId(), tick);
+}
+
+const core::Key* PianoRollView::chordKeyAt(core::Tick tick) const
+{
+    return host_.chordKey(document_.song(), trackId(), tick);
 }
 
 std::string PianoRollView::pitchNameAt(std::uint8_t pitch, core::Tick tick) const
@@ -5446,7 +5452,7 @@ std::optional<OperatorTarget> PianoRollView::target(std::string_view motion, int
             const auto objects = shownChordObjects();
             result.parts.front().chords.push_back(*index);
             result.what = "the " +
-                          core::chordText(objects[*index].chord, keyAt(objects[*index].start),
+                          core::chordText(objects[*index].chord, chordKeyAt(objects[*index].start),
                                           host_.ownChords()) +
                           " in " + trackName();
             return result;
@@ -5571,9 +5577,9 @@ std::optional<OperatorTarget> PianoRollView::target(std::string_view motion, int
         const auto objects = shownChordObjects();
         const auto& first = objects[chords.front()];
         what += (what.empty() ? "" : " and ") +
-                (chords.size() == 1
-                     ? "the " + core::chordText(first.chord, keyAt(first.start), host_.ownChords())
-                     : std::to_string(chords.size()) + " chord objects");
+                (chords.size() == 1 ? "the " + core::chordText(first.chord, chordKeyAt(first.start),
+                                                               host_.ownChords())
+                                    : std::to_string(chords.size()) + " chord objects");
     }
     result.what = what + " in " + trackName();
     return result;
@@ -5808,8 +5814,8 @@ Inspection PianoRollView::inspection() const
         const auto objects = shownChordObjects();
         const auto voicings = core::chordObjectVoicings(objects);
         const auto& chosen = objects[*object];
-        return chordObjectInspection(chosen, voicings[*object], m, song.ppqn(), keyAt(chosen.start),
-                                     host_.ownChords());
+        return chordObjectInspection(chosen, voicings[*object], m, song.ppqn(),
+                                     chordKeyAt(chosen.start), host_.ownChords());
     }
     if (const auto index = currentNote())
     {
@@ -6073,7 +6079,8 @@ void PianoRollView::addRuler(Region& ruler, const TimeScale& scale, const Page& 
         addChordStrip(
             ruler, track ? host_.laneChords(*track) : std::span<const core::LaneChord>{}, song,
             track, p.start, p.end, (2 + tempo + keys) * h,
-            [&](core::Tick tick) { return scale.toX(tick); }, cell_, host_.ownChords());
+            [&](core::Tick tick) { return scale.toX(tick); }, cell_, host_.ownChords(), false,
+            host_.guessed(document_.song()));
     }
 
     // Then the bars, in the track's bars, numbered at their lines, every so many
@@ -6531,9 +6538,10 @@ void PianoRollView::addRegions(Frame& frame) const
             // Its symbol above it, or at the top where its highest note is above the rows shown,
             // cut short where it would run past its end.
             const int room = std::max((objectWidth - cell_.width / 2) / cell_.width, 0);
-            auto symbol = markedSymbol(
-                decodeUtf8(core::chordText(object.chord, keyAt(object.start), host_.ownChords())),
-                links[i], static_cast<std::size_t>(room));
+            auto symbol =
+                markedSymbol(decodeUtf8(core::chordText(object.chord, chordKeyAt(object.start),
+                                                        host_.ownChords())),
+                             links[i], static_cast<std::size_t>(room));
             const int symbolRow = topEdge ? std::max(rowOf(voiced.back()) - 1, 0) : 0;
             if (!symbol.empty())
             {
@@ -8581,7 +8589,8 @@ std::optional<bool> PianoRollView::runChordObject(std::string_view command, int 
             if (led)
             {
                 host_.refuse(
-                    "The " + core::chordText(object.chord, keyAt(object.start), host_.ownChords()) +
+                    "The " +
+                        core::chordText(object.chord, chordKeyAt(object.start), host_.ownChords()) +
                         " is led from the chord before it, which places it: turn its "
                         "Leading off (e) to move it an octave",
                     MessageKind::Information);
@@ -8653,7 +8662,8 @@ std::optional<bool> PianoRollView::runChordObject(std::string_view command, int 
                              MessageKind::Information);
             return true;
         }
-        const auto name = core::chordText(object.chord, keyAt(object.start), host_.ownChords());
+        const auto name =
+            core::chordText(object.chord, chordKeyAt(object.start), host_.ownChords());
         if (changeChordObject(*index, mute ? "Mute" : "Unmute",
                               [&](core::ChordObject& changed)
                               {
@@ -8717,7 +8727,7 @@ bool PianoRollView::changeChordObject(std::size_t index, const std::string& titl
         host_.refuse(chordRefusalText(tried), MessageKind::Warning);
         return true;
     }
-    const auto name = core::chordText(object.chord, keyAt(object.start), host_.ownChords());
+    const auto name = core::chordText(object.chord, chordKeyAt(object.start), host_.ownChords());
     const auto edited = [&](core::Song& s) { s.replaceChordObject(id, index, object); };
     const auto fullTitle = title + " the " + name + " in " + trackName();
     if (mergeKey.empty())
@@ -8770,7 +8780,7 @@ std::optional<bool> PianoRollView::operateOnChordObject(std::string_view op,
     }
     const auto objects = shownChordObjects();
     const auto& object = objects[*index];
-    const auto name = core::chordText(object.chord, keyAt(object.start), host_.ownChords());
+    const auto name = core::chordText(object.chord, chordKeyAt(object.start), host_.ownChords());
     if (op != "operator-yank")
     {
         host_.refuse("The " + name + "'s notes are made by it: " + host_.keysOf("operator-delete") +
@@ -8798,7 +8808,7 @@ bool PianoRollView::takeChordObject(std::size_t index, bool remove)
         }
     }
     auto object = shownChordObjects()[index];
-    const auto name = core::chordText(object.chord, keyAt(object.start), host_.ownChords());
+    const auto name = core::chordText(object.chord, chordKeyAt(object.start), host_.ownChords());
     auto& reg = host_.eventRegister();
     reg = EventRegister{};
     host_.took(remove ? Taken::Delete : Taken::Yank);
@@ -8924,10 +8934,10 @@ std::optional<std::string> PianoRollView::applyChordObject(const core::ChordObje
         return *refusal;
     }
     const auto old = *draftChordObject();
-    document_.edit("Change the " + core::chordText(old.chord, keyAt(old.start), host_.ownChords()) +
-                       " in " + trackName(),
-                   place(),
-                   [&](core::Song& s) { s.replaceChordObject(id, chordDraft_->index, object); });
+    document_.edit(
+        "Change the " + core::chordText(old.chord, chordKeyAt(old.start), host_.ownChords()) +
+            " in " + trackName(),
+        place(), [&](core::Song& s) { s.replaceChordObject(id, chordDraft_->index, object); });
     if (auto why = document_.takeRefusal())
     {
         return why;
@@ -8958,7 +8968,7 @@ void PianoRollView::chordFinished(bool kept)
     const auto name =
         draft->index < objects.size()
             ? "the " + core::chordText(objects[draft->index].chord,
-                                       keyAt(objects[draft->index].start), host_.ownChords())
+                                       chordKeyAt(objects[draft->index].start), host_.ownChords())
             : std::string{"the chord object"};
     host_.setMessage(kept ? "Kept " + name + "'s changes" : "The chord object is as it was",
                      MessageKind::Information);

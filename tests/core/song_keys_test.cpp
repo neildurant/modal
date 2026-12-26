@@ -293,6 +293,26 @@ TEST_CASE("key signatures are read from a MIDI file, the first track's where the
     CHECK(result.warnings[0].find("invalid key signature") != std::string::npos);
 }
 
+TEST_CASE("a MIDI file's lone C major at the start is left out as no key chosen")
+{
+    // Decided 26 December 2026: many programs write it when no key was chosen.
+    const auto imported = [](std::vector<std::pair<std::uint32_t, std::uint8_t>> signatures)
+    {
+        SmfTrack conductor;
+        for (const auto& [tick, sharps] : signatures)
+            conductor.meta(tick, 0x59, {sharps, 0});
+        conductor.end();
+        SmfTrack piano;
+        piano.meta(0, 0x59, {0, 0}).event(0, {0x90, 60, 100}).event(96, {0x80, 60, 0}).end();
+        const auto result = importSmf(makeSmf(1, 96, {conductor, piano}));
+        REQUIRE(result.song);
+        return result.song->keys().size();
+    };
+    CHECK(imported({{0, 0}}) == 0);              // on both tracks
+    CHECK(imported({{0, 0}, {4 * 96, 2}}) == 2); // changed later: chosen
+    CHECK(imported({{0, 0xFD}}) == 1);           // the first track's, three flats
+}
+
 TEST_CASE("keys are written to a MIDI file as signatures, those without one left out")
 {
     const Tick bar = kPpqn.whole();

@@ -372,11 +372,10 @@ CommandResult Workspace::bakeChords()
         count += which.size();
     const auto& first = song.chordObjects(taken.front().first)[taken.front().second.front()];
     const auto what =
-        count == 1
-            ? "the " + core::chordText(first.chord,
-                                       core::spellingKey(song, taken.front().first, first.start),
-                                       ownChords())
-            : std::to_string(count) + " chord objects";
+        count == 1 ? "the " + core::chordText(first.chord,
+                                              chordKey(song, taken.front().first, first.start),
+                                              ownChords())
+                   : std::to_string(count) + " chord objects";
     core::Song::BakedChords total;
     document_.edit("Bake " + what + " into notes", view().place(),
                    [&](core::Song& edited)
@@ -452,7 +451,7 @@ CommandResult Workspace::makeChordObject(std::string_view text, core::TrackId tr
     const auto made = tried.addChordObject(track, object);
     if (!made.done())
         return CommandResult::error(chordRefusalText(made));
-    const auto name = core::chordText(*chord, tried.keyAt(from), ownChords());
+    const auto name = core::chordText(*chord, chordKey(tried, track, from), ownChords());
     lastChord_ = std::string{text};
     document_.edit("Make the " + name + " chord object", view().place(),
                    [&](core::Song& song) { song.addChordObject(track, object); });
