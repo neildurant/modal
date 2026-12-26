@@ -219,7 +219,7 @@ const std::vector<Passage> kPassages{
     // A note held from the chord before counting, over a low bass left out (23 December 2026)
     {"Melt, Rhodes, bars 122",
      120,
-     true,
+     false,
      {"122 [1.0] B/F#"},
      {122},
      {{7, 8}, {7, 8}, {7, 8}, {7, 8}, {7, 8}},

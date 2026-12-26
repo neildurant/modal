@@ -444,6 +444,19 @@ TEST_CASE("chords found keep to their sections and clear of the chord objects th
         CHECK(p.times() == Ticks{0, 8, 16, 24});
         CHECK(p.left() == Pitches{62, 65, 69});
     }
+    SECTION("a note held on past an object, in the chord after it")
+    {
+        // Agreed 26 December 2026: the D# held from the object makes B/F# of F# and B.
+        ChordObject there;
+        there.start = 0;
+        there.length = 16 * s;
+        there.chord = *parseChord("F7sus4");
+        p.existing = {there};
+        p.play({75}, 2 * s, 38 * s);
+        p.play({66, 71}, 16 * s, 16 * s);
+        p.find();
+        CHECK(p.names() == Names{"B/F#"});
+    }
     SECTION("a note struck fractionally before an object ends, meant for after it")
     {
         ChordObject there;
@@ -456,10 +469,12 @@ TEST_CASE("chords found keep to their sections and clear of the chord objects th
         p.find();
         CHECK(p.names() == Names{"F"});
         CHECK(p.times() == Ticks{16, 24});
-        // Left as played, it's within the object.
+        // Left as played, it starts within the object, but held past it, it's heard after it too
+        // (agreed 26 December 2026).
         p.asPlayed = true;
         p.find();
-        CHECK(p.names().empty());
+        CHECK(p.names() == Names{"F"});
+        CHECK(p.times() == Ticks{16, 24});
     }
 }
 

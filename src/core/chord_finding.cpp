@@ -38,6 +38,7 @@ struct Played
     bool top = false;      // part of the top line
     bool bottom = false;   // or of the bottom one
     bool bass = false;     // kept as a bass line's
+    bool heldOver = false; // started within an existing object and held past it, from its end
     std::size_t group = 0; // those struck together, by a number of their own
 };
 
@@ -173,11 +174,25 @@ std::vector<Played> notesPlayed(const EventList& events, std::span<const std::si
     {
         const auto& event = events[i];
         const auto* note = std::get_if<Note>(&event.data);
-        if (note == nullptr || event.muted ||
-            std::ranges::any_of(
-                how.existing,
-                [&, at = how.snap ? how.snap(event.tick) : event.tick](const ChordObject& object)
-                { return object.start <= at && at < object.end(); }))
+        if (note == nullptr || event.muted)
+        {
+            continue;
+        }
+        // One starting within an existing object is that object's, but where its key is held past
+        // the object's end it's heard from there on, held, as it may be part of the next chord
+        // (agreed 26 December 2026).
+        const auto end = event.tick + std::max<Tick>(note->duration, 1);
+        auto from = how.snap ? how.snap(event.tick) : event.tick;
+        bool within = false;
+        for (const auto& object : how.existing)
+        {
+            if (object.start <= from && from < object.end())
+            {
+                from = object.end();
+                within = true;
+            }
+        }
+        if (within && end <= from)
         {
             continue;
         }
@@ -198,8 +213,15 @@ std::vector<Played> notesPlayed(const EventList& events, std::span<const std::si
         {
             each.heard = std::max(each.heard, region->end);
         }
+        if (within)
+        {
+            each.heldOver = true;
+            each.start = from;
+            each.at = from;
+        }
         played.push_back(each);
     }
+    std::ranges::stable_sort(played, {}, &Played::start);
     return played;
 }
 
@@ -241,8 +263,21 @@ std::vector<Stretch> stretchesOf(std::vector<Played>& played, const ChordFinding
 {
     const auto& meter = how.meter;
     std::vector<Tick> parts;
+    // A note held over from an object isn't struck, with others or alone.
+    for (std::size_t n = 0; n < played.size(); ++n)
+    {
+        if (played[n].heldOver)
+        {
+            played[n].group = n;
+        }
+    }
     for (std::size_t first = 0; first < played.size();)
     {
+        if (played[first].heldOver)
+        {
+            ++first;
+            continue;
+        }
         // Struck together, or rolled: each soon after the one before, longer notes less soon.
         // Any slower is a line, however its notes overlap (decided on trial, 15 December 2026).
         const auto beatLength =
@@ -258,9 +293,17 @@ std::vector<Stretch> stretchesOf(std::vector<Played>& played, const ChordFinding
         };
         std::size_t last = first + 1;
         Pool group{first};
-        while (last < played.size() && with(played[last - 1], played[last]))
+        for (; last < played.size(); ++last)
         {
-            group.push_back(last++);
+            if (played[last].heldOver)
+            {
+                continue;
+            }
+            if (!with(played[group.back()], played[last]))
+            {
+                break;
+            }
+            group.push_back(last);
         }
         const auto start = played[first].start;
         const auto beatStart = start - meter.toBarBeatTick(start).tick;
@@ -645,10 +688,20 @@ Finder::Heard Finder::hear(const Stretch& in)
     for (; next_ < played_.size() && played_[next_].at < in.end; ++next_)
     {
         const auto& note = played_[next_];
+        sounding_.push_back(next_);
+        // Held over from an object, it's only ever held, and only where its key is held through
+        // the whole stretch, not let go a little late, as a hand often is.
+        if (note.heldOver)
+        {
+            if (note.end >= in.end)
+            {
+                heard.held.push_back(next_);
+            }
+            continue;
+        }
         const bool passing = !note.struck && 5 * (note.at - in.start) >= in.beat &&
                              2 * (note.end - note.start) <= in.beat;
         (passing ? heard.passing : heard.struck).push_back(next_);
-        sounding_.push_back(next_);
     }
     return heard;
 }
