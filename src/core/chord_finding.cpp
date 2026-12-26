@@ -133,7 +133,7 @@ bool doubles(const Chord& chord)
 // though two of them may be the same note in two octaves, C G C; or else of three or more
 // different pitch classes.
 std::optional<Chord> named(std::span<const Played> played, const Pool& pool, OwnChords own,
-                           bool thirdless = false)
+                           bool lastResorts = false)
 {
     std::vector<std::uint8_t> pitches;
     for (const auto n : pool)
@@ -148,7 +148,7 @@ std::optional<Chord> named(std::span<const Played> played, const Pool& pool, Own
     {
         return std::nullopt;
     }
-    return findChord(pitches, true, own, thirdless);
+    return findChord(pitches, true, own, lastResorts);
 }
 
 // Whether notes struck together are a chord rather than a line: three different pitch classes,
@@ -419,20 +419,21 @@ private:
     std::vector<Run> runs_;
     std::vector<bool> nearTune_;
     std::vector<bool> underTune_;
-    // Whether a seventh without its third is named, as a last resort.
-    bool thirdless_ = false;
-    // Lets a seventh without its third be named while it lasts.
-    class Thirdless
+    // Whether chords are named as a last resort: a seventh without its third, or one of the
+    // user's own names inverted.
+    bool lastResorts_ = false;
+    // Lets chords be named as a last resort while it lasts.
+    class LastResorts
     {
     public:
-        explicit Thirdless(Finder& finder)
+        explicit LastResorts(Finder& finder)
             : finder_{finder}
         {
-            finder_.thirdless_ = true;
+            finder_.lastResorts_ = true;
         }
-        ~Thirdless() { finder_.thirdless_ = false; }
-        Thirdless(const Thirdless&) = delete;
-        Thirdless& operator=(const Thirdless&) = delete;
+        ~LastResorts() { finder_.lastResorts_ = false; }
+        LastResorts(const LastResorts&) = delete;
+        LastResorts& operator=(const LastResorts&) = delete;
 
     private:
         Finder& finder_;
@@ -659,7 +660,7 @@ Finder::Named Finder::name(const Pool& pool) const
                          [&](std::size_t n) { return !played_[n].bass; });
     for (const auto& tried : {under(chords), chords})
     {
-        if (auto chord = named(played_, tried, how_.own, thirdless_))
+        if (auto chord = named(played_, tried, how_.own, lastResorts_))
         {
             const auto classes = classesOf(*chord);
             const auto in = [&](std::size_t n) { return classes.test(classOf(played_[n].pitch)); };
@@ -773,7 +774,7 @@ Finder::Named Finder::struckAlone(const Pool& struck) const
     }
     const auto whole = [&](const Pool& tried) -> Named
     {
-        auto chord = named(played_, tried, how_.own, thirdless_);
+        auto chord = named(played_, tried, how_.own, lastResorts_);
         if (!chord || (classesOf(played_, tried) & ~classesOf(*chord)).any() || !together(tried))
         {
             return std::nullopt;
@@ -886,7 +887,7 @@ Finder::Named Finder::closest(const Pool& notes) const
         Pool taken;
         std::ranges::copy_if(notes, std::back_inserter(taken), [&](std::size_t n)
                              { return std::ranges::binary_search(way, played_[n].pitch); });
-        if (auto chord = named(played_, taken, how_.own, thirdless_);
+        if (auto chord = named(played_, taken, how_.own, lastResorts_);
             chord && chordObjectPitches(voicedNearest(*chord, way), {}) == way)
         {
             return std::pair{std::move(*chord), std::move(taken)};
@@ -1117,22 +1118,23 @@ std::size_t Finder::look(std::size_t s)
         return found || partOfBefore() ? found : struckAlone(heard.struck);
     };
     // Settled before it's compared with the one before, so that one struck again is the same. A
-    // seventh without its third only where nothing else names them and they aren't notes of the
-    // last chord found, sounding still or not (agreed 26 December 2026).
-    const auto inLast = [&]
-    {
-        return !runs_.empty() &&
-               (classesOf(played_, heard.struck) & ~classesOf(runs_.back().chord)).none();
-    };
+    // seventh without its third, or the user's own name inverted, only where nothing else names
+    // them; and for notes all of the last chord found, sounding still or not, only as that chord
+    // struck again (agreed 26 December 2026).
     auto found = named();
     if (found)
     {
         found = settled(std::move(found));
     }
-    else if (!inLast())
+    else
     {
-        const Thirdless thirdless{*this};
+        const LastResorts lastResorts{*this};
         found = settled(named());
+        if (found && !runs_.empty() && !sameChord(runs_.back().chord, found->first) &&
+            (classesOf(played_, heard.struck) & ~classesOf(runs_.back().chord)).none())
+        {
+            found.reset();
+        }
     }
     if (found)
     {

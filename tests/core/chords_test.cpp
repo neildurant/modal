@@ -438,6 +438,13 @@ TEST_CASE("notes played are named by the user's own names where they're exactly 
     CHECK(named("C4 G4") == "C5");
     CHECK(named("C4 G4 C5") == "C58");
     CHECK(named("C4 E4 C5") == "C8no5"); // the user's own before the chord without its fifth
+    // Inverted, they come after a seventh without its third on its bass, the commoner chord, but
+    // before one inverted too (agreed 26 December 2026): E B D# is EMaj7(no3) rather than B34/E,
+    // while B D# E is B34 and E F C is C34/E rather than FMaj7(no3)/E.
+    CHECK(named("E4 B4 D#5") == "EMaj7(no3)");
+    CHECK(named("B3 D#4 E4") == "B34");
+    CHECK(named("C#4 G#4 B4") == "Db7(no3)");
+    CHECK(named("Db4 Eb4 Bb4") == "Bbm34/Db");
     CHECK(named("C4 F4 G4 C5") == "C458");
     // The octave isn't at the top, so it's only a C.
     CHECK(named("C4 G4 C5 E5") == "C");
