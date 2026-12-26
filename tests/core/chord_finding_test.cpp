@@ -1006,6 +1006,55 @@ TEST_CASE("a root and its third struck with one doubled is a chord")
     CHECK(p.times() == Ticks{0, 8});
 }
 
+TEST_CASE("a tune dipping below the top of a held chord is the tune's")
+{
+    // Agreed 26 December 2026: Eb7sus4 held, the tune going down to a C below its Db and back, as
+    // the left hand strikes its Ab again.
+    const auto ppqn = MODAL_ANY_PPQN();
+    Playing p{ppqn};
+    const auto s = p.s;
+    p.voiced = false;
+    p.play({51, 61}, 0, 24 * s);
+    p.play({56}, 0, 11 * s);
+    for (const auto& [pitch, at] : {std::pair{68, 4}, {70, 6}, {72, 8}, {68, 10}})
+    {
+        p.play({pitch}, at * s, 2 * s);
+    }
+    p.play({56}, 12 * s, 6 * s);
+    p.play({60}, 12 * s, 4 * s);
+    SECTION("between two of its notes")
+    {
+        p.play({70}, 16 * s, 2 * s);
+        p.find();
+        CHECK(p.names() == Names{"Eb7sus4"});
+    }
+    SECTION("with none after it, it's the chord's")
+    {
+        p.find();
+        CHECK(p.names() == Names{"Eb7sus4", "Ab/Eb"});
+    }
+}
+
+TEST_CASE("notes within an existing object still show where the tune is")
+{
+    // Agreed 26 December 2026: the Bb within the object before makes the held G over Ab/Eb a
+    // tune's, as it would with no object there.
+    const auto ppqn = MODAL_ANY_PPQN();
+    Playing p{ppqn};
+    const auto s = p.s;
+    p.voiced = false;
+    ChordObject there;
+    there.start = 0;
+    there.length = 16 * s;
+    there.chord = *parseChord("Eb7sus4");
+    p.existing = {there};
+    p.play({51, 56, 61}, 2 * s, 14 * s);
+    p.play({70}, 14 * s, s + s / 2);
+    p.play({51, 56, 60, 67}, 16 * s, 12 * s);
+    p.find();
+    CHECK(p.names() == Names{"Ab/Eb"});
+}
+
 TEST_CASE("a chord broken under one the pedal holds is a new one where it rises from its bass")
 {
     // Agreed 26 December 2026: Eb Ab C broken under Ab/C held by the pedal is Ab/Eb.

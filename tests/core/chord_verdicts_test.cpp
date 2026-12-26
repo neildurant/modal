@@ -50,7 +50,7 @@ const std::vector<Passage> kPassages{
     // December 2026)
     {"Melt, Rhodes, bars 41",
      39,
-     true,
+     false,
      {"41 [1.0] Eb7sus4", "42 [1.0] Ab/Eb"},
      {41, 42},
      {{7, 8}, {7, 8}, {7, 8}, {8, 8}, {8, 8}, {7, 8}},
