@@ -193,7 +193,7 @@ const std::vector<Passage> kPassages{
     // A major seventh without its third, marked (23 December 2026)
     {"Melt, Rhodes, bars 119",
      117,
-     true,
+     false,
      {"119 [1.0] EMaj7(no3)"},
      {119},
      {{7, 8}, {7, 8}, {7, 8}, {7, 8}, {7, 8}},

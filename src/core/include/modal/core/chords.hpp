@@ -127,8 +127,10 @@ std::string writtenChord(const Chord& chord);
 // The user's own names come before any of those where the notes are exactly one's, from the lowest
 // up; or, for one with an 8, exactly an inversion of it, C8/E. Other inversions of them come after
 // the standard names, which would otherwise lose Fsus4 to Csus/F.
+// A seventh without its third, EMaj7(no3), only where nothing else names the notes, and with
+// thirdless unset not at all.
 std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer = false,
-                               OwnChords own = {});
+                               OwnChords own = {}, bool thirdless = true);
 
 // That chord's name: FMaj7, Am7, Bm7b5, C/E.
 std::optional<std::string> chordName(std::span<const std::uint8_t> pitches,

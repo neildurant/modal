@@ -155,6 +155,7 @@ struct Quality
     Classes classes;
     std::vector<std::string_view> aliases; // only read
     bool finds;                            // whether it's one that notes played are named as
+    bool thirdless; // a seventh without its third, found only as a last resort
 };
 
 const std::vector<Quality>& qualities()
@@ -195,6 +196,11 @@ const std::vector<Quality>& qualities()
         Row{"m7", "1 b3 b7"},
         // Named on its bass rather than as a sus4 over its seventh (agreed 23 December 2026).
         Row{"7sus4", "1 4 b7"},
+        // Sevenths with no third, marked so (agreed 26 December 2026). A sixth without its third
+        // isn't, as it's a minor seventh without its fifth on another root, and the ninths and
+        // above without their thirds are 7sus2, 9sus4 and the like.
+        Row{"7(no3)", "1 5 b7", "7no3"},
+        Row{"Maj7(no3)", "1 5 7", "Maj7no3 maj7no3 M7no3"},
     };
     static constexpr std::array kWritten{
         Row{"69", "1 3 5 6 9", "6/9 6add9"},
@@ -243,7 +249,8 @@ const std::vector<Quality>& qualities()
             {
                 auto above = parseNotes(row.notes).value();
                 const auto classes = classesOf(above);
-                all.push_back({row.name, std::move(above), classes, words(row.aliases), finds});
+                all.push_back({row.name, std::move(above), classes, words(row.aliases), finds,
+                               row.name.ends_with("(no3)")});
             }
         };
         add(kFound, true);
@@ -477,7 +484,8 @@ std::optional<Chord> ownChordOf(std::span<const int> pitches, OwnChords own, boo
 }
 
 // The chord those notes make over that bass, the rarer ones as well, or only on the bass.
-std::optional<Chord> chordOf(Classes classes, int bass, bool rarer = false, bool onBass = false)
+std::optional<Chord> chordOf(Classes classes, int bass, bool rarer = false, bool onBass = false,
+                             bool thirdless = false)
 {
     if (classes.count() < 3)
     {
@@ -504,7 +512,7 @@ std::optional<Chord> chordOf(Classes classes, int bass, bool rarer = false, bool
             // A rarer one on another root could hide a plain chord with a note over it, C with an
             // Ab as AbMaj7#5/C; but a seventh with its fifth altered has no plain chord in it.
             const bool allowed =
-                quality.finds != rarer &&
+                quality.finds != rarer && (thirdless || !quality.thirdless) &&
                 (!rarer || step == 0 || quality.name == "7#5" || quality.name == "7b5");
             if (allowed && quality.classes == above)
             {
@@ -855,7 +863,13 @@ std::string writtenChord(const Chord& chord)
                     chord, chord.bassName);
 }
 
-std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer, OwnChords own)
+namespace
+{
+
+// The chord some notes make, a seventh without its third among those it can be only where
+// thirdless is set.
+std::optional<Chord> findChordAs(std::span<const std::uint8_t> pitches, bool rarer, OwnChords own,
+                                 bool thirdless)
 {
     if (pitches.empty())
     {
@@ -912,7 +926,7 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer
                                                  [&](int pitch) { return next - pitch <= 12; });
         if (top - next > 12 && close >= 3)
         {
-            if (auto chord = findChord(below, rarer, own))
+            if (auto chord = findChordAs(below, rarer, own, thirdless))
             {
                 return chord;
             }
@@ -945,7 +959,7 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer
     {
         for (const bool rarerToo : {false, rarer})
         {
-            if (auto chord = chordOf(pitchClasses(sorted), bass, rarerToo, true))
+            if (auto chord = chordOf(pitchClasses(sorted), bass, rarerToo, true, thirdless))
             {
                 return chord;
             }
@@ -954,13 +968,13 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer
         const std::span upper{upperStart, sorted.end()};
         if (std::set<std::uint8_t>(upper.begin(), upper.end()).size() >= 3)
         {
-            if (auto chord = findChord(upper, rarer, own))
+            if (auto chord = findChordAs(upper, rarer, own, thirdless))
             {
                 return chord;
             }
         }
     }
-    if (auto chord = chordOf(pitchClasses(sorted), bass))
+    if (auto chord = chordOf(pitchClasses(sorted), bass, false, false, thirdless))
     {
         return chord;
     }
@@ -996,9 +1010,23 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer
     const std::span<const std::uint8_t> below{sorted.data(), sorted.size() - 1};
     if (below.size() >= 3 && pitchClasses(below) != pitchClasses(sorted))
     {
-        return chordOf(pitchClasses(below), bass);
+        return chordOf(pitchClasses(below), bass, false, false, thirdless);
     }
     return std::nullopt;
+}
+
+} // namespace
+
+std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer, OwnChords own,
+                               bool thirdless)
+{
+    // A seventh without its third only where nothing else names them, so the third a tune note
+    // gives it isn't left out (agreed 26 December 2026).
+    if (auto chord = findChordAs(pitches, rarer, own, false); chord || !thirdless)
+    {
+        return chord;
+    }
+    return findChordAs(pitches, rarer, own, true);
 }
 
 std::optional<std::string> chordName(std::span<const std::uint8_t> pitches, const Key* key,

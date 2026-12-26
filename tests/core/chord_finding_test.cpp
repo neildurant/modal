@@ -990,3 +990,41 @@ TEST_CASE("a root and its third struck with one doubled is a chord")
     CHECK(p.names() == Names{"B"});
     CHECK(p.times() == Ticks{0, 8});
 }
+
+TEST_CASE("a seventh without its third is found only where nothing else is")
+{
+    // Agreed 26 December 2026.
+    const auto ppqn = MODAL_ANY_PPQN();
+    Playing p{ppqn};
+    const auto s = p.s;
+    p.voiced = false;
+    SECTION("alone")
+    {
+        p.play({64, 71, 75}, 0, 8 * s);
+        p.find();
+        CHECK(p.names() == Names{"EMaj7(no3)"});
+    }
+    SECTION("struck again without its third, it's the chord held")
+    {
+        p.play({54, 59, 63, 70}, 0, 16 * s);
+        p.play({54, 59, 70}, 8 * s, 8 * s);
+        p.find();
+        CHECK(p.names() == Names{"BMaj7/F#"});
+    }
+    SECTION("struck again without its third after it ends, it's still the last chord")
+    {
+        p.play({61, 64, 66, 68}, 0, 2 * s);
+        p.play({61, 64, 66}, 4 * s, 2 * s);
+        p.find();
+        CHECK(p.names() == Names{"Dbmadd11"});
+    }
+    SECTION("after a note the pedal holds makes a chord with them")
+    {
+        // Bb D Eb with the pedal's F is Bbadd11, not EbMaj7(no3)/Bb.
+        p.pedal(0, 16 * s);
+        p.play({58, 62, 65}, 0, 2 * s);
+        p.play({58, 62, 63}, 8 * s, 2 * s);
+        p.find();
+        CHECK(p.names() == Names{"Bb", "Bbadd11"});
+    }
+}

@@ -121,6 +121,26 @@ TEST_CASE("a root and its third with one of them doubled is the chord without it
     CHECK_FALSE(name("C4 G4 C5"));
 }
 
+TEST_CASE("a seventh without its third is marked no3")
+{
+    // Agreed 26 December 2026.
+    CHECK(name("E4 B4 D#5") == "EMaj7(no3)");
+    CHECK(name("C4 G4 Bb4") == "C7(no3)");
+    CHECK(name("G3 C4 Bb4") == "C7(no3)/G");
+    // Not a sixth, which is a minor seventh without its fifth: C G A is Am7/C.
+    CHECK(name("C4 G4 A4") == "Am7/C");
+    // Typed, with or without its brackets.
+    for (const auto* text : {"EMaj7(no3)", "Emaj7no3", "EM7no3"})
+    {
+        const auto chord = parseChord(text);
+        REQUIRE(chord);
+        CHECK(chordText(*chord, nullptr) == "EMaj7(no3)");
+    }
+    const auto dominant = parseChord("C7no3");
+    REQUIRE(dominant);
+    CHECK(chordText(*dominant, nullptr) == "C7(no3)");
+}
+
 TEST_CASE("a seventh with a fourth and no fifth is named on its bass")
 {
     // Agreed 23 December 2026: Eb7sus4 rather than Absus4/Eb.

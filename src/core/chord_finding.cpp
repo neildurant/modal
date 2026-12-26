@@ -132,7 +132,8 @@ bool doubles(const Chord& chord)
 // Three different notes or more make a chord: of the user's own where they're exactly one's,
 // though two of them may be the same note in two octaves, C G C; or else of three or more
 // different pitch classes.
-std::optional<Chord> named(std::span<const Played> played, const Pool& pool, OwnChords own)
+std::optional<Chord> named(std::span<const Played> played, const Pool& pool, OwnChords own,
+                           bool thirdless = false)
 {
     std::vector<std::uint8_t> pitches;
     for (const auto n : pool)
@@ -147,7 +148,7 @@ std::optional<Chord> named(std::span<const Played> played, const Pool& pool, Own
     {
         return std::nullopt;
     }
-    return findChord(pitches, true, own);
+    return findChord(pitches, true, own, thirdless);
 }
 
 // Whether notes struck together are a chord rather than a line: three different pitch classes,
@@ -418,6 +419,24 @@ private:
     std::vector<Run> runs_;
     std::vector<bool> nearTune_;
     std::vector<bool> underTune_;
+    // Whether a seventh without its third is named, as a last resort.
+    bool thirdless_ = false;
+    // Lets a seventh without its third be named while it lasts.
+    class Thirdless
+    {
+    public:
+        explicit Thirdless(Finder& finder)
+            : finder_{finder}
+        {
+            finder_.thirdless_ = true;
+        }
+        ~Thirdless() { finder_.thirdless_ = false; }
+        Thirdless(const Thirdless&) = delete;
+        Thirdless& operator=(const Thirdless&) = delete;
+
+    private:
+        Finder& finder_;
+    };
     std::size_t next_ = 0; // the first note not struck yet
     Pool sounding_;        // those struck that may still be heard
     std::size_t unnamed_ = 0;
@@ -640,7 +659,7 @@ Finder::Named Finder::name(const Pool& pool) const
                          [&](std::size_t n) { return !played_[n].bass; });
     for (const auto& tried : {under(chords), chords})
     {
-        if (auto chord = named(played_, tried, how_.own))
+        if (auto chord = named(played_, tried, how_.own, thirdless_))
         {
             const auto classes = classesOf(*chord);
             const auto in = [&](std::size_t n) { return classes.test(classOf(played_[n].pitch)); };
@@ -754,7 +773,7 @@ Finder::Named Finder::struckAlone(const Pool& struck) const
     }
     const auto whole = [&](const Pool& tried) -> Named
     {
-        auto chord = named(played_, tried, how_.own);
+        auto chord = named(played_, tried, how_.own, thirdless_);
         if (!chord || (classesOf(played_, tried) & ~classesOf(*chord)).any() || !together(tried))
         {
             return std::nullopt;
@@ -867,7 +886,7 @@ Finder::Named Finder::closest(const Pool& notes) const
         Pool taken;
         std::ranges::copy_if(notes, std::back_inserter(taken), [&](std::size_t n)
                              { return std::ranges::binary_search(way, played_[n].pitch); });
-        if (auto chord = named(played_, taken, how_.own);
+        if (auto chord = named(played_, taken, how_.own, thirdless_);
             chord && chordObjectPitches(voicedNearest(*chord, way), {}) == way)
         {
             return std::pair{std::move(*chord), std::move(taken)};
@@ -1092,13 +1111,29 @@ std::size_t Finder::look(std::size_t s)
                (stillHeld > 0 || classesOf(played_, struck).count() > 1) &&
                (classesOf(played_, struck) & ~classesOf(before->chord)).none();
     };
-    auto found = name(heard);
-    if (!found && !partOfBefore())
+    const auto named = [&]
     {
-        found = struckAlone(heard.struck);
+        auto found = name(heard);
+        return found || partOfBefore() ? found : struckAlone(heard.struck);
+    };
+    // Settled before it's compared with the one before, so that one struck again is the same. A
+    // seventh without its third only where nothing else names them and they aren't notes of the
+    // last chord found, sounding still or not (agreed 26 December 2026).
+    const auto inLast = [&]
+    {
+        return !runs_.empty() &&
+               (classesOf(played_, heard.struck) & ~classesOf(runs_.back().chord)).none();
+    };
+    auto found = named();
+    if (found)
+    {
+        found = settled(std::move(found));
     }
-    // Before it's compared with the one before, so that one struck again is the same.
-    found = settled(std::move(found));
+    else if (!inLast())
+    {
+        const Thirdless thirdless{*this};
+        found = settled(named());
+    }
     if (found)
     {
         // Struck with a note in another octave, or without one, a name of the user's own is
