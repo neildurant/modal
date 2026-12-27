@@ -738,6 +738,36 @@ Pool Finder::under(const Pool& pool) const
 
 Finder::Heard Finder::hear(const Stretch& in)
 {
+    // A note struck inside a chord but let go within half a beat, while three notes or more struck
+    // with it are each held four times as long, is an ornament on it, as a grace note is, left out
+    // as a passing note is (agreed 27 December 2026, F_DAWN's piano bar 155). Not its lowest or
+    // highest, as a short bass or top note is the start of a line.
+    const auto ornament = [&](std::size_t n, Tick beat)
+    {
+        const auto& note = played_[n];
+        const auto length = note.end - note.start;
+        if (!note.struck || 2 * length > beat)
+        {
+            return false;
+        }
+        Pool others;
+        bool below = false;
+        bool above = false;
+        for (std::size_t other = 0; other < played_.size(); ++other)
+        {
+            if (other != n && played_[other].group == note.group)
+            {
+                if (played_[other].end - played_[other].start < 4 * length)
+                {
+                    return false;
+                }
+                others.push_back(other);
+                below = below || played_[other].pitch < note.pitch;
+                above = above || played_[other].pitch > note.pitch;
+            }
+        }
+        return below && above && classesOf(played_, others).count() >= 3;
+    };
     Heard heard;
     const auto half = (in.end - in.start + 1) / 2;
     std::erase_if(sounding_, [&](std::size_t n) { return played_[n].heard <= in.start; });
@@ -772,7 +802,7 @@ Finder::Heard Finder::hear(const Stretch& in)
         }
         const bool passing = !note.struck && 5 * (note.at - in.start) >= in.beat &&
                              2 * (note.end - note.start) <= in.beat;
-        (passing ? heard.passing : heard.struck).push_back(next_);
+        (passing || ornament(next_, in.beat) ? heard.passing : heard.struck).push_back(next_);
     }
     return heard;
 }

@@ -506,7 +506,7 @@ const std::vector<Passage> kPassages{
     // An added ninth over its fifth, judged blind (27 December 2026)
     {"F_DAWN, piano, bar 155",
      153,
-     true,
+     false,
      {"155 [1.0] Fadd9/C"},
      {155},
      {{4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}},

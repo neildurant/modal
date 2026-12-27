@@ -611,17 +611,18 @@ TEST_CASE("stabbed chords over a walking bass are found without it, as recorded"
                {64, 38399, 1479}, {72, 38455, 1384}, {71, 38461, 166},  {64, 40197, 374},
                {72, 40206, 520},  {67, 40212, 559},  {55, 43080, 700},  {48, 43749, 422}});
     p.find();
-    CHECK(p.names() == Names{"C/E", "C/E",  "C/E",  "C/E", "C/E", "C/E",     "C/E", "C/E", "C/E",
-                             "F",   "F",    "F",    "F",   "C/E", "C/E",     "C/E", "C/E", "C/E",
-                             "C/E", "G7/F", "G7/F", "Em",  "F",   "CMaj7/E", "C/E"});
+    CHECK(p.names() == Names{"C/E", "C/E",  "C/E",  "C/E", "C/E", "C/E", "C/E", "C/E", "C/E",
+                             "F",   "F",    "F",    "F",   "C/E", "C/E", "C/E", "C/E", "C/E",
+                             "C/E", "G7/F", "G7/F", "Em",  "F",   "C/E", "C/E"});
     CHECK(p.times() == Ticks{3,   4,   10,  11,  16,  18,  27,  28,  32,  33,  35,  36,  42,
                              43,  50,  51,  58,  60,  62,  68,  74,  76,  82,  83,  91,  92,
                              94,  96,  106, 107, 114, 115, 118, 119, 122, 124, 126, 127, 132,
                              142, 143, 144, 152, 154, 156, 158, 160, 166, 168, 170});
-    // The bass, the note barely brushed after the third chord, and the C over each G7/F.
-    CHECK(p.left() == Pitches{48, 52, 55, 57, 58, 67, 57, 56, 55, 52, 48, 52, 55, 57,
-                              58, 57, 55, 52, 53, 57, 60, 62, 63, 62, 60, 57, 48, 52,
-                              55, 57, 58, 57, 55, 52, 53, 55, 72, 72, 72, 72, 55, 48});
+    // The bass, the note barely brushed after the third chord, the C over each G7/F, and the B
+    // struck briefly inside the last C/E, an ornament (agreed 27 December 2026).
+    CHECK(p.left() == Pitches{48, 52, 55, 57, 58, 67, 57, 56, 55, 52, 48, 52, 55, 57, 58,
+                              57, 55, 52, 53, 57, 60, 62, 63, 62, 60, 57, 48, 52, 55, 57,
+                              58, 57, 55, 52, 53, 55, 72, 72, 72, 72, 71, 55, 48});
     CHECK(p.found.inexact == 0);
     CHECK(p.found.unnamed == 0);
 
@@ -643,10 +644,9 @@ TEST_CASE("stabbed chords over a walking bass are found without it, as recorded"
     p.melody = ChordFinding::Line::Auto;
     p.bass = ChordFinding::Line::TakeIn;
     p.find();
-    CHECK(p.names() == Names{"C/E",   "C/E",   "C7/Bb",   "C/E", "C/E",   "C/E",  "C/E",
-                             "C7/Bb", "C/E",   "F",       "F",   "F7/Eb", "F",    "C/E",
-                             "C/E",   "C7/Bb", "C/E",     "C/E", "C/E",   "G7/F", "G7/F",
-                             "Em",    "F",     "CMaj7/E", "C/E"});
+    CHECK(p.names() == Names{"C/E", "C/E",  "C7/Bb", "C/E", "C/E", "C/E", "C/E",   "C7/Bb", "C/E",
+                             "F",   "F",    "F7/Eb", "F",   "C/E", "C/E", "C7/Bb", "C/E",   "C/E",
+                             "C/E", "G7/F", "G7/F",  "Em",  "F",   "C/E", "C/E"});
     CHECK(p.found.unnamed == 0);
 }
 
