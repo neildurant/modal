@@ -201,7 +201,8 @@ Inspection inspect(const EventList& list, std::size_t row, core::OwnChords own,
         const auto voicings = core::chordObjectVoicings(objects);
         return chordObjectInspection(
             objects[r.index], voicings[r.index], meter, song.ppqn(),
-            core::chordSpellingKey(song, id, r.tick, guessed ? guessed(r.tick) : nullptr), own);
+            core::chordSpellingKey(song, id, r.tick, guessed ? guessed(r.tick) : nullptr),
+            core::spellingKey(song, id, r.tick), own);
     }
     case RowKind::Event:
         break;

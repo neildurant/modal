@@ -18,10 +18,11 @@ namespace modal::ui
 
 // What the inspector shows of a chord object (agreed 14 December 2026): its symbol spelled by
 // the key where it starts, its start and length, the settings that voice it, its velocity, and
-// the notes it plays, lowest first.
+// the notes it plays, lowest first. Its notes and register are named by the key the song sets,
+// notesKey, not one guessed from the notes, which is too uncertain to name single notes by.
 Inspection chordObjectInspection(const core::ChordObject& object, std::span<const int> pitches,
                                  const core::MeterMap& meter, core::Ppqn ppqn, const core::Key* key,
-                                 core::OwnChords own = {});
+                                 const core::Key* notesKey, core::OwnChords own = {});
 
 // Sets Chord, Tensions (an altered dominant's, as b9 #5), Start, Length, Register, Inversion,
 // Shape, Leading or Velocity from what's typed: a chord's name; a position or length as a note's

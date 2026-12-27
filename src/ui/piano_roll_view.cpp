@@ -5815,7 +5815,8 @@ Inspection PianoRollView::inspection() const
         const auto voicings = core::chordObjectVoicings(objects);
         const auto& chosen = objects[*object];
         return chordObjectInspection(chosen, voicings[*object], m, song.ppqn(),
-                                     chordKeyAt(chosen.start), host_.ownChords());
+                                     chordKeyAt(chosen.start), keyAt(chosen.start),
+                                     host_.ownChords());
     }
     if (const auto index = currentNote())
     {

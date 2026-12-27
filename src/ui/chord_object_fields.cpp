@@ -49,7 +49,7 @@ bool saysTensions(std::string_view text)
 
 Inspection chordObjectInspection(const core::ChordObject& object, std::span<const int> pitches,
                                  const core::MeterMap& meter, core::Ppqn ppqn, const core::Key* key,
-                                 core::OwnChords own)
+                                 const core::Key* notesKey, core::OwnChords own)
 {
     Inspection result;
     result.kind = "Chord";
@@ -70,7 +70,7 @@ Inspection chordObjectInspection(const core::ChordObject& object, std::span<cons
     }
     add("Start", positionText(meter, object.start));
     add("Length", lengthText(object.length, ppqn, meter.signatureAt(object.start)));
-    add("Register", core::pitchName(static_cast<std::uint8_t>(object.registerPitch), key));
+    add("Register", core::pitchName(static_cast<std::uint8_t>(object.registerPitch), notesKey));
     add("Inversion", (object.inversion > 0 ? "+" : "") + std::to_string(object.inversion));
     add("Shape", std::string{core::toString(object.shape)});
     for (const auto shape : kShapes)
@@ -81,8 +81,8 @@ Inspection chordObjectInspection(const core::ChordObject& object, std::span<cons
     std::string notes;
     for (const int pitch : pitches)
     {
-        notes +=
-            (notes.empty() ? "" : " ") + core::pitchName(static_cast<std::uint8_t>(pitch), key);
+        notes += (notes.empty() ? "" : " ") +
+                 core::pitchName(static_cast<std::uint8_t>(pitch), notesKey);
     }
     add("Notes", notes, false);
     return result;

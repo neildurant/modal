@@ -142,9 +142,9 @@ public:
                                  .column = true});
         // The voicing as the chord object's own inspector has it.
         const auto& song = workspace_.document_.underlying();
-        const auto all =
-            chordObjectInspection(object_, {}, song.meter(track_), song.ppqn(),
-                                  spelling_ ? &*spelling_ : nullptr, workspace_.ownChords());
+        const auto all = chordObjectInspection(
+            object_, {}, song.meter(track_), song.ppqn(), spelling_ ? &*spelling_ : nullptr,
+            core::spellingKey(song, track_, object_.start), workspace_.ownChords());
         for (const auto& field : all.fields)
             if (std::ranges::find(kVoicing, field.heading) != kVoicing.end())
                 result.fields.push_back(field);
