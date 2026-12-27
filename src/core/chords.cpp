@@ -201,6 +201,8 @@ const std::vector<Quality>& qualities()
         // above without their thirds are 7sus2, 9sus4 and the like.
         Row{"7(no3)", "1 5 b7", "7no3"},
         Row{"Maj7(no3)", "1 5 7", "Maj7no3 maj7no3 M7no3"},
+        // As heard (agreed 27 December 2026): Db Ab C G, Melt's Rhodes bar 175.
+        Row{"Maj7#11(no3)", "1 5 7 #11", "Maj7#11no3 maj7#11no3 M7#11no3"},
     };
     static constexpr std::array kWritten{
         Row{"69", "1 3 5 6 9", "6/9 6add9"},

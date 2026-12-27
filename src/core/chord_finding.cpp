@@ -1278,29 +1278,30 @@ std::size_t Finder::look(std::size_t s)
                (stillHeld > 0 || classesOf(played_, struck).count() > 1) &&
                (classesOf(played_, struck) & ~classesOf(before->chord)).none();
     };
-    const auto named = [&]
-    {
-        auto found = name(heard);
-        return found || partOfBefore() ? found : struckAlone(heard.struck);
-    };
     // Settled before it's compared with the one before, so that one struck again is the same. A
     // seventh without its third, or the user's own name inverted, only where nothing else names
     // them; and for notes all of the last chord found, sounding still or not, only as that chord
-    // struck again (agreed 26 December 2026).
-    auto found = named();
-    if (found)
+    // struck again (agreed 26 December 2026). All the notes are named so before a note struck is
+    // left out, so a low D-flat isn't dropped to name what's left (agreed 27 December 2026).
+    const auto tried = [&](const auto& naming)
     {
-        found = settled(std::move(found));
-    }
-    else
-    {
+        if (auto found = naming())
+        {
+            return settled(std::move(found));
+        }
         const LastResorts lastResorts{*this};
-        found = settled(named());
+        auto found = settled(naming());
         if (found && !runs_.empty() && !sameChord(runs_.back().chord, found->first) &&
             (classesOf(played_, heard.struck) & ~classesOf(runs_.back().chord)).none())
         {
             found.reset();
         }
+        return found;
+    };
+    auto found = tried([&] { return name(heard); });
+    if (!found && !partOfBefore())
+    {
+        found = tried([&] { return struckAlone(heard.struck); });
     }
     if (found)
     {

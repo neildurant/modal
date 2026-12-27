@@ -149,6 +149,10 @@ TEST_CASE("a seventh without its third is marked no3")
     CHECK(name("G3 C4 Bb4") == "C7(no3)/G");
     // Not a sixth, which is a minor seventh without its fifth: C G A is Am7/C.
     CHECK(name("C4 G4 A4") == "Am7/C");
+    // A major seventh with a sharp eleventh (agreed 27 December 2026), only where nothing else
+    // names the notes: without the root, G Ab C is AbMaj7/G.
+    CHECK(name("Db4 G4 Ab4 C5") == "DbMaj7#11(no3)");
+    CHECK(name("G4 Ab4 C5") == "AbMaj7/G");
     // Typed, with or without its brackets.
     for (const auto* text : {"EMaj7(no3)", "Emaj7no3", "EM7no3"})
     {
@@ -156,6 +160,9 @@ TEST_CASE("a seventh without its third is marked no3")
         REQUIRE(chord);
         CHECK(chordText(*chord, nullptr) == "EMaj7(no3)");
     }
+    const auto eleventh = parseChord("DbMaj7#11no3");
+    REQUIRE(eleventh);
+    CHECK(chordText(*eleventh, nullptr) == "DbMaj7#11(no3)");
     const auto dominant = parseChord("C7no3");
     REQUIRE(dominant);
     CHECK(chordText(*dominant, nullptr) == "C7(no3)");
