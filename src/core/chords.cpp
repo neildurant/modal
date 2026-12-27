@@ -495,7 +495,7 @@ enum class Thirdless
 
 // The chord those notes make over that bass, the rarer ones as well, or only on the bass.
 std::optional<Chord> chordOf(Classes classes, int bass, bool rarer = false, bool onBass = false,
-                             Thirdless thirdless = Thirdless::none)
+                             Thirdless thirdless = Thirdless::none, bool fourthInverted = false)
 {
     if (classes.count() < 3)
     {
@@ -520,12 +520,15 @@ std::optional<Chord> chordOf(Classes classes, int bass, bool rarer = false, bool
         for (const auto& quality : qualities())
         {
             // A rarer one on another root could hide a plain chord with a note over it, C with an
-            // Ab as AbMaj7#5/C; but a seventh with its fifth altered has no plain chord in it.
+            // Ab as AbMaj7#5/C; but a seventh with its fifth altered has no plain chord in it, and
+            // a chord with its fourth added may be named inverted where the caller knows its top
+            // note is no tune's.
             const bool allowed =
                 quality.finds != rarer &&
                 (!quality.thirdless || thirdless == Thirdless::any ||
                  (thirdless == Thirdless::onBass && step == 0)) &&
-                (!rarer || step == 0 || quality.name == "7#5" || quality.name == "7b5");
+                (!rarer || step == 0 || quality.name == "7#5" || quality.name == "7b5" ||
+                 (fourthInverted && (quality.name == "add11" || quality.name == "madd11")));
             if (allowed && quality.classes == above)
             {
                 return makeChord(std::string{kNames[static_cast<std::size_t>(root)]}, quality.above,
@@ -901,7 +904,7 @@ enum class Resort
 
 // The chord some notes make, looking as far as resort.
 std::optional<Chord> findChordAs(std::span<const std::uint8_t> pitches, bool rarer, OwnChords own,
-                                 Resort resort)
+                                 Resort resort, bool fourthInverted)
 {
     const auto thirdless = resort == Resort::none        ? Thirdless::none
                            : resort == Resort::thirdless ? Thirdless::any
@@ -961,7 +964,7 @@ std::optional<Chord> findChordAs(std::span<const std::uint8_t> pitches, bool rar
                                                  [&](int pitch) { return next - pitch <= 12; });
         if (top - next > 12 && close >= 3)
         {
-            if (auto chord = findChordAs(below, rarer, own, resort))
+            if (auto chord = findChordAs(below, rarer, own, resort, fourthInverted))
             {
                 return chord;
             }
@@ -1003,7 +1006,7 @@ std::optional<Chord> findChordAs(std::span<const std::uint8_t> pitches, bool rar
         const std::span upper{upperStart, sorted.end()};
         if (std::set<std::uint8_t>(upper.begin(), upper.end()).size() >= 3)
         {
-            if (auto chord = findChordAs(upper, rarer, own, resort))
+            if (auto chord = findChordAs(upper, rarer, own, resort, fourthInverted))
             {
                 return chord;
             }
@@ -1032,7 +1035,8 @@ std::optional<Chord> findChordAs(std::span<const std::uint8_t> pitches, bool rar
                                  std::move(above), std::nullopt, true);
             }
         }
-        if (auto chord = chordOf(pitchClasses(sorted), bass, true))
+        if (auto chord =
+                chordOf(pitchClasses(sorted), bass, true, false, Thirdless::none, fourthInverted))
         {
             return chord;
         }
@@ -1056,7 +1060,7 @@ std::optional<Chord> findChordAs(std::span<const std::uint8_t> pitches, bool rar
 } // namespace
 
 std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer, OwnChords own,
-                               bool lastResorts)
+                               bool lastResorts, bool fourthInverted)
 {
     // A seventh without its third only where nothing else names them, so the third a tune note
     // gives it isn't left out; and the user's own names inverted after one on its bass (agreed 26
@@ -1064,7 +1068,7 @@ std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer
     for (const auto resort :
          {Resort::none, Resort::thirdlessOnBass, Resort::inverted, Resort::thirdless})
     {
-        if (auto chord = findChordAs(pitches, rarer, own, resort);
+        if (auto chord = findChordAs(pitches, rarer, own, resort, fourthInverted);
             chord || (resort == Resort::none && !lastResorts))
         {
             return chord;

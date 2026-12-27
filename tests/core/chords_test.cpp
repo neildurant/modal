@@ -15,6 +15,7 @@
 
 using modal::core::chordName;
 using modal::core::chordText;
+using modal::core::findChord;
 using modal::core::parseChord;
 using modal::core::tensionsText;
 using modal::core::transposedChord;
@@ -166,6 +167,22 @@ TEST_CASE("a seventh without its third is marked no3")
     const auto dominant = parseChord("C7no3");
     REQUIRE(dominant);
     CHECK(chordText(*dominant, nullptr) == "C7(no3)");
+}
+
+TEST_CASE("a chord with its fourth added is named inverted only where its top note is no tune's")
+{
+    // Agreed 27 December 2026: A D F# G, as a stab between two D/A, is Dadd11/A; otherwise the G
+    // is a tune's over D/A.
+    const std::vector<std::uint8_t> notes{57, 62, 66, 67};
+    const auto plain = findChord(notes, true);
+    REQUIRE(plain);
+    CHECK(chordText(*plain, nullptr) == "D/A");
+    const auto stab = findChord(notes, true, {}, true, true);
+    REQUIRE(stab);
+    CHECK(chordText(*stab, nullptr) == "Dadd11/A");
+    // Other rarer chords aren't: C E G B with F# over B stays as it was.
+    const std::vector<std::uint8_t> other{59, 64, 66, 67, 72};
+    CHECK(findChord(other, true, {}, true, true) == findChord(other, true));
 }
 
 TEST_CASE("a seventh with a fourth and no fifth is named on its bass")

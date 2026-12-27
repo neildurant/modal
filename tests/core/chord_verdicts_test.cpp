@@ -535,7 +535,7 @@ const std::vector<Passage> kPassages{
     // A suspended fourth between two strikes of a chord, judged blind (27 December 2026)
     {"Behind The Lines, keys, bar 36",
      34,
-     true,
+     false,
      {"36 [1.0] D/A", "36 [2.0] Dadd11/A", "36 [2.5] D/A"},
      {36},
      {{4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}},

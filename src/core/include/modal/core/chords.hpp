@@ -128,9 +128,11 @@ std::string writtenChord(const Chord& chord);
 // up; or, for one with an 8, exactly an inversion of it, C8/E.
 // As last resorts, where nothing else names the notes, a seventh without its third, EMaj7(no3),
 // and then other inversions of the user's own names, which would otherwise take Fsus4 as Csus/F;
-// with lastResorts unset, neither.
+// with lastResorts unset, neither. With fourthInverted, a chord with its fourth added on any root
+// too, as for a short stab whose top note can't be a tune's, Dadd11/A (agreed 27 December 2026).
 std::optional<Chord> findChord(std::span<const std::uint8_t> pitches, bool rarer = false,
-                               OwnChords own = {}, bool lastResorts = true);
+                               OwnChords own = {}, bool lastResorts = true,
+                               bool fourthInverted = false);
 
 // That chord's name: FMaj7, Am7, Bm7b5, C/E.
 std::optional<std::string> chordName(std::span<const std::uint8_t> pitches,

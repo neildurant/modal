@@ -135,7 +135,7 @@ bool doubles(const Chord& chord)
 // though two of them may be the same note in two octaves, C G C; or else of three or more
 // different pitch classes.
 std::optional<Chord> named(std::span<const Played> played, const Pool& pool, OwnChords own,
-                           bool lastResorts = false)
+                           bool lastResorts = false, bool stab = false)
 {
     std::vector<std::uint8_t> pitches;
     for (const auto n : pool)
@@ -150,7 +150,7 @@ std::optional<Chord> named(std::span<const Played> played, const Pool& pool, Own
     {
         return std::nullopt;
     }
-    return findChord(pitches, true, own, lastResorts);
+    return findChord(pitches, true, own, lastResorts, stab);
 }
 
 // Whether notes struck together are a chord rather than a line: three different pitch classes,
@@ -782,9 +782,55 @@ Finder::Named Finder::name(const Pool& pool) const
     Pool chords;
     std::ranges::copy_if(pool, std::back_inserter(chords),
                          [&](std::size_t n) { return !played_[n].bass; });
+    // A short stab, its notes struck together and let go together within a beat, being the chord
+    // before with its top note moved, has no tune's note on top, so a chord with its fourth added
+    // may name it inverted: D/A struck again with a G for its A as Dadd11/A (agreed 27 December
+    // 2026, Behind The Lines bar 36).
+    const auto stab = [&](const Pool& notes)
+    {
+        if (notes.size() < 3)
+        {
+            return false;
+        }
+        const auto& first = played_[notes.front()];
+        const auto in = std::ranges::upper_bound(stretches_, first.at, {}, &Stretch::start);
+        if (in == stretches_.begin())
+        {
+            return false;
+        }
+        const auto beat = std::prev(in)->beat;
+        Tick earliest = std::numeric_limits<Tick>::max();
+        Tick latest = 0;
+        for (const auto n : notes)
+        {
+            const auto& note = played_[n];
+            if (!note.struck || note.group != first.group || note.end - note.start >= beat)
+            {
+                return false;
+            }
+            earliest = std::min(earliest, note.end);
+            latest = std::max(latest, note.end);
+        }
+        if (4 * (latest - earliest) > beat || runs_.empty())
+        {
+            return false;
+        }
+        // The chord before with its top note moved, as a neighbour or a suspension of it.
+        const auto top =
+            std::ranges::max(notes, {}, [&](std::size_t n) { return played_[n].pitch; });
+        const auto before = classesOf(runs_.back().chord);
+        return !before.test(classOf(played_[top].pitch)) &&
+               std::ranges::all_of(notes,
+                                   [&](std::size_t n)
+                                   {
+                                       return n == top ||
+                                              played_[n].pitch % 12 == played_[top].pitch % 12 ||
+                                              before.test(classOf(played_[n].pitch));
+                                   });
+    };
     for (const auto& tried : {under(chords), chords})
     {
-        if (auto chord = named(played_, tried, how_.own, lastResorts_))
+        if (auto chord = named(played_, tried, how_.own, lastResorts_, stab(tried)))
         {
             const auto classes = classesOf(*chord);
             const auto in = [&](std::size_t n) { return classes.test(classOf(played_[n].pitch)); };
