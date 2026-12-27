@@ -9,6 +9,7 @@
 #include <modal/core/track_chords.hpp>
 
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace modal::core
@@ -38,6 +39,10 @@ struct ChordScoring
     double changeOffBeat = 0.7;
     double sounding = 0.05; // the least share of a half beat's notes a chord's note counts with
 };
+
+// The weights with some changed, from text such as "tune=0.3,extra=0.6", for trying them; none
+// where a name is unknown or a value isn't a number.
+std::optional<ChordScoring> chordScoringFrom(std::string_view text, ChordScoring weights = {});
 
 // One chord's score in a half beat, and what makes it up.
 struct ChordScore

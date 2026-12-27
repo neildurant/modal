@@ -117,3 +117,16 @@ TEST_CASE("chords found by scoring say how each half beat was scored")
                                      slice.best[0].missing + slice.best[0].bass +
                                      slice.best[0].simpler);
 }
+
+TEST_CASE("the weights chords are scored by are read from text for trying them")
+{
+    const auto read = chordScoringFrom("tune=0.25,changeOnBar=0.1");
+    REQUIRE(read);
+    CHECK(read->tune == 0.25);
+    CHECK(read->changeOnBar == 0.1);
+    CHECK(read->extra == ChordScoring{}.extra);
+    CHECK(chordScoringFrom("")->tune == ChordScoring{}.tune);
+    CHECK_FALSE(chordScoringFrom("loudness=1"));
+    CHECK_FALSE(chordScoringFrom("tune=a"));
+    CHECK_FALSE(chordScoringFrom("tune"));
+}

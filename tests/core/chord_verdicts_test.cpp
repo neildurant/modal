@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <iostream>
 #include <string>
 #include <utility>
@@ -500,7 +501,10 @@ std::vector<std::string> found(const Passage& passage, Ppqn ppqn, bool scoring =
     const auto struck = [&](Tick first, Tick tick) { return tick - first <= ppqn.quarter() / 16; };
     const auto& meter = song.meter();
     std::vector<std::string> result;
-    const auto chords = scoring ? scoreTrackChords(song, id).chords : trackChords(song, id, struck);
+    const char* weights = std::getenv("MODAL_CHORDS_WEIGHTS");
+    const auto chords =
+        scoring ? scoreTrackChords(song, id, *chordScoringFrom(weights ? weights : "")).chords
+                : trackChords(song, id, struck);
     for (const auto& chord : chords)
     {
         const auto at = meter.toBarBeatTick(chord.start);

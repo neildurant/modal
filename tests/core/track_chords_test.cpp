@@ -408,7 +408,8 @@ void printExcerpt(const Song& song, const Track& track, std::string_view range)
 // MODAL_CHORDS_EXCERPT TRACK:FROM-TO a track's bars, by its index from 0, to print as a passage for
 // chord_verdicts_test.cpp. Chords are spelled as the lane spells them, each section's guessed key
 // printed first. On the trial branch, MODAL_CHORDS_SCORED finds them by scoring instead, and
-// MODAL_CHORDS_WHY TRACK:BAR prints how each half beat of a track's bar was scored.
+// MODAL_CHORDS_WHY TRACK:BAR prints how each half beat of a track's bar was scored, and
+// MODAL_CHORDS_WEIGHTS changes the weights, as "tune=0.3,extra=0.6".
 TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]")
 {
     const char* file = std::getenv("MODAL_CHORDS_FILE");
@@ -467,7 +468,10 @@ TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]"
         const auto began = std::chrono::steady_clock::now();
         // On the trial branch, found by scoring instead.
         const bool scoring = std::getenv("MODAL_CHORDS_SCORED") != nullptr;
-        const auto scored = scoring ? scoreTrackChords(song, track->id()) : ScoredChords{};
+        const char* weights = std::getenv("MODAL_CHORDS_WEIGHTS");
+        const auto scored =
+            scoring ? scoreTrackChords(song, track->id(), *chordScoringFrom(weights ? weights : ""))
+                    : ScoredChords{};
         const auto chords = scoring ? scored.chords : trackChords(song, track->id(), struck, own);
         const std::chrono::duration<double, std::milli> took =
             std::chrono::steady_clock::now() - began;

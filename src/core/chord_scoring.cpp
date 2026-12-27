@@ -7,6 +7,7 @@
 #include <array>
 #include <bitset>
 #include <cstddef>
+#include <cstdlib>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -97,6 +98,11 @@ struct Heard
     std::array<double, 12> weight{}; // each pitch class's share, adding up to 1
     double total = 0;
     int bass = -1;
+    // The notes struck in it, and the lowest of them where it's the lowest sounding and lasts half
+    // a beat or more, as a new bass.
+    std::bitset<12> struck;
+    int struckNotes = 0;
+    int newBass = -1;
 };
 
 Heard hear(std::span<const PlayedNote> notes, Tick from, Tick to, const ChordScoring& weights)
@@ -127,7 +133,13 @@ Heard hear(std::span<const PlayedNote> notes, Tick from, Tick to, const ChordSco
         weight *= note.loud;
         const bool struck = note.start >= from;
         if (struck)
+        {
             weight *= weights.struck;
+            heard.struck.set(static_cast<std::size_t>(note.pitch % 12));
+            ++heard.struckNotes;
+            if (note.pitch == lowest && note.end - note.start >= to - from)
+                heard.newBass = note.pitch % 12;
+        }
         if (note.tune)
             weight *= weights.tune;
         heard.weight[static_cast<std::size_t>(note.pitch % 12)] += weight;
@@ -230,6 +242,49 @@ std::vector<PlayedNote> heldNotes(const EventList& events, const MeterMap& meter
 
 } // namespace
 
+std::optional<ChordScoring> chordScoringFrom(std::string_view text, ChordScoring weights)
+{
+    static constexpr std::array<std::pair<std::string_view, double ChordScoring::*>, 16> kNamed{{
+        {"struck", &ChordScoring::struck},
+        {"pedalled", &ChordScoring::pedalled},
+        {"tune", &ChordScoring::tune},
+        {"extra", &ChordScoring::extra},
+        {"missingRoot", &ChordScoring::missingRoot},
+        {"missingThird", &ChordScoring::missingThird},
+        {"missingFifth", &ChordScoring::missingFifth},
+        {"missingOther", &ChordScoring::missingOther},
+        {"bassRoot", &ChordScoring::bassRoot},
+        {"bassForeign", &ChordScoring::bassForeign},
+        {"tooFew", &ChordScoring::tooFew},
+        {"none", &ChordScoring::none},
+        {"changeOnBar", &ChordScoring::changeOnBar},
+        {"changeOnBeat", &ChordScoring::changeOnBeat},
+        {"changeOffBeat", &ChordScoring::changeOffBeat},
+        {"sounding", &ChordScoring::sounding},
+    }};
+    while (!text.empty())
+    {
+        const auto comma = text.find(',');
+        const auto part = text.substr(0, comma);
+        text = comma == std::string_view::npos ? std::string_view{} : text.substr(comma + 1);
+        const auto equals = part.find('=');
+        if (equals == std::string_view::npos)
+            return std::nullopt;
+        const auto named =
+            std::ranges::find(kNamed, part.substr(0, equals),
+                              &std::pair<std::string_view, double ChordScoring::*>::first);
+        if (named == kNamed.end())
+            return std::nullopt;
+        const std::string value{part.substr(equals + 1)};
+        char* end = nullptr;
+        const double number = std::strtod(value.c_str(), &end);
+        if (value.empty() || end != value.c_str() + value.size())
+            return std::nullopt;
+        weights.*(named->second) = number;
+    }
+    return weights;
+}
+
 ScoredChords scoreTrackChords(const Song& song, TrackId id, const ChordScoring& weights)
 {
     ScoredChords result;
@@ -307,7 +362,10 @@ ScoredChords scoreTrackChords(const Song& song, TrackId id, const ChordScoring& 
         path[s - 1] = carried[s][path[s]] ? path[s] : leader[s - 1];
 
     // The chords along it, each named over the lowest note where it starts, where that's one of
-    // its own.
+    // its own. One carried on starts a new block where it's voiced anew, as the rules have it: over
+    // a new bass struck under it, or struck again with other notes among three or more.
+    int blockBass = -1;
+    std::bitset<12> blockStruck;
     for (std::size_t s = 0; s < slices; ++s)
     {
         auto& slice = result.slices[s];
@@ -315,15 +373,24 @@ ScoredChords scoreTrackChords(const Song& song, TrackId id, const ChordScoring& 
         if (path[s] + 1 == count)
             continue;
         slice.taken = all[path[s]].chord;
-        if (!slice.changed && !result.chords.empty())
+        const auto& candidate = all[path[s]];
+        const auto& here = heard[s];
+        const bool newBass = here.newBass >= 0 && here.newBass != blockBass &&
+                             candidate.classes.test(static_cast<std::size_t>(here.newBass));
+        const bool anew = here.struckNotes >= 3 && here.struck != blockStruck;
+        if (!slice.changed && !result.chords.empty() && result.chords.back().end == slice.start &&
+            !newBass && !anew)
         {
             result.chords.back().end = slice.end;
             continue;
         }
-        auto chord = all[path[s]].chord;
-        if (const int bass = heard[s].bass; bass >= 0 && bass != chord.root)
+        auto chord = candidate.chord;
+        const int bass = newBass ? here.newBass : here.bass;
+        if (bass >= 0 && bass != chord.root)
             if (auto over = overBass(chord, bass))
                 chord = std::move(*over);
+        blockBass = bass;
+        blockStruck = here.struck;
         result.chords.push_back({slice.start, slice.end, std::move(chord)});
     }
     return result;
