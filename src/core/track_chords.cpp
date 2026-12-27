@@ -116,9 +116,20 @@ TrackChords findTrackChords(const Song& song, TrackId id,
         // the bars either side, so a chord at a bar's end sees where the next begins, and one
         // starting a bar sees the line it continues. Only the chords starting in the bar are kept.
         auto first = bars.begin();
+        std::vector<std::size_t> held; // notes from before the window, their keys still held in it
         for (auto bar = bars.front(); bar <= bars.back(); ++bar)
         {
+            const auto windowStart = meter.barStart(std::max(bar - 1, kept.first));
+            const auto passed = first;
             first = std::ranges::lower_bound(first, bars.end(), bar - 1);
+            held.insert(held.end(), notes.begin() + (passed - bars.begin()),
+                        notes.begin() + (first - bars.begin()));
+            std::erase_if(held,
+                          [&](std::size_t i)
+                          {
+                              const auto length = std::get<Note>(all[i].data).duration;
+                              return all[i].tick + length <= windowStart;
+                          });
             const auto last = std::ranges::upper_bound(first, bars.end(), bar + 1);
             if (first == last)
             {
@@ -127,12 +138,17 @@ TrackChords findTrackChords(const Song& song, TrackId id,
             auto& record = kept.bars[static_cast<std::size_t>(bar - kept.first)];
             record.searched = true;
             // The chords found before it that its window's notes could fall within.
-            const auto reach = meter.barStart(std::max(bar - 1, kept.first));
             std::ranges::copy_if(found, std::back_inserter(record.before),
-                                 [reach](const ChordObject& chord) { return chord.end() > reach; });
+                                 [windowStart](const ChordObject& chord)
+                                 { return chord.end() > windowStart; });
+            for (const auto i : held)
+            {
+                record.held.push_back(all[i]);
+            }
             const auto* was = comparable ? barIn(*before, bar) : nullptr;
             const bool same =
                 was != nullptr && was->searched && was->before == record.before &&
+                was->held == record.held &&
                 std::ranges::all_of(
                     std::array{bar - 1, bar, bar + 1}, [&](std::int64_t near)
                     { return std::ranges::equal(notesIn(*before, near), notesIn(kept, near)); });
@@ -146,14 +162,16 @@ TrackChords findTrackChords(const Song& song, TrackId id,
                 ++result.searched;
                 const auto from = meter.barStart(bar);
                 const auto to = meter.barStart(bar + 1);
-                const std::span<const std::size_t> window{notes.begin() + (first - bars.begin()),
-                                                          notes.begin() + (last - bars.begin())};
+                auto window = held;
+                window.insert(window.end(), notes.begin() + (first - bars.begin()),
+                              notes.begin() + (last - bars.begin()));
                 ChordFinding how{
                     .meter = meter, .sections = sections, .existing = known, .together = together};
                 how.own = own;
                 how.pedals = kept.pedals;
                 how.voiced = false;
                 how.snap = snap;
+                how.from = windowStart;
                 how.shortest = grid;
                 auto inWindow = findChords(events, window, how);
                 for (std::size_t i = 0; i < inWindow.objects.size(); ++i)
@@ -165,11 +183,16 @@ TrackChords findTrackChords(const Song& song, TrackId id,
                     }
                 }
             }
+            // A chord lasting past its window was named without hearing what's struck there, so
+            // from there on its notes are only held, and another chord may start (agreed 27
+            // December 2026, F_DAWN's choir bar 164).
+            const auto seen = meter.barStart(bar + 2);
             for (std::size_t i = 0; i < record.chords.size(); ++i)
             {
-                const auto& chord = record.chords[i];
+                auto chord = record.chords[i];
                 chords.push_back({chord.start, chord.end(), chord.chord});
                 voicings.push_back(record.voicings[i]);
+                chord.length = std::min(chord.length, seen - chord.start);
                 known.insert(std::ranges::upper_bound(known, chord.start, {}, &ChordObject::start),
                              chord);
                 found.push_back(chord);
@@ -179,6 +202,11 @@ TrackChords findTrackChords(const Song& song, TrackId id,
     std::vector<std::size_t> order(chords.size());
     std::iota(order.begin(), order.end(), std::size_t{0});
     std::ranges::stable_sort(order, {}, [&](std::size_t i) { return chords[i].start; });
+    // One lasting past its window ends where another was found to start.
+    for (std::size_t i = 0; i + 1 < order.size(); ++i)
+    {
+        chords[order[i]].end = std::min(chords[order[i]].end, chords[order[i + 1]].start);
+    }
     // A chord struck again is shown held, unless voiced anew; each compared with the one shown.
     const ChordVoicing* shown = nullptr;
     for (const auto i : order)

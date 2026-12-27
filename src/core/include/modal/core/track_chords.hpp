@@ -49,6 +49,7 @@ struct TrackChordBars
     struct Bar
     {
         std::vector<Event> notes;           // those in it, by their nearest grid line
+        std::vector<Event> held;            // those from before its window, held into it
         std::vector<ChordObject> before;    // chords found in earlier bars reaching into its window
         std::vector<ChordObject> chords;    // those found starting in it
         std::vector<ChordVoicing> voicings; // how each is voiced where it starts

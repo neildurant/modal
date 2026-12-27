@@ -32,6 +32,9 @@ struct ChordFinding
     std::function<bool(Tick first, Tick tick)> together = {};
     // Where an object starting or ending at a tick goes; nothing to leave it as played.
     std::function<Tick(Tick)> snap = {};
+    // Where a caller finding a track's chords a part at a time starts looking: a note from before
+    // it, its key still held there, is heard from it on as held, never as struck.
+    Tick from = 0;
     // The least length an object is given.
     Tick shortest = 1;
     // A line above or below the chords: kept as notes; or taken into the chords; or kept only

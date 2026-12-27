@@ -209,6 +209,8 @@ const std::vector<Quality>& qualities()
         Row{"m69", "1 b3 5 6 9", "m6/9 min69 -69"},
         Row{"add11", "1 3 5 11", "add4"},
         Row{"madd11", "1 b3 5 11", "minadd11 madd4"},
+        // Agreed 27 December 2026, F_DAWN's choir bar 164.
+        Row{"m7add11", "1 b3 5 b7 11", "min7add11 mi7add11 -7add11 m7add4"},
         Row{"7sus2", "1 2 5 b7"},
         Row{"9sus4", "1 4 5 b7 9"},
         Row{"13sus4", "1 4 5 b7 9 13"},
@@ -524,11 +526,12 @@ std::optional<Chord> chordOf(Classes classes, int bass, bool rarer = false, bool
             // a chord with its fourth added may be named inverted where the caller knows its top
             // note is no tune's.
             const bool allowed =
-                quality.finds != rarer &&
+                quality.finds != rarer && (quality.name != "m7add11" || fourthInverted) &&
                 (!quality.thirdless || thirdless == Thirdless::any ||
                  (thirdless == Thirdless::onBass && step == 0)) &&
                 (!rarer || step == 0 || quality.name == "7#5" || quality.name == "7b5" ||
-                 (fourthInverted && (quality.name == "add11" || quality.name == "madd11")));
+                 (fourthInverted && (quality.name == "add11" || quality.name == "madd11" ||
+                                     quality.name == "m7add11")));
             if (allowed && quality.classes == above)
             {
                 return makeChord(std::string{kNames[static_cast<std::size_t>(root)]}, quality.above,

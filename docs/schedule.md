@@ -508,7 +508,7 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — *Melt* Rhodes 175: last resorts on all the notes struck before one is left out, and `Maj7#11(no3)`. Accepted on trial.
         - [x] **Done** — *Behind The Lines* keys 36: a short stab, the chord before with its top note moved, named with its fourth added, inverted. Accepted on trial.
         - [x] **Done** — F_DAWN piano 155: a short note inside a held chord left out as an ornament. Accepted on trial.
-        - [ ] **To do** — F_DAWN choir 160–165: the C held from bar 160, and `Dm7/C` over the held C at 164. Fix proposed in [status.md](status.md); to be agreed.
+        - [ ] **Doing** — F_DAWN choir 160–165: `C` over the C held from bar 157, and `Dm7add11/C` over the held C and G. Built 27 December 2026, awaiting trial; see [status.md](status.md).
     - [ ] **To do** — Step 5: grammar, configuration, README and the manual, for percussion tracks too. Review.
 - [ ] **To do** — A section's key found from its notes, `, s k` (direction agreed 23 December 2026). See [design.md](design.md#keys-and-chords). Plan to be proposed.
 - [ ] **To do** — Ghost notes, with remembered per-track choices (brought forward from milestone 15, 18 December 2026). See [design.md](design.md#views).

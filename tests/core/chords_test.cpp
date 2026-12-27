@@ -316,7 +316,7 @@ TEST_CASE("a chord is written so as to be read as the same one")
               "7sus2", "9sus4", "13sus4", "7b5",   "7#5",     "Maj7b5", "Maj7#5",  "7b9",
               "7#9",   "7#11",  "7b13",   "mMaj9", "Maj7#11", "9#11",   "Maj9#11", "11",
               "m11",   "13",    "Maj13",  "m13",   "9#5",     "9b5",    "7b9#5",   "7b9b5",
-              "7#9#5", "7#9b5", "13b9",   "13#11", "7sus4b9", "m7#5",   "Maj9#5"})
+              "7#9#5", "7#9b5", "13b9",   "13#11", "7sus4b9", "m7#5",   "Maj9#5",  "m7add11"})
         {
             for (const auto* bass : {"", "/E", "/Ab"})
             {

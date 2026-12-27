@@ -519,19 +519,35 @@ const std::vector<Passage> kPassages{
       {74, 7750, 315, 60},
       {81, 7770, 6140, 59},
       {79, 7775, 6145, 56}}},
-    // A chord held on, the next played just before its bar, judged blind (27 December 2026)
-    {"F_DAWN, choir, bar 164",
-     162,
-     true,
-     {"165 [1.0] Dm7/C"},
-     {164},
-     {{4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}},
-     {{60, 0, 19200, 51},
-      {64, 0, 11465, 58},
-      {67, 0, 19200, 54},
-      {65, 11280, 7920, 58},
-      {69, 11280, 7920, 51},
-      {62, 11280, 7920, 57}}},
+    // Two notes struck over one held on, and the next chord struck over both and just before its
+    // bar, judged blind (27 December 2026), its G held on too heard the same day
+    {"F_DAWN, choir, bars 160 and 164",
+     157,
+     false,
+     {"160 [4.8] C", "164 [4.8] Dm7add11/C"},
+     {160, 161, 162, 163, 164},
+     {{4, 4},
+      {4, 4},
+      {4, 4},
+      {4, 4},
+      {4, 4},
+      {4, 4},
+      {4, 4},
+      {4, 4},
+      {4, 4},
+      {4, 4},
+      {4, 4},
+      {4, 4}},
+     {{65, 5, 15345, 58},
+      {60, 5, 46075, 51},
+      {64, 15120, 15545, 58},
+      {67, 15120, 29520, 54},
+      {65, 30480, 15015, 58},
+      {69, 30480, 15150, 51},
+      {62, 30480, 14945, 57},
+      {68, 45600, 480, 42},
+      {64, 45600, 480, 60},
+      {66, 45600, 480, 52}}},
     // A suspended fourth between two strikes of a chord, judged blind (27 December 2026)
     {"Behind The Lines, keys, bar 36",
      34,
@@ -582,9 +598,10 @@ std::vector<std::string> found(const Passage& passage, Ppqn ppqn)
                 }
                 else
                 {
-                    events.insert({scaled(start), Note{static_cast<std::uint8_t>(pitch),
-                                                       static_cast<std::uint8_t>(value),
-                                                       std::max<Tick>(scaled(length), 1)}});
+                    events.insert(
+                        {scaled(start),
+                         Note{static_cast<std::uint8_t>(pitch), static_cast<std::uint8_t>(value),
+                              std::max<Tick>(scaled(start + length) - scaled(start), 1)}});
                 }
             }
         });

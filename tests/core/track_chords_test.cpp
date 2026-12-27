@@ -198,6 +198,55 @@ TEST_CASE("a bar's last chord ends where the next bar's first begins")
     CHECK(band.names(keys) == Names{"0 Dm/A 2", "2 F/A 4", "4 Am 5", "6 Bb/F 8"});
 }
 
+TEST_CASE("notes held on from bars before are part of a track's chords, high or low")
+{
+    // Agreed 27 December 2026: the lane finds three bars at a time, but hears those held into them.
+    const auto ppqn = GENERATE(kPpqn, Ppqn{96});
+    Band band{ppqn};
+    SECTION("two struck over one")
+    {
+        const auto pad = band.part({60}, 0, 24);
+        band.play(pad, {64, 67}, 16, 8);
+        CHECK(band.names(pad) == Names{"16 C 24"});
+    }
+    SECTION("two struck under one")
+    {
+        const auto pad = band.part({72}, 0, 24);
+        band.play(pad, {64, 67}, 16, 8);
+        CHECK(band.names(pad) == Names{"16 C/E 24"});
+    }
+    SECTION("one struck over two")
+    {
+        const auto pad = band.part({66, 71}, 0, 24);
+        band.play(pad, {74}, 16, 8);
+        CHECK(band.names(pad) == Names{"16 Bm/F# 24"});
+    }
+    SECTION("but not a short one, as a tune's is")
+    {
+        const auto pad = band.part({66, 71}, 0, 24);
+        band.play(pad, {74}, 16, 1);
+        CHECK(band.names(pad).empty());
+    }
+    SECTION("a chord struck over one held long before")
+    {
+        const auto pad = band.part({60, 64, 67}, 0, 16);
+        band.play(pad, {60}, 16, 16);
+        band.play(pad, {62, 65, 69}, 24, 8);
+        CHECK(band.names(pad) == Names{"0 C 16", "24 Dm7/C 32"});
+    }
+}
+
+TEST_CASE("a chord held for many bars gives way to another struck over it")
+{
+    // Agreed 27 December 2026: it was taken to last as long as its notes, hiding those after it.
+    const auto ppqn = GENERATE(kPpqn, Ppqn{96});
+    Band band{ppqn};
+    const auto pad = band.part({60, 67}, 0, 32);
+    band.play(pad, {64}, 0, 16);
+    band.play(pad, {62, 65, 69}, 16, 16);
+    CHECK(band.names(pad) == Names{"0 C 16", "16 Dm7add11/C 32"});
+}
+
 TEST_CASE("a track's chord objects are named as written among its chords")
 {
     Band band{kPpqn};
@@ -318,6 +367,25 @@ TEST_CASE("after an edit only the bars it could change are searched again")
             });
         CHECK(same());
         CHECK(cache.searched() <= 16 + 5);
+    }
+    SECTION("a note held on for many bars, and let go sooner")
+    {
+        band.playTicks(keys, {48}, q, 30 * q);
+        CHECK(same());
+        band.song.updateEvents(keys,
+                               [&](EventList& events)
+                               {
+                                   for (std::size_t i = 0; i < events.size(); ++i)
+                                   {
+                                       if (events[i].tick == q)
+                                       {
+                                           events.erase(i);
+                                           break;
+                                       }
+                                   }
+                               });
+        band.playTicks(keys, {48}, q, 14 * q);
+        CHECK(same());
     }
     SECTION("a note taken away, and the pedal")
     {
