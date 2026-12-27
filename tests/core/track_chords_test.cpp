@@ -236,6 +236,28 @@ TEST_CASE("notes held on from bars before are part of a track's chords, high or 
     }
 }
 
+TEST_CASE("a note of the next chord played early makes no chord of its own")
+{
+    // Agreed 27 December 2026.
+    const auto ppqn = GENERATE(kPpqn, Ppqn{96});
+    Band band{ppqn};
+    const auto q = band.q;
+    const auto pad = band.part({66, 70, 75}, 0, 4);
+    band.play(pad, {66}, 4, 4);
+    SECTION("held on into it")
+    {
+        band.playTicks(pad, {71}, 4 * q - q / 4, 4 * q + q / 4);
+        band.play(pad, {74}, 4, 4);
+        CHECK(band.names(pad) == Names{"0 Ebm/Gb 4", "4 Bm/F# 8"});
+    }
+    SECTION("but a whole chord let go is one")
+    {
+        band.playTicks(pad, {67, 71, 74}, 4 * q - q / 4, q / 4);
+        band.play(pad, {71, 74}, 4, 4);
+        CHECK(band.names(pad).size() == 3);
+    }
+}
+
 TEST_CASE("a chord held for many bars gives way to another struck over it")
 {
     // Agreed 27 December 2026: it was taken to last as long as its notes, hiding those after it.

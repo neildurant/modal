@@ -441,6 +441,7 @@ public:
         {
             s = look(s);
         }
+        dropEarly();
     }
 
     FoundChords found() const;
@@ -488,6 +489,8 @@ private:
     // Names a pool, without the top line first, giving the notes of it in the chord.
     Named name(const Pool& pool) const;
     Named name(const Heard& heard) const;
+    // Drops the brief chords made only by a note of the next chord played early.
+    void dropEarly();
     // Looks for the chord in a stretch, and returns the last stretch taken in finding it.
     std::size_t look(std::size_t s);
     Named gather(std::size_t s, std::size_t& last, Pool pool);
@@ -1549,6 +1552,45 @@ std::size_t Finder::look(std::size_t s)
         lastUnnamed_ = s;
     }
     return s;
+}
+
+// A chord a third of a beat long or less, running up to another on the beat, is only that one
+// played a little early where all that's struck in it is held on into the next for a beat or more
+// (agreed 27 December 2026, F_DAWN's choir bar 170). A chord really that short is let go.
+void Finder::dropEarly()
+{
+    for (std::size_t r = 0; r + 1 < runs_.size();)
+    {
+        const auto& run = runs_[r];
+        const auto& next = runs_[r + 1];
+        const auto beat = stretches_[run.last].beat;
+        const bool leadsIn = run.last + 1 < stretches_.size() &&
+                             stretches_[run.last + 1].start == next.first &&
+                             3 * (next.first - struckAt(run, false).value_or(run.first)) <= beat &&
+                             how_.meter.beatAtOrAfter(next.first) == next.first &&
+                             !std::ranges::binary_search(how_.sections, next.first);
+        bool any = false;
+        const bool heldOn =
+            std::ranges::all_of(run.notes,
+                                [&](std::size_t n)
+                                {
+                                    const auto& note = played_[n];
+                                    if (note.at < run.first || note.heldOver)
+                                    {
+                                        return true;
+                                    }
+                                    any = true;
+                                    return note.end - next.first >= beat && holds(next.notes, n);
+                                });
+        if (leadsIn && heldOn && any)
+        {
+            runs_.erase(runs_.begin() + static_cast<std::ptrdiff_t>(r));
+        }
+        else
+        {
+            ++r;
+        }
+    }
 }
 
 Tick Finder::snapped(Tick tick) const
