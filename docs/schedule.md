@@ -510,9 +510,9 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — F_DAWN piano 155: a short note inside a held chord left out as an ornament. Accepted on trial.
         - [x] **Done** — F_DAWN choir 160–165: `C` over the C held from bar 157, and `Dm7add11/C` over the held C and G. Accepted on trial.
         - [x] **Done** — A brief chord made by one note of the next played early, F_DAWN choir 170 and violin 19 (found on trial, 27 December 2026). Accepted on trial.
-    - [ ] **To do** — Step 5: grammar, configuration, README and the manual, for percussion tracks too. Review.
-- [ ] **To do** — Quantise moving chord objects, `q` and `, x q`, as it moves notes, above all for objects found in a performance (asked for 27 December 2026). They're left alone now, though a track's playback quantise moves the notes they play. Plan to be proposed.
+    - [ ] **To do** — Step 5: grammar, configuration, README and the manual, for percussion tracks too. Review. After the two items below, whose manual is written with it (agreed 27 December 2026).
 - [ ] **To do** — A section's key found from its notes, `, s k` (direction agreed 23 December 2026). See [design.md](design.md#keys-and-chords). Plan to be proposed.
+- [ ] **To do** — Quantise moving chord objects, `q` and `, x q`, as it moves notes, above all for objects found in a performance (asked for 27 December 2026). They're left alone now, though a track's playback quantise moves the notes they play. Plan to be proposed.
 - [ ] **To do** — Ghost notes, with remembered per-track choices (brought forward from milestone 15, 18 December 2026). See [design.md](design.md#views).
     - [ ] **To do** — Decide whether percussion tracks' ghosts are ticks in time rather than at their pitches (suggested 20 December 2026).
     - [ ] **To do** — A settings draft showing the notes a transform takes away (Split's, filter's) as ghosts where they were, so a draft that empties the view isn't disconcerting (asked for on trial, 4 December 2026).
