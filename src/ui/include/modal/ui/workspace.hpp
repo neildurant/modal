@@ -1219,6 +1219,8 @@ private:
     // The Harmony group (decided 10 December 2026): the key from the cursor on, or over the
     // selection, as typed or asked for; and deleting the key changes here.
     CommandResult keyCommand(std::string_view text);
+    // Sets the key of the cursor's section, or the selection's, from what its notes suggest.
+    CommandResult findSectionKeys();
     CommandResult setKey(std::string_view text, core::Tick from, std::optional<core::Tick> to);
     CommandResult deleteHarmony();
     // , h t and :key-transpose [SEMITONES] (agreed 15 December 2026): moves the keys alone, all

@@ -123,7 +123,7 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                     (name == "bar-insert" || name == "bar-delete" || name == "rebar" ||
                      name == "visual-delete-time" || name == "label-to-section" ||
                      (name.starts_with("section-") && name != "section-rename" &&
-                      name != "section-play")))
+                      name != "section-play" && name != "section-key")))
                     return {false, "Not while editing a take", false, true};
                 if (name == "port")
                 {
@@ -138,12 +138,13 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                     return tempoStrip(call.arguments);
                 }
                 if (name == "key" || name == "key-transpose" || name == "harmony-delete" ||
-                    name == "chord" || name == "chord-bake" || name == "chord-find" ||
-                    name == "chord-substitute")
+                    name == "section-key" || name == "chord" || name == "chord-bake" ||
+                    name == "chord-find" || name == "chord-substitute")
                 {
                     if (!offered(name))
                         return {sayWhereFor(name)};
                     return name == "key"                ? keyCommand(call.arguments)
+                           : name == "section-key"      ? findSectionKeys()
                            : name == "key-transpose"    ? transposeKeysCommand(call.arguments)
                            : name == "chord"            ? chordCommand(call.arguments)
                            : name == "chord-bake"       ? bakeChords()

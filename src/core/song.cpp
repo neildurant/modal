@@ -1748,6 +1748,14 @@ std::span<const ChordObject> Song::chordObjects(TrackId id) const
                                   : std::span<const ChordObject>{};
 }
 
+std::shared_ptr<const EventList> Song::soundingSnapshot(TrackId id) const
+{
+    static const auto kNone = std::make_shared<const EventList>();
+    const auto index = indexOf(id);
+    assert(index < tracks_.size());
+    return index < tracks_.size() ? flattened_[index].sounding : kNone;
+}
+
 const EventList& Song::soundingEvents(TrackId id) const
 {
     static const EventList kNone;

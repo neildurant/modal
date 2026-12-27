@@ -99,3 +99,90 @@ TEST_CASE("chords are spelled by the key each section's notes suggest where none
         CHECK(others.at(sparse, 0) == nullptr);
     }
 }
+
+TEST_CASE("a section's key is clear where its notes are plainly in one")
+{
+    // Agreed 27 December 2026.
+    const auto ppqn = GENERATE(kPpqn, Ppqn{96});
+    const auto scales = builtInScales();
+    const auto bar = 4 * ppqn.quarter();
+    Song song{ppqn};
+    const auto id = song.addTrack("Keys");
+    const auto chords =
+        [&](std::initializer_list<std::initializer_list<int>> progression, Tick fromBar, int times)
+    {
+        song.updateEvents(
+            id,
+            [&](EventList& events)
+            {
+                auto at = fromBar * bar;
+                for (int n = 0; n < times; ++n)
+                {
+                    for (const auto& chord : progression)
+                    {
+                        for (const int pitch : chord)
+                        {
+                            events.insert({at, Note{static_cast<std::uint8_t>(pitch), 80, bar}});
+                        }
+                        at += bar;
+                    }
+                }
+            });
+    };
+    SECTION("one key throughout")
+    {
+        chords({{60, 64, 67}, {65, 69, 72}, {67, 71, 74}, {60, 64, 67}}, 0, 6);
+        const auto found = findSectionKey(song, 0, scales);
+        REQUIRE(found.clear);
+        CHECK(found.clear->text() == "C major");
+        CHECK(found.changes.empty());
+    }
+    SECTION("a change of key, at about its bar line")
+    {
+        chords({{60, 64, 67}, {65, 69, 72}, {67, 71, 74}, {60, 64, 67}}, 0, 4);
+        chords({{63, 67, 70}, {68, 72, 75}, {70, 74, 77}, {63, 67, 70}}, 16, 4);
+        const auto found = findSectionKey(song, 0, scales);
+        REQUIRE(found.changes.size() == 1);
+        CHECK(found.changes[0].before.text() == "C major");
+        CHECK(found.changes[0].after.text() == "Eb major");
+        const auto at = song.meter().toBarBeatTick(found.changes[0].at).bar;
+        CHECK(at >= 15);
+        CHECK(at <= 19);
+        // Parted there, each has its own.
+        REQUIRE(song.splitSection(16 * bar, "B"));
+        CHECK(findSectionKey(song, 0, scales).clear->text() == "C major");
+        CHECK(findSectionKey(song, 1, scales).clear->text() == "Eb major");
+        CHECK(findSectionKey(song, 1, scales).changes.empty());
+    }
+    SECTION("not where it could as well be another, nor with few notes")
+    {
+        CHECK_FALSE(findSectionKey(song, 0, scales).clear);
+        chords({{60, 62, 64}, {66, 68, 70}}, 0, 4); // the whole-tone scale
+        CHECK_FALSE(findSectionKey(song, 0, scales).clear);
+    }
+    SECTION("from chord objects, but not muted ones")
+    {
+        for (const auto& [name, at] :
+             {std::pair{"C", 0}, std::pair{"F", 1}, std::pair{"G", 2}, std::pair{"C", 3}})
+        {
+            ChordObject object;
+            object.start = at * bar;
+            object.length = bar;
+            object.chord = parseChord(name).value();
+            REQUIRE(song.addChordObject(id, object).done());
+        }
+        const auto found = findSectionKey(song, 0, scales);
+        REQUIRE(found.clear);
+        CHECK(found.clear->text() == "C major");
+        SectionKeys keys;
+        REQUIRE(keys.at(song, 0) != nullptr);
+        CHECK(keys.at(song, 0)->text() == "C major");
+        for (std::size_t i = 0; i < 4; ++i)
+        {
+            auto muted = song.chordObjects(id)[i];
+            muted.muted = true;
+            REQUIRE(song.replaceChordObject(id, i, muted).done());
+        }
+        CHECK_FALSE(findSectionKey(song, 0, scales).clear);
+    }
+}

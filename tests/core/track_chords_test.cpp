@@ -504,6 +504,15 @@ TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]"
     const char* leave = std::getenv("MODAL_CHORDS_LEAVE");
     auto imported = importSmfFile(file);
     REQUIRE(imported.song);
+    // Channel 10 as percussion, as the program imports it.
+    for (const auto& track :
+         std::vector(imported.song->tracks().begin(), imported.song->tracks().end()))
+    {
+        if (track->channel == 10)
+        {
+            imported.song->updateTrack(track->id(), [](Track& each) { each.setPercussion(true); });
+        }
+    }
     const auto& song = *imported.song;
     const auto struck = [&](Tick first, Tick tick)
     {
@@ -543,6 +552,14 @@ TEST_CASE("a MIDI file's chords, printed bar by bar for each track", "[.chords]"
         const auto* key = guessed.at(song, start);
         std::cout << "section " << section + 1 << " from bar " << meter.toBarBeatTick(start).bar
                   << ": " << (key != nullptr ? key->text() : std::string{"no key guessed"}) << "\n";
+        // What , s k would say of it.
+        const auto found = findSectionKey(song, section, builtInScales());
+        std::cout << "  " << (found.clear ? "clear" : "not clear") << "\n";
+        for (const auto& change : found.changes)
+        {
+            std::cout << "  " << change.before.text() << ", then " << change.after.text()
+                      << " from about bar " << meter.toBarBeatTick(change.at).bar << "\n";
+        }
     }
     int index = -1;
     for (const auto& track : song.tracks())

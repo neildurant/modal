@@ -1111,3 +1111,63 @@ TEST_CASE("percussion stays where it is as pitched tracks are transposed with it
         CHECK(pitch(1) == 36);
     }
 }
+
+TEST_CASE("the Sections group's k sets a section's key from its notes")
+{
+    // Agreed 27 December 2026.
+    Harmony h;
+    const auto fill = [&](std::size_t section, std::vector<std::vector<int>> chords)
+    {
+        h.document.edit(
+            "Fill", {},
+            [&](core::Song& song)
+            {
+                const auto from = song.sectionStart(section);
+                song.updateEvents(
+                    song.tracks()[0]->id(),
+                    [&](core::EventList& events)
+                    {
+                        auto at = from;
+                        for (const auto& chord : chords)
+                        {
+                            for (const int pitch : chord)
+                                events.insert(
+                                    {at, core::Note{static_cast<std::uint8_t>(pitch), 90, h.bar}});
+                            at += h.bar;
+                        }
+                    });
+            });
+        h.ws.refresh();
+    };
+    fill(1, {{60, 64, 67}, {65, 69, 72}, {67, 71, 74}, {60, 64, 67}});
+    SECTION("the cursor's, all of it, in place of the keys there, as one undo step")
+    {
+        h.set(5 * h.bar, 6 * h.bar, "Eb major");
+        h.type(U"5G,sk");
+        CHECK(h.at(4 * h.bar) == "C major");
+        CHECK(h.at(5 * h.bar) == "C major");
+        CHECK(h.at(8 * h.bar - 1) == "C major");
+        CHECK(h.at(8 * h.bar) == "none");
+        CHECK(h.ws.message() == "C major for B, from its notes");
+        h.type(U"u");
+        CHECK(h.at(4 * h.bar) == "none");
+        CHECK(h.at(5 * h.bar) == "Eb major");
+    }
+    SECTION("asked for where the notes are too few to tell, Escape leaving it")
+    {
+        h.type(U"9G,sk");
+        CHECK(h.at(8 * h.bar) == "none");
+        h.type(U"D dorian\n");
+        CHECK(h.at(8 * h.bar) == "D dorian");
+        CHECK(h.at(12 * h.bar - 1) == "D dorian");
+        h.type(U"u,sk\x1b");
+        CHECK(h.at(8 * h.bar) == "none");
+    }
+    SECTION("those selected, the unclear ones left and named")
+    {
+        h.type(U"5Gv4l,sk");
+        CHECK(h.at(4 * h.bar) == "C major");
+        CHECK(h.at(8 * h.bar) == "none");
+        CHECK(h.ws.message() == "C major for B, from its notes; not clear, so left: C");
+    }
+}

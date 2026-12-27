@@ -663,6 +663,8 @@ public:
     // What the track sounds: performedEvents() with its chord objects' notes, as playback, chase
     // and export hear it.
     const EventList& soundingEvents(TrackId id) const;
+    // Owns them across edits, as eventSnapshot() does.
+    std::shared_ptr<const EventList> soundingSnapshot(TrackId id) const;
 
     // Edits the tempo, the conductor's meter, a track's meter or a track's events in ticks
     // from the song's start, then shares the result out to the sections. A track's events are

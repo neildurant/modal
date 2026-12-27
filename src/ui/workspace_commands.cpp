@@ -569,6 +569,13 @@ constexpr std::array kSharedCommands{
                                "section it's in; with no name, named Section and a number, then "
                                "asking for a name, as i on the section strip does",
                 .usage = "[NAME]"},
+    CommandInfo{.name = "section-key",
+                .description = "Set the key of the cursor's section, or of each the selection "
+                               "touches, from what its notes suggest, asking where it isn't clear",
+                .modes = modeBit(Mode::Normal) | modeBit(Mode::Visual),
+                .range = true,
+                .where = onlyIn({Where::Tracks, Where::Strip, Where::PianoRoll, Where::EventList,
+                                 Where::Lane})},
     CommandInfo{.name = "bar-delete",
                 .description = "Delete the cursor's bar, or {count} bars from it, on every track, "
                                "closing up; they go in the register as a section",

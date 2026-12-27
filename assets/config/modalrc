@@ -727,7 +727,9 @@ cmap <C-.>      panic             "Panic"
 " joins it with the next; , s s starts a new section at the cursor's bar line; and , s l
 " starts one at the label at or before the cursor. , s f (:meter follow) sets the cursor's
 " track following the song's meter in this section again, or in Visual mode the selected tracks
-" in the sections selected, whole sections only. The strip's own keys do the same there.
+" in the sections selected, whole sections only. , s k sets the section's key from what its
+" notes suggest, asking where that isn't clear, or in Visual mode each section's where it is.
+" The strip's own keys do the same there.
 " , e lists event types, then asks for the fields needed to insert one at the cursor.
 " :event-insert EVENT takes the whole event on the command line.
 nmap <leader>e  event-insert      "Insert an event"
@@ -793,8 +795,10 @@ nmap <leader>sj section-join       "Join with the next"
 nmap <leader>ss section-split      "Start a section here"
 nmap <leader>sl label-to-section   "Start a new section from a label location"
 nmap <leader>sf meter-follow       "Rebar and follow the song's meter in this section"
+nmap <leader>sk section-key        "Find this section's key"
 vgroup <leader>s "Sections"
 vmap <leader>sf meter-follow       "Rebar and follow the song's meter in these sections"
+vmap <leader>sk section-key        "Find these sections' keys"
 
 " Bars on every track, taking time out of the song or putting it in, the conductor's tempo and
 " meter changes and labels with it: , b d deletes the cursor's bar (3, b d three), keeping

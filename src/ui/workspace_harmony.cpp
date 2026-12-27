@@ -6,6 +6,7 @@
 
 #include <modal/core/chords.hpp>
 #include <modal/core/scale.hpp>
+#include <modal/core/section_keys.hpp>
 #include <modal/ui/event_register.hpp>
 #include <modal/ui/workspace.hpp>
 
@@ -42,21 +43,6 @@ core::Tick keyEnd(const core::Song& song, core::Tick tick)
     return end;
 }
 
-// What the pitched tracks play from one tick to another, to suggest keys by.
-std::vector<core::Sounding> pitchedNotes(const core::Song& song, core::Tick from, core::Tick to)
-{
-    std::vector<core::Sounding> notes;
-    for (const auto& track : song.tracks())
-    {
-        if (track->percussion)
-            continue;
-        for (const auto& event : song.events(track->id()).startingIn(from, to))
-            if (const auto* note = std::get_if<core::Note>(&event.data); note && !event.muted)
-                notes.push_back({note->pitch, note->duration});
-    }
-    return notes;
-}
-
 } // namespace
 
 std::optional<std::pair<core::Tick, core::Tick>> Workspace::harmonySelection() const
@@ -91,10 +77,95 @@ CommandResult Workspace::keyCommand(std::string_view text)
     const auto* here = song.keyAt(from);
     const auto question = to ? "Key for " + view().position(from) + " to " + view().position(*to)
                              : "Key from " + view().position(from);
-    askKeyText(question, pitchedNotes(song, from, end), std::nullopt,
+    askKeyText(question, core::pitchedSoundings(song, from, end), std::nullopt,
                here ? here->text() : lastKey_,
                [this, from, to](const std::string& answer) { report(setKey(answer, from, to)); });
     return {true};
+}
+
+CommandResult Workspace::findSectionKeys()
+{
+    // The cursor's section, or each the selection touches (agreed 27 December 2026).
+    const auto& song = document_.song();
+    const auto span = harmonySelection();
+    if (selection_ && (!span || span->first >= span->second))
+        return CommandResult::error("The selection has no time in the song to find a key for");
+    const auto tick = span ? span->first : view().cursor().tick;
+    if (tick >= song.end())
+        return CommandResult::error("There's no section here");
+    const auto first = song.sectionAt(tick);
+    const auto last = span ? song.sectionAt(span->second - 1) : first;
+    const auto name = [&](std::size_t section) { return song.sections()[section]->name(); };
+    const auto changing = [&](std::size_t section, const core::SectionKey& found)
+    {
+        const auto& change = found.changes.front();
+        return name(section) + " looks like " + change.before.text() + ", then " +
+               change.after.text() + " from about bar " +
+               std::to_string(song.meter().toBarBeatTick(change.at).bar) +
+               (found.changes.size() > 1 ? ", and changes again" : "");
+    };
+    if (first == last)
+    {
+        const auto start = song.sectionStart(first);
+        const auto end = song.sectionStart(first + 1);
+        const auto found = core::findSectionKey(song, first, scales());
+        if (!found.changes.empty())
+            return CommandResult::error(changing(first, found) +
+                                        "; no key set: split it there, "
+                                        "or set each part's with " +
+                                        keysOf("key"));
+        if (!found.clear)
+        {
+            const auto notes = core::pitchedSoundings(song, start, end);
+            const auto* here = song.keyAt(start);
+            askKeyText((notes.size() < core::kEnoughForKey ? "Too few notes to tell; key for "
+                                                           : "Not clear from its notes; key for ") +
+                           name(first),
+                       notes, std::nullopt, here ? here->text() : lastKey_,
+                       [this, start, end](const std::string& answer)
+                       { report(setKey(answer, start, end)); });
+            return {true};
+        }
+    }
+    std::vector<std::pair<std::size_t, core::Key>> clear;
+    std::string set;
+    std::string left;
+    const auto list = [](std::string& to, const std::string& what)
+    { to += (to.empty() ? "" : ", ") + what; };
+    for (auto section = first; section <= last; ++section)
+    {
+        const auto found = core::findSectionKey(song, section, scales());
+        if (found.clear && found.changes.empty())
+        {
+            clear.emplace_back(section, *found.clear);
+            list(set, found.clear->text() + " for " + name(section));
+        }
+        else
+            list(left, name(section) + (found.changes.empty() ? "" : " (its key changes)"));
+    }
+    if (!left.empty())
+        left = "not clear, so left: " + left;
+    if (clear.empty())
+        return CommandResult::error("No keys set; " + left);
+    const auto change = [&](core::Song& edited)
+    {
+        for (const auto& [section, key] : clear)
+            edited.setKey(edited.sectionStart(section), edited.sectionStart(section + 1), key);
+    };
+    auto tried = song;
+    change(tried);
+    const auto rest = left.empty() ? std::string{} : "; " + left;
+    if (tried == song)
+        return {true, "Already " + set + rest, false};
+    lastKey_ = clear.back().second.text();
+    // Said before the edit, which changes the song it's read from.
+    auto said = set + ", from " + (clear.size() == 1 ? "its" : "their") + " notes" + rest;
+    document_.edit(clear.size() == 1 ? "Set the key to " + clear[0].second.text()
+                                     : std::string{"Set the sections' keys"},
+                   view().place(), change);
+    layOut();
+    refresh();
+    return {true, std::move(said), false};
 }
 
 CommandResult Workspace::setKey(std::string_view text, core::Tick from,

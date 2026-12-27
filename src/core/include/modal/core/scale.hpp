@@ -87,6 +87,14 @@ struct Sounding
 };
 std::vector<Key> suggestKeys(std::span<const Sounding> notes, std::span<const Scale> scales);
 
+// The 24 major and minor keys, best first, with how well each matches those notes: 1 at best.
+struct KeyMatch
+{
+    double score;
+    Key key;
+};
+std::vector<KeyMatch> matchKeys(std::span<const Sounding> notes, std::span<const Scale> scales);
+
 // A key signature as a MIDI file holds one: sharps from 1 to 7, or flats from -1 to -7, and
 // whether it's for a minor key rather than a major one.
 struct KeySignature

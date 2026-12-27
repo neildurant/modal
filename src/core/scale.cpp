@@ -353,7 +353,7 @@ std::optional<Key> parseKey(std::string_view text, std::span<const Scale> scales
     return Key{*tonic, spelled, *scale};
 }
 
-std::vector<Key> suggestKeys(std::span<const Sounding> notes, std::span<const Scale> scales)
+std::vector<KeyMatch> matchKeys(std::span<const Sounding> notes, std::span<const Scale> scales)
 {
     std::array<double, 12> weight{};
     for (const auto& note : notes)
@@ -398,12 +398,7 @@ std::vector<Key> suggestKeys(std::span<const Sounding> notes, std::span<const Sc
                                                            "F#", "G",  "Ab", "A",  "Bb", "B"};
     constexpr std::array<std::string_view, 12> kMinorNames{"C",  "C#", "D",  "Eb", "E",  "F",
                                                            "F#", "G",  "G#", "A",  "Bb", "B"};
-    struct Fit
-    {
-        double score;
-        Key key;
-    };
-    std::vector<Fit> fits;
+    std::vector<KeyMatch> fits;
     for (int tonic = 0; tonic < 12; ++tonic)
     {
         const auto t = static_cast<std::size_t>(tonic);
@@ -412,7 +407,23 @@ std::vector<Key> suggestKeys(std::span<const Sounding> notes, std::span<const Sc
         fits.push_back(
             {correlation(kMinor, tonic), Key{tonic, std::string{kMinorNames[t]}, *minor}});
     }
-    std::ranges::stable_sort(fits, std::ranges::greater{}, &Fit::score);
+    std::ranges::stable_sort(fits, std::ranges::greater{}, &KeyMatch::score);
+    return fits;
+}
+
+std::vector<Key> suggestKeys(std::span<const Sounding> notes, std::span<const Scale> scales)
+{
+    const auto fits = matchKeys(notes, scales);
+    if (fits.empty())
+    {
+        return {};
+    }
+    std::array<double, 12> weight{};
+    for (const auto& note : notes)
+    {
+        weight[static_cast<std::size_t>(((note.pitch % 12) + 12) % 12)] +=
+            static_cast<double>(std::max<std::int64_t>(note.length, 1));
+    }
     std::vector<Key> found;
     for (std::size_t i = 0; i < 3; ++i)
     {

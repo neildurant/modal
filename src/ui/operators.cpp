@@ -9,6 +9,7 @@
 #include <modal/core/pedalling.hpp>
 #include <modal/core/pitch.hpp>
 #include <modal/core/ramp.hpp>
+#include <modal/core/section_keys.hpp>
 #include <modal/core/transforms.hpp>
 #include <modal/ui/event_text.hpp>
 #include <modal/ui/frame.hpp>
@@ -1580,9 +1581,8 @@ void Workspace::askKeyText(const std::string& question, std::span<const core::So
     // In a line of its own, so Up and Down go through the keys used before. The key the notes
     // fit best offered at Enter, unless they're too few to tell; Tab at the start lists the best
     // few (decided November 2026).
-    constexpr std::size_t kEnoughToTell = 6;
     keySuggestions_.clear();
-    if (notes.size() >= kEnoughToTell)
+    if (notes.size() >= core::kEnoughForKey)
     {
         for (const auto& key : core::suggestKeys(notes, scales()))
         {
