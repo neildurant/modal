@@ -1580,7 +1580,7 @@ A stretch in the piano roll moved the notes alone, leaving carefully timed pedal
 
 **A tick list rather than number keys.** The first design had number keys toggle tracks in a hint menu, which stops working past nine. The list importing tracks uses takes any number, and its numbers are only for reference.
 
-**Percussion in a band, or at its pitches.** Behind a pitched part, a drum's pitch means nothing and its row is often out of view, but which drum it is helps in following a rhythm, so a single row of ticks says too little; hence a band with a row for each drum. Behind another percussion track pitches can matter: with the same kit a ghost's snare is on the snare's row. With different kits it's on another drum's, which the band avoids by using each track's own names. So it's a choice, starting as suits the kind of track.
+**Percussion in a band, or at its pitches.** Behind a pitched part, a drum's pitch means nothing and its row is often out of view, but which drum it is helps in following a rhythm, so a single row of ticks says too little; hence a band with a row for each drum. Behind another percussion track pitches can matter: with the same kit a ghost's snare is on the snare's row. With different kits it's on another drum's, which the band avoids by using each track's own names. So it's a choice, starting as suits the kind of track. Of three looks rendered, ticks in close rows were chosen: a drum's length says little, so outlines like other ghosts' only blur the beat, and names in close rows still read. The drums are the whole song's most played rather than the page's, so the rows stay put.
 
 **Folding is left alone**, as rows for the ghosts would undo what it's for.
 

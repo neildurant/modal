@@ -43,6 +43,7 @@ add_library(modal_ui STATIC
     workspace_track_import.cpp
     workspace_recent.cpp
     recent_songs.cpp
+    ghost_drums.cpp
     tick_list.cpp
     track_import.cpp
     demo_song.cpp

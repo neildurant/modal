@@ -297,6 +297,8 @@ constexpr std::uint8_t kHeldLine = 110;       // and of the line a controller's 
 constexpr std::uint8_t kControllerBar = 160;  // and of a controller's events' bars
 constexpr std::uint8_t kMutedNote = 140;      // and of a muted note or event, in grey
 constexpr std::uint8_t kGhostFill = 45;       // and inside a ghost's outline, in grey
+constexpr std::uint8_t kBandTint = 45;        // and of the band percussion ghosts show in
+constexpr std::uint8_t kBandGroupLine = 130;  // and of the lines between its tracks
 constexpr std::uint8_t kRampTint = 36;        // and of a ramp's span
 constexpr std::uint8_t kCurrentRampTint = 64; // and of the one the cursor's in
 constexpr std::uint8_t kRampCurve = 200;      // and of its curve
@@ -2074,8 +2076,41 @@ PianoRollView::Page PianoRollView::page() const
 
 int PianoRollView::noteRows() const
 {
-    return std::max(
-        (layout_.main.height - rulerRows() * cell_.height - laneHeight()) / cell_.height, 1);
+    return std::max((layout_.main.height - rulerRows() * cell_.height - laneHeight() -
+                     bandHeight(bandRows().size())) /
+                        cell_.height,
+                    1);
+}
+
+std::vector<GhostDrum> PianoRollView::bandRows() const
+{
+    const auto id = trackId();
+    if (!id || host_.ghostPercussionShown(*id) != core::GhostPercussion::Band)
+    {
+        return {};
+    }
+    // Up to six, or fewer in a small window, always leaving most of the space to the notes.
+    const int rows =
+        (layout_.main.height - rulerRows() * cell_.height - laneHeight()) / cell_.height;
+    return ghostDrums(document_.song(), host_.ghostsShown(*id),
+                      static_cast<std::size_t>(std::clamp(rows / 3, 0, kMostBandRows)));
+}
+
+int PianoRollView::bandRowHeight() const
+{
+    // Closer together than pitches, as names in capitals and ticks need no more (chosen from
+    // renders, 28 December 2026).
+    return std::max(cell_.height * 2 / 3, 1);
+}
+
+int PianoRollView::bandHeight(std::size_t rows) const
+{
+    return rows == 0 ? 0 : static_cast<int>(rows) * bandRowHeight() + 2 * bandMargin();
+}
+
+int PianoRollView::bandMargin() const
+{
+    return std::max(cell_.height / 10, 1);
 }
 
 int PianoRollView::rulerRows() const
@@ -6189,6 +6224,13 @@ void PianoRollView::addRegions(Frame& frame) const
     const auto ghosts =
         selectedTrackId ? host_.ghostsShown(*selectedTrackId) : std::vector<core::TrackId>{};
     const auto* map = selectedTrack && selectedTrack->drumMap ? &*selectedTrack->drumMap : nullptr;
+    const bool banded = selectedTrackId &&
+                        host_.ghostPercussionShown(*selectedTrackId) == core::GhostPercussion::Band;
+    const auto inBand = [&](core::TrackId ghost)
+    {
+        const auto* track = song.track(ghost);
+        return banded && track != nullptr && track->percussion;
+    };
     constexpr int kDrumColumns = 20;
     const int keyColumns =
         std::min(map ? kDrumColumns : kKeyColumns, std::max(main.width / cell_.width - 1, 0));
@@ -6196,13 +6238,18 @@ void PianoRollView::addRegions(Frame& frame) const
     const int rulerHeight = rulerRows() * h;
     const int laneHeight = this->laneHeight();
     const int notesTop = main.y + rulerHeight;
-    const int notesHeight = std::max(main.height - rulerHeight - laneHeight, 0);
+    const auto band = bandRows();
+    const int bandHeight = this->bandHeight(band.size());
+    const int notesHeight = std::max(main.height - rulerHeight - laneHeight - bandHeight, 0);
+    const int laneTopY = notesTop + notesHeight + bandHeight;
     const int width = std::max(main.width - keyWidth, 0);
     const int rows = (notesHeight + h - 1) / h; // the last perhaps only partly shown
     const int lineWidth = hairline(cell_);
     const auto p = page();
     const auto rowsByPitch = pitchRows();
-    const int firstRow = activeFold() ? topRow(rowsByPitch) : 127 - topPitch_;
+    // The cursor's row stays in view when a band of percussion ghosts takes some of the rows.
+    const int firstRow = activeFold() ? topRow(rowsByPitch)
+                                      : std::max(127 - topPitch_, 127 - pitch_ - noteRows() + 1);
     const int drawnRows = std::min(rows, rowsByPitch.count - firstRow);
     const auto pitchAt = [&](int row) { return rowsByPitch.pitches[firstRow + row]; };
     const auto rowOf = [&](int pitch) { return rowsByPitch.index[pitch] - firstRow; };
@@ -6268,7 +6315,7 @@ void PianoRollView::addRegions(Frame& frame) const
     };
     shadeRows(keyboard, 0, keyWidth, keyAt(time_), true);
     frame.push_back(std::move(keyboard));
-    Region laneName{.bounds = {main.x, notesTop + notesHeight, keyWidth, laneHeight},
+    Region laneName{.bounds = {main.x, laneTopY, keyWidth, laneHeight},
                     .background = Role::Background,
                     .text = {{laneLabel().size() > 4 ? 0 : cell_.width, (laneHeight - h) / 2,
                               decodeUtf8(laneLabel()),
@@ -6285,7 +6332,7 @@ void PianoRollView::addRegions(Frame& frame) const
                  .text = {},
                  .under = {},
                  .over = {}};
-    Region lane{.bounds = {main.x + keyWidth, notesTop + notesHeight, width, laneHeight},
+    Region lane{.bounds = {main.x + keyWidth, laneTopY, width, laneHeight},
                 .background = Role::Background,
                 .text = {},
                 .under = {},
@@ -6529,6 +6576,10 @@ void PianoRollView::addRegions(Frame& frame) const
         const int t = std::max(lineWidth, 1);
         for (const auto ghost : ghosts)
         {
+            if (inBand(ghost))
+            {
+                continue;
+            }
             const auto& sounding = song.soundingEvents(ghost);
             for (const auto& event : sounding.all())
             {
@@ -7070,7 +7121,8 @@ void PianoRollView::addRegions(Frame& frame) const
         };
         for (const auto ghost : ghosts)
         {
-            markNotes(song.soundingEvents(ghost), true);
+            if (!inBand(ghost))
+                markNotes(song.soundingEvents(ghost), true);
         }
         const auto objects = shownChordObjects();
         const auto voicings = core::chordObjectVoicings(objects);
@@ -7085,6 +7137,78 @@ void PianoRollView::addRegions(Frame& frame) const
         markNotes(*targetEvents(), false);
         notes.over.insert(notes.over.end(), grey.begin(), grey.end());
         notes.over.insert(notes.over.end(), coloured.begin(), coloured.end());
+    }
+    // The band percussion ghosts show in (agreed 28 December 2026): a row for each drum, named
+    // by its track's drum map, and a tick for each hit, as when it is matters and its length
+    // doesn't.
+    if (!band.empty())
+    {
+        const int rowHeight = bandRowHeight();
+        Region names{.bounds = {main.x, notesTop + notesHeight, keyWidth, bandHeight},
+                     .background = Role::Background,
+                     .text = {},
+                     .under = {{{0, 0, keyWidth, bandHeight}, Role::Panel, kBandTint}},
+                     .over = {{{0, 0, keyWidth, lineWidth}, Role::Dim}}};
+        Region hits{.bounds = {main.x + keyWidth, notesTop + notesHeight, width, bandHeight},
+                    .background = Role::Background,
+                    .text = {},
+                    .under = {{{0, 0, width, bandHeight}, Role::Panel, kBandTint}},
+                    .over = {}};
+        // What runs the whole height of the notes, as grid lines, the cursor's time, a selection
+        // and the playhead do, goes on down the band; but not the sustain's tint, in the notes'
+        // colour, as the pedal is the track's own.
+        const auto carryDown = [&](const std::vector<Shape>& from, std::vector<Shape>& to)
+        {
+            for (const auto& shape : from)
+            {
+                if (shape.rect.y == 0 && shape.rect.height == notesHeight &&
+                    shape.role != Role::Note)
+                {
+                    to.push_back(
+                        {{shape.rect.x, 0, shape.rect.width, bandHeight}, shape.role, shape.alpha});
+                }
+            }
+        };
+        carryDown(notes.under, hits.under);
+        const int inset = std::max(rowHeight / 8, 1);
+        const int tick = std::max(cell_.width / 2, 3);
+        for (std::size_t row = 0; row < band.size(); ++row)
+        {
+            const auto& drum = band[row];
+            const int y = bandMargin() + static_cast<int>(row) * rowHeight;
+            if (row > 0 && band[row - 1].track != drum.track)
+            {
+                hits.under.push_back({{0, y, width, lineWidth}, Role::Dim, kBandGroupLine});
+                names.under.push_back({{0, y, keyWidth, lineWidth}, Role::Dim, kBandGroupLine});
+            }
+            const auto& drums = song.track(drum.track)->drumMap;
+            const bool named = drums && !drums->notes[drum.pitch].empty();
+            auto name = decodeUtf8(named ? drums->notes[drum.pitch] : core::pitchName(drum.pitch));
+            const auto room = static_cast<std::size_t>(std::max(keyColumns - 1, 0));
+            if (name.size() > room)
+            {
+                name = shortDrumName(name, room);
+            }
+            names.text.push_back({(keyColumns - 1 - static_cast<int>(name.size())) * cell_.width,
+                                  y + (rowHeight - h) / 2,
+                                  std::move(name),
+                                  {Role::Dim, Role::Background, kPlain}});
+            const auto& sounding = song.soundingEvents(drum.track);
+            for (const auto& event : sounding.startingIn(p.start, p.end))
+            {
+                const auto* note = std::get_if<core::Note>(&event.data);
+                if (note != nullptr && !event.muted && note->pitch == drum.pitch)
+                {
+                    hits.under.push_back(
+                        {{scale.toX(event.tick), y + inset, tick, rowHeight - 2 * inset},
+                         Role::Dim});
+                }
+            }
+        }
+        carryDown(notes.over, hits.over);
+        hits.over.push_back({{0, 0, width, lineWidth}, Role::Dim});
+        frame.push_back(std::move(names));
+        frame.push_back(std::move(hits));
     }
     frame.push_back(std::move(notes));
     frame.push_back(std::move(lane));
@@ -7133,8 +7257,7 @@ void PianoRollView::addRegions(Frame& frame) const
     addBars(frame, p);
     if (laneChooser_)
     {
-        frame.push_back(
-            laneChooser_->region({main.x, notesTop + notesHeight, keyWidth, h}, main, cell_));
+        frame.push_back(laneChooser_->region({main.x, laneTopY, keyWidth, h}, main, cell_));
     }
 }
 

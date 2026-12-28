@@ -1182,6 +1182,18 @@ TEST_CASE("a sample of ghost notes", "[.sample]")
     while (named != nullptr && down + 1 < song.tracks().size() &&
            song.tracks()[down]->name.find(named) == std::string::npos)
         ++down;
+    // Or its number, where a file's tracks have no names.
+    if (named != nullptr && std::atoi(named) > 0)
+        down = static_cast<std::size_t>(std::atoi(named) - 1);
+    // The ghosts on channel 10 as opening the file makes them, with the General MIDI names.
+    for (const auto id : behind)
+        if (song.track(id)->channel == 10)
+            song.updateTrack(id,
+                             [](modal::core::Track& track)
+                             {
+                                 track.drumMap = modal::core::generalMidiDrumMap();
+                                 track.percussion = true;
+                             });
     song.updateTrack(song.tracks()[down]->id(),
                      [&](modal::core::Track& track) { track.ghosts = behind; });
     // MODAL_MUTE_EVERY mutes every so many of the track's own notes, to compare.

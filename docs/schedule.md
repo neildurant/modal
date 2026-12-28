@@ -527,7 +527,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 2: drawing them, the look chosen from renders, and `]g` / `[g`. Accepted on trial 28 December 2026.
     - [x] **Done** — Step 2b: notes above and below the rows in view, the track's own and ghosts', marked at the top and bottom edges of the notes (asked for on step 2's trial, 28 December 2026). The look chosen from renders. Accepted on trial 28 December 2026.
     - [x] **Done** — Step 3: the `, g` list and `, T G`. Accepted on trial 28 December 2026.
-    - [ ] **Doing** — Step 4: the percussion band, its look chosen from renders, and `b` in the list. Trial.
+    - [ ] **Doing** — Step 4: the percussion band, its look chosen from renders, and `b` in the list. Built, awaiting trial.
     - [ ] **To do** — Step 5: a settings draft showing the notes a transform takes away (Split's, filter's) as ghosts where they were, so a draft that empties the view isn't disconcerting (asked for on trial, 4 December 2026). Trial.
     - [ ] **To do** — Step 6: grammar, README and the manual, notes out of view included. Review.
 - [ ] **To do** — Split piano-roll panes synchronised in time, with independent pitch scrolling (brought forward from milestone 15, 18 December 2026).

@@ -649,6 +649,7 @@ private:
     bool noteNames() const override { return noteNames_; }
     bool scaleRows() const override { return scaleRows_; }
     std::vector<core::TrackId> ghostsShown(core::TrackId track) const override;
+    core::GhostPercussion ghostPercussionShown(core::TrackId track) const override;
     void showGhosts() override;
     bool sustainTails() const override { return sustainTails_; }
     bool sustainTint() const override { return sustainTint_; }
@@ -1933,11 +1934,15 @@ private:
         TickList list;
         core::TrackId track;
         std::vector<core::TrackId> others; // by their rows
+        // Where percussion among them shows, once b has changed it.
+        std::optional<core::GhostPercussion> percussion;
     };
     std::optional<GhostChoice> ghostChoice_;
     CommandResult chooseGhosts();
     bool toggleGhosts();
     bool ghostChoiceKey(const Key& key);
+    // Whether a percussion track is ticked, for b to say where it shows.
+    bool percussionTicked() const;
     Region ghostChoiceRegion() const;
     // Recent songs (, f r): each file, whether it's gone, and when it was used.
     struct RecentChoice

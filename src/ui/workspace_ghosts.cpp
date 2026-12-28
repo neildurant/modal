@@ -25,6 +25,24 @@ std::vector<core::TrackId> Workspace::ghostsShown(core::TrackId track) const
     return here != nullptr ? here->ghosts : std::vector<core::TrackId>{};
 }
 
+core::GhostPercussion Workspace::ghostPercussionShown(core::TrackId track) const
+{
+    if (ghostChoice_ && ghostChoice_->track == track && ghostChoice_->percussion)
+        return *ghostChoice_->percussion;
+    const auto* here = document_.song().track(track);
+    return here != nullptr ? here->ghostPercussionShown() : core::GhostPercussion::Pitches;
+}
+
+bool Workspace::percussionTicked() const
+{
+    return ghostChoice_ && std::ranges::any_of(ghostsShown(ghostChoice_->track),
+                                               [&](core::TrackId id)
+                                               {
+                                                   const auto* track = document_.song().track(id);
+                                                   return track != nullptr && track->percussion;
+                                               });
+}
+
 void Workspace::showGhosts()
 {
     if (ghosts_)
@@ -93,7 +111,7 @@ CommandResult Workspace::chooseGhosts()
     const auto current = first != ticked.end() ? static_cast<std::size_t>(first - ticked.begin())
                                                : std::min(after, others.size() - 1);
     ghostChoice_.emplace(GhostChoice{TickList{std::move(rows), "track", std::move(ticked), current},
-                                     *id, std::move(others)});
+                                     *id, std::move(others), std::nullopt});
     return {true};
 }
 
@@ -112,12 +130,25 @@ bool Workspace::ghostChoiceKey(const Key& key)
     }
     if (command != "command-line-run")
     {
+        // b, the band or their pitches, for percussion: nothing to change with none ticked.
+        if (key.named == NamedKey::None && (key.modifiers & (kCtrl | kAlt)) == 0 &&
+            key.character == U'b')
+        {
+            if (percussionTicked())
+            {
+                using enum core::GhostPercussion;
+                ghostChoice_->percussion =
+                    ghostPercussionShown(ghostChoice_->track) == Band ? Pitches : Band;
+            }
+            return true;
+        }
         ghostChoice_->list.key(key, command);
         return true;
     }
     // What's ticked and no more: with nothing ticked, no ghosts.
     const auto id = ghostChoice_->track;
     const auto ghosts = ghostsShown(id);
+    const auto percussion = ghostChoice_->percussion;
     ghostChoice_.reset();
     const auto& song = document_.song();
     const auto* track = song.track(id);
@@ -138,8 +169,17 @@ bool Workspace::ghostChoiceKey(const Key& key)
         }
         said = (ghosts.size() == 1 ? "Ghost: " : "Ghosts: ") + said;
     }
-    document_.edit("Ghosts of " + track->name, view().place(), [&](core::Song& changed)
-                   { changed.updateTrack(id, [&](core::Track& t) { t.ghosts = ghosts; }); });
+    document_.edit("Ghosts of " + track->name, view().place(),
+                   [&](core::Song& changed)
+                   {
+                       changed.updateTrack(id,
+                                           [&](core::Track& t)
+                                           {
+                                               t.ghosts = ghosts;
+                                               if (percussion)
+                                                   t.ghostPercussion = percussion;
+                                           });
+                   });
     showGhosts();
     refresh();
     setMessage(said, MessageKind::Information);

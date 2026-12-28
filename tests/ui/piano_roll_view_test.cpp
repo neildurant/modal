@@ -2863,6 +2863,21 @@ std::vector<Rect> ghostsDrawn(const Workspace& ws)
     return found;
 }
 
+// The hits in the percussion ghosts' band, by their ticks' size.
+std::vector<Rect> bandTicks(const Workspace& ws)
+{
+    std::vector<Rect> found;
+    const int row = kCell.height * 2 / 3;
+    const int height = row - 2 * std::max(row / 8, 1);
+    const auto frame = ws.frame();
+    for (const auto& region : frame)
+        for (const auto& shape : region.under)
+            if (shape.role == Role::Dim && shape.alpha == 255 && shape.rect.height == height &&
+                shape.rect.width == std::max(kCell.width / 2, 3))
+                found.push_back(shape.rect);
+    return found;
+}
+
 } // namespace
 
 TEST_CASE("]g and [g show one other track as a ghost, coming round through none")
@@ -3095,17 +3110,17 @@ TEST_CASE("the ghost list shows tracks as they're ticked, Enter keeping them and
 
     // Shown while ticked, with the song as it was; Escape puts back what there was.
     r.type(U"j ");
-    CHECK(ghostsDrawn(r.ws).size() == 1);
+    CHECK(bandTicks(r.ws).size() == 1);
     CHECK(ghosts().empty());
     r.press(Key::of(NamedKey::Escape));
-    CHECK(ghostsDrawn(r.ws).empty());
+    CHECK(bandTicks(r.ws).empty());
     CHECK(ghosts().empty());
 
     r.type(U",ga");
     r.press(Key::of(NamedKey::Enter));
     CHECK(ghosts() == Ids{lead, kit});
     CHECK(r.ws.message() == "Ghosts: 2 Lead, 3 Kit");
-    CHECK(ghostsDrawn(r.ws).size() == 1);
+    CHECK(bandTicks(r.ws).size() == 1);
     // One undo step.
     r.type(U"u");
     CHECK(ghosts().empty());
@@ -3148,4 +3163,119 @@ TEST_CASE("ghosts are hidden and shown again without being forgotten")
     r.type(U",g");
     r.press(Key::of(NamedKey::Enter));
     CHECK(ghostsDrawn(r.ws).size() == 3);
+}
+
+TEST_CASE("percussion ghosts show in a band or at their pitches, b in the list choosing")
+{
+    Rolling r{GENERATE(core::kPpqn, core::Ppqn{96})};
+    r.document.edit("Add", {},
+                    [&](core::Song& song)
+                    {
+                        const auto kit = song.addTrack("Kit");
+                        song.updateTrack(kit,
+                                         [](core::Track& t)
+                                         {
+                                             t.percussion = true;
+                                             t.drumMap = core::generalMidiDrumMap();
+                                         });
+                        song.updateEvents(
+                            kit,
+                            [&](core::EventList& e)
+                            {
+                                e.insert({0, core::Note{36, 90, r.t.sixteenth()}});
+                                e.insert({r.t.quarters(1), core::Note{38, 90, r.t.quarters(1)}});
+                                e.insert({r.t.quarters(2), core::Note{36, 90, r.t.sixteenth()}});
+                            });
+                    });
+    r.ws.resize(120 * kCell.width, 120 * kCell.height, kCell);
+    const auto bass = r.document.song().tracks()[0]->id();
+    const auto kit = r.document.song().tracks()[2]->id();
+    const auto text = [&]
+    {
+        std::u32string all;
+        for (const auto frame = r.ws.frame(); const auto& region : frame)
+            for (const auto& run : region.text)
+                all += run.text + U"|";
+        return all;
+    };
+
+    // Behind a pitched track, the band: a row each for the snare and bass drum, and a tick of
+    // one size for each hit.
+    r.type(U"[g");
+    REQUIRE(r.document.song().track(bass)->ghosts == std::vector{kit});
+    auto ticks = bandTicks(r.ws);
+    REQUIRE(ticks.size() == 3);
+    CHECK(ghostsDrawn(r.ws).empty());
+    CHECK(ticks[0].y < ticks[1].y); // the snare above
+    CHECK(ticks[1].y == ticks[2].y);
+    CHECK(ticks[1].x < ticks[0].x);
+    CHECK(ticks[0].x < ticks[2].x);
+    CHECK(contains(text(), U"|AS|BD1|"));
+
+    // b turns them to their pitches as the list is open, Escape putting the band back.
+    r.type(U",g");
+    CHECK(contains(text(), U"b drums: in a band"));
+    r.type(U"b");
+    CHECK(contains(text(), U"b drums: at their pitches"));
+    CHECK(bandTicks(r.ws).empty());
+    CHECK(ghostsDrawn(r.ws).size() == 3);
+    r.press(Key::of(NamedKey::Escape));
+    CHECK(bandTicks(r.ws).size() == 3);
+    CHECK_FALSE(r.document.song().track(bass)->ghostPercussion);
+    r.type(U",gb");
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(ghostsDrawn(r.ws).size() == 3);
+    CHECK(r.document.song().track(bass)->ghostPercussion == core::GhostPercussion::Pitches);
+    r.type(U"u");
+    CHECK(bandTicks(r.ws).size() == 3);
+
+    // With no percussion ticked, b has nothing to change.
+    r.type(U",ga ab"); // all, the first off, all, then none
+    r.press(Key::of(NamedKey::Escape));
+    CHECK(bandTicks(r.ws).size() == 3);
+
+    // Behind a percussion track, at their pitches until chosen.
+    r.document.edit("Drums", {}, [&](core::Song& song)
+                    { song.updateTrack(bass, [](core::Track& t) { t.percussion = true; }); });
+    CHECK(bandTicks(r.ws).empty());
+    CHECK(ghostsDrawn(r.ws).size() == 3);
+}
+
+TEST_CASE("the ghosts' band takes rows from the notes, leaving the cursor in view")
+{
+    Rolling r;
+    r.document.edit("Add", {},
+                    [&](core::Song& song)
+                    {
+                        const auto kit = song.addTrack("Kit");
+                        song.updateTrack(kit, [](core::Track& t) { t.percussion = true; });
+                        song.updateEvents(kit,
+                                          [&](core::EventList& e)
+                                          {
+                                              for (std::uint8_t pitch = 36; pitch < 46; ++pitch)
+                                                  e.insert({0, core::Note{pitch, 90, 10}});
+                                          });
+                    });
+    // Down to the lowest row in view: the cursor's name is lit there.
+    const auto lit = [&](std::u32string_view name)
+    {
+        for (const auto frame = r.ws.frame(); const auto& region : frame)
+            for (const auto& run : region.text)
+                if (run.text == name && run.style.background == Role::Cursor && run.y >= 0 &&
+                    run.y + kCell.height <= region.bounds.height)
+                    return true;
+        return false;
+    };
+    r.type(U"gpC0");
+    r.press(Key::of(NamedKey::Enter));
+    r.type(U"gpC1");
+    r.press(Key::of(NamedKey::Enter));
+    r.type(U"gpC0");
+    r.press(Key::of(NamedKey::Enter));
+    REQUIRE(lit(U"C0"));
+    r.type(U"[g");
+    // Fewer than six in so short a window.
+    CHECK(!bandTicks(r.ws).empty());
+    CHECK(bandTicks(r.ws).size() < 6);
+    CHECK(lit(U"C0"));
 }

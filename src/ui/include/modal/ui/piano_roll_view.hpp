@@ -9,6 +9,7 @@
 #include <modal/ui/bar_lines.hpp>
 #include <modal/ui/choice_list.hpp>
 #include <modal/ui/commands.hpp>
+#include <modal/ui/ghost_drums.hpp>
 #include <modal/ui/inspector.hpp>
 #include <modal/ui/inspector_edit.hpp>
 #include <modal/ui/join_inspector.hpp>
@@ -57,10 +58,11 @@ public:
     static constexpr std::array<std::int64_t, 5> kPageSizes{1, 2, 4, 8, 16};
     static constexpr std::size_t kDefaultPageSize = 2; // four bars
 
-    static constexpr int kKeyColumns = 5; // the keyboard's note names, and a space
-    static constexpr int kRulerRows = 3;  // the sections and labels, marks, and bar numbers, above,
-                                          // with the tempo strip's and take bands' as needed
-    static constexpr int kLaneRows = 3;   // the lane, at its usual height
+    static constexpr int kMostBandRows = 6; // the drums percussion ghosts' band shows
+    static constexpr int kKeyColumns = 5;   // the keyboard's note names, and a space
+    static constexpr int kRulerRows = 3; // the sections and labels, marks, and bar numbers, above,
+                                         // with the tempo strip's and take bands' as needed
+    static constexpr int kLaneRows = 3;  // the lane, at its usual height
 
     // The document and the host outlive the view.
     PianoRollView(core::Document& document, ViewHost& host);
@@ -197,6 +199,11 @@ public:
     // The track's lane height, , c h, and the lane's height in pixels from it.
     core::LaneHeight laneSize() const;
     int laneHeight() const;
+    // The band percussion ghosts show in, above the lane: its rows, one's height and all of it.
+    std::vector<GhostDrum> bandRows() const;
+    int bandRowHeight() const;
+    int bandHeight(std::size_t rows) const;
+    int bandMargin() const; // above its first row and below its last
 
     // The note the cursor is on, at its pitch from its start to before its end, as an index
     // into the track's events; or none. Of two, the one starting later.

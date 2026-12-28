@@ -530,8 +530,14 @@ Bar Workspace::messageBar(bool withMessage) const
                                 std::to_string(list.ticked().size()) + " of " +
                                 std::to_string(list.size()) + " ticked",
                             text});
-        row.right.push_back(
-            {"↑↓ move · Space ticks · a all or none · Enter keeps · Esc cancels", dim});
+        // Where percussion shows, by the key that changes it, on the side that's never cut
+        // short; the arrows, plain from the list, make room for it.
+        const bool band = ghostPercussionShown(ghostChoice_->track) == core::GhostPercussion::Band;
+        const std::string hints = !percussionTicked()
+                                      ? "↑↓ move · Space ticks · a all or none"
+                                      : std::string{"Space ticks · a all or none · b drums: "} +
+                                            (band ? "in a band" : "at their pitches");
+        row.right.push_back({hints + " · Enter keeps · Esc cancels", dim});
     }
     else if (songChoice_)
     {

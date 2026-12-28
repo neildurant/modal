@@ -132,7 +132,7 @@ vmap <leader>tg track-merge       "Merge the selected tracks into another"
 
 " Ghosts: other tracks' notes, outlined in grey behind this track's in the piano roll. ]g and [g
 " show one track at a time, coming round through none; , g chooses any number from a list, shown
-" as they're ticked, and , T G hides them all or shows them again.
+" as they're ticked, b there putting percussion in a band of its own or at its pitches, and , T G hides them all or shows them again.
 keysection "Ghost notes"
 nmap ]g         ghost-next        "Next track as a ghost"
 nmap [g         ghost-previous    "Track before as a ghost"
