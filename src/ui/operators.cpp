@@ -1911,6 +1911,14 @@ bool Workspace::applyStretch(std::string_view /*name*/, const OperatorTarget& ta
                 about = std::min(about.value_or(events[i].tick), events[i].tick);
             }
         }
+        if (!part.target.take)
+        {
+            const auto objects = song.chordObjects(part.target.track);
+            for (const auto i : part.chords)
+            {
+                about = std::min(about.value_or(objects[i].start), objects[i].start);
+            }
+        }
     }
     if (!about)
     {
@@ -1918,12 +1926,19 @@ bool Workspace::applyStretch(std::string_view /*name*/, const OperatorTarget& ta
         return true;
     }
     const auto end = song.end();
-    return changeEvents("Stretch " + target.what + " by " + ratio, target,
-                        [&](const core::EventList& events, const auto& part)
-                        {
-                            return core::stretch(events, part.events, numerator, denominator,
-                                                 *about, end, target.notesOnly);
-                        });
+    return changeEvents(
+        "Stretch " + target.what + " by " + ratio, target,
+        [&](const core::EventList& events, const auto& part)
+        {
+            return core::stretch(events, part.events, numerator, denominator, *about, end,
+                                 target.notesOnly);
+        },
+        [&](std::vector<core::ChordObject>& objects, const auto& part)
+        {
+            objects =
+                core::stretchChordObjects(objects, part.chords, numerator, denominator, *about);
+            return true;
+        });
 }
 
 bool Workspace::applyLength(std::string_view name, const OperatorTarget& target,
@@ -1972,7 +1987,14 @@ bool Workspace::applyLength(std::string_view name, const OperatorTarget& target,
     };
     return changeEvents(
         title, target, [&](const core::EventList& events, const auto& part)
-        { return core::changeLengths(events, part.events, how, amount, together); });
+        { return core::changeLengths(events, part.events, how, amount, together); },
+        [&](std::vector<core::ChordObject>& objects, const auto& part)
+        {
+            objects = core::changeChordObjectLengths(
+                objects, part.chords, how, amount,
+                [&](core::Tick tick) { return song.sectionStart(song.sectionAt(tick) + 1); });
+            return true;
+        });
 }
 
 bool Workspace::applyFilter(std::string_view /*name*/, const OperatorTarget& target,
@@ -4077,7 +4099,7 @@ bool Workspace::changeEvents(std::string title, const OperatorTarget& target,
             changedChords[i] = std::move(objects);
         }
     }
-    const auto putChords = [&](core::Song& into)
+    const auto putChords = [&](core::Song& into) -> core::Song::RampEdit
     {
         for (std::size_t i = 0; i < changedChords.size(); ++i)
         {
@@ -4088,17 +4110,17 @@ bool Workspace::changeEvents(std::string title, const OperatorTarget& target,
                 [&](core::EventList&, std::vector<core::ControllerRamp>&,
                     std::vector<core::ChordObject>& objects) { objects = *changedChords[i]; });
             if (!done.done())
-                return false;
+                return {done.refusal, done.index};
         }
-        return true;
+        return {};
     };
     if (std::ranges::any_of(changedChords, [](const auto& each) { return each.has_value(); }))
     {
-        // Mirrored across a section's start, one could reach into the next section.
+        // Moved, one could reach into the next section, or another chord object.
         auto trial = song;
-        if (!putChords(trial))
+        if (const auto refused = putChords(trial); !refused.done())
         {
-            refuse("A chord object would cross a section's start there", MessageKind::Warning);
+            refuse(chordRefusalText(refused), MessageKind::Warning);
             return true;
         }
     }

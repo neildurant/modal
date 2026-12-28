@@ -2056,3 +2056,124 @@ TEST_CASE("in the piano roll the chord objects a selection takes stand out, as n
     t.type(U"jjjj");
     CHECK(standing() == one);
 }
+
+TEST_CASE("time stretch and note lengths change chord objects with the notes")
+{
+    // Agreed 28 December 2026.
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    using Spans = std::vector<std::pair<core::Tick, core::Tick>>;
+    const auto put = [&](const Spans& spans, const std::vector<core::Event>& events)
+    {
+        t.document.edit("Put", {},
+                        [&](core::Song& song)
+                        {
+                            song.updateEvents(id,
+                                              [&](core::EventList& list)
+                                              {
+                                                  list = {};
+                                                  for (const auto& event : events)
+                                                      list.insert(event);
+                                              });
+                            song.updateTrackContent(
+                                id,
+                                [&](core::EventList&, std::vector<core::ControllerRamp>&,
+                                    std::vector<core::ChordObject>& chords)
+                                {
+                                    chords.clear();
+                                    for (const auto& [start, end] : spans)
+                                        chords.push_back(chordObject("C", start, end - start));
+                                });
+                        });
+        t.ws.refresh();
+    };
+    const auto spans = [&]
+    {
+        Spans found;
+        for (const auto& each : t.document.song().chordObjects(id))
+            found.emplace_back(each.start, each.end());
+        return found;
+    };
+    const auto events = [&]
+    {
+        const auto& all = t.document.song().events(id).all();
+        return std::vector<core::Event>{all.begin(), all.end()};
+    };
+    const auto q = t.q;
+    const std::vector<core::Event> played{{q, core::Note{64, 90, q}},
+                                          {q + q / 4, core::ControlChange{64, 127}},
+                                          {q + q / 2, core::ControlChange{1, 30}},
+                                          {2 * q, core::ControlChange{64, 0}}};
+
+    SECTION("stretched together about the first of them, with the pedalling, in one undo step")
+    {
+        put({{0, q}, {q, 2 * q}}, played);
+        const auto before = t.document.song();
+        t.type(U",xsib2\n");
+        CHECK(spans() == Spans{{0, 2 * q}, {2 * q, 4 * q}});
+        CHECK(events() == std::vector<core::Event>{{q + q / 2, core::ControlChange{1, 30}},
+                                                   {2 * q, core::Note{64, 90, 2 * q}},
+                                                   {2 * q + q / 2, core::ControlChange{64, 127}},
+                                                   {4 * q, core::ControlChange{64, 0}}});
+        t.type(U"u");
+        CHECK(t.document.song() == before);
+    }
+    SECTION("with only chord objects there, and . again")
+    {
+        put({{0, q}, {q, 4 * q}}, {});
+        t.type(U",xsib1/2\n");
+        CHECK(spans() == Spans{{0, q / 2}, {q / 2, 2 * q}});
+        t.type(U".");
+        CHECK(spans() == Spans{{0, q / 4}, {q / 4, q}});
+    }
+    SECTION("in the arrangement, with every event")
+    {
+        put({{0, q}, {q, 2 * q}}, played);
+        t.ws.show(ViewKind::Arrangement);
+        t.type(U"0,xsib2\n");
+        CHECK(spans() == Spans{{0, 2 * q}, {2 * q, 4 * q}});
+        REQUIRE(events().size() == 4);
+        CHECK(events()[0].tick == 2 * q);
+        CHECK(events()[2] == core::Event{3 * q, core::ControlChange{1, 30}});
+    }
+    SECTION("refused onto another, and out of its section, changing nothing")
+    {
+        put({{0, 4 * q}, {5 * q, 6 * q}}, played);
+        const auto before = t.document.song();
+        t.type(U",xsib2\n");
+        CHECK(t.ws.message() == "A chord object would overlap another there");
+        t.type(U",xsib64\n");
+        CHECK(t.document.song() == before);
+    }
+    SECTION("refused where a pedal would pass another left where it is")
+    {
+        auto more = played;
+        more.push_back({5 * q, core::ControlChange{64, 127}});
+        put({{0, q}}, more);
+        const auto before = t.document.song();
+        t.type(U",xsib4\n");
+        CHECK(t.ws.message().find("would move past") != std::string::npos);
+        CHECK(t.document.song() == before);
+    }
+    SECTION("lengths, the notes' apart from the chord objects'")
+    {
+        put({{0, q}, {2 * q, 3 * q}},
+            {{0, core::Note{64, 90, q / 4}}, {q, core::Note{65, 90, q / 4}}});
+        t.type(U",xnib1/8\n");
+        CHECK(spans() == Spans{{0, q / 2}, {2 * q, 2 * q + q / 2}});
+        t.type(U"u,xnib300%\n");
+        CHECK(spans() == Spans{{0, 2 * q}, {2 * q, 5 * q}});
+        t.type(U"u,xniblegato\n");
+        CHECK(spans() == Spans{{0, 2 * q}, {2 * q, 3 * q}});
+        CHECK(std::get<core::Note>(events()[0].data).duration == q);
+    }
+    SECTION("the event list's rows")
+    {
+        put({{0, q}, {2 * q, 3 * q}}, {});
+        t.ws.show(ViewKind::EventList);
+        t.type(U"gg,xnib1/8\n");
+        CHECK(spans() == Spans{{0, q / 2}, {2 * q, 2 * q + q / 2}});
+        t.type(U",xsib2\n");
+        CHECK(spans() == Spans{{0, q}, {4 * q, 5 * q}});
+    }
+}
