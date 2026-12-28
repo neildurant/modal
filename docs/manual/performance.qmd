@@ -246,17 +246,36 @@ panel remembers nothing: it opens on the chords as played each time.
 `:voice 1 shape=drop-2` or `:voice leading=nearest shape=close` voices at
 once, without the panel.
 
-## Time, length and humanisation
+## Time, length and humanisation {#sec-time-length}
 
 **Stretch** changes timing about the target's first event. A ratio of `2`
 doubles the time distances, giving half speed; `1/2` halves them, giving double
 speed; `150%` multiplies them by one and a half. This is a performance edit,
 not a change of the song's tempo map.
 
+Pedalling is stretched with the notes, so each pedal change stays with its chord. In
+the piano roll, the sustain, sostenuto and soft pedals go with the notes, while other
+controllers stay where they are; in the arrangement and event list every event in the
+range is stretched. A few details follow from what a pedal does:
+
+- A pedal pressed in the range and lifted after it takes its lift along, so the last
+  chord keeps its pedalling.
+- In the piano roll, a pedal change before the first note stays put, as it usually
+  belongs to the chord before. Pedalling also stays put when you select only some of the
+  pitches, since the other notes share it.
+- The small delay between a chord and its pedal is scaled too. At half speed a pedal
+  40 ms behind its chord falls 80 ms behind. If it then sounds late, **Re-time**
+  tightens it (@sec-pedalling-tools).
+
+A stretch that would push a pedal change past the next one of its pedal, or a note
+into another of its pitch, is refused and changes nothing. To slow a passage in the
+middle of a song, make room after it first.
+
 **Length** can set a note fraction or scale durations by a percentage.
 **Legato** extends each note or chord towards the next, leaving the last
 without a following target. It is useful for connected phrasing, whereas a
 percentage length change suits shortening a part while retaining its rhythm.
+Both take chord objects too (@sec-stretch-chords).
 
 **Humanise**, also available as `~`, adds bounded random changes in start time
 and velocity. `humanizetime` and `humanizevel` set the limits, initially

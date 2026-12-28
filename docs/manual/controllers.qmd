@@ -522,7 +522,7 @@ This distinction is valuable when editing articulation: shortening a note
 may make no audible difference while the pedal remains down. The tails show
 why without rewriting the note to imitate sustain.
 
-## Pedalling tools express musical intentions
+## Pedalling tools express musical intentions {#sec-pedalling-tools}
 
 The pedalling group is available under `, c P` and `, x P`. Its tools act
 on a target like other transforms, showing their settings in the settings

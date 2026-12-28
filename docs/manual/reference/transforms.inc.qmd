@@ -276,7 +276,7 @@ Quantise the notes a range or object takes, with a choice of grid, strength, swi
 
 ## :stretch {#ref-transform-stretch}
 
-Stretch the time of the events a range or object takes about the first, asking by how much: 2 for half time, 1/2 for double time, or a percentage (150%); the notes alone in the piano roll.
+Stretch the time of the events a range or object takes about the first, asking by how much: 2 for half time, 1/2 for double time, or a percentage (150%); in the piano roll the notes and chord objects, with their pedalling.
 
 **Syntax:** `` :stretch [RATIO] ``.
 
@@ -286,7 +286,7 @@ Stretch the time of the events a range or object takes about the first, asking b
 
 ## :length {#ref-transform-length}
 
-Set the lengths of the notes a range or object takes, asking how: legato, each held until the next but for the last, a length (1/8) or a percentage of their own (80%).
+Set the lengths of the notes and chord objects a range or object takes, asking how: legato, each held until the next but for the last, a length (1/8) or a percentage of their own (80%).
 
 **Syntax:** `` :length [LENGTH] ``.
 
@@ -296,7 +296,7 @@ Set the lengths of the notes a range or object takes, asking how: legato, each h
 
 ## :legato {#ref-transform-legato}
 
-Make the notes a range or object takes legato, each note or chord held until the next starts, but for the last, which keeps its length.
+Make the notes a range or object takes legato, each note or chord held until the next starts, but for the last, which keeps its length; chord objects likewise, each until the next chord object.
 
 **Syntax:** `` :legato ``.
 

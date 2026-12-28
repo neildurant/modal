@@ -455,7 +455,8 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
              .description = "Stretch the time of the events a range or object takes about the "
                             "first, asking by "
                             "how much: 2 for half time, 1/2 for double time, or a percentage "
-                            "(150%); the notes alone in the piano roll",
+                            "(150%); in the piano roll the notes and chord objects, "
+                            "with their pedalling",
              .asks = Asks::Once,
              .label = "Stretch {} by",
              .examples = "2 half time, 1/2 double time, 150%",
@@ -464,7 +465,8 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
             {.name = "transform-length",
              .aliases = "length",
              .usage = "[LENGTH]",
-             .description = "Set the lengths of the notes a range or object takes, asking how: "
+             .description = "Set the lengths of the notes and chord objects a range or object "
+                            "takes, asking how: "
                             "legato, each held "
                             "until the next but for the last, a length (1/8) or a "
                             "percentage of their own (80%)",
@@ -478,7 +480,8 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
              .usage = "",
              .description =
                  "Make the notes a range or object takes legato, each note or chord held until the "
-                 "next starts, but for the last, which keeps its length",
+                 "next starts, but for the last, which keeps its length; chord objects likewise, "
+                 "each until the next chord object",
              .asks = Asks::Nothing,
              .label = "",
              .examples = "",

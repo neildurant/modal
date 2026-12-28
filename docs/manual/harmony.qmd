@@ -328,13 +328,12 @@ notes to different musicians. Choose those your band uses.
 ## Chord objects among your edits
 
 Ranges and selections take chord objects along with notes. Deleting, yanking
-and putting bars, muting, moving music in time, quantising, transposing and reversing all
-carry them. One belongs to the bar where it starts, as a note does. In the piano roll, a
+and putting bars, muting, moving music in time, quantising, stretching, transposing and
+reversing all carry them. One belongs to the bar where it starts, as a note does. In the piano roll, a
 selection shows the chord objects it takes in the same colour as the notes: those that start in
 it, and in a Ctrl-V box, those whose lowest note is in the box.
 
-Transforms about touch, such as humanise or velocity ramps, leave them alone. So
-do time stretch and the note-length transforms.
+Transforms about touch, such as humanise or velocity ramps, leave them alone.
 
 Two objects of the editing language deal with one directly:
 
@@ -369,6 +368,23 @@ quantising also takes care of where they meet:
 
 A chord played just ahead of a new section moves to that section's first beat and
 belongs to it from then on. Pedalling follows the chords if it is set to follow notes.
+
+### Stretching chord objects, and their lengths {#sec-stretch-chords}
+
+Time stretch, `, x s`, scales chord objects along with the notes around them
+(@sec-time-length). Suppose C and F fill a bar, two beats each, under a tune.
+Stretched by `2`, they last a bar each, still touching, and the tune keeps its place
+against them. Stretching is refused if a chord would overlap one outside the range, or
+run past the end of its section, so half speed needs clear space after the passage.
+
+Note lengths, `, x n`, change how long each chord is held without moving its start.
+`80%` leaves a little air between the chords, and `legato` closes any gaps. Two rules
+keep the result tidy:
+
+- A chord stops where the next one starts, or at the end of its section, however long
+  a length you ask for.
+- With `legato`, chords reach to the next chord object and notes to the next note. A tune
+  over the chords is joined up as a tune, and does not cut the chords short.
 
 ## Trying other chords {#sec-chord-substitutes}
 
