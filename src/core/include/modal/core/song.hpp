@@ -308,6 +308,9 @@ struct TrackCopy
         friend bool operator==(const Part&, const Part&) = default;
     };
     std::vector<Part> parts;
+    // The names of the tracks in settings.ghosts, in their order, to find them by in another
+    // song, where their IDs mean nothing.
+    std::vector<std::string> ghosts = {};
 
     friend bool operator==(const TrackCopy&, const TrackCopy&) = default;
 };
@@ -395,7 +398,8 @@ public:
     // it. Other songs sharing the old track are unaffected. Returns false if there's no such
     // track.
     // A first drum map makes it a percussion track (decided 20 December 2026). False, changing
-    // nothing, for no such track, or an edit making one with chord objects percussion.
+    // nothing, for no such track, or an edit making one with chord objects percussion. Ghosts
+    // that aren't other tracks of the song are left out.
     bool updateTrack(TrackId id, const std::function<void(Track&)>& edit);
 
     bool removeTrack(TrackId id);
@@ -823,6 +827,11 @@ private:
     void playChords(Flattened& flat) const;
 
     std::size_t indexOf(TrackId id) const;
+    // A track's ghosts in order of ID, less any that aren't other tracks here.
+    void tidyGhosts(Track& track) const;
+    // The ghosts of a track copied, as tracks here: the same one where it still has its name,
+    // or else the first of that name; those with neither are left out.
+    std::vector<TrackId> ghostsHere(const TrackCopy& copy) const;
 
     // A number for a new take, from the song's count.
     std::uint32_t newTakeId() { return nextTakeId_++; }

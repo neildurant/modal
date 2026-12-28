@@ -1008,6 +1008,31 @@ bool Reader::readTrack(std::span<const Token> tokens)
             }
             track.laneHeight = *height;
         }
+        else if (value && name == "ghosts")
+        {
+            // Tracks by number, some perhaps still to come; the song leaves out any it hasn't.
+            for (std::size_t at = 0; at <= value->size();)
+            {
+                const auto comma = std::min(value->find(',', at), value->size());
+                const auto ghost = parseInteger(value->substr(at, comma - at), 1,
+                                                std::numeric_limits<std::int64_t>::max());
+                if (!ghost)
+                {
+                    return fail("ghosts should be tracks' numbers, such as 1,3");
+                }
+                track.ghosts.push_back(TrackId{static_cast<std::uint64_t>(*ghost)});
+                at = comma + 1;
+            }
+        }
+        else if (value && name == "ghostpercussion")
+        {
+            if (*value != "band" && *value != "pitches")
+            {
+                return fail("ghostpercussion should be band or pitches");
+            }
+            track.ghostPercussion =
+                *value == "band" ? GhostPercussion::Band : GhostPercussion::Pitches;
+        }
         else if (value && name == "vel")
         {
             const auto velocity = parseInteger(*value, 1, 127);
@@ -2798,6 +2823,15 @@ std::string writeSong(const Song& song)
         if (track->laneHeight != LaneHeight::Rows)
         {
             text += " laneheight=" + std::string{toString(track->laneHeight)};
+        }
+        for (std::size_t i = 0; i < track->ghosts.size(); ++i)
+        {
+            text += (i == 0 ? " ghosts=" : ",") + std::to_string(track->ghosts[i].value);
+        }
+        if (track->ghostPercussion)
+        {
+            text += *track->ghostPercussion == GhostPercussion::Band ? " ghostpercussion=band"
+                                                                     : " ghostpercussion=pitches";
         }
         line(0, text);
         if (track->drumMap)

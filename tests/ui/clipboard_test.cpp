@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
 #include <string>
 
 using namespace modal;
@@ -138,7 +139,12 @@ TEST_CASE("Whole tracks go onto the clipboard with their settings and every part
     auto s = song(ppqn);
     REQUIRE(s.splitSection(s.meter().barStart(3), "Chorus"));
     const auto lead = s.tracks()[1]->id();
-    s.updateTrack(lead, [](core::Track& track) { track.channel = 5; });
+    s.updateTrack(lead,
+                  [&](core::Track& track)
+                  {
+                      track.channel = 5;
+                      track.ghosts = {s.tracks()[0]->id()};
+                  });
     EventRegister reg;
     for (const auto& track : s.tracks())
     {
@@ -159,6 +165,16 @@ TEST_CASE("Whole tracks go onto the clipboard with their settings and every part
         CHECK(read.reg->wholeTracks[i] == expected);
     }
     CHECK(read.reg->wholeTracks[1].settings.channel == 5);
+    // In another order, a ghost is still the track of its name; one not copied is left out.
+    std::ranges::reverse(reg.wholeTracks);
+    const auto turned = readClipboard(*clipboardText(reg, ppqn), ppqn);
+    REQUIRE(turned.reg);
+    CHECK(turned.reg->wholeTracks[0].ghosts ==
+          std::vector<std::string>{turned.reg->wholeTracks[1].settings.name});
+    reg.wholeTracks.pop_back();
+    const auto alone = readClipboard(*clipboardText(reg, ppqn), ppqn);
+    REQUIRE(alone.reg);
+    CHECK(alone.reg->wholeTracks[0].settings.ghosts.empty());
 }
 
 TEST_CASE("Text that isn't a copy from Modal is told apart, and a broken one says why")

@@ -148,7 +148,19 @@ std::optional<core::Song> tracksSong(const EventRegister& reg)
             return std::nullopt;
         }
         const core::TrackId id{c + 1};
-        tracks.push_back(copy.settings.withId(id));
+        auto& track = tracks.emplace_back(copy.settings.withId(id));
+        // Its ghosts by their numbers here, those copied with it.
+        track.ghosts.clear();
+        for (const auto& name : copy.ghosts)
+        {
+            const auto with = std::ranges::find(reg.wholeTracks, name, [](const auto& each)
+                                                { return each.settings.name; });
+            if (with != reg.wholeTracks.end())
+            {
+                track.ghosts.push_back(
+                    core::TrackId{static_cast<std::uint64_t>(with - reg.wholeTracks.begin()) + 1});
+            }
+        }
         for (std::size_t k = 0; k < copy.parts.size(); ++k)
         {
             const auto& part = copy.parts[k];

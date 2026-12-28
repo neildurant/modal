@@ -34,6 +34,7 @@ add_executable(modal_tests
     core/song_keys_test.cpp
     core/scheduler_test.cpp
     core/smf_export_test.cpp
+    core/ghosts_test.cpp
     core/smf_test.cpp
     core/snapshot_exchange_test.cpp
     core/song_file_test.cpp

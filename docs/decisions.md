@@ -1573,3 +1573,17 @@ Time stretch and note lengths left chord objects alone, so a stretched tune move
 Legato treats notes and chord objects apart. Taken as one sequence, a melody's next note would cut each chord short, and each chord the melody.
 
 A stretch in the piano roll moved the notes alone, leaving carefully timed pedalling where it had been. The pedals now go with them always, unlike quantise, which can leave them: quantising moves notes by little, so played pedalling may still be right, but nothing is after a stretch. Their distance from the notes is scaled too, rather than kept, as keeping it means guessing which chord each change belongs to, and a lift just before a chord would be guessed wrong; re-timing the pedalling tightens it afterwards. A change before the first note stays put, since it's usually the lift of a chord before the range, and scaling it would push it earlier.
+
+## Ghost notes (28 December 2026)
+
+**Alike, in grey outline.** Tracks have no colours of their own to give their ghosts. A muted note is filled in grey and a search's match outlined in its own colour, so a grey outline is neither.
+
+**A tick list rather than number keys.** The first design had number keys toggle tracks in a hint menu, which stops working past nine. The list importing tracks uses takes any number, and its numbers are only for reference.
+
+**Percussion in a band, or at its pitches.** Behind a pitched part, a drum's pitch means nothing and its row is often out of view, but which drum it is helps in following a rhythm, so a single row of ticks says too little; hence a band with a row for each drum. Behind another percussion track pitches can matter: with the same kit a ghost's snare is on the snare's row. With different kits it's on another drum's, which the band avoids by using each track's own names. So it's a choice, starting as suits the kind of track.
+
+**Folding is left alone**, as rows for the ghosts would undo what it's for.
+
+**`, T G`** rather than the first design's `, v g`, as `, v` is now for views and `, T` for toggles; `, T g` is grid advance.
+
+**Copying goes by name.** Track IDs belong to a song, so in another song a copied track's ghosts are found by name, as sections' tracks are.

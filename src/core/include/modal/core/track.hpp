@@ -160,6 +160,14 @@ std::optional<LaneHeight> parseLaneHeight(std::string_view text);
 std::string toString(const Lane& lane);
 std::optional<Lane> parseLane(std::string_view text);
 
+// Where another track's notes show as ghosts when that's a percussion track: in a band of their
+// own, a row for each drum, or at their pitches (agreed 28 December 2026).
+enum class GhostPercussion : std::uint8_t
+{
+    Band,
+    Pitches,
+};
+
 // A track's settings. Its meter and events are held by the song's sections.
 class Track
 {
@@ -226,6 +234,17 @@ public:
     // What its lane in the piano roll shows, kept with it as its grid is, and how tall.
     Lane lane;
     LaneHeight laneHeight = LaneHeight::Rows;
+    // The tracks shown as ghosts behind it in the piano roll, by ID, none twice. The song keeps
+    // them to tracks it has, other than this one.
+    std::vector<TrackId> ghosts;
+    // How percussion tracks among them show, by the kind of track this is until it's chosen.
+    std::optional<GhostPercussion> ghostPercussion;
+
+    GhostPercussion ghostPercussionShown() const
+    {
+        return ghostPercussion.value_or(percussion ? GhostPercussion::Pitches
+                                                   : GhostPercussion::Band);
+    }
 
     NoteFraction defaultLength() const { return noteLength.value_or(grid); }
 

@@ -553,6 +553,15 @@ Song::Song(Ppqn ppqn, std::vector<Track> tracks, std::vector<Section> sections,
         nextTrackId_ = std::max(nextTrackId_, track.id().value + 1);
         tracks_.push_back(std::make_shared<const Track>(std::move(track)));
     }
+    for (auto& track : tracks_)
+    {
+        if (!track->ghosts.empty())
+        {
+            auto copy = std::make_shared<Track>(*track);
+            tidyGhosts(*copy);
+            track = std::move(copy);
+        }
+    }
     nextTakeId_ = std::max(nextTakeId_, nextTakeId);
     for (auto& section : sections)
     {
@@ -731,8 +740,40 @@ bool Song::updateTrack(TrackId id, const std::function<void(Track&)>& edit)
     {
         return false;
     }
+    tidyGhosts(*copy);
     tracks_[index] = std::move(copy);
     return true;
+}
+
+void Song::tidyGhosts(Track& track) const
+{
+    std::ranges::sort(track.ghosts);
+    const auto again = std::ranges::unique(track.ghosts);
+    track.ghosts.erase(again.begin(), again.end());
+    std::erase_if(track.ghosts, [&](TrackId ghost)
+                  { return ghost == track.id() || indexOf(ghost) == tracks_.size(); });
+}
+
+std::vector<TrackId> Song::ghostsHere(const TrackCopy& copy) const
+{
+    std::vector<TrackId> here;
+    for (std::size_t i = 0; i < copy.settings.ghosts.size() && i < copy.ghosts.size(); ++i)
+    {
+        const auto& name = copy.ghosts[i];
+        const auto* same = track(copy.settings.ghosts[i]);
+        if (same != nullptr && same->name == name)
+        {
+            here.push_back(same->id());
+            continue;
+        }
+        const auto named =
+            std::ranges::find_if(tracks_, [&](const auto& each) { return each->name == name; });
+        if (named != tracks_.end())
+        {
+            here.push_back((*named)->id());
+        }
+    }
+    return here;
 }
 
 std::optional<TrackCopy> Song::copyTrack(TrackId id) const
@@ -746,6 +787,10 @@ std::optional<TrackCopy> Song::copyTrack(TrackId id) const
         const auto* content = section->content(id);
         copy.parts.push_back({section->name(), section->length(),
                               content ? *content : TrackContent{}, section->meter()});
+    }
+    for (const auto ghost : settings->ghosts)
+    {
+        copy.ghosts.push_back(track(ghost)->name);
     }
     return copy;
 }
@@ -804,6 +849,7 @@ std::optional<TrackId> Song::insertTrack(std::size_t position, const TrackCopy& 
     for (int n = 2; std::ranges::any_of(tracks_, [&](const auto& t) { return t->name == name; });
          ++n)
         name = numbered(base, n);
+    const auto ghosts = ghostsHere(copy);
     if (sameSections(copy, sections_))
     {
         const auto id = addTrack(position, name);
@@ -812,6 +858,7 @@ std::optional<TrackId> Song::insertTrack(std::size_t position, const TrackCopy& 
                     {
                         track = copy.settings.withId(id);
                         track.name = name;
+                        track.ghosts = ghosts;
                     });
         for (std::size_t i = 0; i < sections_.size(); ++i)
             updateContent(i, id, [&](TrackContent& content) { content = copy.parts[i].content; });
@@ -837,6 +884,7 @@ std::optional<TrackId> Song::insertTrack(std::size_t position, const TrackCopy& 
                 {
                     track = copy.settings.withId(id);
                     track.name = name;
+                    track.ghosts = ghosts;
                 });
     EventList events;
     std::vector<ControllerRamp> ramps;
@@ -957,6 +1005,15 @@ bool Song::removeTrack(TrackId id)
     const auto offset = static_cast<std::ptrdiff_t>(index);
     tracks_.erase(tracks_.begin() + offset);
     flattened_.erase(flattened_.begin() + offset);
+    for (auto& track : tracks_)
+    {
+        if (std::ranges::find(track->ghosts, id) != track->ghosts.end())
+        {
+            auto copy = std::make_shared<Track>(*track);
+            std::erase(copy->ghosts, id);
+            track = std::move(copy);
+        }
+    }
     return true;
 }
 
@@ -1178,6 +1235,7 @@ Song::insertSectionsFrom(std::size_t index,
     std::map<TrackId, TrackId> to;
     std::vector<TrackId> used;
     std::vector<std::string> added;
+    std::vector<std::pair<TrackId, std::shared_ptr<const Track>>> made;
     for (const auto& source : from)
     {
         const auto id = source->id();
@@ -1208,10 +1266,34 @@ Song::insertSectionsFrom(std::size_t index,
                     {
                         track = source->withId(addedId);
                         track.name = name;
+                        track.ghosts.clear();
                     });
         to[id] = addedId;
+        made.emplace_back(addedId, source);
         used.push_back(addedId);
         added.push_back(name);
+    }
+    // Their ghosts, once every track that came is here: as it came, or else by its name.
+    for (const auto& [id, source] : made)
+    {
+        std::vector<TrackId> ghosts;
+        for (const auto ghost : source->ghosts)
+        {
+            if (const auto it = to.find(ghost); it != to.end())
+            {
+                ghosts.push_back(it->second);
+                continue;
+            }
+            const auto was = std::ranges::find(from, ghost, [](const auto& t) { return t->id(); });
+            const auto named = was == from.end()
+                                   ? tracks_.end()
+                                   : std::ranges::find_if(tracks_, [&](const auto& track)
+                                                          { return track->name == (*was)->name; });
+            if (named != tracks_.end())
+                ghosts.push_back((*named)->id());
+        }
+        if (!ghosts.empty())
+            updateTrack(id, [&](Track& track) { track.ghosts = ghosts; });
     }
     std::vector<std::shared_ptr<const Section>> mapped;
     for (const auto& section : sections)
