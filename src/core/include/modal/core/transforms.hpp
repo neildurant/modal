@@ -85,15 +85,26 @@ Transformed shift(const EventList& events, std::span<const std::size_t> which, T
 
 // Time stretched by a ratio (numerator over denominator: 2/1 half time, 1/2 double time) about
 // a tick, the first event of the whole range taken, on every track of it (decided November
-// 2026): each event's distance from it and each note's length scaled; notes only, with
-// notesOnly. Not rippling: what it runs into, it overlaps, a note onto another of its pitch
-// refused, as is an event past the end. The ratio is at most kMaxStretch either way, and in its
-// lowest terms neither is more than kMaxStretchTerm, so the scaling can't overflow.
+// 2026): each event's distance from it and each note's length scaled. With notesOnly, only the
+// notes and the pedals with them, a pedal before the tick staying put (agreed 28 December 2026).
+// A pedal taken while down takes its lift too, though that's after those taken. Not rippling:
+// what it runs into, it overlaps, a note onto another of its pitch refused, as are a pedal past
+// one of its pedal left where it is and an event past the end. The ratio is at most kMaxStretch
+// either way, and in its lowest terms neither is more than kMaxStretchTerm, so the scaling can't
+// overflow.
 inline constexpr std::int64_t kMaxStretch = 64;
 inline constexpr std::int64_t kMaxStretchTerm = 10000;
 Transformed stretch(const EventList& events, std::span<const std::size_t> which,
                     std::int64_t numerator, std::int64_t denominator, Tick about, Tick end,
                     bool notesOnly);
+
+// Chord objects stretched with them, given all a track's in order of start, and those taken by
+// index, in order. Those that touch still do. One may come to overlap another, or cross its
+// section's end, which the song refuses.
+std::vector<ChordObject> stretchChordObjects(std::span<const ChordObject> objects,
+                                             std::span<const std::size_t> which,
+                                             std::int64_t numerator, std::int64_t denominator,
+                                             Tick about);
 
 // Notes' lengths (decided November 2026): legato, each note or chord held until the next one
 // starts, but for the last, which keeps its length, as there's nothing to say how long; a
@@ -108,6 +119,14 @@ enum class LengthChange : std::uint8_t
 Transformed changeLengths(const EventList& events, std::span<const std::size_t> which,
                           LengthChange how, Tick amount,
                           const std::function<bool(Tick first, Tick tick)>& together);
+
+// Chord objects' lengths, given and taken as for stretchChordObjects(): legato, each held until
+// the next one taken starts, apart from any notes. None runs into the next, taken or not, or past
+// `limit`, its section's end from where it starts.
+std::vector<ChordObject> changeChordObjectLengths(std::span<const ChordObject> objects,
+                                                  std::span<const std::size_t> which,
+                                                  LengthChange how, Tick amount,
+                                                  const std::function<Tick(Tick)>& limit);
 
 // The switch controllers, on or off rather than a curve: sustain, sostenuto, soft, legato and
 // portamento (CC 64 to 68).

@@ -621,9 +621,116 @@ TEST_CASE("stretching scales time and lengths about a tick, the range's first ev
     CHECK(eventsOf(stretch(list, allOf(list), 2, 1, q, 100 * q, false)) ==
           std::vector{note(q, 60, 2 * q), note(3 * q, 64, q), pedal(5 * q, 127)});
     CHECK(eventsOf(stretch(list, allOf(list), 1, 2, q, 100 * q, true)) ==
-          std::vector{note(q, 60, q / 2), note(q + q / 2, 64, q / 4), pedal(3 * q, 127)});
+          std::vector{note(q, 60, q / 2), note(q + q / 2, 64, q / 4), pedal(2 * q, 127)});
     CHECK(refusalOf(stretch(list, allOf(list), 4, 1, q, 6 * q, false)).reason ==
           Refusal::Reason::PastEnd);
+}
+
+TEST_CASE("stretching notes takes their pedalling, a pedal left down with its lift")
+{
+    // Agreed 28 December 2026.
+    const auto ppqn = MODAL_ANY_PPQN();
+    const Tick q = ppqn.quarter();
+    const Tick late = q / 8;
+    // The pedal's lift before the notes stays; the last press's lift is after those taken.
+    const auto list = listOf({pedal(q, 0),
+                              note(2 * q, 60, q),
+                              pedal(2 * q + late, 127),
+                              {3 * q, ControlChange{1, 40}},
+                              pedal(3 * q + late, 0),
+                              pedal(3 * q + 2 * late, 100),
+                              note(4 * q, 64, q),
+                              pedal(5 * q, 90),
+                              pedal(6 * q, 0),
+                              pedal(20 * q, 127),
+                              pedal(21 * q, 0)});
+    std::vector<std::size_t> which{0, 1, 2, 3, 4, 5, 6};
+    CHECK(eventsOf(stretch(list, which, 2, 1, 2 * q, 100 * q, true)) ==
+          eventsOf(Transformed{listOf({pedal(q, 0),
+                                       note(2 * q, 60, 2 * q),
+                                       pedal(2 * q + 2 * late, 127),
+                                       {3 * q, ControlChange{1, 40}},
+                                       pedal(4 * q + 2 * late, 0),
+                                       pedal(4 * q + 4 * late, 100),
+                                       note(6 * q, 64, 2 * q),
+                                       pedal(8 * q, 90),
+                                       pedal(10 * q, 0),
+                                       pedal(20 * q, 127),
+                                       pedal(21 * q, 0)})}));
+    // With everything taken, a pedal left down still takes its lift.
+    const auto held = listOf({note(0, 60, q), pedal(q, 127), pedal(3 * q, 0)});
+    which = {0, 1};
+    CHECK(eventsOf(stretch(held, which, 4, 1, 0, 100 * q, false)) ==
+          std::vector{note(0, 60, 4 * q), pedal(4 * q, 127), pedal(12 * q, 0)});
+    // Refused past the next of its pedal, but not past another pedal's.
+    const auto run = listOf({note(0, 60, q), pedal(q, 127), pedal(2 * q, 0), pedal(3 * q, 127)});
+    which = {0, 1, 2};
+    const auto refused = refusalOf(stretch(run, which, 2, 1, 0, 100 * q, true));
+    CHECK(refused.reason == Refusal::Reason::Order);
+    CHECK(refused.event.tick == 4 * q);
+    REQUIRE(refused.other);
+    CHECK(refused.other->tick == 3 * q);
+    const auto other =
+        listOf({note(0, 60, q), pedal(q, 127), pedal(2 * q, 0), pedal(3 * q, 127, 67)});
+    CHECK(std::holds_alternative<EventList>(stretch(other, which, 2, 1, 0, 100 * q, true)));
+}
+
+TEST_CASE("stretching chord objects keeps them touching")
+{
+    // Agreed 28 December 2026.
+    const auto ppqn = MODAL_ANY_PPQN();
+    const Tick q = ppqn.quarter();
+    const auto object = [](Tick start, Tick end)
+    {
+        ChordObject made;
+        made.start = start;
+        made.length = end - start;
+        made.chord = *parseChord("C");
+        return made;
+    };
+    const std::vector objects{object(q, 2 * q), object(2 * q, 3 * q), object(20 * q, 21 * q)};
+    const std::vector<std::size_t> which{0, 1};
+    CHECK(stretchChordObjects(objects, which, 2, 1, q) ==
+          std::vector{object(q, 3 * q), object(3 * q, 5 * q), objects[2]});
+    CHECK(stretchChordObjects(objects, which, 1, 2, 0) ==
+          std::vector{object(q / 2, q), object(q, q + q / 2), objects[2]});
+    // Whatever the rounding, and never shorter than a tick.
+    const std::vector odd{object(1, 6), object(6, 11), object(11, 12)};
+    const std::vector<std::size_t> all{0, 1, 2};
+    CHECK(stretchChordObjects(odd, all, 1, 3, 0) ==
+          std::vector{object(0, 2), object(2, 3), object(3, 4)});
+}
+
+TEST_CASE("chord objects' lengths stop at the next one and at their section's end")
+{
+    // Agreed 28 December 2026. Sections of 1000.
+    const auto limit = [](Tick tick) { return (tick / 1000 + 1) * 1000; };
+    using Spans = std::vector<std::pair<Tick, Tick>>;
+    const auto run =
+        [&](const Spans& spans, std::vector<std::size_t> which, LengthChange how, Tick amount = 0)
+    {
+        std::vector<ChordObject> objects;
+        for (const auto& [start, end] : spans)
+        {
+            ChordObject made;
+            made.start = start;
+            made.length = end - start;
+            made.chord = *parseChord("C");
+            objects.push_back(made);
+        }
+        Spans now;
+        for (const auto& each : changeChordObjectLengths(objects, which, how, amount, limit))
+            now.emplace_back(each.start, each.end());
+        return now;
+    };
+    const Spans spans{{0, 100}, {200, 250}, {900, 950}, {1200, 1300}, {1400, 1500}};
+    CHECK(run(spans, {0, 1, 2, 3}, LengthChange::Legato) ==
+          Spans{{0, 200}, {200, 900}, {900, 1000}, {1200, 1300}, {1400, 1500}});
+    CHECK(run(spans, {0, 2, 3}, LengthChange::Fixed, 150) ==
+          Spans{{0, 150}, {200, 250}, {900, 1000}, {1200, 1350}, {1400, 1500}});
+    CHECK(run(spans, {0, 1, 3}, LengthChange::Percent, 300) ==
+          Spans{{0, 200}, {200, 350}, {900, 950}, {1200, 1400}, {1400, 1500}});
+    CHECK(run({{0, 10}}, {0}, LengthChange::Percent, 1) == Spans{{0, 1}});
 }
 
 TEST_CASE("legato holds each note or chord until the next, but for the last; lengths can be set or "

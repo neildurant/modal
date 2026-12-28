@@ -336,39 +336,184 @@ Transformed shift(const EventList& events, std::span<const std::size_t> which, T
     return finish(events, which, changed, true);
 }
 
+namespace
+{
+
+// A ratio of times, in its lowest terms and bounded, so the scaling can't overflow (found in a
+// code review, November 2026).
+struct Ratio
+{
+    std::int64_t numerator;
+    std::int64_t denominator;
+
+    Ratio(std::int64_t over, std::int64_t under)
+        : numerator(over / std::gcd(over, under))
+        , denominator(under / std::gcd(over, under))
+    {
+        assert(numerator >= 1 && denominator >= 1 && numerator <= kMaxStretchTerm &&
+               denominator <= kMaxStretchTerm && numerator <= kMaxStretch * denominator &&
+               denominator <= kMaxStretch * numerator);
+    }
+
+    Tick of(Tick ticks) const { return ticks * numerator / denominator; }
+};
+
+// Those taken, with what follows of each pedal they leave down, to where it's lifted.
+std::vector<std::size_t> withLifts(const EventList& events, std::span<const std::size_t> which)
+{
+    std::vector<std::size_t> taken(which.begin(), which.end());
+    for (const int controller : {64, 66, 67})
+    {
+        const auto value = [&](std::size_t i) -> std::optional<int>
+        {
+            const auto* change = std::get_if<ControlChange>(&events[i].data);
+            return change != nullptr && change->controller == controller
+                       ? std::optional<int>{change->value}
+                       : std::nullopt;
+        };
+        std::optional<std::size_t> last;
+        for (const auto i : which)
+        {
+            if (value(i))
+            {
+                last = i;
+            }
+        }
+        if (!last || *value(*last) < 64)
+        {
+            continue;
+        }
+        std::vector<std::size_t> after;
+        for (auto i = *last + 1; i < events.size(); ++i)
+        {
+            const auto now = value(i);
+            if (!now)
+            {
+                continue;
+            }
+            after.push_back(i);
+            if (*now < 64)
+            {
+                taken.insert(taken.end(), after.begin(), after.end());
+                break;
+            }
+        }
+    }
+    std::ranges::sort(taken);
+    return taken;
+}
+
+// Why the pedals as changed would be out of order, one having passed the next of its pedal.
+std::optional<Refusal> pedalPassed(const EventList& events, std::span<const std::size_t> which,
+                                   std::span<const Event> changed)
+{
+    std::array<std::optional<Event>, 3> last; // as each would be
+    std::size_t taken = 0;
+    for (std::size_t i = 0; i < events.size(); ++i)
+    {
+        auto event = events[i];
+        if (taken < which.size() && which[taken] == i)
+        {
+            event = changed[taken++];
+        }
+        if (!isPedal(event))
+        {
+            continue;
+        }
+        const auto controller = std::get<ControlChange>(event.data).controller;
+        auto& before = last[controller == 64 ? 0 : controller == 66 ? 1 : 2];
+        if (before && event.tick < before->tick)
+        {
+            const bool moved = event.tick != events[i].tick;
+            return Refusal{Refusal::Reason::Order, moved ? event : *before,
+                           moved ? *before : event};
+        }
+        before = event;
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
 Transformed stretch(const EventList& events, std::span<const std::size_t> which,
                     std::int64_t numerator, std::int64_t denominator, Tick about, Tick end,
                     bool notesOnly)
 {
-    // In its lowest terms and bounded, so the scaling can't overflow (found in a code review,
-    // November 2026).
-    const auto divisor = std::gcd(numerator, denominator);
-    numerator /= divisor;
-    denominator /= divisor;
-    assert(numerator >= 1 && denominator >= 1 && numerator <= kMaxStretchTerm &&
-           denominator <= kMaxStretchTerm && numerator <= kMaxStretch * denominator &&
-           denominator <= kMaxStretch * numerator);
-    const std::optional<Tick> from = about;
-    const auto scaled = [&](Tick ticks) { return ticks * numerator / denominator; };
-    auto changed = takenEvents(events, which);
+    const Ratio ratio{numerator, denominator};
+    const auto all = withLifts(events, which);
+    auto changed = takenEvents(events, all);
     for (auto& event : changed)
     {
-        if (notesOnly && !event.isNote())
+        if (notesOnly && !event.isNote() && (!isPedal(event) || event.tick < about))
         {
             continue;
         }
         const auto was = event;
-        event.tick = *from + scaled(event.tick - *from);
+        event.tick = about + ratio.of(event.tick - about);
         if (auto* note = std::get_if<Note>(&event.data))
         {
-            note->duration = std::max<Tick>(scaled(note->duration), 1);
+            note->duration = std::max<Tick>(ratio.of(note->duration), 1);
         }
         if (event.tick >= end)
         {
             return Refusal{Refusal::Reason::PastEnd, was, std::nullopt};
         }
     }
-    return finish(events, which, changed, false);
+    if (auto refusal = pedalPassed(events, all, changed))
+    {
+        return *std::move(refusal);
+    }
+    return finish(events, all, changed, false);
+}
+
+std::vector<ChordObject> stretchChordObjects(std::span<const ChordObject> objects,
+                                             std::span<const std::size_t> which,
+                                             std::int64_t numerator, std::int64_t denominator,
+                                             Tick about)
+{
+    const Ratio ratio{numerator, denominator};
+    std::vector<ChordObject> result(objects.begin(), objects.end());
+    for (const auto i : which)
+    {
+        // Its end rather than its length, so rounding opens no gap between two that touch.
+        const auto end = about + ratio.of(objects[i].end() - about);
+        result[i].start = about + ratio.of(objects[i].start - about);
+        result[i].length = std::max<Tick>(end - result[i].start, 1);
+    }
+    return result;
+}
+
+std::vector<ChordObject> changeChordObjectLengths(std::span<const ChordObject> objects,
+                                                  std::span<const std::size_t> which,
+                                                  LengthChange how, Tick amount,
+                                                  const std::function<Tick(Tick)>& limit)
+{
+    std::vector<ChordObject> result(objects.begin(), objects.end());
+    for (std::size_t n = 0; n < which.size(); ++n)
+    {
+        const auto i = which[n];
+        const auto& object = objects[i];
+        auto length = object.length;
+        if (how == LengthChange::Fixed)
+        {
+            length = amount;
+        }
+        else if (how == LengthChange::Percent)
+        {
+            length = object.length * amount / 100;
+        }
+        else if (n + 1 < which.size())
+        {
+            length = objects[which[n + 1]].start - object.start;
+        }
+        auto end = std::min(object.start + std::max<Tick>(length, 1), limit(object.start));
+        if (i + 1 < objects.size())
+        {
+            end = std::min(end, objects[i + 1].start);
+        }
+        result[i].length = end - object.start;
+    }
+    return result;
 }
 
 Transformed changeLengths(const EventList& events, std::span<const std::size_t> which,
@@ -1040,28 +1185,9 @@ std::variant<std::vector<Event>, Refusal> quantizeTaken(const EventList& events,
             }
         }
         // Each pedal's events, the track's whole, keep their order.
-        std::array<std::optional<Event>, 3> last; // as each would be
-        std::size_t taken = 0;
-        for (std::size_t i = 0; i < events.size(); ++i)
+        if (auto refusal = pedalPassed(events, which, changed))
         {
-            auto event = events[i];
-            if (taken < which.size() && which[taken] == i)
-            {
-                event = changed[taken++];
-            }
-            if (!isPedal(event))
-            {
-                continue;
-            }
-            const auto controller = std::get<ControlChange>(event.data).controller;
-            auto& before = last[controller == 64 ? 0 : controller == 66 ? 1 : 2];
-            if (before && event.tick < before->tick)
-            {
-                const bool moved = event.tick != events[i].tick;
-                return Refusal{Refusal::Reason::Order, moved ? event : *before,
-                               moved ? *before : event};
-            }
-            before = event;
+            return *std::move(refusal);
         }
     }
     return changed;
