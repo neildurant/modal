@@ -87,6 +87,7 @@ std::variant<Prepared, MergeRefusal> prepare(const Song& song, const Track& sour
         if (auto* quantized = std::get_if<QuantizedTrack>(&result))
         {
             merged.leftInPlace += quantized->leftInPlace;
+            prepared.chords = std::move(quantized->chords);
             for (auto& event : quantized->events)
             {
                 events.push_back(std::move(event.event));

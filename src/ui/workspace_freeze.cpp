@@ -127,6 +127,11 @@ CommandResult Workspace::applyFreeze(std::span<const core::TrackId> ids, core::F
             {
                 const auto id = frozen.settings.id();
                 into.updateEvents(id, [&](core::EventList& events) { events = frozen.events; });
+                if (!frozen.chords.empty())
+                    into.updateTrackContent(id, [&](core::EventList&,
+                                                    std::vector<core::ControllerRamp>&,
+                                                    std::vector<core::ChordObject>& chords)
+                                            { chords = frozen.chords; });
                 into.updateTrack(id, [&](core::Track& track) { track = frozen.settings; });
             }
         });

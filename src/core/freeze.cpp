@@ -88,6 +88,8 @@ std::variant<FrozenTrack, FreezeRefusal> freezeTrack(const Song& song, TrackId i
         return refuse(0, std::move(*why));
 
     FrozenTrack frozen{*track, {}, 0, false};
+    const auto objects = song.chordObjects(id);
+    frozen.chords.assign(objects.begin(), objects.end());
     std::vector<Event> events;
     if (applies(part, FreezePart::Quantize) && track->quantize.on)
     {
@@ -95,6 +97,7 @@ std::variant<FrozenTrack, FreezeRefusal> freezeTrack(const Song& song, TrackId i
         if (auto* quantized = std::get_if<QuantizedTrack>(&result))
         {
             frozen.leftInPlace = quantized->leftInPlace;
+            frozen.chords = std::move(quantized->chords);
             for (auto& event : quantized->events)
                 events.push_back(std::move(event.event));
         }
@@ -195,6 +198,25 @@ std::variant<FrozenTrack, FreezeRefusal> freezeTrack(const Song& song, TrackId i
             pressure->pitch = *pitch;
         }
         frozen.events.insert(std::move(event));
+    }
+    for (auto& object : frozen.chords)
+    {
+        const auto from = object.start;
+        const auto start = shifted(object.start);
+        const auto end = shifted(object.end());
+        if (!start || !end || *end <= *start || *end > song.end())
+            return refuse(from, "Time offset would move a chord object out of the song");
+        if (*end > song.sectionStart(song.sectionAt(*start) + 1))
+            return refuse(from, "Time offset would move a chord object across a section's start");
+        object.start = *start;
+        object.length = *end - *start;
+        if (applies(part, FreezePart::Transpose) && track->transpose != 0 &&
+            !transposeChordObject(object, track->transpose))
+            return refuse(from, "Transpose would put a chord object's register outside MIDI "
+                                "pitches 0 to 127");
+        if (applies(part, FreezePart::Velocity))
+            object.velocity =
+                playbackVelocity(static_cast<std::uint8_t>(object.velocity), track->velocityOffset);
     }
     if (applies(part, FreezePart::Transpose))
         frozen.settings.transpose = 0;

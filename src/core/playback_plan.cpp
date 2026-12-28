@@ -296,7 +296,7 @@ PlaybackPlan compilePlan(const Song& song, const DestinationResolver& resolveDes
         const auto& quantize = track.quantize;
         if (quantize.on && !options.bypassQuantize)
         {
-            auto result = playbackQuantized(song, track, stored);
+            auto result = playbackQuantized(song, track, song.performedEvents(track.id()));
             if (auto* quantized = std::get_if<QuantizedTrack>(&result))
             {
                 if (quantized->leftInPlace > 0)
@@ -305,6 +305,21 @@ PlaybackPlan compilePlan(const Song& song, const DestinationResolver& resolveDes
                         {track.id(), quantized->firstLeft, quantized->leftInPlace});
                 }
                 played = std::move(quantized->events);
+                // Its chord objects' notes among them, each stored where its object is.
+                const auto objects = song.chordObjects(track.id());
+                std::map<Tick, Tick> storedAt;
+                for (std::size_t i = 0; i < objects.size(); ++i)
+                {
+                    storedAt.emplace(quantized->chords[i].start, objects[i].start);
+                }
+                for (auto& note : chordObjectNotes(quantized->chords))
+                {
+                    const auto at = storedAt.at(note.tick);
+                    played.push_back({std::move(note), at});
+                }
+                std::ranges::stable_sort(
+                    played, {}, [](const QuantizedEvent& item)
+                    { return std::pair{item.event.tick, item.event.isNote()}; });
                 plan.tracks.back().quantize = quantize;
                 plan.tracks.back().quantize->grid = quantize.grid.value_or(track.grid);
             }

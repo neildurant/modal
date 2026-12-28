@@ -951,18 +951,53 @@ namespace
 {
 
 // The events taken as quantize() changes them, in the same order, before they're put back.
+// Where a note or chord object from one tick to another goes; none where it would have no length.
+std::optional<std::pair<Tick, Tick>>
+quantizedSpan(Tick from, Tick end, const std::function<Tick(Tick)>& nearest, const QuantizeHow& how)
+{
+    using Move = QuantizeHow::Move;
+    const auto towards = [&](Tick at, Tick to) { return at + (to - at) * how.strength / 100; };
+    const auto length = end - from;
+    auto start = from;
+    if (how.move == Move::Starts || how.move == Move::Both)
+    {
+        start = towards(from, nearest(from));
+    }
+    auto finish = how.move == Move::Starts ? start + length : end;
+    if (how.move == Move::Ends || how.move == Move::Both)
+    {
+        finish = towards(end, how.nearestEnd ? how.nearestEnd(end) : nearest(end));
+    }
+    if (how.move == Move::Lengths && how.step)
+    {
+        const auto step = std::max<Tick>(how.step(from), 1);
+        const auto steps = std::max<Tick>((length + step / 2) / step, 1);
+        finish = start + length + (steps * step - length) * how.strength / 100;
+    }
+    if (finish <= start && how.step)
+    {
+        // Too short to keep an end of its own: a step long, from its start with both, to
+        // the next line with ends.
+        const auto step = std::max<Tick>(how.step(from), 1);
+        const auto line = nearest(start);
+        finish = how.move == Move::Both ? start + step : (line > start ? line : line + step);
+    }
+    if (finish <= start)
+    {
+        return std::nullopt;
+    }
+    return std::pair{start, finish};
+}
+
 std::variant<std::vector<Event>, Refusal> quantizeTaken(const EventList& events,
                                                         std::span<const std::size_t> which,
                                                         const std::function<Tick(Tick)>& nearest,
                                                         bool pedals, const QuantizeHow& how,
                                                         const std::vector<bool>& pinned = {})
 {
-    using Move = QuantizeHow::Move;
-    const auto towards = [&](Tick from, Tick to)
-    { return from + (to - from) * how.strength / 100; };
     auto changed = takenEvents(events, which);
     // Each note's start, and how far it moved, in tick order.
-    std::vector<std::pair<Tick, Tick>> moves;
+    auto moves = how.alsoMoved;
     for (std::size_t k = 0; k < changed.size(); ++k)
     {
         auto& event = changed[k];
@@ -977,34 +1012,12 @@ std::variant<std::vector<Event>, Refusal> quantizeTaken(const EventList& events,
         }
         auto& note = std::get<Note>(event.data);
         const auto end = event.tick + note.duration;
-        auto start = event.tick;
-        if (how.move == Move::Starts || how.move == Move::Both)
-        {
-            start = towards(event.tick, nearest(event.tick));
-        }
-        auto finish = how.move == Move::Starts ? start + note.duration : end;
-        if (how.move == Move::Ends || how.move == Move::Both)
-        {
-            finish = towards(end, how.nearestEnd ? how.nearestEnd(end) : nearest(end));
-        }
-        if (how.move == Move::Lengths && how.step)
-        {
-            const auto step = std::max<Tick>(how.step(event.tick), 1);
-            const auto steps = std::max<Tick>((note.duration + step / 2) / step, 1);
-            finish = start + note.duration + (steps * step - note.duration) * how.strength / 100;
-        }
-        if (finish <= start && how.step)
-        {
-            // Too short to keep an end of its own: a step long, from its start with both, to
-            // the next line with ends.
-            const auto step = std::max<Tick>(how.step(event.tick), 1);
-            const auto line = nearest(start);
-            finish = how.move == Move::Both ? start + step : (line > start ? line : line + step);
-        }
-        if (finish <= start)
+        const auto to = quantizedSpan(event.tick, end, nearest, how);
+        if (!to)
         {
             continue; // left as it was
         }
+        const auto [start, finish] = *to;
         moves.emplace_back(event.tick, start - event.tick);
         event.tick = start;
         note.duration = finish - start;
@@ -1065,6 +1078,66 @@ Transformed quantize(const EventList& events, std::span<const std::size_t> which
         return *refusal;
     }
     return finish(events, which, std::get<std::vector<Event>>(changed), true);
+}
+
+QuantizedChords quantizeChordObjects(std::span<const ChordObject> objects,
+                                     std::span<const std::size_t> which,
+                                     const std::function<Tick(Tick)>& nearest,
+                                     const QuantizeHow& how, const std::function<Tick(Tick)>& limit)
+{
+    QuantizedChords result;
+    result.objects.assign(objects.begin(), objects.end());
+    auto& moved = result.objects;
+    for (const auto i : which)
+    {
+        if (const auto to = quantizedSpan(objects[i].start, objects[i].end(), nearest, how))
+        {
+            moved[i].start = to->first;
+            moved[i].length = to->second - to->first;
+        }
+    }
+    // Leaving one where it is may put it where another has moved, so again until none is.
+    const auto distance = [&](std::size_t i)
+    { return std::abs(moved[i].start - objects[i].start); };
+    std::vector<std::size_t> left;
+    for (bool again = true; again;)
+    {
+        again = false;
+        for (std::size_t i = 0; i + 1 < moved.size(); ++i)
+        {
+            if (moved[i].start < moved[i + 1].start)
+            {
+                continue;
+            }
+            const auto stays = distance(i + 1) >= distance(i) ? i + 1 : i;
+            moved[stays] = objects[stays];
+            left.push_back(stays);
+            again = true;
+        }
+    }
+    for (std::size_t i = 0; i < moved.size(); ++i)
+    {
+        auto end = moved[i].end();
+        if (i + 1 < moved.size())
+        {
+            const auto next = moved[i + 1].start;
+            end = objects[i].end() == objects[i + 1].start ? next : std::min(end, next);
+        }
+        moved[i].length = std::min(end, limit(moved[i].start)) - moved[i].start;
+    }
+    for (const auto i : which)
+    {
+        if (!objects[i].muted)
+        {
+            result.moved.emplace_back(objects[i].start, moved[i].start - objects[i].start);
+        }
+    }
+    result.leftInPlace = left.size();
+    if (!left.empty())
+    {
+        result.firstLeft = objects[std::ranges::min(left)].start;
+    }
+    return result;
 }
 
 std::variant<QuantizedTrack, Refusal> quantizeAll(const EventList& events,

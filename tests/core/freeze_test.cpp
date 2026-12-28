@@ -10,8 +10,10 @@
 
 #include <algorithm>
 #include <chrono>
+#include <tuple>
 #include <utility>
 #include <variant>
+#include <vector>
 
 using namespace modal::core;
 using namespace modal::test;
@@ -338,4 +340,62 @@ TEST_CASE("Freeze can shift earlier without changing unrelated settings or zero-
     const auto frozen = prepared(song, id, FreezePart::TimeOffset);
     CHECK(frozen.settings == expected);
     CHECK(frozen.events[0] == Event{q / 2, Note{36, 100, 0}});
+}
+
+TEST_CASE("Freeze keeps chord objects as they were heard")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const Tick q = ppqn.quarter();
+    Song song = songAt(ppqn);
+    const auto id = addTrack(song, 1,
+                             [&](EditTrack& track)
+                             {
+                                 track.quantize.on = true;
+                                 track.quantize.grid = NoteFraction{1, 4};
+                                 track.transpose = 2;
+                                 track.velocityOffset = 10;
+                                 // The pedal pressed just after the second chord.
+                                 track.events.insert({2 * q + q / 6, ControlChange{64, 127}});
+                             });
+    ChordObject object{
+        .start = q + q / 12, .length = q + q / 24, .chord = *parseChord("C"), .velocity = 80};
+    REQUIRE(song.addChordObject(id, object).done());
+    object.start = object.end();
+    object.chord = *parseChord("F");
+    REQUIRE(song.addChordObject(id, object).done());
+
+    const auto played = [&]
+    {
+        std::vector<std::tuple<std::chrono::nanoseconds, ShortMessage, std::chrono::nanoseconds>>
+            all;
+        for (const auto& event : compilePlan(song, byPortName).events)
+        {
+            all.emplace_back(event.time, event.message, event.noteOffTime);
+        }
+        return all;
+    };
+    const auto heard = played();
+    REQUIRE(heard.size() == 7);
+    const auto frozen = prepared(song, id);
+    REQUIRE(frozen.chords.size() == 2);
+    CHECK(frozen.chords[0].start == q);
+    CHECK(frozen.chords[0].end() == 2 * q);
+    CHECK(frozen.chords[1].start == 2 * q);
+    CHECK(frozen.chords[0].chord == *parseChord("D"));
+    CHECK(frozen.chords[0].velocity == 90);
+    CHECK(frozen.events.all()[0].tick == 2 * q + q / 6 - q / 12 - q / 24);
+    apply(song, frozen);
+    REQUIRE(song.updateTrackContent(id, [&](EventList&, std::vector<ControllerRamp>&,
+                                            std::vector<ChordObject>& chords)
+                                    { chords = frozen.chords; })
+                .done());
+    CHECK((played() == heard));
+
+    // A time offset that would take one over a section's start is refused, not cut.
+    song.updateTrack(id, [&](Track& track) { track.timeOffset = TimeOffset::ticks(-q); });
+    REQUIRE(song.splitSection(ppqn.whole(), "B"));
+    object.start = ppqn.whole();
+    object.length = 2 * q;
+    REQUIRE(song.addChordObject(id, object).done());
+    CHECK(std::holds_alternative<FreezeRefusal>(freezeTrack(song, id, FreezePart::TimeOffset)));
 }

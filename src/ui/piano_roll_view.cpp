@@ -6817,9 +6817,8 @@ void PianoRollView::addRegions(Frame& frame) const
             const auto result = core::playbackQuantized(song, track);
             if (const auto* quantized = std::get_if<core::QuantizedTrack>(&result))
             {
-                const auto* played = &quantized->events;
                 const auto near = std::max<core::Tick>(song.ppqn().quarter() / 48, 2);
-                for (const auto& [event, stored] : *played)
+                const auto mark = [&](const core::Event& event, core::Tick stored)
                 {
                     const auto* note = std::get_if<core::Note>(&event.data);
                     if (note != nullptr && std::abs(event.tick - stored) > near &&
@@ -6830,7 +6829,17 @@ void PianoRollView::addRegions(Frame& frame) const
                                               Role::Note,
                                               kQuantizeMark});
                     }
-                }
+                };
+                for (const auto& [event, stored] : quantized->events)
+                    mark(event, stored);
+                const auto objects = song.chordObjects(*id);
+                const auto voicings = core::chordObjectVoicings(quantized->chords);
+                for (std::size_t i = 0; i < objects.size(); ++i)
+                    for (const int pitch : voicings[i])
+                        if (!objects[i].muted)
+                            mark({quantized->chords[i].start,
+                                  core::Note{static_cast<std::uint8_t>(pitch), 1, 1}},
+                                 objects[i].start);
             }
         }
     }

@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <modal/core/chord_object.hpp>
 #include <modal/core/event.hpp>
 #include <modal/core/meter_map.hpp>
 #include <modal/core/scale.hpp>
@@ -231,11 +232,33 @@ struct QuantizeHow
     Move move = Move::Starts;
     std::function<Tick(Tick)> step = {}; // the grid step at a tick, for lengths and short notes
     std::function<Tick(Tick)> nearestEnd = {}; // the line for an end, if not as for a start
+    // Where else something starts, and how far it moved, in any order: chord objects, for
+    // pedalling to follow as it does notes.
+    std::vector<std::pair<Tick, Tick>> alsoMoved = {};
 };
 
 Transformed quantize(const EventList& events, std::span<const std::size_t> which,
                      const std::function<Tick(Tick)>& nearest, bool pedals,
                      const QuantizeHow& how = {});
+
+// Chord objects quantised (agreed 28 December 2026), given all a track's in order of start, and
+// those taken by index. Each moves as a note would, and its notes with it, but objects can't
+// overlap: one that ended where the next started still does, wherever that goes, and one that
+// would run into the next, or past `limit`, its section's end from where it starts, ends there,
+// whether taken or not. Where two would start on one line, or change places, the one that would
+// move further stays where it is, the later if they'd move as far.
+struct QuantizedChords
+{
+    std::vector<ChordObject> objects;         // all of them, in the order given
+    std::vector<std::pair<Tick, Tick>> moved; // for QuantizeHow::alsoMoved: those taken and heard
+    std::size_t leftInPlace = 0;
+    Tick firstLeft = 0; // the first of them
+};
+QuantizedChords quantizeChordObjects(std::span<const ChordObject> objects,
+                                     std::span<const std::size_t> which,
+                                     const std::function<Tick(Tick)>& nearest,
+                                     const QuantizeHow& how,
+                                     const std::function<Tick(Tick)>& limit);
 
 // Every event of a track as quantize() would leave them, to play: each with the tick it's stored
 // at, in tick order, notes after other events at a tick. Where two notes of a pitch would start
@@ -251,8 +274,9 @@ struct QuantizedEvent
 struct QuantizedTrack
 {
     std::vector<QuantizedEvent> events;
-    std::size_t leftInPlace = 0; // notes left where they're stored
-    Tick firstLeft = 0;          // the first of them
+    std::size_t leftInPlace = 0;          // notes left where they're stored
+    Tick firstLeft = 0;                   // the first of them
+    std::vector<ChordObject> chords = {}; // the track's chord objects, from playbackQuantized()
 };
 std::variant<QuantizedTrack, Refusal> quantizeAll(const EventList& events,
                                                   const std::function<Tick(Tick)>& nearest,

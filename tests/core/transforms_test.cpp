@@ -1405,3 +1405,65 @@ TEST_CASE("controller retrograde handles simultaneous messages and times near th
                                        {start + q, ControlChange{1, 80}},
                                        {start + 3 * q, ControlChange{1, 10}}})}));
 }
+
+TEST_CASE("quantising chord objects keeps them touching and never overlapping")
+{
+    // Agreed 28 December 2026. A grid of 100, sections of 1000.
+    const auto object = [](Tick start, Tick end)
+    {
+        ChordObject made;
+        made.start = start;
+        made.length = end - start;
+        made.chord = *parseChord("C");
+        return made;
+    };
+    const auto nearest = [](Tick tick) { return (tick + 50) / 100 * 100; };
+    const auto limit = [](Tick tick) { return (tick / 1000 + 1) * 1000; };
+    using Spans = std::vector<std::pair<Tick, Tick>>;
+    QuantizeHow how{.step = [](Tick) { return Tick{100}; }};
+    std::size_t left = 0;
+    std::vector<std::pair<Tick, Tick>> moved;
+    const auto run = [&](const Spans& spans, std::vector<std::size_t> which)
+    {
+        std::vector<ChordObject> objects;
+        for (const auto& [start, end] : spans)
+            objects.push_back(object(start, end));
+        const auto result = quantizeChordObjects(objects, which, nearest, how, limit);
+        left = result.leftInPlace;
+        moved = result.moved;
+        Spans now;
+        for (const auto& each : result.objects)
+            now.emplace_back(each.start, each.end());
+        return now;
+    };
+    // Its length kept, but one that touched the next still does.
+    CHECK(run({{10, 150}, {310, 490}, {490, 700}}, {0, 1, 2}) ==
+          Spans{{0, 140}, {300, 500}, {500, 710}});
+    CHECK(moved == Spans{{10, -10}, {310, -10}, {490, 10}});
+    // One not taken still ends where the next one now starts.
+    CHECK(run({{10, 330}, {330, 400}, {410, 500}}, {1}) ==
+          Spans{{10, 300}, {300, 370}, {410, 500}});
+    // Shortened rather than run into the next, or into the next section.
+    CHECK(run({{160, 290}, {295, 380}, {960, 1010}}, {0, 1}) ==
+          Spans{{200, 300}, {300, 385}, {960, 1000}});
+    CHECK(run({{860, 990}}, {0}) == Spans{{900, 1000}});
+    // Played just before a section, it goes to its start.
+    CHECK(run({{980, 1500}}, {0}) == Spans{{1000, 1520}});
+    CHECK(left == 0);
+    // Two onto one line: the one that would move further stays, whichever comes first.
+    CHECK(run({{190, 230}, {240, 400}}, {0, 1}) == Spans{{200, 240}, {240, 400}});
+    CHECK(left == 1);
+    CHECK(run({{160, 200}, {210, 400}}, {0, 1}) == Spans{{160, 200}, {200, 390}});
+    CHECK(left == 1);
+    // Nor does one pass another left where it is.
+    CHECK(run({{220, 230}, {240, 400}}, {1}) == Spans{{220, 230}, {240, 400}});
+    CHECK(left == 1);
+    // Part of the way, and ends or lengths.
+    how.strength = 50;
+    CHECK(run({{20, 150}}, {0}) == Spans{{10, 140}});
+    how.strength = 100;
+    how.move = QuantizeMove::Both;
+    CHECK(run({{20, 180}, {220, 230}}, {0, 1}) == Spans{{0, 200}, {200, 300}});
+    how.move = QuantizeMove::Lengths;
+    CHECK(run({{20, 180}}, {0}) == Spans{{20, 220}});
+}

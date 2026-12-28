@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <variant>
+#include <vector>
 
 namespace modal::core
 {
@@ -39,6 +40,7 @@ struct FrozenTrack
     EventList events;
     std::size_t leftInPlace = 0;
     bool quantizeFallback = false;
+    std::vector<ChordObject> chords = {}; // the track's chord objects, frozen with its events
 };
 
 // Why this choice cannot be made, independently of the events' values. Used by the chooser
