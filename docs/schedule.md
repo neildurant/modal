@@ -514,9 +514,9 @@ Deliver in this order, building on linear recording:
 - [x] **Done** — A section's key found from its notes, `, s k` (direction agreed 23 December 2026, plan 27 December 2026). See [design.md](design.md#keys-and-chords).
     - [x] **Done** — Step 1: in the core: a section's key where it's clear, and where it changes (`findSectionKey`), with tests, printed for recorded songs by `[.chords]`. Internal.
     - [x] **Done** — Step 2: `, s k` and `:section-key`, on a section or a selection. Its manual comes with the chord-name lane's step 5.
-- [ ] **Doing** — Quantise moving chord objects, `q` and `, x q`, as it moves notes, above all for objects found in a performance (asked for 27 December 2026, plan agreed 28 December 2026). See [design.md](design.md#chord-objects).
+- [x] **Done** — Quantise moving chord objects, `q` and `, x q`, as it moves notes, above all for objects found in a performance (asked for 27 December 2026, plan agreed 28 December 2026). See [design.md](design.md#chord-objects).
     - [x] **Done** — Step 1: in the core: `quantizeChordObjects`, used by playback quantise, Freeze and merging too, Freeze having left chord objects as stored. Internal but for Freeze.
-    - [ ] **Doing** — Step 2: `q` and `, x q` with its preview, accepted on trial 28 December 2026; then chord objects standing out in a Visual selection, as notes do, awaiting trial. Its manual comes with the chord-name lane's step 5.
+    - [x] **Done** — Step 2: `q` and `, x q` with its preview, and chord objects standing out in a Visual selection, as notes do. Its manual comes with the chord-name lane's step 5.
 - [ ] **To do** — Time stretch (`, x s`) and note lengths (`, x n`) taking chord objects, which they leave alone now (asked for 28 December 2026). Not needed before the lane's documents; plan to be proposed.
 - [ ] **To do** — Ghost notes, with remembered per-track choices (brought forward from milestone 15, 18 December 2026). See [design.md](design.md#views).
     - [ ] **To do** — Decide whether percussion tracks' ghosts are ticks in time rather than at their pitches (suggested 20 December 2026).
