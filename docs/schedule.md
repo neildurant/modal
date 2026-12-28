@@ -520,8 +520,8 @@ Deliver in this order, building on linear recording:
 - [ ] **Doing** — Time stretch (`, x s`) and note lengths (`, x n`) taking chord objects, and a stretch in the piano roll taking the pedalling (asked for and plan agreed 28 December 2026).
     - [x] **Done** — Step 1: in the core: `stretchChordObjects` and `changeChordObjectLengths`. Tests. Internal.
     - [x] **Done** — Step 2: in the core: pedals stretched with their notes, a pedal left down taking its lift. Tests.
-    - [ ] **Doing** — Step 3: the commands, in the piano roll, event list and arrangement. Built, awaiting trial.
-    - [ ] **To do** — Step 4: design, decisions, grammar, README and the manual. Review.
+    - [x] **Done** — Step 3: the commands, in the piano roll, event list and arrangement. Accepted on trial 28 December 2026.
+    - [ ] **Doing** — Step 4: design, decisions, grammar, README and the manual. Review.
 - [ ] **To do** — Ghost notes, with remembered per-track choices (brought forward from milestone 15, 18 December 2026). See [design.md](design.md#views).
     - [ ] **To do** — Decide whether percussion tracks' ghosts are ticks in time rather than at their pitches (suggested 20 December 2026).
     - [ ] **To do** — A settings draft showing the notes a transform takes away (Split's, filter's) as ghosts where they were, so a draft that empties the view isn't disconcerting (asked for on trial, 4 December 2026).
