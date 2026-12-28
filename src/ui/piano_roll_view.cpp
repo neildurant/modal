@@ -2089,11 +2089,12 @@ std::vector<GhostDrum> PianoRollView::bandRows() const
     {
         return {};
     }
-    // Up to six, or fewer in a small window, always leaving most of the space to the notes.
+    // As many as ghostdrums says, or fewer in a small window, two of the band's rows to each
+    // three pitches' height keeping it to a third of the space.
     const int rows =
         (layout_.main.height - rulerRows() * cell_.height - laneHeight()) / cell_.height;
     return ghostDrums(document_.song(), host_.ghostsShown(*id),
-                      static_cast<std::size_t>(std::clamp(rows / 3, 0, kMostBandRows)));
+                      static_cast<std::size_t>(std::clamp(rows / 2, 0, ghostDrums_)));
 }
 
 int PianoRollView::bandRowHeight() const

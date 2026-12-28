@@ -191,6 +191,10 @@ Settings::Settings()
                   "rather than shading the black keys'",
                   false),
           setting("ghosts", "Whether the piano roll shows the ghosts chosen for each track", true),
+          setting("ghostdrums",
+                  "The most drums shown in the band percussion ghosts have in the piano roll, "
+                  "those played most first",
+                  std::int64_t{6}, 1, 24),
           setting("chordnames",
                   "Whether the piano roll's and arrangement's rulers name the chords of the "
                   "cursor's track",

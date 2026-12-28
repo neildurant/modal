@@ -58,11 +58,10 @@ public:
     static constexpr std::array<std::int64_t, 5> kPageSizes{1, 2, 4, 8, 16};
     static constexpr std::size_t kDefaultPageSize = 2; // four bars
 
-    static constexpr int kMostBandRows = 6; // the drums percussion ghosts' band shows
-    static constexpr int kKeyColumns = 5;   // the keyboard's note names, and a space
-    static constexpr int kRulerRows = 3; // the sections and labels, marks, and bar numbers, above,
-                                         // with the tempo strip's and take bands' as needed
-    static constexpr int kLaneRows = 3;  // the lane, at its usual height
+    static constexpr int kKeyColumns = 5; // the keyboard's note names, and a space
+    static constexpr int kRulerRows = 3;  // the sections and labels, marks, and bar numbers, above,
+                                          // with the tempo strip's and take bands' as needed
+    static constexpr int kLaneRows = 3;   // the lane, at its usual height
 
     // The document and the host outlive the view.
     PianoRollView(core::Document& document, ViewHost& host);
@@ -75,6 +74,8 @@ public:
     // (gridadvance).
     void setGridAdvance(bool grid) { gridAdvance_ = grid; }
     bool gridAdvance() const { return gridAdvance_; }
+    // The most drums the band percussion ghosts show in has rows for (ghostdrums).
+    void setGhostDrums(int most) { ghostDrums_ = most; }
 
     enum class FoldMode : std::uint8_t
     {
@@ -673,6 +674,7 @@ private:
     mutable std::optional<FoldCache> foldCache_;
     std::chrono::milliseconds chordWindow_{30};
     std::chrono::milliseconds nudge_{5};
+    int ghostDrums_ = 6;
     bool gridAdvance_ = false;
     bool inLane_ = false;
     bool pedalValues_ = false; // a pedal's lane showing its values, not its regions (, c v)

@@ -130,6 +130,7 @@ After keys that start longer bindings, such as `g`, `z`, `]` or the leader, and 
 | `notenames` | `on` | Show the pitch or drum name inside piano-roll notes when it fits. `, T n` toggles it |
 | `scalerows` | `off` | Tint the piano roll's rows in the key's scale, its tonic's more, rather than shading the black keys'. `zs` or `, T k` toggles it |
 | `ghosts` | `on` | Show the ghosts chosen for each track behind the piano roll's notes. `, T G` toggles it, and choosing a ghost turns it on |
+| `ghostdrums` | `6` | The most drums shown in the band percussion ghosts have in the piano roll, those played most in the song first (1 to 24). The band takes no more than a third of the space, so a small window can show fewer |
 | `chordnames` | `off` | Name the cursor's track's chords in a row of the piano roll's and arrangement's rulers, the chord-name lane. `, T c` toggles it |
 | `rewind`     | `on`    | Whether the play-from marker, which Space plays from, stays put when playback stops (`on`), or moves to where it stopped (`off`) |
 

@@ -3274,8 +3274,18 @@ TEST_CASE("the ghosts' band takes rows from the notes, leaving the cursor in vie
     r.press(Key::of(NamedKey::Enter));
     REQUIRE(lit(U"C0"));
     r.type(U"[g");
-    // Fewer than six in so short a window.
     CHECK(!bandTicks(r.ws).empty());
-    CHECK(bandTicks(r.ws).size() < 6);
+    CHECK(bandTicks(r.ws).size() <= 6);
     CHECK(lit(U"C0"));
+    // Never all ten in so short a window, however many are asked for.
+    r.ws.pianoRoll().setGhostDrums(24);
+    CHECK(bandTicks(r.ws).size() < 10);
+    CHECK(lit(U"C0"));
+    // In a tall one, six until asked for more or fewer.
+    r.ws.resize(120 * kCell.width, 120 * kCell.height, kCell);
+    CHECK(bandTicks(r.ws).size() == 10);
+    r.ws.pianoRoll().setGhostDrums(6);
+    CHECK(bandTicks(r.ws).size() == 6);
+    r.ws.pianoRoll().setGhostDrums(2);
+    CHECK(bandTicks(r.ws).size() == 2);
 }
