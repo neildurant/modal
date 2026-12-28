@@ -6469,13 +6469,21 @@ void PianoRollView::addRegions(Frame& frame) const
     // ramp's are, as made rather than played, framed together over its time with a light tint,
     // and its symbol in the row above its highest note, all under the track's own notes, which
     // it can overlap; the one the cursor's on as the current note is, framed in the cursor's
-    // colour. A muted one in grey.
+    // colour, and while selecting, those the selection takes instead, as notes are (28 December
+    // 2026). A muted one in grey.
     if (trackId())
     {
         const auto objects = shownChordObjects();
         const auto voicings = core::chordObjectVoicings(objects);
         const auto links = core::chordLinks(objects);
-        const auto here = chordDraft_ ? std::optional{chordDraft_->index} : currentChordObject();
+        // None with only matches of a search selected, which are the track's own events.
+        std::vector<std::size_t> standing;
+        if (chordDraft_)
+            standing.push_back(chordDraft_->index);
+        else if (span && !(selection && selection->filter))
+            standing = chordObjectsIn(span->first, span->second, true);
+        else if (const auto here = selecting() ? std::nullopt : currentChordObject())
+            standing.push_back(*here);
         const int inset = std::max(h / 8, 1);
         const int t = std::max(lineWidth, 1);
         for (std::size_t i = 0; i < objects.size(); ++i)
@@ -6486,7 +6494,7 @@ void PianoRollView::addRegions(Frame& frame) const
             {
                 continue;
             }
-            const bool onIt = here == i;
+            const bool onIt = std::ranges::find(standing, i) != standing.end();
             const auto role = onIt ? Role::NoteSelected : object.muted ? Role::Dim : Role::Accent;
             const int x0 = scale.toX(std::max(object.start, p.start));
             const int x1 = scale.toX(std::min(object.end(), p.end));

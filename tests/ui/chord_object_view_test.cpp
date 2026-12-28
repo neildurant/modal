@@ -2006,3 +2006,44 @@ TEST_CASE("q and the quantise transform move chord objects with notes")
               "1 chord object left where it was, as another is nearer its grid line");
     }
 }
+
+TEST_CASE("in the piano roll the chord objects a selection takes stand out, as notes do")
+{
+    // Asked for on trial, 28 December 2026.
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    t.document.edit("Clear", {}, [&](core::Song& song)
+                    { song.updateEvents(id, [](core::EventList& events) { events = {}; }); });
+    t.ws.refresh();
+    const auto standing = [&]
+    {
+        int count = 0;
+        for (const auto& region : t.ws.frame())
+            for (const auto& shape : region.under)
+                count += shape.role == Role::NoteSelected ? 1 : 0;
+        return count;
+    };
+    const auto one = standing(); // the C, under the cursor
+    REQUIRE(one > 0);
+    t.type(U"v");
+    CHECK(standing() == one);
+    t.type(U"}"); // to the end, taking the F too
+    CHECK(standing() == 2 * one);
+    t.type(U"\x1b");
+
+    // From inside the C on, it isn't taken, though the cursor started on it.
+    t.type(U"gr");
+    t.goToBeat(2);
+    t.type(U"v");
+    CHECK(standing() == 0);
+    t.type(U"\x1b");
+    CHECK(standing() == one);
+
+    // A box takes those whose lowest note it holds.
+    t.type(U"0");
+    REQUIRE(t.view().cursor().pitch == 64);
+    t.ws.handle(Key::typed(U'v', kCtrl), 0);
+    CHECK(standing() == 0);
+    t.type(U"jjjj");
+    CHECK(standing() == one);
+}
