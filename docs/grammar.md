@@ -105,7 +105,7 @@ If several drum pitches match, choose by name, MIDI number and the number of not
 | `d` `y` | Delete, yank |
 | `>` `<` | Transpose up and down a semitone |
 | `t` `T` | Shift later and earlier by a grid step |
-| `q` | Quantise notes' starts to the grid; with pedalling there, as `quantizepedal` says (by default the pedalling goes with its notes) |
+| `q` | Quantise notes' and chord objects' starts to the grid (chord objects that touch still do, and of two nearest one line the further stays); with pedalling there, as `quantizepedal` says (by default the pedalling goes with its notes) |
 | `^` | Velocity: asks for a value (`80`), a change (`+10`) or a percentage (`80%`) |
 | `~` | Humanise: a little at random in time (`humanizetime`) and velocity (`humanizevel`) |
 | `!` | Transform: then a transform's key (see Transforms) |

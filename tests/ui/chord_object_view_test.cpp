@@ -1913,3 +1913,96 @@ TEST_CASE("the leader then h and s tries other chords in place of one, and keeps
         CHECK(t.ws.message().find("finds chords in notes") != std::string::npos);
     }
 }
+
+TEST_CASE("q and the quantise transform move chord objects with notes")
+{
+    // Agreed 28 December 2026.
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto late = t.q / 12;
+    const auto put = [&](core::Tick firstEnd, core::Tick second)
+    {
+        t.document.edit(
+            "Late", {},
+            [&](core::Song& song)
+            {
+                song.updateTrack(id,
+                                 [](core::Track& track) { track.grid = core::NoteFraction{1, 4}; });
+                song.updateEvents(id,
+                                  [&](core::EventList& events)
+                                  {
+                                      events = {};
+                                      events.insert({2 * t.q + late, core::Note{64, 90, t.q}});
+                                      events.insert({second + late, core::ControlChange{64, 127}});
+                                  });
+                song.updateTrackContent(id,
+                                        [&](core::EventList&, std::vector<core::ControllerRamp>&,
+                                            std::vector<core::ChordObject>& chords)
+                                        {
+                                            chords = {chordObject("C", late, firstEnd - late),
+                                                      chordObject("F", second, 2 * t.q)};
+                                        });
+            });
+        t.ws.refresh();
+    };
+    const auto chords = [&] { return t.document.song().chordObjects(id); };
+    put(4 * t.q + late, 4 * t.q + late);
+    const auto before = t.document.song();
+    SECTION("both, in one undo step, touching still")
+    {
+        t.type(U"2qq");
+        REQUIRE(chords().size() == 2);
+        CHECK(chords()[0].start == 0);
+        CHECK(chords()[0].end() == 4 * t.q);
+        CHECK(chords()[1].start == 4 * t.q);
+        CHECK(t.document.song().events(id).all()[0].tick == 2 * t.q);
+        // The pedal goes with the chord before it.
+        CHECK(t.document.song().events(id).all()[1].tick == 4 * t.q + late);
+        t.type(U"u");
+        CHECK(t.document.song() == before);
+    }
+    SECTION("the transform, with its settings")
+    {
+        t.type(U"v7l:quantize 1/4 strength=50 swing=50 move=starts pedals=stay\n");
+        CHECK(chords()[0].start == late - late * 50 / 100);
+        CHECK(chords()[0].end() == chords()[1].start);
+    }
+    SECTION("the transform's panel shows them moved before they're kept")
+    {
+        t.type(U"v7l,xq");
+        CHECK(chords()[0].start == 0);
+        CHECK(chords()[1].start == 4 * t.q);
+        t.type(U"\x1b");
+        CHECK(t.document.song() == before);
+    }
+    SECTION("and keeps them as one undo step")
+    {
+        t.type(U"v7l,xq");
+        t.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+        CHECK(chords()[1].start == 4 * t.q);
+        t.type(U"u");
+        CHECK(t.document.song() == before);
+    }
+    SECTION("a bar with only a chord object, and one in the arrangement")
+    {
+        t.document.edit("Clear", {}, [&](core::Song& song)
+                        { song.updateEvents(id, [](core::EventList& events) { events = {}; }); });
+        t.ws.refresh();
+        t.type(U"qq");
+        CHECK(chords()[0].start == 0);
+        CHECK(chords()[1].start == 4 * t.q + late);
+        t.type(U"u");
+        t.ws.show(ViewKind::Arrangement);
+        t.type(U"qq");
+        CHECK(chords()[0].start == 0);
+    }
+    SECTION("two nearest one line: the further stays, and it says so")
+    {
+        put(t.q / 4, t.q / 3);
+        t.type(U"qq");
+        CHECK(chords()[0].start == 0);
+        CHECK(chords()[1].start == t.q / 3);
+        CHECK(t.ws.message() ==
+              "1 chord object left where it was, as another is nearer its grid line");
+    }
+}

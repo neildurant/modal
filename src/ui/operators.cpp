@@ -2719,29 +2719,63 @@ bool Workspace::quantize(const OperatorTarget& target, bool pedals, const Quanti
         title += ", swung " + std::to_string(how.swing) + "%";
     }
     title += pedals ? ", with its pedalling" : "";
-    return changeEvents(
+    const auto stepOf = [&](core::TrackId track)
+    {
+        return std::max<core::Tick>(how.grid.value_or(song.track(track)->grid).toTicks(song.ppqn()),
+                                    1);
+    };
+    // An end may go onto the song's end, as a note can end there; a start may not, whatever
+    // moves (found in a code review, November 2026).
+    const auto nearestEnd = [&](core::TrackId track, core::Tick tick)
+    { return core::nearestGridLine(song.meter(track), tick, stepOf(track), how.swing); };
+    const auto nearest = [&](core::TrackId track)
+    {
+        return [&, track](core::Tick tick)
+        {
+            const auto to = nearestEnd(track, tick);
+            return to < song.end() ? to : tick;
+        };
+    };
+    const auto settings = [&](core::TrackId track)
+    {
+        return core::QuantizeHow{.strength = how.strength,
+                                 .move = how.move,
+                                 .step = [step = stepOf(track)](core::Tick) { return step; },
+                                 .nearestEnd = [&, track](core::Tick tick)
+                                 { return nearestEnd(track, tick); }};
+    };
+    // Chord objects move as notes do (agreed 28 December 2026), the pedalling with them.
+    const auto chordsOf = [&](const OperatorTarget::Part& part)
+    {
+        const auto track = part.target.track;
+        return core::quantizeChordObjects(song.chordObjects(track), part.chords, nearest(track),
+                                          settings(track), [&](core::Tick tick)
+                                          { return song.sectionStart(song.sectionAt(tick) + 1); });
+    };
+    std::size_t left = 0;
+    const bool done = changeEvents(
         title, target,
         [&](const core::EventList& events, const auto& part)
         {
-            const auto& meter = song.meter(part.target.track);
-            const auto step = std::max<core::Tick>(
-                how.grid.value_or(song.track(part.target.track)->grid).toTicks(song.ppqn()), 1);
-            const auto nearest = [&](core::Tick tick)
-            {
-                // Not onto the song's end, where nothing can start.
-                const auto to = core::nearestGridLine(meter, tick, step, how.swing);
-                return to < song.end() ? to : tick;
-            };
-            // An end may go onto it, as a note can end there; a start may not, whatever moves
-            // (found in a code review, November 2026).
-            const auto nearestEnd = [&](core::Tick tick)
-            { return core::nearestGridLine(meter, tick, step, how.swing); };
-            return core::quantize(events, part.events, nearest, pedals,
-                                  {.strength = how.strength,
-                                   .move = how.move,
-                                   .step = [step](core::Tick) { return step; },
-                                   .nearestEnd = nearestEnd});
+            auto with = settings(part.target.track);
+            if (pedals && !part.chords.empty() && !part.target.take)
+                with.alsoMoved = chordsOf(part).moved;
+            return core::quantize(events, part.events, nearest(part.target.track), pedals, with);
+        },
+        [&](std::vector<core::ChordObject>& objects, const OperatorTarget::Part& part)
+        {
+            auto quantized = chordsOf(part);
+            objects = std::move(quantized.objects);
+            left += quantized.leftInPlace;
+            return true;
         });
+    if (left > 0)
+        setMessage(left == 1 ? std::string{"1 chord object left where it was, as another is "
+                                           "nearer its grid line"}
+                             : std::to_string(left) + " chord objects left where they were, as "
+                                                      "others are nearer their grid lines",
+                   MessageKind::Information);
+    return done;
 }
 
 bool Workspace::cleanControlsAsked(std::string_view name, const OperatorTarget& target,
