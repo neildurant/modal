@@ -2847,3 +2847,102 @@ TEST_CASE("zs tints the rows in the key's scale, its tonic's more, by the key in
     CHECK(at(scale, eb->y + kCell.height, eb->x));
     CHECK_FALSE(at(scale, eb->y + 2 * kCell.height, eb->x));
 }
+
+namespace
+{
+
+// The ghosts drawn, each by the faint fill inside its outline.
+std::vector<Rect> ghostsDrawn(const Workspace& ws)
+{
+    std::vector<Rect> found;
+    const auto frame = ws.frame();
+    for (const auto& region : frame)
+        for (const auto& fill : region.under)
+            if (fill.role == Role::Dim && fill.alpha == 45)
+                found.push_back(fill.rect);
+    return found;
+}
+
+} // namespace
+
+TEST_CASE("]g and [g show one other track as a ghost, coming round through none")
+{
+    Rolling r{GENERATE(core::kPpqn, core::Ppqn{96})};
+    r.document.edit("Add", {}, [](core::Song& song) { song.addTrack("Keys"); });
+    const auto tracks = r.document.song().tracks();
+    const auto bass = tracks[0]->id();
+    const auto lead = tracks[1]->id();
+    const auto keys = tracks[2]->id();
+    const auto ghosts = [&] { return r.document.song().track(bass)->ghosts; };
+    using Ids = std::vector<core::TrackId>;
+
+    r.type(U"]g");
+    CHECK(ghosts() == Ids{lead});
+    CHECK(r.ws.message() == "Ghost: track 2, Lead");
+    r.type(U"]g");
+    CHECK(ghosts() == Ids{keys});
+    r.type(U"]g");
+    CHECK(ghosts().empty());
+    CHECK(r.ws.message() == "No ghosts");
+    r.type(U"[g");
+    CHECK(ghosts() == Ids{keys});
+    r.type(U"2[g");
+    CHECK(ghosts().empty());
+
+    // From several, the track after this one alone.
+    r.document.edit("Ghosts", {}, [&](core::Song& song)
+                    { song.updateTrack(bass, [&](core::Track& t) { t.ghosts = {lead, keys}; }); });
+    r.type(U"]g");
+    CHECK(ghosts() == Ids{lead});
+    // Steps in a row undo together.
+    r.type(U"]g");
+    r.type(U"u");
+    CHECK(ghosts() == Ids{lead, keys});
+
+    // Visual mode goes on, and the lane takes them too.
+    r.type(U"v]g");
+    CHECK(ghosts() == Ids{lead});
+    CHECK(contains(r.statusText(), U"VISUAL"));
+    r.press(Key::of(NamedKey::Escape));
+    r.type(U"gl]g");
+    CHECK(ghosts() == Ids{keys});
+}
+
+TEST_CASE("a song's only track has no ghost to show")
+{
+    Rolling r;
+    r.document.edit("Delete", {},
+                    [](core::Song& song) { song.removeTrack(song.tracks()[1]->id()); });
+    r.type(U"]g");
+    CHECK(r.ws.message() == "There's no other track to show as a ghost");
+}
+
+TEST_CASE("ghosts are drawn at their pitches, less muted notes, and aren't the track's to edit")
+{
+    Rolling r{GENERATE(core::kPpqn, core::Ppqn{96})};
+    r.ws.resize(120 * kCell.width, 120 * kCell.height, kCell); // every pitch they're at in view
+    r.ws.run("track-next", 0);
+    CHECK(ghostsDrawn(r.ws).empty());
+    r.type(U"]g"); // round from this one, the last, to the bass
+    const auto bass = r.document.song().tracks()[0]->id();
+    const auto lead = r.document.song().tracks()[1]->id();
+    REQUIRE(r.document.song().track(lead)->ghosts == std::vector{bass});
+    // G1 and E1 together, three rows apart, and A2 in bar 2, of the four bars in view.
+    const auto drawn = ghostsDrawn(r.ws);
+    REQUIRE(drawn.size() == 3);
+    CHECK(drawn[0].x == drawn[1].x);
+    CHECK(drawn[1].y - drawn[0].y == 3 * kCell.height);
+    CHECK(drawn[2].x > drawn[0].x);
+
+    r.document.edit("Mute", {}, [&](core::Song& song)
+                    { song.updateEvents(bass, [](core::EventList& e) { e.setMuted(0, true); }); });
+    CHECK(ghostsDrawn(r.ws).size() == 2);
+    // A muted track still shows.
+    r.document.edit("Mute", {}, [&](core::Song& song)
+                    { song.updateTrack(bass, [](core::Track& t) { t.mute = true; }); });
+    CHECK(ghostsDrawn(r.ws).size() == 2);
+    // Selecting everything and deleting takes none of the bass's notes.
+    const auto before = r.document.song().events(bass);
+    r.type(U"ggVGd");
+    CHECK(r.document.song().events(bass) == before);
+}

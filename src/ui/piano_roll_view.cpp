@@ -160,6 +160,14 @@ constexpr std::array kCommands{
     CommandInfo{.name = "cursor-chord-down",
                 .description = "Down to the chord's next note, {count} times",
                 .count = true},
+    CommandInfo{.name = "ghost-next",
+                .description = "Show the next track's notes as a ghost behind this one's, or none "
+                               "on coming round to this track, {count} tracks on",
+                .count = true},
+    CommandInfo{.name = "ghost-previous",
+                .description = "Show the notes of the track before as a ghost behind this one's, "
+                               "or none on coming round to this track, {count} tracks back",
+                .count = true},
     CommandInfo{.name = "lane-go", .description = "Into the lane, below the notes"},
     CommandInfo{.name = "lane-choose",
                 .description = "Choose what the lane shows: velocity, a controller, pitch bend "
@@ -288,6 +296,7 @@ constexpr std::uint8_t kDimmed = 150;         // and of the shade over a note's 
 constexpr std::uint8_t kHeldLine = 110;       // and of the line a controller's values hold along
 constexpr std::uint8_t kControllerBar = 160;  // and of a controller's events' bars
 constexpr std::uint8_t kMutedNote = 140;      // and of a muted note or event, in grey
+constexpr std::uint8_t kGhostFill = 45;       // and inside a ghost's outline, in grey
 constexpr std::uint8_t kRampTint = 36;        // and of a ramp's span
 constexpr std::uint8_t kCurrentRampTint = 64; // and of the one the cursor's in
 constexpr std::uint8_t kRampCurve = 200;      // and of its curve
@@ -3499,6 +3508,45 @@ void PianoRollView::showLane(const core::Lane& shown, bool chosen)
     }
 }
 
+bool PianoRollView::stepGhost(int by)
+{
+    // Round the tracks from the only ghost, or from this track with none or several. This
+    // track's own turn shows none, so stepping on always comes back to a plain view.
+    const auto id = trackId();
+    if (!id)
+    {
+        return false;
+    }
+    const auto tracks = document_.song().tracks();
+    if (tracks.size() < 2)
+    {
+        host_.refuse("There's no other track to show as a ghost", MessageKind::Information);
+        return true;
+    }
+    const auto& ghosts = document_.song().track(*id)->ghosts;
+    const auto from = ghosts.size() == 1 ? ghosts.front() : *id;
+    const auto at = std::ranges::find(tracks, from, [](const auto& track) { return track->id(); }) -
+                    tracks.begin();
+    const auto size = std::ssize(tracks);
+    const auto to = static_cast<std::size_t>(((at + by) % size + size) % size);
+    const auto ghost = tracks[to]->id();
+    const bool none = ghost == *id;
+    const auto said = none ? std::string{"No ghosts"}
+                           : "Ghost: track " + std::to_string(to + 1) + ", " + tracks[to]->name;
+    // Steps one after another undo together, on each track.
+    changeTrack("Ghosts of " + trackName(), "ghosts " + std::to_string(id->value),
+                [&](core::Track& track)
+                {
+                    track.ghosts.clear();
+                    if (!none)
+                    {
+                        track.ghosts.push_back(ghost);
+                    }
+                });
+    host_.setMessage(said, MessageKind::Information);
+    return true;
+}
+
 bool PianoRollView::stepLane(int by)
 {
     // Through what the track has: velocity, the song's tempo (decided 8 December 2026, as what's
@@ -4283,6 +4331,10 @@ std::optional<bool> PianoRollView::run(std::string_view command, int count)
     {
         return stepLane(command == "lane-controller-next" ? std::max(count, 1)
                                                           : -std::max(count, 1));
+    }
+    if (command == "ghost-next" || command == "ghost-previous")
+    {
+        return stepGhost(command == "ghost-next" ? std::max(count, 1) : -std::max(count, 1));
     }
     if (!inLane_)
     {
@@ -6462,6 +6514,49 @@ void PianoRollView::addRegions(Frame& frame) const
                 const int a = scale.toX(std::max(down, p.start));
                 const int b = scale.toX(std::min(up, p.end));
                 notes.under.push_back({{a, 0, b - a, notesHeight}, Role::Note, 22});
+            }
+        }
+    }
+    // Ghosts (agreed 28 December 2026): other tracks' notes as the comp plays them, those chord
+    // objects make included and muted ones left out, outlined in grey with a faint fill behind the
+    // track's own.
+    if (selectedTrack)
+    {
+        const int inset = std::max(h / 8, 1);
+        const int t = std::max(lineWidth, 1);
+        for (const auto ghost : selectedTrack->ghosts)
+        {
+            const auto& sounding = song.soundingEvents(ghost);
+            for (const auto& event : sounding.all())
+            {
+                if (event.tick >= p.end)
+                {
+                    break;
+                }
+                const auto* note = std::get_if<core::Note>(&event.data);
+                const auto end =
+                    event.tick + (note != nullptr ? std::max<core::Tick>(note->duration, 1) : 0);
+                if (note == nullptr || event.muted || end <= p.start || !shown(note->pitch))
+                {
+                    continue;
+                }
+                const int x0 = scale.toX(std::max(event.tick, p.start));
+                const int x1 = scale.toX(std::min(end, p.end));
+                const Rect box{x0, rowOf(note->pitch) * h + inset, std::max(x1 - x0 - 1, 1),
+                               h - 2 * inset};
+                notes.under.push_back({box, Role::Dim, kGhostFill});
+                notes.under.push_back({{box.x, box.y, box.width, t}, Role::Dim});
+                notes.under.push_back({{box.x, box.y + box.height - t, box.width, t}, Role::Dim});
+                // No side where it goes on past the page.
+                if (event.tick >= p.start)
+                {
+                    notes.under.push_back({{box.x, box.y, t, box.height}, Role::Dim});
+                }
+                if (end <= p.end)
+                {
+                    notes.under.push_back(
+                        {{box.x + box.width - t, box.y, t, box.height}, Role::Dim});
+                }
             }
         }
     }

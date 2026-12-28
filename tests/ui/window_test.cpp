@@ -37,6 +37,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -1151,6 +1152,60 @@ TEST_CASE("a sample of the chord-name lane", "[.sample]")
             window->draw(view.frame(), *builtInTheme(theme));
             CHECK(window->saveFrame(base + "-chords-" + name + "-" + theme + ".bmp"));
         }
+    }
+}
+
+TEST_CASE("a sample of ghost notes", "[.sample]")
+{
+    // MODAL_CHORDS_FILE names a MIDI file, MODAL_CHORDS_TRACK part of a track's name,
+    // MODAL_GHOSTS its ghosts' numbers in the song, as 2,5, and MODAL_CHORDS_BAR the bar.
+    auto window = offscreen(1400, 1000);
+    const char* path = std::getenv("MODAL_SAMPLE_BMP");
+    std::string base = path != nullptr ? path : "sample.bmp";
+    base = base.substr(0, base.rfind('.'));
+    const char* file = std::getenv("MODAL_CHORDS_FILE");
+    const char* ghosts = std::getenv("MODAL_GHOSTS");
+    REQUIRE(file != nullptr);
+    REQUIRE(ghosts != nullptr);
+    const char* named = std::getenv("MODAL_CHORDS_TRACK");
+    const char* at = std::getenv("MODAL_CHORDS_BAR");
+    auto imported = modal::core::importSmfFile(file);
+    REQUIRE(imported.song);
+    auto& song = *imported.song;
+    std::vector<modal::core::TrackId> behind;
+    std::istringstream numbers{ghosts};
+    for (std::string number; std::getline(numbers, number, ',');)
+        behind.push_back(song.tracks()[static_cast<std::size_t>(std::stoi(number) - 1)]->id());
+    std::size_t down = 0;
+    while (named != nullptr && down + 1 < song.tracks().size() &&
+           song.tracks()[down]->name.find(named) == std::string::npos)
+        ++down;
+    song.updateTrack(song.tracks()[down]->id(),
+                     [&](modal::core::Track& track) { track.ghosts = behind; });
+    // MODAL_MUTE_EVERY mutes every so many of the track's own notes, to compare.
+    if (const char* every = std::getenv("MODAL_MUTE_EVERY"))
+        song.updateEvents(song.tracks()[down]->id(),
+                          [&](modal::core::EventList& events)
+                          {
+                              int count = 0;
+                              for (std::size_t i = 0; i < events.size(); ++i)
+                                  if (std::holds_alternative<modal::core::Note>(events[i].data))
+                                      events.setMuted(i, ++count % std::atoi(every) == 0);
+                          });
+    modal::core::Document document{std::move(song)};
+    CommandRegistry registry;
+    Workspace view{registry, document};
+    view.resize(window->pixelWidth(), window->pixelHeight(), window->cellSize());
+    view.run("view-arrangement", 0);
+    for (std::size_t i = 0; i < down; ++i)
+        view.handle(Key::typed(U'j'), 0);
+    for (int bar = 1; at != nullptr && bar < std::atoi(at); ++bar)
+        view.handle(Key::typed(U'l'), 0);
+    view.run("view-piano-roll", 0);
+    for (const auto* theme : {"darker", "light"})
+    {
+        window->draw(view.frame(), *builtInTheme(theme));
+        CHECK(window->saveFrame(base + "-ghosts-" + theme + ".bmp"));
     }
 }
 

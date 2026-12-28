@@ -1576,7 +1576,7 @@ A stretch in the piano roll moved the notes alone, leaving carefully timed pedal
 
 ## Ghost notes (28 December 2026)
 
-**Alike, in grey outline.** Tracks have no colours of their own to give their ghosts. A muted note is filled in grey and a search's match outlined in its own colour, so a grey outline is neither.
+**Alike, in grey outline.** Tracks have no colours of their own to give their ghosts. A muted note is filled in grey and a search's match outlined in its own colour, so a grey outline is neither. Of three looks rendered, the outline has a faint fill, as an outline alone looked unfinished and a fainter one was lost against the grid; beside muted notes, whose fill is about three times as strong and has no outline, the two still read apart.
 
 **A tick list rather than number keys.** The first design had number keys toggle tracks in a hint menu, which stops working past nine. The list importing tracks uses takes any number, and its numbers are only for reference.
 
@@ -1585,5 +1585,7 @@ A stretch in the piano roll moved the notes alone, leaving carefully timed pedal
 **Folding is left alone**, as rows for the ghosts would undo what it's for.
 
 **`, T G`** rather than the first design's `, v g`, as `, v` is now for views and `, T` for toggles; `, T g` is grid advance.
+
+**Stepping comes round through none.** `]g` and `[g` give the current track its place in the round, showing no ghosts there, so the same keys that show a ghost also take it away.
 
 **Copying goes by name.** Track IDs belong to a song, so in another song a copied track's ghosts are found by name, as sections' tracks are.

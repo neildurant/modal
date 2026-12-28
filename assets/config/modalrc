@@ -130,6 +130,14 @@ vmap <leader>ty track-yank        "Yank the selected whole tracks"
 vmap <leader>tD track-duplicate   "Duplicate the selected tracks"
 vmap <leader>tg track-merge       "Merge the selected tracks into another"
 
+" Ghosts: other tracks' notes, outlined in grey behind this track's in the piano roll. ]g and [g
+" show one track at a time, coming round through none.
+keysection "Ghost notes"
+nmap ]g         ghost-next        "Next track as a ghost"
+nmap [g         ghost-previous    "Track before as a ghost"
+vmap ]g         ghost-next        "Next track as a ghost"
+vmap [g         ghost-previous    "Track before as a ghost"
+
 " Recording: arming tracks and sending MIDI input through to them
 keysection "Recording"
 ngroup <leader>r "Recording"

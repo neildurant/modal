@@ -488,6 +488,8 @@ private:
     // , c c: opens the list of lanes to choose from; ]c and [c: the track's next or previous.
     bool chooseLane();
     bool stepLane(int by);
+    // Shows the track so many on from the ghost shown as the only one.
+    bool stepGhost(int by);
     // The lanes offered, in the list's order, with how each is shown.
     std::vector<std::pair<core::Lane, std::string>> laneChoices() const;
     // The lane's own commands: k, j, K, J, Enter and Tab there.
