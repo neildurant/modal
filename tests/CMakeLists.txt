@@ -125,6 +125,7 @@ add_executable(modal_tests
     ui/tempo_strip_test.cpp
     ui/recent_songs_test.cpp
     ui/ghost_drums_test.cpp
+    ui/taken_notes_test.cpp
     ui/track_import_test.cpp
     ui/tracks_view_test.cpp
     ui/takes_view_test.cpp

@@ -650,6 +650,10 @@ private:
     bool scaleRows() const override { return scaleRows_; }
     std::vector<core::TrackId> ghostsShown(core::TrackId track) const override;
     core::GhostPercussion ghostPercussionShown(core::TrackId track) const override;
+    const core::Song* songBeforeDraft() const override
+    {
+        return settingsDraft_ ? &document_.underlying() : nullptr;
+    }
     void showGhosts() override;
     bool sustainTails() const override { return sustainTails_; }
     bool sustainTint() const override { return sustainTint_; }

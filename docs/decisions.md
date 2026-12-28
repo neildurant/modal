@@ -1590,6 +1590,8 @@ A stretch in the piano roll moved the notes alone, leaving carefully timed pedal
 
 **Stepping comes round through none.** `]g` and `[g` give the current track its place in the round, showing no ghosts there, so the same keys that show a ghost also take it away.
 
+**What a draft takes away is told by comparing.** The notes gone from their places are taken away if every note left is where one was. A list of the transforms that remove notes would need keeping up, and ghosts of where moved notes were would crowd a transposition, which can be seen well enough.
+
 **Copying goes by name.** Track IDs belong to a song, so in another song a copied track's ghosts are found by name, as sections' tracks are.
 
 ## Notes out of view (28 December 2026)

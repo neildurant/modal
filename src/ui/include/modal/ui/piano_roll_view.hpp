@@ -200,6 +200,8 @@ public:
     // The track's lane height, , c h, and the lane's height in pixels from it.
     core::LaneHeight laneSize() const;
     int laneHeight() const;
+    // The notes the settings being tried take away from what's being edited.
+    std::vector<core::Event> draftTakes() const;
     // The band percussion ghosts show in, above the lane: its rows, one's height and all of it.
     std::vector<GhostDrum> bandRows() const;
     int bandRowHeight() const;

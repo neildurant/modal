@@ -3289,3 +3289,41 @@ TEST_CASE("the ghosts' band takes rows from the notes, leaving the cursor in vie
     r.ws.pianoRoll().setGhostDrums(2);
     CHECK(bandTicks(r.ws).size() == 2);
 }
+
+TEST_CASE("notes the settings being tried take away show as ghosts until they're settled")
+{
+    Rolling r{GENERATE(core::kPpqn, core::Ppqn{96})};
+    r.ws.resize(120 * kCell.width, 120 * kCell.height, kCell);
+    const auto bass = r.document.song().tracks()[0]->id();
+    const auto all = r.document.song().events(bass);
+    CHECK(ghostsDrawn(r.ws).empty());
+
+    // Split, bar 1's G1 and E1: G1 and above going, a ghost where it was.
+    r.type(U"!!yG1");
+    r.press(Key::of(NamedKey::Enter));
+    REQUIRE(r.document.song().events(bass).size() == all.size() - 1);
+    CHECK(ghostsDrawn(r.ws).size() == 1);
+    const auto place = ghostsDrawn(r.ws).front();
+    // Shown even with other tracks' ghosts hidden, as it's no track's.
+    r.ws.setGhosts(false);
+    CHECK(ghostsDrawn(r.ws) == std::vector{place});
+    // Escape, and it's the note again.
+    r.press(Key::of(NamedKey::Escape));
+    CHECK(r.document.song().events(bass) == all);
+    CHECK(ghostsDrawn(r.ws).empty());
+    // Kept, it's gone.
+    r.type(U"!!yG1");
+    r.press(Key::of(NamedKey::Enter));
+    r.press(Key::of(NamedKey::Enter, kCtrl));
+    CHECK(r.document.song().events(bass).size() == all.size() - 1);
+    CHECK(ghostsDrawn(r.ws).empty());
+}
+
+TEST_CASE("a folded view keeps the rows of notes the settings being tried take away")
+{
+    Rolling r;
+    r.type(U"za");
+    r.type(U"!!yG1");
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(ghostsDrawn(r.ws).size() == 1);
+}

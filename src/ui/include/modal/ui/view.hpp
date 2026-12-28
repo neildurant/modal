@@ -292,6 +292,8 @@ public:
     {
         return core::GhostPercussion::Pitches;
     }
+    // The song as it was before the settings being tried, while a settings panel is open.
+    virtual const core::Song* songBeforeDraft() const { return nullptr; }
     // Shows ghosts again if they're hidden, as choosing one does.
     virtual void showGhosts() {}
     virtual const TakeChoice* takeChoice() const { return nullptr; }

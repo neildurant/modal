@@ -15,6 +15,7 @@
 #include <modal/ui/musical_time.hpp>
 #include <modal/ui/piano_roll_view.hpp>
 #include <modal/ui/ramp_fields.hpp>
+#include <modal/ui/taken_notes.hpp>
 #include <modal/ui/time_motions.hpp>
 #include <modal/ui/view_parts.hpp>
 #include <modal/ui/view_state.hpp>
@@ -2082,6 +2083,23 @@ int PianoRollView::noteRows() const
                     1);
 }
 
+std::vector<core::Event> PianoRollView::draftTakes() const
+{
+    const auto* before = host_.songBeforeDraft();
+    const auto target = editTarget();
+    if (before == nullptr || !target || before->track(target->track) == nullptr)
+    {
+        return {};
+    }
+    // Notes made into chord objects are still there, in them.
+    if (document_.song().chordObjects(target->track).size() !=
+        before->chordObjects(target->track).size())
+    {
+        return {};
+    }
+    return takenNotes(*core::targetEvents(*before, *target), *targetEvents());
+}
+
 std::vector<GhostDrum> PianoRollView::bandRows() const
 {
     const auto id = trackId();
@@ -2337,6 +2355,9 @@ PianoRollView::PitchMask PianoRollView::displayedPitches() const
     auto mask = foldPitches();
     // Direct moves can reveal a hidden row. Keep the selection visible when its notes move.
     mask.set(pitch_);
+    // And the rows of notes being taken away, which show as ghosts until it's settled.
+    for (const auto& event : draftTakes())
+        mask.set(std::get<core::Note>(event.data).pitch);
     const auto id = trackId();
     if (const auto selection = host_.selection();
         selection && selection->where == Where::PianoRoll &&
@@ -6570,51 +6591,55 @@ void PianoRollView::addRegions(Frame& frame) const
     }
     // Ghosts (agreed 28 December 2026): other tracks' notes as the comp plays them, those chord
     // objects make included and muted ones left out, outlined in grey with a faint fill behind the
-    // track's own.
-    if (selectedTrack)
+    // track's own; and the track's own that the settings being tried take away.
+    const auto taken = draftTakes();
+    const auto drawGhost = [&](const core::Event& event)
     {
+        const auto* note = std::get_if<core::Note>(&event.data);
+        const auto end =
+            event.tick + (note != nullptr ? std::max<core::Tick>(note->duration, 1) : 0);
+        if (note == nullptr || event.tick >= p.end || end <= p.start || !shown(note->pitch))
+        {
+            return;
+        }
         const int inset = std::max(h / 8, 1);
         const int t = std::max(lineWidth, 1);
-        for (const auto ghost : ghosts)
+        const int x0 = scale.toX(std::max(event.tick, p.start));
+        const int x1 = scale.toX(std::min(end, p.end));
+        const Rect box{x0, rowOf(note->pitch) * h + inset, std::max(x1 - x0 - 1, 1), h - 2 * inset};
+        notes.under.push_back({box, Role::Dim, kGhostFill});
+        notes.under.push_back({{box.x, box.y, box.width, t}, Role::Dim});
+        notes.under.push_back({{box.x, box.y + box.height - t, box.width, t}, Role::Dim});
+        // No side where it goes on past the page.
+        if (event.tick >= p.start)
         {
-            if (inBand(ghost))
+            notes.under.push_back({{box.x, box.y, t, box.height}, Role::Dim});
+        }
+        if (end <= p.end)
+        {
+            notes.under.push_back({{box.x + box.width - t, box.y, t, box.height}, Role::Dim});
+        }
+    };
+    for (const auto ghost : ghosts)
+    {
+        if (inBand(ghost))
+        {
+            continue;
+        }
+        const auto& sounding = song.soundingEvents(ghost);
+        for (const auto& event : sounding.all())
+        {
+            if (event.tick >= p.end)
             {
-                continue;
+                break;
             }
-            const auto& sounding = song.soundingEvents(ghost);
-            for (const auto& event : sounding.all())
+            if (!event.muted)
             {
-                if (event.tick >= p.end)
-                {
-                    break;
-                }
-                const auto* note = std::get_if<core::Note>(&event.data);
-                const auto end =
-                    event.tick + (note != nullptr ? std::max<core::Tick>(note->duration, 1) : 0);
-                if (note == nullptr || event.muted || end <= p.start || !shown(note->pitch))
-                {
-                    continue;
-                }
-                const int x0 = scale.toX(std::max(event.tick, p.start));
-                const int x1 = scale.toX(std::min(end, p.end));
-                const Rect box{x0, rowOf(note->pitch) * h + inset, std::max(x1 - x0 - 1, 1),
-                               h - 2 * inset};
-                notes.under.push_back({box, Role::Dim, kGhostFill});
-                notes.under.push_back({{box.x, box.y, box.width, t}, Role::Dim});
-                notes.under.push_back({{box.x, box.y + box.height - t, box.width, t}, Role::Dim});
-                // No side where it goes on past the page.
-                if (event.tick >= p.start)
-                {
-                    notes.under.push_back({{box.x, box.y, t, box.height}, Role::Dim});
-                }
-                if (end <= p.end)
-                {
-                    notes.under.push_back(
-                        {{box.x + box.width - t, box.y, t, box.height}, Role::Dim});
-                }
+                drawGhost(event);
             }
         }
     }
+    std::ranges::for_each(taken, drawGhost);
     // Chord objects (agreed 14 December 2026): the notes each makes, in the accent colour as a
     // ramp's are, as made rather than played, framed together over its time with a light tint,
     // and its symbol in the row above its highest note, all under the track's own notes, which
@@ -7124,6 +7149,12 @@ void PianoRollView::addRegions(Frame& frame) const
         {
             if (!inBand(ghost))
                 markNotes(song.soundingEvents(ghost), true);
+        }
+        for (const auto& event : taken)
+        {
+            const auto& note = std::get<core::Note>(event.data);
+            markHidden(note.pitch, event.tick, event.tick + std::max<core::Tick>(note.duration, 1),
+                       Role::Dim);
         }
         const auto objects = shownChordObjects();
         const auto voicings = core::chordObjectVoicings(objects);
