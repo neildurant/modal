@@ -510,7 +510,7 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — F_DAWN piano 155: a short note inside a held chord left out as an ornament. Accepted on trial.
         - [x] **Done** — F_DAWN choir 160–165: `C` over the C held from bar 157, and `Dm7add11/C` over the held C and G. Accepted on trial.
         - [x] **Done** — A brief chord made by one note of the next played early, F_DAWN choir 170 and violin 19 (found on trial, 27 December 2026). Accepted on trial.
-    - [ ] **To do** — Step 5: grammar, configuration, README and the manual, for percussion tracks too. Review. After the two items below, whose manual is written with it (agreed 27 December 2026).
+    - [ ] **Doing** — Step 5: grammar, configuration, README, tools.md and the manual, for percussion tracks, `, s k` and quantising chord objects too. Written 28 December 2026, awaiting review.
 - [x] **Done** — A section's key found from its notes, `, s k` (direction agreed 23 December 2026, plan 27 December 2026). See [design.md](design.md#keys-and-chords).
     - [x] **Done** — Step 1: in the core: a section's key where it's clear, and where it changes (`findSectionKey`), with tests, printed for recorded songs by `[.chords]`. Internal.
     - [x] **Done** — Step 2: `, s k` and `:section-key`, on a section or a selection. Its manual comes with the chord-name lane's step 5.

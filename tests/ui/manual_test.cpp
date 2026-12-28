@@ -9,6 +9,7 @@
 #include <modal/core/document.hpp>
 #include <modal/core/player.hpp>
 #include <modal/core/song_file.hpp>
+#include <modal/core/track_chords.hpp>
 #include <modal/ui/config.hpp>
 #include <modal/ui/sdl/window.hpp>
 #include <modal/ui/themes.hpp>
@@ -18,7 +19,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <initializer_list>
@@ -121,6 +124,58 @@ struct Manual
         answer(U"]b,hcG7");
         type(U"ggv3]b,xCngg");
         press(NamedKey::Tab);
+    }
+
+    // The keys and chords chapter's named part: chords over a bass stepping down, under a tune, on
+    // a track of its own over Phrase. Ends in its piano roll with the chord-name lane shown.
+    core::TrackId named()
+    {
+        core::TrackId id{};
+        document.edit("Keys", {},
+                      [&](core::Song& song)
+                      {
+                          const auto e = song.ppqn().quarter() / 2;
+                          id = song.addTrack("Keys");
+                          song.updateEvents(
+                              id,
+                              [&](core::EventList& events)
+                              {
+                                  const auto play =
+                                      [&](std::initializer_list<int> pitches, int at, int length)
+                                  {
+                                      for (const int pitch : pitches)
+                                          events.insert(
+                                              {at * e, core::Note{static_cast<std::uint8_t>(pitch),
+                                                                  80, length * e}});
+                                  };
+                                  play({48, 55, 60, 64}, 0, 8);
+                                  play({47, 55, 59, 62}, 8, 8);
+                                  play({45, 55, 60, 64}, 16, 8);
+                                  play({41, 53, 57, 60}, 24, 4);
+                                  play({43, 53, 59, 62}, 28, 4);
+                                  for (const auto& [pitch, at, length] :
+                                       std::initializer_list<std::array<int, 3>>{{67, 0, 3},
+                                                                                 {69, 3, 1},
+                                                                                 {72, 4, 4},
+                                                                                 {74, 8, 3},
+                                                                                 {72, 11, 1},
+                                                                                 {71, 12, 4},
+                                                                                 {72, 16, 2},
+                                                                                 {71, 18, 2},
+                                                                                 {69, 20, 4},
+                                                                                 {69, 24, 2},
+                                                                                 {72, 26, 2},
+                                                                                 {71, 28, 4}})
+                                      play({pitch}, at, length);
+                              });
+                      });
+        ws.refresh();
+        type(U"gagg0jjjgr");
+        type(U"gg");
+        ws.setChordNames(true); // as , T c does, its setting not kept here
+        answer(U"gpD5");        // the whole of the part in view
+        answer(U"gpE2");
+        return id;
     }
 
     // The takes chapter's join: a copy of the melody's take with bar 2 a minor third higher,
@@ -607,6 +662,23 @@ TEST_CASE("the keys and chords chapter's progression, led, transposed and baked"
     }
 }
 
+TEST_CASE("the keys and chords chapter's named part and found key say what they're said to",
+          "[manual]")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Manual m{ppqn};
+    m.type(U"gs,sk");
+    CHECK(m.ws.message() == "C major for Phrase, from its notes");
+    m.type(U"u");
+    const auto id = m.named();
+    REQUIRE(m.ws.pianoRoll().cursor().track == id);
+    std::string names;
+    for (const auto& chord : core::trackChords(m.document.song(), id,
+                                               [](core::Tick a, core::Tick b) { return a == b; }))
+        names += core::chordText(chord.chord, nullptr) + " ";
+    CHECK(names == "C G/B Am7 F G7 ");
+}
+
 TEST_CASE("the takes chapter's join holds take 1's G4 into the copy's G4", "[manual]")
 {
     const auto ppqn = MODAL_ANY_PPQN();
@@ -838,6 +910,18 @@ TEST_CASE("render the manual's worked examples offscreen", "[.manual-images]")
     harmony.progression();
     window->draw(harmony.ws.frame(), theme);
     CHECK(window->saveFrame(utf8Text(directory / "chord-objects.bmp")));
+
+    // That chapter's part with its chords named in the ruler.
+    auto taller = Window::open({.width = 1200, .height = 1080, .offscreen = true, .font = {}});
+    REQUIRE(std::holds_alternative<std::unique_ptr<Window>>(taller));
+    auto tall = std::move(std::get<std::unique_ptr<Window>>(taller));
+    Manual lane{modal::core::kPpqn};
+    player.update(lane.document.song());
+    lane.ws.setPlayer(&player);
+    lane.ws.resize(tall->pixelWidth(), tall->pixelHeight(), tall->cellSize());
+    lane.named();
+    tall->draw(lane.ws.frame(), theme);
+    CHECK(tall->saveFrame(utf8Text(directory / "chord-lane.bmp")));
 
     // Muting, in a song of its own: the melody's E4 in bar 2 muted in the piano roll, so its bar
     // is partly muted, and bars 3 and 4 of both tracks muted with a Ctrl-v box in the arrangement,

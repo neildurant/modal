@@ -16,7 +16,7 @@ columns. It suits comparison: two parts' channels, inputs or transpose
 settings can be seen together. In the arrangement, the same parts appear
 as bars through time.
 
-![The Tracks view compares routing, channels and playback settings across parts.](images/tracks.png){#fig-tracks fig-alt="The two tracks Melody and Bass in the Tracks table, with mute, solo, arm, Thru, chase and quantise buttons, input and output choices, channel and instrument settings."}
+![The Tracks view compares routing, channels and playback settings across parts.](images/tracks.png){#fig-tracks fig-alt="The two tracks Melody and Bass in the Tracks table, with mute, solo, arm, Thru, chase, percussion and quantise buttons, input and output choices, channel and instrument settings."}
 
 `, t a` adds a track after the current one, `, t i` before it, and `, t r`
 renames it. A single addition asks for its name. `, t d` deletes the current
@@ -74,8 +74,9 @@ Choose the **Drum map** field in Tracks and press Enter, or use `, t k`
 chooser. Up and Down choose, typing narrows the list, Enter accepts and
 Escape leaves things as they were. Choose **None**, **General MIDI**, or a
 reusable map file. Maps are chosen on one track at a time, independently of
-its MIDI channel. Putting a track on channel 10 does not choose a map. A track
-with chord objects (@sec-chord-objects) cannot have one, as their notes are a
+its MIDI channel. Putting a track on channel 10 does not choose a map.
+Giving a track its first map also marks it as percussion, described next. A track
+with chord objects (@sec-chord-objects) cannot have a map, as their notes are a
 chord's rather than a kit's: bake them into notes first with `, h b`.
 
 The piano roll makes room for the drum names in its keyboard column. Rows
@@ -85,6 +86,33 @@ MIDI number. The same note-editing keys still apply, and the Pitch field
 remains editable as a pitch or number. Choosing another map is one undo step.
 
 ![A two-bar pattern with kicks on beats one and three, snares on two and four, and hi-hats between them.](images/drum-map.png){#fig-drum-map fig-alt="A piano roll whose pitch rows are labelled Kick, Snare, Closed hi-hat and Open hi-hat, with the kick's pitch and full drum name in the inspector."}
+
+### Percussion tracks {#sec-percussion}
+
+On most tracks a higher number is a higher note. On a drum track it is a different
+instrument, so ideas such as key, chord and scale mean nothing there. Marking a
+track as **percussion** tells Modal so. The `D` button in Tracks shows it, and `D`
+there or `, t u` (dr**u**ms) from another view switches it. A selection of tracks changes
+together.
+
+What follows from it:
+
+- Commands about harmony leave the track out: finding chords and keys, naming chords,
+  voicing, changing mode and transposing in a key. Chord objects cannot be put on it.
+- Transposing several tracks by semitones leaves the drums as they are. On a
+  percussion track by itself it still works, and moves the part to other drums.
+- Chase is turned off, because a drum hit started late sounds wrong. Turning
+  percussion off turns Chase on again. You can set Chase yourself afterwards.
+
+A drum map and the percussion setting answer different questions. The map says
+what each pitch is called; the setting says that pitches are not notes of
+a scale. Usually they go together, but not always. Drums played without a map are
+still percussion. A sampler that uses a few low keys as switches may want a
+map to name them, and yet be a pitched instrument: turn percussion off again after choosing
+its map. Leave it off for tuned percussion too, such as a marimba or timpani.
+
+In an imported MIDI file, tracks on channel 10 are marked for you
+(@sec-importing-midi explains how to change that).
 
 ### A song owns its copy
 

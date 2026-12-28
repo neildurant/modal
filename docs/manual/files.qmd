@@ -341,7 +341,7 @@ When saving, Enter on an empty filename accepts the suggestion. Type another
 name to save elsewhere. If a file already exists, Modal asks before replacing
 it. Press `n` or Escape to return to the picker and choose a different name.
 
-## Importing MIDI
+## Importing MIDI {#sec-importing-midi}
 
 `:e FILE.mid` imports a Standard MIDI File, as does passing it to Modal at
 startup. Import produces a Modal song that can then be saved natively.

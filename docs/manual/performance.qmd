@@ -67,7 +67,7 @@ repeats the kept settings on a new target without opening the panel.
 The reference in @sec-transform-reference lists command syntax and parameter
 defaults. The following sections explain the musical distinctions behind them.
 
-## Quantising timing
+## Quantising timing {#sec-quantising}
 
 **Quantising** moves notes towards a rhythmic grid. The simple `q` operator
 quantises starts to the track's editing grid. The extended quantise transform
@@ -111,6 +111,8 @@ starting as you last kept it, or else as `quantizepedal` says (initially
 `follow`). Notes that cannot
 move safely because of a collision can remain in place and be reported;
 read the result rather than assuming every requested target was reached.
+Chord objects are quantised with the notes, whole and without overlapping
+(@sec-quantise-chords).
 
 ### Playback quantise
 
@@ -327,6 +329,11 @@ All freezes quantise before the time offset. Time offset alone requires
 quantise to be off; freeze quantise first or choose All. Quantise cannot be
 committed while the relevant playback quantise is bypassed. A zero offset
 or a retained but disabled quantise setting is not an active change to freeze.
+
+Chord objects are frozen with the notes and remain chord objects, transposed, moved or
+changed in velocity as they were heard. A time offset that would push one across
+the start of a section is refused, since a chord object lies within one section. Bake
+it into notes first (@sec-chord-bake), or keep the offset as a playback setting.
 
 The complete proposed edit is validated before it is applied. Out-of-range
 pitches, invalid times and new collisions can refuse it. Millisecond offsets

@@ -91,6 +91,24 @@ Two hidden tests measure the machine's timer and the engine's waking with no MID
 build/windows-msvc/tests/Release/modal_tests.exe "[.timing]"
 ```
 
+## Checking the chords found
+
+Two hidden tests print the chords found in recorded music, for tuning the rules `, h f` and the chord-name lane share. Neither passes or fails by what it finds.
+
+`[.chords]` reads a MIDI file and prints each track's chords bar by bar, as the lane names them, after each section's key as guessed from its notes and what `, s k` would say of it. It takes its settings from environment variables:
+
+- `MODAL_CHORDS_FILE`: the MIDI file. Required.
+- `MODAL_CHORDS_LEAVE`: tracks to leave out besides those on channel 10, by parts of their names, with commas between.
+- `MODAL_CHORDS_NOTES`: a bar whose notes, and those sounding into it, are printed after each track's chords.
+- `MODAL_CHORDS_OWN`: a `modalrc` whose `chordname` lines name chords of your own.
+- `MODAL_CHORDS_EXCERPT`: `TRACK:FROM-TO`, a track by its index from 0 and its bars, printed as a passage to paste into `tests/core/chord_verdicts_test.cpp`.
+
+```
+MODAL_CHORDS_FILE="song.mid" build/windows-msvc/tests/Debug/modal_tests.exe "[.chords]"
+```
+
+`[.verdicts]` prints the chords found in each passage of `chord_verdicts_test.cpp` beside those judged by ear, and says which agree. The ordinary tests check the same passages.
+
 ## ALSA tests on Linux
 
 On a native Linux install with `snd-seq-dummy` loaded (it provides the "Midi Through" ports), set `MODAL_TEST_ALSA_SEQ=1` before running the tests to check port listing and sending notes through Midi Through. Without it, those checks are skipped, as in CI and WSL.

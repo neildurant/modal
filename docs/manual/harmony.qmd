@@ -8,7 +8,8 @@ the harmony in one step and hear the result.
 
 This chapter begins with the song's keys, then introduces **chord objects**,
 chords that stay chords, and finally looks at how both behave when music is
-transposed. Everything here is in the **H**armony group, `, h`.
+transposed. Along the way it shows how Modal can name the chords in music you
+have already played. Most of this is in the **H**armony group, `, h`.
 
 ## The song's keys {#sec-keys}
 
@@ -53,6 +54,72 @@ numbers with a block for each key, as long as the key lasts (@fig-chord-objects)
 in the cursor's bar. The key before it then runs on. Keys are also rows in the
 conductor's event list (`gc`), where they can be edited beside the tempo and
 meter changes.
+
+### Finding a section's key {#sec-section-key}
+
+When the notes are already there, they can suggest the key themselves. `, s k`
+(**s**ection, **k**ey) reads what every pitched track plays in the cursor's section and
+sets the key for all of it, in place of any key changes inside. The message row
+says what it chose: `C major for Phrase, from its notes`.
+
+It weighs how long each note of the scale is heard and compares that with what is usual in
+each major and minor key. That gives one of three results:
+
+- **One key is clearly ahead.** It is set, as one undo step.
+- **No key is clearly ahead,** or there are only a few notes. It asks, as `, h k` does,
+  with the likeliest keys first. Enter takes the first, and Escape leaves the
+  section alone. This is common with closely related keys, such as F major and F
+  minor, or where the music is modal: only major and minor are ever set
+  without asking.
+- **The key seems to change on the way.** Nothing is set. Instead the message says
+  what it heard and roughly where, such as `Verse looks like C major, then D major from about
+  bar 32`.
+
+The bar in that last message is a place to start listening, and the change itself
+may be a bar or two away. Once you have found it, you have two choices. Start a new
+section there with `, s s` and press `, s k` in each part, which suits a real
+change of scene. Or keep the section whole and set the later key from the
+cursor with `, h k`. If the key changes more than once, the message
+names the first and says so; press `, s k` again in the later part to
+find the next.
+
+In Visual mode `, s k` takes every section the selection touches. Those with a clear
+key are set together as one undo step. The others are left as they were and
+named in the message, so you can go to each in turn.
+
+Your ear has the last word. The notes can show which key is likely, but
+not where a listener feels home to be.
+
+## Naming the chords in a part {#sec-chord-lane}
+
+Some parts are easier to follow by their chords than by their notes. `, T c`
+(**c**hords) shows the **chord-name lane**, a row in the ruler of the piano roll and
+the arrangement that names the chords the cursor's track plays. It is a
+view: nothing in the song changes, and `, T c` hides it again.
+
+Each chord is a block as long as the chord lasts, so changes of harmony stand
+out from repeated playing: a chord struck on every beat is one long block. A new block
+with the same name means the chord was voiced anew, most often because the bass
+moved. In @fig-chord-lane, `G/B` says that G is played with B at the bottom, which is
+how the bass steps down from C to A.
+
+The names follow the cursor from track to track, and they describe only that track.
+If the piano plays C E G while the bass plays A, the lane says `C` on the
+piano, though the band is playing Am7. A line of single notes shows
+nothing, and so does a percussion track (@sec-percussion). Where a track has
+chord objects, described next, their own symbols are shown.
+
+The lane finds chords in the same way as `, h f` (@sec-chord-find), leaving out what it takes
+to be a tune, a separate bass line or a passing note. It is a guide for the
+same reasons, and will sometimes choose a different name from the one you
+would. Black keys are spelled by the song's key, or if none is set,
+by the key the section's notes suggest.
+
+In the arrangement, a bar may be too narrow for all its names. It then shows
+the one chord heard for at least half the bar, or none. `set chordnames` in `modalrc` shows the lane
+whenever Modal starts.
+
+![A piano part with its chords named above it. The bass moves down under the first three chords, and the tune on top is left out of the names.](images/chord-lane.png){#fig-chord-lane fig-alt="The piano roll of a track named Keys over bars 1 to 4, all in ordinary notes: low held chords under a moving tune. A row of blocks in the ruler names the chords. C, G/B and Am7 each last a bar, and F and G7 share bar 4."}
 
 ## Chords that stay chords {#sec-chord-objects}
 
@@ -119,10 +186,10 @@ Symbols are typed much as they are written on a chart:
 
 Modal shows a chord in its own standard spelling, so `Cmaj7` appears as `CMaj7`.
 
-Chord objects cannot go on a track with a drum map, where pitches are
+Chord objects cannot go on a percussion track (@sec-percussion), where pitches are
 instruments, and two cannot overlap on the same track. It works the other way
-too: a track with chord objects cannot be given a drum map until `, h b` has
-baked them into notes, or they are deleted.
+too: a track with chord objects cannot be made percussion or given a drum map until
+`, h b` has baked them into notes, or they are deleted.
 
 ## Shaping a chord object
 
@@ -261,10 +328,13 @@ notes to different musicians. Choose those your band uses.
 ## Chord objects among your edits
 
 Ranges and selections take chord objects along with notes. Deleting, yanking
-and putting bars, muting, moving music in time, transposing and reversing all
-carry them.
-One belongs to the bar where it starts, as a note does. Transforms about touch,
-such as humanise or velocity ramps, leave them alone.
+and putting bars, muting, moving music in time, quantising, transposing and reversing all
+carry them. One belongs to the bar where it starts, as a note does. In the piano roll, a
+selection shows the chord objects it takes in the same colour as the notes: those that start in
+it, and in a Ctrl-V box, those whose lowest note is in the box.
+
+Transforms about touch, such as humanise or velocity ramps, leave them alone. So
+do time stretch and the note-length transforms.
 
 Two objects of the editing language deal with one directly:
 
@@ -279,6 +349,26 @@ from a chord object, `ic` is still the notes struck together at the cursor.
 
 In the event list, a chord object is a row marked `chord`, whose fields
 are edited like a note's. In the arrangement it adds to its bar's shading.
+
+### Quantising chord objects {#sec-quantise-chords}
+
+`q` and `, x q` move chord objects to the grid as they do notes
+(@sec-quantising). This is most useful for chords found in a performance with
+Timing `as played`, which start where the player put them.
+
+A chord object's notes always move together. Two chord objects cannot overlap, so
+quantising also takes care of where they meet:
+
+- Chords that touched still touch. If the second moves, the end of the first
+  goes with it, and no gap opens between them.
+- A chord that would run into the next one, or past the end of its section, is
+  shortened to end there.
+- If two chords are nearest the same grid line, the one with less far to go
+  takes it and the other stays where it was. The message row says so. A finer
+  grid usually has room for both.
+
+A chord played just ahead of a new section moves to that section's first beat and
+belongs to it from then on. Pedalling follows the chords if it is set to follow notes.
 
 ## Trying other chords {#sec-chord-substitutes}
 
@@ -419,8 +509,8 @@ against the others. Modal tells them apart by what you are transposing:
 - When another pitched track stays where it is, the key stays too, and the message
   row says so.
 
-A pitched track is any without a drum map. Give a drum track its map
-(@sec-drum-maps), and its notes do not count here.
+A pitched track is any that is not marked as percussion (@sec-percussion). Drums
+do not count here.
 
 The range you choose therefore matters. `, x t i b` takes the cursor's bar on
 *one* track: in a song with several parts, it transposes that part and leaves
@@ -428,9 +518,10 @@ the key. To move one bar of the whole song, press `v` in the arrangement, which
 selects every track, then `, x t`. For the entire song, go to the section strip
 with `gs` and use `, x t i e`.
 
-A selection that includes drum tracks transposes their notes as well, changing
-which drums they play. A Ctrl-V box in the arrangement takes only the tracks it
-covers.
+Percussion tracks in a selection with pitched ones are left as they are, and the
+message row says so. Transposing a percussion track by itself does move its notes,
+which gives the part to other drums. A Ctrl-V box in the arrangement takes only the
+tracks it covers.
 
 Some transpositions never ask. Whole octaves leave the key as it is, and one
 note or chord says nothing about the key. `>` and `<` are meant to be quick, so
@@ -480,8 +571,8 @@ is the one you said the notes were in.
 Some changes cannot be made. The tonic stays the same, so only the scale is
 typed. The scales must have as many notes as each other: a seven-note major scale
 has no pentatonic degree for every note, so that is refused, saying how many
-notes each has. Drum tracks are left out, as their notes are drums rather than
-pitches; on a drum track alone, Modal refuses before asking anything.
+notes each has. Percussion tracks are left out, as their notes are drums rather than
+pitches; on a percussion track alone, Modal refuses before asking anything.
 
 On the command line, `:mode dorian key=C major harmony=yes` changes the
 selection or the cursor's bar into C dorian, setting the key too, without asking.
@@ -494,6 +585,7 @@ of this chapter can be seen in writing it out.
 
 **The key.** The tune uses only the notes of C major. On the section strip, `gsvie`
 selects both sections, and `, h k` with `C major` gives each of them the key.
+`, s k` would come to the same answer for Phrase from its notes.
 
 **The chords.** A third track, Chords, is added below the bass with `, t a`. In its
 piano roll, `, n 1` sets a default length of a whole note and `gp` with `C4` puts the cursor
