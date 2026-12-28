@@ -1589,3 +1589,7 @@ A stretch in the piano roll moved the notes alone, leaving carefully timed pedal
 **Stepping comes round through none.** `]g` and `[g` give the current track its place in the round, showing no ghosts there, so the same keys that show a ghost also take it away.
 
 **Copying goes by name.** Track IDs belong to a song, so in another song a copied track's ghosts are found by name, as sections' tracks are.
+
+## Notes out of view (28 December 2026)
+
+Asked for on the trial of ghosts, as a bass ghost behind a high part can be wholly below the rows shown, and a track's own notes can be missed in the same way. Of three looks rendered, a line for each note's time was chosen as tidy and saying all that's needed: an arrow by the note names as well added little, and an arrow at each note's start crowded busy bars and lost the lengths. Muted notes look the same as ghosts there, as the marks are only to say that something is out of view. The lines sit a little in from the edge, as grey ones ran into the grey line above the lane.

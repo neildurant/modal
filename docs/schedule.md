@@ -525,6 +525,7 @@ Deliver in this order, building on linear recording:
 - [ ] **Doing** — Ghost notes, with remembered per-track choices (brought forward from milestone 15, 18 December 2026; plan agreed 28 December 2026). See [design.md](design.md#views).
     - [x] **Done** — Step 1: in the core: each track's ghosts, and how percussion shows among them, saved with the song and kept through copying and deleting tracks. Tests. Internal.
     - [ ] **Doing** — Step 2: drawing them, the look chosen from renders, and `]g` / `[g`. Built, awaiting trial.
+    - [ ] **Doing** — Step 2b: notes above and below the rows in view, the track's own and ghosts', marked at the top and bottom edges of the notes (asked for on step 2's trial, 28 December 2026). The look chosen from renders. Built, awaiting trial.
     - [ ] **To do** — Step 3: the `, g` list and `, T G`. Trial.
     - [ ] **To do** — Step 4: the percussion band, its look chosen from renders, and `b` in the list. Trial.
     - [ ] **To do** — Step 5: a settings draft showing the notes a transform takes away (Split's, filter's) as ghosts where they were, so a draft that empties the view isn't disconcerting (asked for on trial, 4 December 2026). Trial.

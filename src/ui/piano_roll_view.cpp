@@ -7015,6 +7015,74 @@ void PianoRollView::addRegions(Frame& frame) const
         lane.over.push_back({{x, 0, 2 * lineWidth, laneHeight}, Role::Accent, 255});
         ruler.over.push_back({{x, 0, 2 * lineWidth, rulerHeight}, Role::Accent, 255});
     }
+    // Notes above and below the rows in view, the track's own and its ghosts', each a thin line
+    // along that edge for its time (chosen from renders, 28 December 2026): only those scrolling
+    // would show, so not those on rows a fold hides. Ghosts and muted notes in grey, under the
+    // rest where they meet.
+    if (selectedTrack)
+    {
+        std::vector<Shape> grey;
+        std::vector<Shape> coloured;
+        const int thickness = std::max(h / 7, 2);
+        // A little in from the edge, apart from the line above the lane, which is grey too.
+        const int gap = thickness;
+        const int topEdgeRow = takeRows(); // below the take lanes, where they cover the top rows
+        const auto markHidden = [&](int pitch, core::Tick start, core::Tick end, Role role)
+        {
+            if (pitch < 0 || pitch > 127 || rowsByPitch.index[pitch] < 0 || end <= p.start ||
+                start >= p.end)
+            {
+                return;
+            }
+            const int row = rowOf(pitch);
+            const bool above = row < topEdgeRow;
+            // One the bottom edge cuts off by half or more counts as below it.
+            if (!above && row * h + h / 2 < notesHeight)
+            {
+                return;
+            }
+            const int x0 = scale.toX(std::max(start, p.start));
+            const int x1 = scale.toX(std::min(end, p.end));
+            const int y = above ? topEdgeRow * h + gap : notesHeight - gap - thickness;
+            (role == Role::Dim ? grey : coloured)
+                .push_back({{x0, y, std::max(x1 - x0 - 1, 1), thickness}, role});
+        };
+        const auto markNotes = [&](const core::EventList& events, bool ghost)
+        {
+            for (const auto& event : events.all())
+            {
+                if (event.tick >= p.end)
+                {
+                    break;
+                }
+                // A muted note isn't shown as a ghost.
+                const auto* note = std::get_if<core::Note>(&event.data);
+                if (note != nullptr && !(ghost && event.muted))
+                {
+                    markHidden(note->pitch, event.tick,
+                               event.tick + std::max<core::Tick>(note->duration, 1),
+                               ghost || event.muted ? Role::Dim : Role::Note);
+                }
+            }
+        };
+        for (const auto ghost : selectedTrack->ghosts)
+        {
+            markNotes(song.soundingEvents(ghost), true);
+        }
+        const auto objects = shownChordObjects();
+        const auto voicings = core::chordObjectVoicings(objects);
+        for (std::size_t i = 0; i < objects.size(); ++i)
+        {
+            for (const int pitch : voicings[i])
+            {
+                markHidden(pitch, objects[i].start, objects[i].end(),
+                           objects[i].muted ? Role::Dim : Role::Accent);
+            }
+        }
+        markNotes(*targetEvents(), false);
+        notes.over.insert(notes.over.end(), grey.begin(), grey.end());
+        notes.over.insert(notes.over.end(), coloured.begin(), coloured.end());
+    }
     frame.push_back(std::move(notes));
     frame.push_back(std::move(lane));
     Region keyRuler{.bounds = {main.x, main.y, keyWidth, rulerHeight},

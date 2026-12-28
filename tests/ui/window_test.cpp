@@ -1159,7 +1159,9 @@ TEST_CASE("a sample of ghost notes", "[.sample]")
 {
     // MODAL_CHORDS_FILE names a MIDI file, MODAL_CHORDS_TRACK part of a track's name,
     // MODAL_GHOSTS its ghosts' numbers in the song, as 2,5, and MODAL_CHORDS_BAR the bar.
-    auto window = offscreen(1400, 1000);
+    // MODAL_SAMPLE_HEIGHT makes the window shorter, to leave notes above and below the view.
+    const char* height = std::getenv("MODAL_SAMPLE_HEIGHT");
+    auto window = offscreen(1400, height != nullptr ? std::atoi(height) : 1000);
     const char* path = std::getenv("MODAL_SAMPLE_BMP");
     std::string base = path != nullptr ? path : "sample.bmp";
     base = base.substr(0, base.rfind('.'));

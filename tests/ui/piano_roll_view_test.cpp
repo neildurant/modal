@@ -2946,3 +2946,119 @@ TEST_CASE("ghosts are drawn at their pitches, less muted notes, and aren't the t
     r.type(U"ggVGd");
     CHECK(r.document.song().events(bass) == before);
 }
+
+namespace
+{
+
+struct EdgeMarks
+{
+    std::vector<Shape> top;
+    std::vector<Shape> bottom;
+};
+
+// The lines marking notes above and below the rows in view: a thin line's thickness, that much
+// in from the edge of the notes.
+EdgeMarks edgeMarks(const Workspace& ws)
+{
+    EdgeMarks marks;
+    const int thickness = std::max(kCell.height / 7, 2);
+    const auto frame = ws.frame();
+    for (const auto& region : frame)
+        for (const auto& shape : region.over)
+        {
+            if (shape.rect.height != thickness || shape.alpha != 255 ||
+                (shape.role != Role::Note && shape.role != Role::Dim && shape.role != Role::Accent))
+                continue;
+            if (shape.rect.y == thickness)
+                marks.top.push_back(shape);
+            else if (shape.rect.bottom() == region.bounds.height - thickness)
+                marks.bottom.push_back(shape);
+        }
+    return marks;
+}
+
+} // namespace
+
+TEST_CASE("notes above and below the rows in view are marked along the edges for their time")
+{
+    Rolling r{GENERATE(core::kPpqn, core::Ppqn{96})};
+    const auto bass = r.document.song().tracks()[0]->id();
+    // None with all of the first page's three notes in view, in a tall window.
+    r.ws.resize(120 * kCell.width, 120 * kCell.height, kCell);
+    CHECK(edgeMarks(r.ws).top.empty());
+    CHECK(edgeMarks(r.ws).bottom.empty());
+    r.ws.resize(120 * kCell.width, 30 * kCell.height, kCell);
+
+    // Up past them: G1 and E1 for an eighth, A2 for a quarter, in the notes' colour.
+    r.type(U"gpC8");
+    r.press(Key::of(NamedKey::Enter));
+    auto marks = edgeMarks(r.ws);
+    CHECK(marks.top.empty());
+    REQUIRE(marks.bottom.size() == 3);
+    CHECK(marks.bottom[0].rect.x == marks.bottom[1].rect.x);
+    CHECK(marks.bottom[2].rect.x > marks.bottom[0].rect.x);
+    CHECK(marks.bottom[2].rect.width > marks.bottom[0].rect.width);
+    for (const auto& mark : marks.bottom)
+        CHECK(mark.role == Role::Note);
+
+    // A muted one in grey, beneath the others.
+    r.document.edit("Mute", {}, [&](core::Song& song)
+                    { song.updateEvents(bass, [](core::EventList& e) { e.setMuted(2, true); }); });
+    marks = edgeMarks(r.ws);
+    REQUIRE(marks.bottom.size() == 3);
+    CHECK(marks.bottom[0].role == Role::Dim);
+    CHECK(marks.bottom[1].role == Role::Note);
+
+    // From lower down, those above at the top.
+    r.document.edit("High", {},
+                    [&](core::Song& song)
+                    {
+                        song.updateEvents(bass, [&](core::EventList& e)
+                                          { e.insert({0, core::Note{120, 90, r.t.quarters(1)}}); });
+                    });
+    r.type(U"gpC1");
+    r.press(Key::of(NamedKey::Enter));
+    marks = edgeMarks(r.ws);
+    REQUIRE(marks.top.size() == 2); // the muted A2 too, too high to fit
+    CHECK(marks.top[0].role == Role::Dim);
+    CHECK(marks.top[1].role == Role::Note);
+}
+
+TEST_CASE("ghosts out of view are marked in grey, and their muted notes aren't")
+{
+    Rolling r{GENERATE(core::kPpqn, core::Ppqn{96})};
+    const auto bass = r.document.song().tracks()[0]->id();
+    r.ws.run("track-next", 0);
+    r.type(U"gpC8");
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(edgeMarks(r.ws).bottom.empty());
+    r.type(U"]g");
+    const auto marks = edgeMarks(r.ws);
+    REQUIRE(marks.bottom.size() == 3);
+    for (const auto& mark : marks.bottom)
+        CHECK(mark.role == Role::Dim);
+    r.document.edit("Mute", {}, [&](core::Song& song)
+                    { song.updateEvents(bass, [](core::EventList& e) { e.setMuted(0, true); }); });
+    CHECK(edgeMarks(r.ws).bottom.size() == 2);
+}
+
+TEST_CASE("a ghost on a row the fold hides isn't marked as out of view")
+{
+    Rolling r;
+    const auto lead = r.document.song().tracks()[1]->id();
+    r.document.edit("Lead", {},
+                    [&](core::Song& song)
+                    {
+                        song.updateEvents(lead, [&](core::EventList& e)
+                                          { e.insert({0, core::Note{84, 90, r.t.quarters(1)}}); });
+                    });
+    r.ws.run("track-next", 0);
+    r.type(U"gpC8");
+    r.press(Key::of(NamedKey::Enter));
+    r.type(U"]g");
+    REQUIRE(edgeMarks(r.ws).bottom.size() == 4); // the lead's own and the bass's three
+    r.type(U"za");
+    const auto folded = edgeMarks(r.ws);
+    CHECK(folded.top.empty());
+    CHECK(folded.bottom.empty());
+}
