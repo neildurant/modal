@@ -39,9 +39,11 @@ add_library(modal_ui STATIC
     workspace_drum_maps.cpp
     workspace_event_insert.cpp
     workspace_file_picker.cpp
+    workspace_ghosts.cpp
     workspace_track_import.cpp
     workspace_recent.cpp
     recent_songs.cpp
+    tick_list.cpp
     track_import.cpp
     demo_song.cpp
     event_list.cpp

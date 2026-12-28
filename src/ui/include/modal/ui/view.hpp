@@ -284,6 +284,11 @@ public:
     // Whether the piano roll tints the rows in the key's scale, the tonic's more, rather than
     // shading the black keys' (scalerows).
     virtual bool scaleRows() const { return false; }
+    // The tracks to show as ghosts behind one: its own, those being chosen for it, or none with
+    // them hidden (ghosts).
+    virtual std::vector<core::TrackId> ghostsShown(core::TrackId /*track*/) const { return {}; }
+    // Shows ghosts again if they're hidden, as choosing one does.
+    virtual void showGhosts() {}
     virtual const TakeChoice* takeChoice() const { return nullptr; }
     virtual std::span<const core::TrackId> expandedTakeTracks() const { return {}; }
     // Where the punch range armed in the song is, to show it in the ruler.

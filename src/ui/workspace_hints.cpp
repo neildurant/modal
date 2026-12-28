@@ -197,6 +197,8 @@ std::optional<std::string> Workspace::toggleTitle(std::string_view command) cons
     }
     if (command == "note-names-toggle")
         return "Note names: " + onOff(noteNames_);
+    if (command == "ghosts-toggle")
+        return "Ghosts: " + onOff(ghosts_);
     if (command == "scale-rows-toggle")
         return "Scale rows: " + onOff(scaleRows_);
     if (command == "chord-names-toggle")

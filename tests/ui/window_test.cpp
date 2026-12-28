@@ -1204,6 +1204,9 @@ TEST_CASE("a sample of ghost notes", "[.sample]")
     for (int bar = 1; at != nullptr && bar < std::atoi(at); ++bar)
         view.handle(Key::typed(U'l'), 0);
     view.run("view-piano-roll", 0);
+    // MODAL_GHOST_LIST opens the list they're chosen from.
+    if (std::getenv("MODAL_GHOST_LIST") != nullptr)
+        view.report(registry.runLine("ghosts-choose"));
     for (const auto* theme : {"darker", "light"})
     {
         window->draw(view.frame(), *builtInTheme(theme));

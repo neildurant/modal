@@ -1586,6 +1586,8 @@ A stretch in the piano roll moved the notes alone, leaving carefully timed pedal
 
 **`, T G`** rather than the first design's `, v g`, as `, v` is now for views and `, T` for toggles; `, T g` is grid advance.
 
+**Choosing shows them again.** With ghosts hidden, `]g`, `[g` and the list turn them back on, as choosing one and seeing nothing would look like a fault. The list shows what's ticked even while they're hidden, and Escape leaves them hidden.
+
 **Stepping comes round through none.** `]g` and `[g` give the current track its place in the round, showing no ghosts there, so the same keys that show a ghost also take it away.
 
 **Copying goes by name.** Track IDs belong to a song, so in another song a copied track's ghosts are found by name, as sections' tracks are.

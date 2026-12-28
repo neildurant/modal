@@ -247,6 +247,8 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                     return togglePitchAlwaysShow();
                 if (name == "track-import")
                     return importTracks(call);
+                if (name == "ghosts-choose")
+                    return chooseGhosts();
                 if (name == "song-recent")
                     return showRecentSongs();
                 if (name == "song-backups")
@@ -699,6 +701,7 @@ void Workspace::resetForSong()
     ports_->showSong();
     lastSelection_.reset(); // gv's, which belongs to the song left
     trackImportChoice_.reset();
+    ghostChoice_.reset();
     history_.clear();
     jumpedFrom_.reset();
     playedFrom_.reset();
@@ -1432,6 +1435,8 @@ bool Workspace::handleKey(const Key& key, std::int64_t now)
         return chooserKey(key);
     if (trackImportChoice_)
         return trackImportKey(key);
+    if (ghostChoice_)
+        return ghostChoiceKey(key);
     if (recentChoice_)
         return recentKey(key);
     if (backupChoice_)
@@ -2655,6 +2660,8 @@ std::optional<bool> Workspace::runToggleCommand(std::string_view command)
                    MessageKind::Information);
         return true;
     }
+    if (command == "ghosts-toggle")
+        return toggleGhosts();
     if (command == "scale-rows-toggle")
     {
         if (lineHandler_)

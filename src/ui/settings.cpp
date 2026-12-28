@@ -190,6 +190,7 @@ Settings::Settings()
                   "Whether the piano roll tints the rows in the key's scale, its tonic's more, "
                   "rather than shading the black keys'",
                   false),
+          setting("ghosts", "Whether the piano roll shows the ghosts chosen for each track", true),
           setting("chordnames",
                   "Whether the piano roll's and arrangement's rulers name the chords of the "
                   "cursor's track",

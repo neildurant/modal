@@ -131,10 +131,12 @@ vmap <leader>tD track-duplicate   "Duplicate the selected tracks"
 vmap <leader>tg track-merge       "Merge the selected tracks into another"
 
 " Ghosts: other tracks' notes, outlined in grey behind this track's in the piano roll. ]g and [g
-" show one track at a time, coming round through none.
+" show one track at a time, coming round through none; , g chooses any number from a list, shown
+" as they're ticked, and , T G hides them all or shows them again.
 keysection "Ghost notes"
 nmap ]g         ghost-next        "Next track as a ghost"
 nmap [g         ghost-previous    "Track before as a ghost"
+nmap <leader>g  ghosts-choose     "Choose the ghosts"
 vmap ]g         ghost-next        "Next track as a ghost"
 vmap [g         ghost-previous    "Track before as a ghost"
 
@@ -346,6 +348,7 @@ nmap <leader>Tc chord-names-toggle "Name the track's chords in the ruler"
 nmap <leader>Ts sustain-tails-toggle "Tails where sustain holds notes"
 nmap <leader>TS sustain-tint-toggle "Tint where sustain is down"
 nmap <leader>Tg grid-advance-toggle "O by grid step or note length"
+nmap <leader>TG ghosts-toggle "Ghosts of other tracks"
 nmap <leader>Ta audition-toggle "Audition notes"
 
 " Adding notes in the piano roll: o adds the track's default note at the cursor, and O adds

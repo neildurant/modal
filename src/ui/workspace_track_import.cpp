@@ -5,6 +5,7 @@
 #include <modal/ui/event_register.hpp>
 #include <modal/ui/file_commands.hpp>
 #include <modal/ui/frame.hpp>
+#include <modal/ui/tick_list.hpp>
 #include <modal/ui/track_import.hpp>
 #include <modal/ui/workspace.hpp>
 
@@ -117,40 +118,20 @@ CommandResult Workspace::importTracksFrom(const std::filesystem::path& file,
     }
 
     // The chooser: each track by its number in the file, with what tells parts apart.
-    std::size_t nameWidth = 0;
-    for (const auto& track : tracks)
-        nameWidth = std::max(nameWidth, decodeUtf8(track->name).size());
-    nameWidth = std::min<std::size_t>(nameWidth, 24);
-    const auto numberWidth = std::to_string(tracks.size()).size();
-    std::vector<std::string> names;
-    std::vector<std::u32string> rows;
+    std::vector<NumberedName> names;
+    for (std::size_t i = 0; i < tracks.size(); ++i)
+        names.push_back({i + 1, tracks[i]->name});
+    auto rows = numberedNames(names);
     for (std::size_t i = 0; i < tracks.size(); ++i)
     {
         const auto& track = *tracks[i];
-        auto number = std::to_string(i + 1);
-        number.insert(0, numberWidth - number.size(), ' ');
-        auto trackName = decodeUtf8(track.name);
-        if (trackName.size() > nameWidth)
-        {
-            trackName.resize(nameWidth);
-            trackName.back() = U'…';
-        }
-        trackName.resize(nameWidth, U' ');
-        const auto notes = noteCount(from, track.id());
         auto channel = std::to_string(track.channel);
         channel.insert(0, 2 - std::min<std::size_t>(channel.size(), 2), ' ');
-        auto count = std::to_string(notes);
-        count.insert(0, 5 - std::min<std::size_t>(count.size(), 5), ' ');
-        rows.push_back(decodeUtf8(number + "  ") + trackName +
-                       decodeUtf8("  ch " + channel + "  " + count +
-                                  (notes == 1 ? " note " : " notes") +
-                                  (track.drumMap ? "  " + track.drumMap->name : std::string{})));
-        names.push_back(track.name);
+        rows[i] +=
+            decodeUtf8("  ch " + channel + "  " + noteCountText(noteCount(from, track.id())) +
+                       (track.drumMap ? "  " + track.drumMap->name : std::string{}));
     }
-    trackImportChoice_.emplace(TrackImportChoice{ChoiceList{std::move(names), 0, false},
-                                                 std::move(rows),
-                                                 std::vector<bool>(tracks.size(), false), file});
-    trackImportChoice_->list.name("track");
+    trackImportChoice_.emplace(TrackImportChoice{TickList{std::move(rows), "track", {}}, file});
     return {true};
 }
 
@@ -211,20 +192,15 @@ bool Workspace::trackImportKey(const Key& key)
     }
     if (command == "command-line-run")
     {
-        std::vector<std::size_t> chosen;
-        for (std::size_t i = 0; i < choice.ticked.size(); ++i)
-        {
-            if (choice.ticked[i])
-                chosen.push_back(i);
-        }
+        auto chosen = choice.list.ticked();
         if (chosen.empty())
         {
-            if (const auto highlighted = choice.list.chosen())
+            if (const auto highlighted = choice.list.highlighted())
                 chosen.push_back(*highlighted);
         }
         // As the line that does the same (decided 20 November 2026, after use): run, and kept
         // in the : prompt's history to recall and change.
-        const auto selection = trackSelectionText(chosen, choice.ticked.size());
+        const auto selection = trackSelectionText(chosen, choice.list.size());
         const auto file = std::move(choice.file);
         trackImportChoice_.reset();
         prompt_.line.open(decodeUtf8("read " + utf8Text(file) + " " + selection));
@@ -232,36 +208,15 @@ bool Workspace::trackImportKey(const Key& key)
         report(importTracksFrom(file, selection));
         return true;
     }
-    if (key.named == NamedKey::None && (key.modifiers & (kCtrl | kAlt)) == 0)
-    {
-        if (key.character == U' ')
-        {
-            if (const auto highlighted = choice.list.chosen())
-                choice.ticked[*highlighted] = !choice.ticked[*highlighted];
-        }
-        else if (key.character == U'a')
-        {
-            // Every track, or none once every one is ticked.
-            const bool every = std::ranges::all_of(choice.ticked, [](bool on) { return on; });
-            std::fill(choice.ticked.begin(), choice.ticked.end(), !every);
-        }
-        else if (key.character == U'j' || key.character == U'k')
-            choice.list.run(key.character == U'j' ? "command-line-newer" : "command-line-older");
-        return true;
-    }
-    choice.list.run(command);
+    choice.list.key(key, command);
     return true;
 }
 
 Region Workspace::trackImportRegion() const
 {
-    const auto& choice = *trackImportChoice_;
     const auto bar = messageRow();
-    std::vector<std::u32string> labels;
-    for (std::size_t i = 0; i < choice.rows.size(); ++i)
-        labels.push_back((choice.ticked[i] ? U"[x] " : U"[ ] ") + choice.rows[i]);
     const Rect field{0, bar.y, bar.width, cell_.height};
-    return choice.list.region(field, {0, 0, bar.width, field.y}, cell_, labels);
+    return trackImportChoice_->list.region(field, {0, 0, bar.width, field.y}, cell_);
 }
 
 } // namespace modal::ui

@@ -31,6 +31,7 @@
 #include <modal/ui/remembered.hpp>
 #include <modal/ui/settings_draft.hpp>
 #include <modal/ui/tempo_thinning.hpp>
+#include <modal/ui/tick_list.hpp>
 #include <modal/ui/tracks_view.hpp>
 #include <modal/ui/view.hpp>
 
@@ -265,6 +266,8 @@ public:
     void setOwnMeter(bool tint) { ownMeter_ = tint; }
     void setNoteNames(bool names) { noteNames_ = names; }
     void setScaleRows(bool rows) { scaleRows_ = rows; }
+    // Whether the piano roll shows tracks' ghosts (ghosts).
+    void setGhosts(bool shown) { ghosts_ = shown; }
     void setSustainShown(bool tails, bool tint)
     {
         sustainTails_ = tails;
@@ -645,6 +648,8 @@ private:
     bool ownMeter() const override { return ownMeter_; }
     bool noteNames() const override { return noteNames_; }
     bool scaleRows() const override { return scaleRows_; }
+    std::vector<core::TrackId> ghostsShown(core::TrackId track) const override;
+    void showGhosts() override;
     bool sustainTails() const override { return sustainTails_; }
     bool sustainTint() const override { return sustainTint_; }
     bool chordNames() const override { return chordNames_; }
@@ -1618,6 +1623,7 @@ private:
     bool sustainTint_ = false; // sustaintint
     bool noteNames_ = true;
     bool scaleRows_ = false;  // scalerows
+    bool ghosts_ = true;      // ghosts
     bool chordNames_ = false; // chordnames
     mutable core::TrackChordCache chordCache_;
     mutable core::SectionKeys sectionKeys_;
@@ -1917,12 +1923,22 @@ private:
     // line that names them.
     struct TrackImportChoice
     {
-        ChoiceList list;
-        std::vector<std::u32string> rows;
-        std::vector<bool> ticked;
+        TickList list;
         std::filesystem::path file;
     };
     std::optional<TrackImportChoice> trackImportChoice_;
+    // The other tracks to show as ghosts behind one (, g), shown as they're ticked.
+    struct GhostChoice
+    {
+        TickList list;
+        core::TrackId track;
+        std::vector<core::TrackId> others; // by their rows
+    };
+    std::optional<GhostChoice> ghostChoice_;
+    CommandResult chooseGhosts();
+    bool toggleGhosts();
+    bool ghostChoiceKey(const Key& key);
+    Region ghostChoiceRegion() const;
     // Recent songs (, f r): each file, whether it's gone, and when it was used.
     struct RecentChoice
     {

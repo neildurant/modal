@@ -229,6 +229,8 @@ Frame Workspace::frame() const
     }
     if (trackImportChoice_)
         frame.push_back(trackImportRegion());
+    if (ghostChoice_)
+        frame.push_back(ghostChoiceRegion());
     if (recentChoice_)
         frame.push_back(recentRegion());
     if (backupChoice_)
@@ -513,13 +515,23 @@ Bar Workspace::messageBar(bool withMessage) const
     else if (trackImportChoice_)
     {
         const auto& choice = *trackImportChoice_;
-        const auto ticked = std::ranges::count(choice.ticked, true);
         row.left.push_back({"Import from " + utf8Text(choice.file.filename()) + ": " +
-                                std::to_string(ticked) + " of " +
-                                std::to_string(choice.ticked.size()) + " ticked",
+                                std::to_string(choice.list.ticked().size()) + " of " +
+                                std::to_string(choice.list.size()) + " ticked",
                             text});
         row.right.push_back(
             {"↑↓ move · Space ticks · a all or none · Enter imports · Esc cancels", dim});
+    }
+    else if (ghostChoice_)
+    {
+        const auto& list = ghostChoice_->list;
+        const auto* track = document_.song().track(ghostChoice_->track);
+        row.left.push_back({"Ghosts behind " + (track ? track->name : std::string{}) + ": " +
+                                std::to_string(list.ticked().size()) + " of " +
+                                std::to_string(list.size()) + " ticked",
+                            text});
+        row.right.push_back(
+            {"↑↓ move · Space ticks · a all or none · Enter keeps · Esc cancels", dim});
     }
     else if (songChoice_)
     {
@@ -582,16 +594,16 @@ Bar Workspace::statusBar() const
 {
     StatusBarState state;
     using StatusMode = StatusBarState::Mode;
-    state.mode = drumMapChoice_ || filePicker_ || eventInsertChoice_ || songChoice_ ||
-                         trackImportChoice_ || recentChoice_ || backupChoice_ || chooser_
-                     ? StatusMode::Edit
-                 : freezeChoice_                     ? StatusMode::Freeze
-                 : trackMove_                        ? StatusMode::Move
-                 : settingsDraft_ || view().typing() ? StatusMode::Edit
-                 : mode_ == Mode::Insert             ? StatusMode::Insert
-                 : mode_ == Mode::Visual || (mode_ == Mode::CommandLine && selection_)
-                     ? StatusMode::Visual
-                     : StatusMode::Normal;
+    state.mode =
+        drumMapChoice_ || filePicker_ || eventInsertChoice_ || songChoice_ || trackImportChoice_ ||
+                ghostChoice_ || recentChoice_ || backupChoice_ || chooser_
+            ? StatusMode::Edit
+        : freezeChoice_                                                       ? StatusMode::Freeze
+        : trackMove_                                                          ? StatusMode::Move
+        : settingsDraft_ || view().typing()                                   ? StatusMode::Edit
+        : mode_ == Mode::Insert                                               ? StatusMode::Insert
+        : mode_ == Mode::Visual || (mode_ == Mode::CommandLine && selection_) ? StatusMode::Visual
+                                                                              : StatusMode::Normal;
     const auto& song = document_.song();
     state.overdub = song.recordMode == core::RecordMode::Overdub;
     state.punch = punchSpan().has_value();

@@ -3062,3 +3062,90 @@ TEST_CASE("a ghost on a row the fold hides isn't marked as out of view")
     CHECK(folded.top.empty());
     CHECK(folded.bottom.empty());
 }
+
+TEST_CASE("the ghost list shows tracks as they're ticked, Enter keeping them and Escape not")
+{
+    Rolling r{GENERATE(core::kPpqn, core::Ppqn{96})};
+    r.document.edit("Add", {},
+                    [&](core::Song& song)
+                    {
+                        const auto kit = song.addTrack("Kit");
+                        song.updateTrack(kit, [](core::Track& t) { t.percussion = true; });
+                        song.updateEvents(kit, [&](core::EventList& e)
+                                          { e.insert({0, core::Note{40, 90, r.t.sixteenth()}}); });
+                    });
+    r.ws.resize(120 * kCell.width, 120 * kCell.height, kCell);
+    const auto tracks = r.document.song().tracks();
+    const auto bass = tracks[0]->id();
+    const auto lead = tracks[1]->id();
+    const auto kit = tracks[2]->id();
+    const auto ghosts = [&] { return r.document.song().track(bass)->ghosts; };
+    using Ids = std::vector<core::TrackId>;
+
+    // The other tracks, from the one after this, with their notes and whether they're drums.
+    r.type(U",g");
+    std::u32string all;
+    for (const auto frame = r.ws.frame(); const auto& region : frame)
+        for (const auto& run : region.text)
+            all += run.text + U"|";
+    CHECK(contains(all, U"[ ] 2  Lead      0 notes"));
+    CHECK(contains(all, U"[ ] 3  Kit       1 note   percussion"));
+    CHECK_FALSE(contains(all, U"1  Bass"));
+    CHECK(contains(all, U"Ghosts behind Bass: 0 of 2 ticked"));
+
+    // Shown while ticked, with the song as it was; Escape puts back what there was.
+    r.type(U"j ");
+    CHECK(ghostsDrawn(r.ws).size() == 1);
+    CHECK(ghosts().empty());
+    r.press(Key::of(NamedKey::Escape));
+    CHECK(ghostsDrawn(r.ws).empty());
+    CHECK(ghosts().empty());
+
+    r.type(U",ga");
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(ghosts() == Ids{lead, kit});
+    CHECK(r.ws.message() == "Ghosts: 2 Lead, 3 Kit");
+    CHECK(ghostsDrawn(r.ws).size() == 1);
+    // One undo step.
+    r.type(U"u");
+    CHECK(ghosts().empty());
+    r.press(Key::typed(U'r', kCtrl));
+    CHECK(ghosts() == Ids{lead, kit});
+
+    // It opens with them ticked, and unticking all keeps none.
+    r.type(U",g ");
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(ghosts() == Ids{kit});
+    r.type(U",g ");
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(ghosts().empty());
+    CHECK(r.ws.message() == "No ghosts");
+}
+
+TEST_CASE("ghosts are hidden and shown again without being forgotten")
+{
+    Rolling r;
+    r.ws.resize(120 * kCell.width, 120 * kCell.height, kCell);
+    r.ws.run("track-next", 0);
+    r.type(U"]g");
+    const auto lead = r.document.song().tracks()[1]->id();
+    REQUIRE(ghostsDrawn(r.ws).size() == 3);
+    r.type(U",TG");
+    CHECK(r.ws.message() == "Ghosts hidden");
+    CHECK(ghostsDrawn(r.ws).empty());
+    CHECK(r.document.song().track(lead)->ghosts.size() == 1);
+    r.type(U",TG");
+    CHECK(r.ws.message() == "Ghosts shown");
+    CHECK(ghostsDrawn(r.ws).size() == 3);
+
+    // Choosing one shows them again.
+    r.type(U",TG]g[g");
+    CHECK(ghostsDrawn(r.ws).size() == 3);
+    r.type(U",TG,g");
+    CHECK(ghostsDrawn(r.ws).size() == 3); // while choosing
+    r.press(Key::of(NamedKey::Escape));
+    CHECK(ghostsDrawn(r.ws).empty());
+    r.type(U",g");
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(ghostsDrawn(r.ws).size() == 3);
+}

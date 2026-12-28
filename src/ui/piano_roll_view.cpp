@@ -3543,6 +3543,7 @@ bool PianoRollView::stepGhost(int by)
                         track.ghosts.push_back(ghost);
                     }
                 });
+    host_.showGhosts();
     host_.setMessage(said, MessageKind::Information);
     return true;
 }
@@ -6185,6 +6186,8 @@ void PianoRollView::addRegions(Frame& frame) const
     const int h = cell_.height;
     const auto selectedTrackId = trackId();
     const auto* selectedTrack = selectedTrackId ? song.track(*selectedTrackId) : nullptr;
+    const auto ghosts =
+        selectedTrackId ? host_.ghostsShown(*selectedTrackId) : std::vector<core::TrackId>{};
     const auto* map = selectedTrack && selectedTrack->drumMap ? &*selectedTrack->drumMap : nullptr;
     constexpr int kDrumColumns = 20;
     const int keyColumns =
@@ -6524,7 +6527,7 @@ void PianoRollView::addRegions(Frame& frame) const
     {
         const int inset = std::max(h / 8, 1);
         const int t = std::max(lineWidth, 1);
-        for (const auto ghost : selectedTrack->ghosts)
+        for (const auto ghost : ghosts)
         {
             const auto& sounding = song.soundingEvents(ghost);
             for (const auto& event : sounding.all())
@@ -7065,7 +7068,7 @@ void PianoRollView::addRegions(Frame& frame) const
                 }
             }
         };
-        for (const auto ghost : selectedTrack->ghosts)
+        for (const auto ghost : ghosts)
         {
             markNotes(song.soundingEvents(ghost), true);
         }
