@@ -329,6 +329,7 @@ bool Workspace::onlyMatches(OperatorTarget& target)
     std::size_t count = 0;
     for (auto& part : target.parts)
     {
+        part.chords.clear(); // a search finds the track's own events
         const auto eventRead = core::targetEvents(song, part.target);
         const auto& events = *eventRead;
         std::erase_if(part.events,

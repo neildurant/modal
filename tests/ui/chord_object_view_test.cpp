@@ -1996,6 +1996,15 @@ TEST_CASE("q and the quantise transform move chord objects with notes")
         t.type(U"qq");
         CHECK(chords()[0].start == 0);
     }
+    SECTION("not with only a search's matches selected")
+    {
+        t.type(U"/E4\n");
+        t.type(U",ST");
+        t.type(U"q");
+        CHECK(t.document.song().events(id).all()[0].tick == 2 * t.q);
+        CHECK(chords()[0].start == late);
+        CHECK(chords()[1].start == 4 * t.q + late);
+    }
     SECTION("two nearest one line: the further stays, and it says so")
     {
         put(t.q / 4, t.q / 3);
