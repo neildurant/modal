@@ -142,6 +142,10 @@ TEST_CASE("the piano roll's panes are gone between, round and closed by Ctrl-w's
     CHECK(p.focus() == 0);
     pane("k");
     CHECK(p.ws.message() == "This is the top pane");
+    pane("<Down>");
+    CHECK(p.focus() == 1);
+    pane("<Up>");
+    CHECK(p.focus() == 0);
     pane("w");
     pane("w");
     CHECK(p.focus() == 2);

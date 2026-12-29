@@ -149,6 +149,8 @@ nmap <C-w>s     pane-split        "Split the pane"
 nmap <C-w>t     pane-track        "Choose this pane's track"
 nmap <C-w>j     pane-below        "Pane below"
 nmap <C-w>k     pane-above        "Pane above"
+nmap <C-w><Down> pane-below
+nmap <C-w><Up> pane-above
 nmap <C-w>w     pane-next         "Next pane, round to the top"
 nmap <C-w>c     pane-close        "Close this pane"
 nmap <C-w>0     pane-close
@@ -160,6 +162,8 @@ nmap <leader>ws pane-split        "Split the pane"
 nmap <leader>wt pane-track        "Choose this pane's track"
 nmap <leader>wj pane-below        "Pane below"
 nmap <leader>wk pane-above        "Pane above"
+nmap <leader>w<Down> pane-below
+nmap <leader>w<Up> pane-above
 nmap <leader>ww pane-next         "Next pane, round to the top"
 nmap <leader>wc pane-close        "Close this pane"
 nmap <leader>w0 pane-close
@@ -169,6 +173,8 @@ vmap <C-w>s     pane-split        "Split the pane"
 vmap <C-w>t     pane-track        "Choose this pane's track"
 vmap <C-w>j     pane-below        "Pane below"
 vmap <C-w>k     pane-above        "Pane above"
+vmap <C-w><Down> pane-below
+vmap <C-w><Up> pane-above
 vmap <C-w>w     pane-next         "Next pane, round to the top"
 vmap <C-w>c     pane-close        "Close this pane"
 vmap <C-w>0     pane-close
@@ -180,6 +186,8 @@ vmap <leader>ws pane-split        "Split the pane"
 vmap <leader>wt pane-track        "Choose this pane's track"
 vmap <leader>wj pane-below        "Pane below"
 vmap <leader>wk pane-above        "Pane above"
+vmap <leader>w<Down> pane-below
+vmap <leader>w<Up> pane-above
 vmap <leader>ww pane-next         "Next pane, round to the top"
 vmap <leader>wc pane-close        "Close this pane"
 vmap <leader>w0 pane-close
