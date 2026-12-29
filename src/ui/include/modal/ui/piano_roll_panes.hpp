@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace modal::ui
@@ -29,6 +30,7 @@ public:
 
     // The least a pane is any use at, in rows: its title, eight of notes and three of lane.
     static constexpr int kLeastRows = 12;
+    static constexpr int kResizeRows = 3; // a step taller or shorter
 
     PianoRollView& focused() const { return *panes_[focus_]; }
     std::size_t focus() const { return focus_; } // counting from 0 at the top
@@ -53,6 +55,15 @@ public:
     void close();
     void closeOthers();
 
+    // Makes the focused pane taller by so many rows, or shorter if negative, the panes below
+    // giving or taking them and then those above, as far as each keeps the least height;
+    // whether it changed. And makes them all the same height, as opening or closing one does.
+    bool resizeFocused(int rows);
+    void even();
+    // Whether the window's too short for them all: as many show as have the least height, the
+    // focused one always among them, and the others come back once there's room.
+    bool someHidden() const { return shown().second < panes_.size(); }
+
     // The pane showing a track, the focused one before any other.
     std::optional<std::size_t> showing(core::TrackId track);
 
@@ -65,12 +76,18 @@ public:
         panes_.resize(1);
         panes_.front()->showSong();
         focus_ = 0;
+        heights_.clear();
     }
 
 private:
     void layOut();
     // The song's ruler's height, above the panes.
     int rulerHeight() const;
+    int rows() const; // whole ones, for the panes to share
+    // The first pane showing, and how many do.
+    std::pair<std::size_t, std::size_t> shown() const;
+    // Their heights in rows, adding up to all there are.
+    std::vector<int> heights() const;
     // The panes without the focus don't hear of changes made in the focused one, so they're
     // brought up to date before they're drawn or gone to.
     void catchUp() const;
@@ -80,6 +97,10 @@ private:
     core::Document& document_;
     std::vector<std::unique_ptr<PianoRollView>> panes_;
     std::size_t focus_ = 0;
+    std::size_t first_ = 0; // the first showing, while some are hidden
+    // Each pane's height in rows as last set, which a window of another height keeps in
+    // proportion; none while they're even.
+    std::vector<int> heights_;
     mutable std::uint64_t version_ = 0; // of the song, when they were last up to date
     WindowLayout layout_;
     int width_ = 0;

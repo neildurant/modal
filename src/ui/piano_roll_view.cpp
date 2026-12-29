@@ -6326,6 +6326,14 @@ void PianoRollView::addPaneTitle(Frame& frame) const
                               0,
                               fold->section ? U"Fold: section" : U"Fold: track",
                               {Role::Dim, Role::Bar, kPlain}});
+    if (focused() && !pane_->number.empty())
+    {
+        const auto number = decodeUtf8("Pane " + pane_->number + " ");
+        title.text.push_back({main.width - static_cast<int>(number.size()) * cell_.width,
+                              0,
+                              number,
+                              {Role::Dim, Role::Bar, kPlain}});
+    }
     frame.push_back(std::move(title));
 }
 

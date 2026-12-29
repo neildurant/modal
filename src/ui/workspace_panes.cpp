@@ -157,6 +157,21 @@ CommandResult Workspace::paneCommand(std::string_view command, int count)
     }
     else if (command == "pane-only")
         changePanes([](PianoRollPanes& all) { all.closeOthers(); });
+    else if (command == "pane-taller" || command == "pane-shorter")
+    {
+        if (pianoRolls_->someHidden())
+            return no("The window's too short for every pane, so their heights stay as they are");
+        const bool taller = command == "pane-taller";
+        const int rows = std::min(std::max(count, 1), 1000) * PianoRollPanes::kResizeRows;
+        bool changed = false;
+        changePanes([&](PianoRollPanes& all)
+                    { changed = all.resizeFocused(taller ? rows : -rows); });
+        if (!changed)
+            return no(std::string{taller ? "No taller: each other pane" : "No shorter: a pane"} +
+                      " needs " + std::to_string(PianoRollPanes::kLeastRows) + " rows");
+    }
+    else if (command == "pane-even")
+        changePanes([](PianoRollPanes& all) { all.even(); });
     else if (command == "pane-below" || command == "pane-above")
     {
         const bool below = command == "pane-below";

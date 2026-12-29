@@ -75,6 +75,7 @@ public:
         Rect songRuler;     // where the focused one draws the song's rows
         int viewHeight = 0; // of all the panes and the ruler, which sizes the song's rows
         int keyColumns = 0; // the widest pane's keyboard, so their times line up
+        std::string number; // "2 of 3", said in the focused one's title while some are hidden
         // What the others take from the focused one.
         core::Tick start = 0;
         core::Tick end = 0;

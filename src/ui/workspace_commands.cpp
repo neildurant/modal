@@ -836,6 +836,13 @@ constexpr std::array kSharedCommands{
                 .description = "Split the piano roll's pane, another opening below on its track"},
     CommandInfo{.name = "pane-close", .description = "Close this piano-roll pane"},
     CommandInfo{.name = "pane-only", .description = "Close every piano-roll pane but this one"},
+    CommandInfo{.name = "pane-taller",
+                .description = "Make this piano-roll pane three rows taller, {count} times",
+                .count = true},
+    CommandInfo{.name = "pane-shorter",
+                .description = "Make this piano-roll pane three rows shorter, {count} times",
+                .count = true},
+    CommandInfo{.name = "pane-even", .description = "Make the piano roll's panes the same height"},
     CommandInfo{.name = "pane-below",
                 .description = "Go to the piano-roll pane below, or {count} down",
                 .count = true},
@@ -1083,7 +1090,7 @@ std::span<const CommandInfo> Workspace::commands()
         // Where the views' commands do something, kept here beside each other, since a view
         // runs commands others describe; a test runs each binding offered in each place.
         using enum Where;
-        const std::array<std::pair<std::string_view, std::uint8_t>, 169> where{{
+        const std::array<std::pair<std::string_view, std::uint8_t>, 172> where{{
             {"track-import", onlyIn({Tracks, Strip, PianoRoll, EventList, TrackList, Lane})},
             {"ports-refresh", onlyIn({PortList})},
             {"ghosts-choose", onlyIn({PianoRoll, Lane})},
@@ -1091,6 +1098,9 @@ std::span<const CommandInfo> Workspace::commands()
             {"pane-split", onlyIn({PianoRoll, Lane})},
             {"pane-close", onlyIn({PianoRoll, Lane})},
             {"pane-only", onlyIn({PianoRoll, Lane})},
+            {"pane-taller", onlyIn({PianoRoll, Lane})},
+            {"pane-shorter", onlyIn({PianoRoll, Lane})},
+            {"pane-even", onlyIn({PianoRoll, Lane})},
             {"pane-below", onlyIn({PianoRoll, Lane})},
             {"pane-above", onlyIn({PianoRoll, Lane})},
             {"pane-next", onlyIn({PianoRoll, Lane})},

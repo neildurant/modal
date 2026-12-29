@@ -76,6 +76,29 @@ struct Panes
             shown.push_back(pane->track() + 1);
         return shown;
     }
+    // Where the title of each pane showing is, down the window, from the top.
+    std::vector<int> titles()
+    {
+        std::vector<int> tops;
+        for (const auto& region : ws.frame())
+            if (region.background == Role::Bar && region.bounds.x == 0 && !region.text.empty() &&
+                region.text.front().text.starts_with(U" ") &&
+                (region.text.front().text.ends_with(U"Bass ") ||
+                 region.text.front().text.ends_with(U"Keys ") ||
+                 region.text.front().text.ends_with(U"Lead ")))
+                tops.push_back(region.bounds.y);
+        std::ranges::sort(tops);
+        return tops;
+    }
+    // All the window's text.
+    std::u32string text() const
+    {
+        std::u32string all;
+        for (const auto& region : ws.frame())
+            for (const auto& run : region.text)
+                all += run.text + U"\n";
+        return all;
+    }
     // Bass, Keys and Lead in three panes, the last with the focus.
     void three() { keys("<C-w>s<C-PageDown><C-w>s<C-PageDown>"); }
 
@@ -403,4 +426,75 @@ TEST_CASE("a selection waiting in a pane undo or a jump goes to ends, gv selecti
     CHECK(p.ws.mode() == Mode::Visual);
     CHECK(p.view().selectionSpan() == span);
     CHECK(p.tracks() == Tracks{1, 2});
+}
+
+TEST_CASE("the piano roll's panes are made taller, shorter and even, none under twelve rows")
+{
+    Panes p{core::kPpqn, 70};
+    const auto prefix = GENERATE(std::string{"<C-w>"}, std::string{",w"});
+    const auto pane = [&](std::string_view key) { p.keys(prefix + std::string{key}); };
+    p.three();
+    const auto even = p.titles();
+    REQUIRE(even.size() == 3);
+    const int row = kCell.height;
+
+    // From the pane below, the bottom one's from above.
+    pane("k");
+    pane("+");
+    CHECK(p.titles() == std::vector{even[0], even[1], even[2] + 3 * row});
+    pane("-");
+    CHECK(p.titles() == even);
+    pane("j");
+    p.keys("1" + prefix + "+");
+    CHECK(p.titles() == std::vector{even[0], even[1], even[2] - 3 * row});
+
+    // As far as the others have rows to give, then refused.
+    p.keys("99" + prefix + "+");
+    const auto most = p.titles();
+    CHECK(most[1] - most[0] == 12 * row);
+    CHECK(most[2] - most[1] == 12 * row);
+    pane("+");
+    CHECK(p.ws.message() == "No taller: each other pane needs 12 rows");
+    CHECK(p.titles() == most);
+    p.keys("99" + prefix + "-");
+    pane("-");
+    CHECK(p.ws.message() == "No shorter: a pane needs 12 rows");
+
+    // A window made shorter and taller again leaves them as they were set.
+    const auto set = p.titles();
+    p.ws.resize(120 * kCell.width, 60 * row, kCell);
+    CHECK(p.titles().size() == 3);
+    p.ws.resize(120 * kCell.width, 70 * row, kCell);
+    CHECK(p.titles() == set);
+    pane("=");
+    CHECK(p.titles() == even);
+    CHECK(p.focus() == 2);
+}
+
+TEST_CASE("a window too short for the piano roll's panes hides some, never the focused one")
+{
+    Panes p;
+    p.three();
+    REQUIRE(p.titles().size() == 3);
+    const auto shown = [&](int rows)
+    {
+        p.ws.resize(120 * kCell.width, rows * kCell.height, kCell);
+        return p.titles().size();
+    };
+    CHECK(shown(40) == 2);
+    CHECK(p.text().find(U"Pane 3 of 3") != std::u32string::npos);
+    CHECK(p.text().find(U"1  Bass") == std::u32string::npos);
+    // Going to one that's hidden brings it in.
+    p.keys("<C-w>k<C-w>k");
+    CHECK(p.focus() == 0);
+    CHECK(p.titles().size() == 2);
+    CHECK(p.text().find(U"1  Bass") != std::u32string::npos);
+    CHECK(p.text().find(U"3  Lead") == std::u32string::npos);
+    p.keys("<C-w>+");
+    CHECK(p.ws.message().starts_with("The window's too short for every pane"));
+    CHECK(shown(25) == 1);
+    CHECK(p.text().find(U"Pane 1 of 3") != std::u32string::npos);
+    CHECK(shown(60) == 3);
+    CHECK(p.text().find(U"Pane 1") == std::u32string::npos);
+    CHECK(p.tracks() == Tracks{1, 2, 3});
 }
