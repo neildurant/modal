@@ -115,6 +115,8 @@ bool Workspace::goToJump(const JumpPlace& place)
     auto to = place.cursor;
     if (to.track && document_.song().track(*to.track) == nullptr)
         to.track = view().cursor().track; // gone while the song wasn't shown
+    if (place.view == ViewKind::PianoRoll)
+        goToPaneOf(to.track);
     const auto end = document_.song().end();
     if (to.tick >= end)
         to.tick = std::max<core::Tick>(end - 1, 0); // the song's shorter now

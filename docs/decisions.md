@@ -1622,5 +1622,7 @@ The keys and behaviour are in [design.md](design.md#views), Split view.
 - **Closing a pane goes to the one above,** as a new pane opens below the one it's split from, so closing it goes back there.
 - **Each pane keeps its own controller lane,** as showing only the focused pane's would move the notes at each change of pane.
 - **Changing pane doesn't end a Visual selection,** as changing view does: looking at another pane and coming back shouldn't lose it. Panes on one track were first to share a selection, but one with pitches (`V`, `Ctrl-v`) reaches to the cursor, whose pitch would have to follow from pane to pane, scrolling the pane arrived in away from the notes it was there to show.
+- **Marks, `gv` and coming from another view choose the pane as undo and jumps do** (decided while building it, 29 December 2026): otherwise coming from the arrangement on a track another pane shows would put it in both, losing the focused pane's.
+- **Undo or a jump arriving in a pane ends the selection waiting there,** `gv` bringing it back, as resuming it would stretch it to wherever the cursor lands.
 - **Titles on a strip, the other panes faded.** Of three looks rendered, a thin line above each title was easy to miss with three panes, and a strip with the focused name lit was clear; fading the other panes as well was liked for making the focus plain, their notes still reading.
 - **Not saved with the song,** being how it's looked at rather than what it is. Saving views is with the unscheduled saved sessions.

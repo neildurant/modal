@@ -328,3 +328,75 @@ TEST_CASE("a selection waiting in a pane stays over its time and pitches when it
     p.keys("<C-w>k");
     CHECK(p.ws.mode() == Mode::Normal);
 }
+
+TEST_CASE("undo goes to a pane showing the track changed, or else changes the focused one's")
+{
+    Panes p{GENERATE(core::kPpqn, core::Ppqn{96})};
+    p.keys("<C-w>s<C-PageDown>"); // Bass above Keys
+    p.keys("3Gx<C-w>k5Gx");
+    REQUIRE(p.focus() == 0);
+    p.keys("u");
+    CHECK(p.focus() == 0);
+    p.keys("u");
+    CHECK(p.focus() == 1);
+    CHECK(p.view().time() == p.bar(3));
+    CHECK(p.tracks() == Tracks{1, 2});
+    p.keys("<C-r><C-r>");
+    CHECK(p.focus() == 0);
+    CHECK(p.view().time() == p.bar(5));
+
+    // Shown by the focused pane as well as another, it's the focused one's.
+    p.keys("<C-w>j<C-PageUp>u");
+    CHECK(p.focus() == 1);
+    // By none, the focused one changes track.
+    p.keys("<C-PageDown><C-PageDown><C-w>k<C-PageUp>");
+    REQUIRE(p.tracks() == Tracks{3, 3});
+    p.keys("u");
+    CHECK(p.tracks() == Tracks{2, 3});
+}
+
+TEST_CASE("jumps and marks go to a pane showing their track")
+{
+    Panes p;
+    p.keys("<C-w>s<C-PageDown>"); // Bass above Keys
+    p.keys("3Gma<C-w>k9G");
+    p.keys("'a");
+    CHECK(p.focus() == 1);
+    CHECK(p.view().time() == p.bar(3));
+    p.keys("<C-o>");
+    CHECK(p.focus() == 0);
+    CHECK(p.view().time() == p.bar(9));
+    p.keys("<C-i>");
+    CHECK(p.focus() == 1);
+    CHECK(p.view().time() == p.bar(3));
+    CHECK(p.tracks() == Tracks{1, 2});
+}
+
+TEST_CASE("coming to the piano roll goes to a pane showing the track")
+{
+    Panes p;
+    p.keys("<C-w>s<C-PageDown>"); // Bass above Keys
+    p.keys("gak");
+    p.keys("gr");
+    CHECK(p.focus() == 0);
+    p.keys("gajj<Enter>"); // Lead, which neither shows
+    CHECK(p.focus() == 0);
+    CHECK(p.tracks() == Tracks{3, 2});
+}
+
+TEST_CASE("a selection waiting in a pane undo or a jump goes to ends, gv selecting it again")
+{
+    Panes p;
+    p.keys("5Gma3Gv4G");
+    const auto span = p.view().selectionSpan();
+    REQUIRE(span);
+    p.keys("<C-w>s<C-PageDown>'a");
+    CHECK(p.focus() == 0);
+    CHECK(p.ws.mode() == Mode::Normal);
+    CHECK(p.view().time() == p.bar(5));
+    p.keys("<C-w>jgv");
+    CHECK(p.focus() == 0);
+    CHECK(p.ws.mode() == Mode::Visual);
+    CHECK(p.view().selectionSpan() == span);
+    CHECK(p.tracks() == Tracks{1, 2});
+}

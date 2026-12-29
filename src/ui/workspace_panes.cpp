@@ -101,6 +101,23 @@ void Workspace::resumeSelection()
     }
 }
 
+void Workspace::goToPaneOf(std::optional<core::TrackId> track)
+{
+    if (!track || pianoRolls_->all().size() == 1)
+        return;
+    const auto pane = pianoRolls_->showing(*track);
+    if (!pane || *pane == pianoRolls_->focus())
+        return;
+    if (shown() == ViewKind::PianoRoll)
+        leaveSelection();
+    pianoRolls_->focus(*pane);
+    layOut();
+    // The cursor's going somewhere of its own, so a selection waiting there ends, but for gv.
+    if (auto waiting = pianoRoll().takeWaiting())
+        lastSelection_ = SavedSelection{std::move(waiting->selection), waiting->cursor,
+                                        std::move(waiting->beforeObject)};
+}
+
 void Workspace::changePanes(const std::function<void(PianoRollPanes&)>& change)
 {
     closeTakeChoice();

@@ -834,6 +834,7 @@ void Workspace::open(ViewKind kind)
 
 void Workspace::openTake(core::EditTarget take)
 {
+    goToPaneOf(take.track);
     pianoRoll().editTake(take);
     open(ViewKind::PianoRoll);
 }
@@ -867,6 +868,8 @@ void Workspace::switchTo(ViewKind kind, bool remember, bool fresh)
         history_.push_back(shown_);
     }
     shown_ = kind;
+    if (kind == ViewKind::PianoRoll)
+        goToPaneOf(cursor.track);
     view().refresh();
     layOut();
     if (fresh)
@@ -1224,6 +1227,8 @@ bool Workspace::goToMark(char32_t character, int count)
         return done;
     }
     const auto from = view().cursor();
+    if (shown_ == ViewKind::PianoRoll && mode_ != Mode::Visual)
+        goToPaneOf(to.track);
     view().setCursor(to);
     if (mode_ != Mode::Visual)
     {
@@ -2278,6 +2283,8 @@ std::optional<bool> Workspace::runEditCommand(std::string_view command, int coun
              : here == Where::EventList                        ? ViewKind::EventList
              : here == Where::PianoRoll || here == Where::Lane ? ViewKind::PianoRoll
                                                                : ViewKind::Arrangement);
+        if (shown_ == ViewKind::PianoRoll)
+            goToPaneOf(saved.selection.anchor.track);
         if (here == Where::Lane)
         {
             pianoRoll().enterLane();
@@ -3569,6 +3576,8 @@ bool Workspace::undoOrRedo(bool undo)
         return true;
     }
     // Back where the change was made: its track, time and scroll.
+    if (shown_ == ViewKind::PianoRoll)
+        goToPaneOf(step->place.track);
     view().restore(step->place);
     setMessage((undo ? "Undid: " : "Redid: ") + step->title, MessageKind::Information);
     return true;

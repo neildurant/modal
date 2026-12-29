@@ -58,6 +58,17 @@ void PianoRollPanes::closeOthers()
     layOut();
 }
 
+std::optional<std::size_t> PianoRollPanes::showing(core::TrackId track)
+{
+    refresh(); // the song may just have changed
+    if (focused().cursor().track == track)
+        return focus_;
+    const auto found = std::ranges::find_if(panes_, [&](const auto& pane)
+                                            { return pane->cursor().track == track; });
+    return found != panes_.end() ? std::optional{static_cast<std::size_t>(found - panes_.begin())}
+                                 : std::nullopt;
+}
+
 void PianoRollPanes::catchUp() const
 {
     if (version_ == document_.version())

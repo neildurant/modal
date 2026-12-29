@@ -1973,6 +1973,9 @@ private:
     void changePanes(const std::function<void(PianoRollPanes&)>& change);
     // The Visual selection left waiting in the focused pane, and the one waiting there resumed.
     void leaveSelection();
+    // Moves the focus to a pane showing a track, if the focused one doesn't and another does, as
+    // undo, jumps and coming from another view do, rather than changing the focused one's.
+    void goToPaneOf(std::optional<core::TrackId> track);
     void resumeSelection();
     bool toggleGhosts();
     bool ghostChoiceKey(const Key& key);

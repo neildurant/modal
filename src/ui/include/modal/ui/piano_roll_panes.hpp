@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -51,6 +52,9 @@ public:
     void focus(std::size_t pane);
     void close();
     void closeOthers();
+
+    // The pane showing a track, the focused one before any other.
+    std::optional<std::size_t> showing(core::TrackId track);
 
     void resize(const WindowLayout& layout, int width, CellSize cell);
     void addRegions(Frame& frame) const;
