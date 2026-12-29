@@ -533,7 +533,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 5b: a settings panel for Filter, `, x f`, showing the notes it deletes as ghosts (agreed 29 December 2026). See [design.md](design.md#midi-transforms).
         - [x] **Done** — Notes: pitch, velocity, length and key. Accepted on trial 29 December 2026.
         - [x] **Done** — Controllers and pitch bend. Accepted on trial 29 December 2026.
-    - [ ] **Doing** — Step 6: grammar, README and the manual, notes out of view and Filter's panel included. Review.
+    - [ ] **Doing** — Step 6: grammar, README and the manual, notes out of view and Filter's panel included. Written, awaiting review.
 - [ ] **To do** — Split piano-roll panes synchronised in time, with independent pitch scrolling (brought forward from milestone 15, 18 December 2026).
 - [ ] **To do** — Song-format compatibility policy between versions, and how the format is versioned (brought forward from milestone 16, 18 December 2026). See design.md's [To decide](design.md#to-decide).
 - [ ] **To do** — Voice-leading: take a sequence of chords, or chord-track symbols, and re-voice them so each moves as little as possible to the next, within a range you set.

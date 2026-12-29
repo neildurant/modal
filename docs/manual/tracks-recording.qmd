@@ -104,6 +104,9 @@ What follows from it:
 - Chase is turned off, because a drum hit started late sounds wrong. Turning
   percussion off turns Chase on again. You can set Chase yourself afterwards.
 
+As a ghost behind a pitched track, a percussion track shows in a band of its
+own (@sec-ghost-notes).
+
 A drum map and the percussion setting answer different questions. The map says
 what each pitch is called; the setting says that pitches are not notes of
 a scale. Usually they go together, but not always. Drums played without a map are

@@ -823,6 +823,13 @@ TEST_CASE("render the manual's worked examples offscreen", "[.manual-images]")
     save("remap-panel");
     m.press(NamedKey::Escape);
     m.press(NamedKey::Escape);
+    // Filter's, with bar 1's one note softer than 90 shown going.
+    m.type(U",xfib");
+    m.press(NamedKey::Tab);
+    m.type(U"<90");
+    m.press(NamedKey::Enter);
+    save("filter-panel");
+    m.press(NamedKey::Escape);
     // The second section armed as a punch range, then cleared so the guides don't show it.
     m.type(U"gagg]s,PP");
     save("punch-range");
@@ -938,4 +945,58 @@ TEST_CASE("render the manual's worked examples offscreen", "[.manual-images]")
     muted.type(U"jlMgg0lllllzi");
     window->draw(muted.ws.frame(), theme);
     CHECK(window->saveFrame(utf8Text(directory / "muted-bars.bmp")));
+
+    // Ghosts, in a song of its own: behind the melody, the bass two octaves up, near enough
+    // to be in view, and a drum part in its band.
+    Manual ghosts{modal::core::kPpqn};
+    ghosts.document.edit(
+        "Drums and bass", {},
+        [](modal::core::Song& song)
+        {
+            using modal::core::Note;
+            const auto quarter = song.ppqn().quarter();
+            const auto melody = song.tracks()[0]->id();
+            const auto bass = song.tracks()[1]->id();
+            song.updateEvents(bass,
+                              [](modal::core::EventList& events)
+                              {
+                                  modal::core::EventList higher;
+                                  for (auto event : events.all())
+                                  {
+                                      if (auto* note = std::get_if<Note>(&event.data))
+                                          note->pitch = static_cast<std::uint8_t>(note->pitch + 24);
+                                      higher.insert(event);
+                                  }
+                                  events = higher;
+                              });
+            const auto drums = song.addTrack("Drums");
+            song.updateTrack(drums,
+                             [](modal::core::Track& track)
+                             {
+                                 track.channel = 10;
+                                 track.percussion = true;
+                                 track.drumMap = modal::core::generalMidiDrumMap();
+                             });
+            song.updateEvents(drums,
+                              [&](modal::core::EventList& events)
+                              {
+                                  for (int eighth = 0; eighth < 64; ++eighth)
+                                  {
+                                      const auto at = eighth * quarter / 2;
+                                      events.insert({at, Note{42, 70, quarter / 8}});
+                                      if (eighth % 4 == 0)
+                                          events.insert({at, Note{36, 100, quarter / 8}});
+                                      if (eighth % 4 == 2)
+                                          events.insert({at, Note{38, 95, quarter / 8}});
+                                  }
+                              });
+            song.updateTrack(melody,
+                             [&](modal::core::Track& track) { track.ghosts = {bass, drums}; });
+        });
+    player.update(ghosts.document.song());
+    ghosts.ws.setPlayer(&player);
+    ghosts.ws.resize(width, height, cell);
+    ghosts.piano();
+    window->draw(ghosts.ws.frame(), theme);
+    CHECK(window->saveFrame(utf8Text(directory / "ghost-notes.bmp")));
 }

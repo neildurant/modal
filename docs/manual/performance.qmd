@@ -291,6 +291,8 @@ panel has the split note (At), the Side that moves and the destination
 draft shows a split without taking every note away; with a single pitch it
 starts just beside it, leaving the note where it is until you choose. Up and
 Down step At by a semitone, and the notes leave the track as it passes them.
+In the piano roll each one leaving stays as a grey ghost where it was, so you can
+see what is going until you keep or cancel the split.
 To track offers the other tracks; type a new name, which may contain
 spaces, and Keep creates the track.
 
@@ -301,9 +303,45 @@ not the same as scaling its values. Its panel lists the types it can change
 down the left, with what to change from and to beside them
 (@sec-program-remapping).
 
-**Filter** deletes events matching a search query. Its name means filtering
-material out, not merely hiding it from view. The current search can supply
-the query, allowing matches to be inspected before deletion.
+**Filter** deletes the events that match what you describe, such as every note
+softer than 20. Its name means filtering material out, not merely hiding
+it from view. `, x f` and a target open its panel, which shows what would go
+before anything does.
+
+![Filter's settings panel, with Velocity set to <90. Bar 1's E4 matches and shows as a grey ghost, and Deletes counts one of the three notes.](images/filter-panel.png){#fig-filter-panel fig-alt="The Melody piano roll with Filter's panel open over bar 1. The panel lists notes, controller and pitch bend down its left, notes marked. Velocity reads <90, the other fields any, and Deletes 1 of 3. The E4 in bar 1 is a grey outline; the C4 and G4 beside it are unchanged."}
+
+The list on the left says what kind of event to delete, and the fields beside
+it describe which ones:
+
+| Type | Field | Examples |
+| :--- | :--- | :--- |
+| notes | Pitch | `C1`, `C` in any octave, `>A3`, `A3-A5`, a drum's name |
+| | Velocity | `<20`, `64`, `60-90` |
+| | Length | `<1/32`, `1/8` |
+| | Key | `outside D dorian`, `inside Eb` |
+| controller | Number | `cc1`, or just `1` |
+| | Value | `<10`, `20-40` |
+| pitch bend | Value | `>0`, `-100-100`, `all` |
+
+: What Filter's fields take {#tbl-filter-fields tbl-colwidths="[22,20,58]"}
+
+A field reading `any` asks nothing, and an event goes only if it matches every
+field you have filled in: `C1` with `<20` takes the quiet C1s and leaves the
+loud ones. With every field at `any`, nothing is deleted. A controller's
+number alone takes all of that controller; for every pitch bend, give `all`.
+
+Matching notes turn into grey ghosts in the piano roll, controllers and bends
+leave their lane, and **Deletes** counts them. A typed value takes effect on
+Enter or Tab, and Up and Down at once. Velocity repays stepping: from `any`,
+Up goes to just the softest note there, taking nothing, and each further
+step takes a little more, so you can stop as soon as a note you want disappears.
+Space plays the song as it would be. Ctrl-Enter deletes, Escape leaves the
+song as it was, and `.` afterwards deletes by the same description in another place.
+
+If a search is in use (@sec-efficient-work), the panel starts with its terms filled in, so
+`/vel<20` can show you the matches first. In a controller's lane, without a
+search, it starts on that type, and Up offers that controller. A query typed
+in full, such as `:filter vel<20`, deletes at once, without the panel.
 
 **Thin** reduces the density of continuous controller, bend and aftertouch
 data. Its density and value-step controls are useful for simplifying a dense

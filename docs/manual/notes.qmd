@@ -415,12 +415,73 @@ would after moving there. If a name matches several pitches, use Tab or
 the arrow keys to pick one and press Enter. @sec-drum-maps explains
 choosing maps and keeping reusable copies.
 
+## Seeing other parts behind the notes {#sec-ghost-notes}
+
+A melody is written against a bass line, and a bass line against a kick drum.
+**Ghost notes** show another track's notes behind the ones you are editing,
+so you can see how the parts fit without leaving the piano roll. They are only
+there to look at: the cursor, searches, selections and edits pass over them.
+
+![The Melody with two ghosts behind it: the Bass, here in a high register, outlined in grey at its own pitches, and the Drums, in a band of rows along the bottom.](images/ghost-notes.png){#fig-ghost-notes fig-alt="The Melody track in the piano roll, its notes filled in colour. Behind them are the grey outlined notes of the Bass, one long note to a bar. Below the notes a band has three rows labelled CHH, AS and BD1, for closed hi-hat, snare and bass drum, with a small tick at each hit."}
+
+A ghost is outlined in grey, at the pitches its track has written. It shows what the
+track plays: the comp where there are takes, the notes its chord objects make, and
+nothing that has been muted event by event. Muting the whole track leaves its
+ghost in place, so a part can be silent and still guide you.
+
+`]g` shows the next track as a ghost and `[g` the previous one, with nothing
+to set up. Pressing `]g` again moves on to the track after, all the way round, and
+at the current track's own turn there is no ghost at all. It is a quick way to glance
+at each part in turn.
+
+To see several at once, `, g` (g for ghost) opens a list of the other tracks. Up and
+Down (or `k` and `j`) move, Space ticks a track, and `a` ticks them all or
+none. The ghosts appear as you tick them. Enter keeps the choice and Escape
+puts back what was there before.
+
+Each track remembers its own ghosts, and the song saves them. The bass can
+show the drums while the melody shows the bass. `, T G` hides every ghost for
+a clear view, and shows them again without your choosing them afresh. Choosing a ghost
+also turns them back on. To start with them hidden, add `set noghosts` to `modalrc`.
+
+| Keys | Ghosts |
+| --- | --- |
+| `]g`, `[g` | The next or previous track as the only ghost, or none |
+| `, g` | Choose several from a list |
+| `b` in the list | Percussion in its band, or at its pitches |
+| `, T G` | Hide or show every ghost |
+
+### Drums in a band of their own
+
+A drum's pitch is only an address: a kick on C2 has no musical relation to a
+bass note on C2, and the two may be far apart on the keyboard. A percussion
+track (@sec-percussion) therefore shows its ghosts in a **band** along the
+bottom of the notes, which stays in view however far you scroll. Each drum has
+a row, named by the track's drum map, with initials where the name is too long, and each hit is a small tick at the
+moment it sounds.
+
+The band has rows for the drums played most in the whole song, up to six. The
+`ghostdrums` setting changes that number: `set ghostdrums=10` in `modalrc`, or
+`:set ghostdrums=10` for now. The band never takes more than a third of the
+space, so a small window can show fewer.
+
+When the track you are editing is itself percussion, a shared pitch does mean
+the same drum, so percussion ghosts show at their pitches instead. `b` in the
+`, g` list changes between the two, and each track remembers its choice.
+
 ## Seeing the right amount of music
 
 `zi`, `zo` and `z0` zoom in, out and back to the normal scale. `zz` centres
 the cursor. The piano roll shows pages of whole bars, keeping bar structure
 legible as the scale changes. Page and half-page movements cover larger
 distances; the compact key reference collects them in @sec-key-reference.
+
+Notes can also lie above or below the pitches on screen. A thin line along
+the top or bottom edge of the notes marks each one, for as long as it
+lasts, so a bar that looks empty is not mistaken for silence. The line is in
+the notes' own colour for the track's notes, and grey for ghosts and muted notes.
+Scroll towards it to find them. In a folded view (@sec-pitch-folding), notes on
+rows the fold hides are not marked, since scrolling would not reveal them.
 
 During playback, moving away from the playhead allows another passage to be
 inspected. `zf` resumes following. Editing position and listening position

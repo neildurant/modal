@@ -78,7 +78,8 @@ controlled review pattern: `.` applies the same change to the next match,
 while `n` skips it. The decision remains local at each occurrence, rather
 than requiring one all-or-nothing change across every match.
 
-A filter transform deletes matches. Searching, selecting matches and deleting
+A filter transform deletes matches, its panel starting from the search and
+showing what will go (@fig-filter-panel). Searching, selecting matches and deleting
 matches are therefore three separate intentions, with increasingly broad
 consequences.
 
