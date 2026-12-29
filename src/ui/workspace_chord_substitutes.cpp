@@ -362,7 +362,7 @@ CommandResult Workspace::substituteChord()
     if (document_.hasPreview())
         return CommandResult::error("Not while another preview is shown");
     const bool onOne =
-        (where() == Where::PianoRoll && pianoRoll_->currentChordObject().has_value()) ||
+        (where() == Where::PianoRoll && pianoRoll().currentChordObject().has_value()) ||
         (where() == Where::EventList && eventList_->onChordObject());
     if (!onOne)
         return CommandResult::error("There's no chord object here to substitute; " +

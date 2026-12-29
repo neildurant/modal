@@ -459,8 +459,8 @@ void Workspace::rememberAnswers(std::string_view op, const Answers& answers)
 bool Workspace::knownHere(std::string_view op, std::size_t setting) const
 {
     return op == "transform-remap" && transformSettings(op)[setting].name == "type" &&
-           shown() == ViewKind::PianoRoll && pianoRoll_->inLane() && !pianoRoll_->velocityLane() &&
-           pianoRoll_->lane().kind == core::Lane::Kind::Controller;
+           shown() == ViewKind::PianoRoll && pianoRoll().inLane() && !pianoRoll().velocityLane() &&
+           pianoRoll().lane().kind == core::Lane::Kind::Controller;
 }
 
 std::optional<core::ChordObject> Workspace::sharedVoicing(const OperatorTarget& target) const
@@ -528,11 +528,11 @@ std::string Workspace::defaultAnswer(std::string_view answer, const OperatorTarg
     if (answer == "{lane}" || answer == "{lane-all}")
     {
         const auto fallback = answer == "{lane-all}" ? "all" : "";
-        if (shown() != ViewKind::PianoRoll || !pianoRoll_->inLane())
+        if (shown() != ViewKind::PianoRoll || !pianoRoll().inLane())
         {
             return fallback;
         }
-        const auto lane = pianoRoll_->lane();
+        const auto lane = pianoRoll().lane();
         if (!core::rampable(lane))
         {
             return fallback;
@@ -602,9 +602,9 @@ std::string Workspace::defaultAnswer(std::string_view answer, const OperatorTarg
     {
         // A controller's in its lane, a note's elsewhere (decided 19 November 2026), or where
         // the range holds none, the first type it does hold (decided 4 December 2026).
-        const bool controllerLane = shown() == ViewKind::PianoRoll && pianoRoll_->inLane() &&
-                                    !pianoRoll_->velocityLane() &&
-                                    pianoRoll_->lane().kind == core::Lane::Kind::Controller;
+        const bool controllerLane = shown() == ViewKind::PianoRoll && pianoRoll().inLane() &&
+                                    !pianoRoll().velocityLane() &&
+                                    pianoRoll().lane().kind == core::Lane::Kind::Controller;
         if (controllerLane)
             return "controller";
         for (const auto* type : {"note", "controller", "program"})
@@ -616,10 +616,10 @@ std::string Workspace::defaultAnswer(std::string_view answer, const OperatorTarg
     {
         // The lane's controller, or the first of the type in the range.
         const auto type = givenAnswer(answers, "type");
-        if (type == "controller" && shown() == ViewKind::PianoRoll && pianoRoll_->inLane() &&
-            !pianoRoll_->velocityLane() && pianoRoll_->lane().kind == core::Lane::Kind::Controller)
+        if (type == "controller" && shown() == ViewKind::PianoRoll && pianoRoll().inLane() &&
+            !pianoRoll().velocityLane() && pianoRoll().lane().kind == core::Lane::Kind::Controller)
         {
-            return "cc" + std::to_string(pianoRoll_->lane().controller);
+            return "cc" + std::to_string(pianoRoll().lane().controller);
         }
         const auto present = remapChoices(type, target);
         if (type == "note")
@@ -2031,12 +2031,12 @@ bool Workspace::prepareLaneTimingTarget(std::string_view command, OperatorTarget
         target.cut.reset();
         return true;
     }
-    if (!timing || shown() != ViewKind::PianoRoll || !pianoRoll_->inLane() ||
-        pianoRoll_->velocityLane())
+    if (!timing || shown() != ViewKind::PianoRoll || !pianoRoll().inLane() ||
+        pianoRoll().velocityLane())
     {
         return true;
     }
-    const auto lane = pianoRoll_->lane();
+    const auto lane = pianoRoll().lane();
     if (!core::rampable(lane))
     {
         refuse("These timing transforms need a continuous controller lane", MessageKind::Warning);

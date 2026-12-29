@@ -103,10 +103,9 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
     , document_(document)
     , eventList_(std::make_unique<EventListView>(document, static_cast<ViewHost&>(*this)))
     , arrange_(std::make_unique<ArrangeView>(document, static_cast<ViewHost&>(*this)))
-    , pianoRoll_(std::make_unique<PianoRollView>(document, static_cast<ViewHost&>(*this)))
+    , pianoRolls_(std::make_unique<PianoRollPanes>(document, static_cast<ViewHost&>(*this)))
     , tracks_(std::make_unique<TracksView>(document, static_cast<ViewHost&>(*this)))
     , ports_(std::make_unique<PortsView>(document, static_cast<ViewHost&>(*this)))
-    , current_(eventList_.get())
     , keymap_(std::move(keymap))
     , keys_(timeout)
 {
@@ -221,8 +220,8 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                 // On a join in the piano roll, e or Enter opens it, as on a ramp (decided
                 // 2 December 2026).
                 if ((name == "join-edit" || name == "inspector-edit" || name == "lane-value-set") &&
-                    mode_ == Mode::Normal && call.count == 0 && current_ == pianoRoll_.get() &&
-                    pianoRoll_->currentJoin())
+                    mode_ == Mode::Normal && call.count == 0 && shown_ == ViewKind::PianoRoll &&
+                    pianoRoll().currentJoin())
                     return inspectJoin();
                 if (name == "join-edit")
                     return {false, "Enter edits a join the cursor is on: ]j goes to the next",
@@ -578,7 +577,7 @@ void Workspace::resize(int width, int height, CellSize cell)
 
 bool Workspace::zenLayout() const
 {
-    return zen_ && (current_ == arrange_.get() || current_ == pianoRoll_.get());
+    return zen_ && (shown_ == ViewKind::Arrangement || shown_ == ViewKind::PianoRoll);
 }
 
 void Workspace::setOpenSongs(std::function<OpenSongList()> songs)
@@ -598,9 +597,9 @@ void Workspace::setShowTabline(std::string_view value)
 
 bool Workspace::editingInspector() const
 {
-    return current_ == arrange_.get()
+    return shown_ == ViewKind::Arrangement
                ? arrange_->inspectorEditor().active()
-               : pianoRoll_->inspectorEditor().active() || pianoRoll_->joinInspector();
+               : pianoRoll().inspectorEditor().active() || pianoRoll().joinInspector();
 }
 
 CommandResult Workspace::zen(std::string_view argument)
@@ -620,7 +619,7 @@ CommandResult Workspace::tempoStrip(std::string_view argument)
 {
     // The arrangement and the piano roll each keep their own, saved with the song (decided
     // 9 December 2026); stepped on from what's showing, as it shows before one is chosen.
-    const bool arrangement = current_ == arrange_.get();
+    const bool arrangement = shown_ == ViewKind::Arrangement;
     const auto& song = document_.song();
     const auto shown =
         shownTempoStrip(song, arrangement ? song.arrangeTempoStrip : song.rollTempoStrip);
@@ -683,7 +682,7 @@ void Workspace::refresh()
 {
     eventList_->refresh();
     arrange_->refresh();
-    pianoRoll_->refresh();
+    pianoRolls_->refresh();
     tracks_->refresh();
     ports_->refresh();
 }
@@ -715,7 +714,7 @@ void Workspace::showSong()
     resetForSong();
     eventList_->showSong();
     arrange_->showSong();
-    pianoRoll_->showSong();
+    pianoRolls_->showSong();
     tracks_->showSong();
     // A different song plays from its start, not from where the last one's marker was (found
     // in the hardware trial, 13 November 2026).
@@ -731,10 +730,10 @@ struct Workspace::SongPlace
 {
     std::unique_ptr<EventListView> eventList;
     std::unique_ptr<ArrangeView> arrange;
-    std::unique_ptr<PianoRollView> pianoRoll;
+    std::unique_ptr<PianoRollPanes> pianoRolls;
     std::unique_ptr<TracksView> tracks;
-    View* current = nullptr;
-    std::vector<View*> history;
+    ViewKind shown = ViewKind::EventList;
+    std::vector<ViewKind> history;
     std::optional<SavedSelection> lastSelection;
     std::optional<SongCursor> jumpedFrom;
     core::Tick marker = 0;
@@ -746,9 +745,9 @@ std::shared_ptr<void> Workspace::leaveSong()
     recordJump(here()); // switching songs is a jump, for Ctrl-o
     if (selection_)
         endVisual();
-    current_->stopPlayhead(std::nullopt);
+    view().stopPlayhead(std::nullopt);
     auto place = std::make_shared<SongPlace>();
-    place->current = current_;
+    place->shown = shown_;
     place->history = std::exchange(history_, {});
     place->lastSelection = std::exchange(lastSelection_, std::nullopt);
     place->jumpedFrom = jumpedFrom_;
@@ -756,15 +755,9 @@ std::shared_ptr<void> Workspace::leaveSong()
     auto& host = static_cast<ViewHost&>(*this);
     place->eventList = std::exchange(eventList_, std::make_unique<EventListView>(document_, host));
     place->arrange = std::exchange(arrange_, std::make_unique<ArrangeView>(document_, host));
-    place->pianoRoll = std::exchange(pianoRoll_, std::make_unique<PianoRollView>(document_, host));
+    place->pianoRolls =
+        std::exchange(pianoRolls_, std::make_unique<PianoRollPanes>(document_, host));
     place->tracks = std::exchange(tracks_, std::make_unique<TracksView>(document_, host));
-    // The same kind of view goes on being shown, until the next song says which.
-    const auto* shown = place->current;
-    current_ = shown == place->eventList.get()   ? static_cast<View*>(eventList_.get())
-               : shown == place->arrange.get()   ? arrange_.get()
-               : shown == place->pianoRoll.get() ? pianoRoll_.get()
-               : shown == place->tracks.get()    ? tracks_.get()
-                                                 : current_;
     return place;
 }
 
@@ -779,9 +772,9 @@ void Workspace::returnToSong(std::shared_ptr<void> kept)
     resetForSong();
     eventList_ = std::move(place->eventList);
     arrange_ = std::move(place->arrange);
-    pianoRoll_ = std::move(place->pianoRoll);
+    pianoRolls_ = std::move(place->pianoRolls);
     tracks_ = std::move(place->tracks);
-    current_ = place->current;
+    shown_ = place->shown;
     history_ = std::move(place->history);
     lastSelection_ = std::move(place->lastSelection);
     jumpedFrom_ = place->jumpedFrom;
@@ -795,59 +788,52 @@ void Workspace::returnToSong(std::shared_ptr<void> kept)
 
 ViewKind Workspace::shown() const
 {
-    return current_ == arrange_.get()     ? ViewKind::Arrangement
-           : current_ == tracks_.get()    ? ViewKind::Tracks
-           : current_ == ports_.get()     ? ViewKind::Ports
-           : current_ == pianoRoll_.get() ? ViewKind::PianoRoll
-                                          : ViewKind::EventList;
+    return shown_;
+}
+
+View& Workspace::viewOf(ViewKind kind) const
+{
+    switch (kind)
+    {
+    case ViewKind::Arrangement:
+        return *arrange_;
+    case ViewKind::PianoRoll:
+        return pianoRolls_->focused();
+    case ViewKind::Tracks:
+        return *tracks_;
+    case ViewKind::Ports:
+        return *ports_;
+    case ViewKind::EventList:
+        break;
+    }
+    return *eventList_;
 }
 
 void Workspace::show(ViewKind kind)
 {
-    switch (kind)
-    {
-    case ViewKind::Tracks:
-        switchTo(*tracks_, true);
-        break;
-    case ViewKind::Arrangement:
-        switchTo(*arrange_, true);
-        break;
-    case ViewKind::EventList:
-        switchTo(*eventList_, true);
-        break;
-    case ViewKind::PianoRoll:
-        switchTo(*pianoRoll_, true);
-        break;
-    case ViewKind::Ports:
+    if (kind == ViewKind::Ports)
         lookForPorts(); // as they may have come or gone since
-        switchTo(*ports_, true);
-        break;
-    }
+    switchTo(kind, true);
 }
 
 void Workspace::open(ViewKind kind)
 {
-    switchTo(kind == ViewKind::Tracks        ? static_cast<View&>(*tracks_)
-             : kind == ViewKind::Ports       ? static_cast<View&>(*ports_)
-             : kind == ViewKind::Arrangement ? static_cast<View&>(*arrange_)
-             : kind == ViewKind::PianoRoll   ? static_cast<View&>(*pianoRoll_)
-                                             : static_cast<View&>(*eventList_),
-             true, true);
+    switchTo(kind, true, true);
 }
 
 void Workspace::openTake(core::EditTarget take)
 {
-    pianoRoll_->editTake(take);
+    pianoRoll().editTake(take);
     open(ViewKind::PianoRoll);
 }
 
-void Workspace::switchTo(View& view, bool remember, bool fresh)
+void Workspace::switchTo(ViewKind kind, bool remember, bool fresh)
 {
-    if (&view == current_)
+    if (kind == shown_)
     {
         if (fresh)
         {
-            view.open(view.cursor());
+            view().open(view().cursor());
             heard_ = noteHeardHere();
         }
         return;
@@ -855,27 +841,27 @@ void Workspace::switchTo(View& view, bool remember, bool fresh)
     closeTakeChoice();
     closeSettingsDraft();
     // Leaving the piano roll leaves the take it edits (agreed 29 November 2026).
-    if (current_ == pianoRoll_.get())
-        pianoRoll_->editTake(std::nullopt);
-    const auto cursor = current_->cursor();
+    if (shown_ == ViewKind::PianoRoll)
+        pianoRoll().editTake(std::nullopt);
+    const auto cursor = view().cursor();
     recordJump(here()); // changing view is a jump, for Ctrl-o
     if (selection_)
         endVisual();
-    current_->stopPlayhead(std::nullopt);
+    view().stopPlayhead(std::nullopt);
     if (remember)
     {
-        history_.push_back(current_);
+        history_.push_back(shown_);
     }
-    current_ = &view;
-    view.refresh();
+    shown_ = kind;
+    view().refresh();
     layOut();
     if (fresh)
     {
-        view.open(cursor);
+        view().open(cursor);
     }
     else
     {
-        view.setCursor(cursor);
+        view().setCursor(cursor);
     }
     if (wasPlaying_)
     {
@@ -930,38 +916,38 @@ std::optional<std::string> Workspace::heldClipboard() const
 
 std::optional<Workspace::Heard> Workspace::noteHeardHere() const
 {
-    if (current_ != pianoRoll_.get())
+    if (shown_ != ViewKind::PianoRoll)
     {
         return std::nullopt;
     }
     const auto& song = document_.song();
     const auto& tracks = song.tracks();
-    if (pianoRoll_->track() >= tracks.size())
+    if (pianoRoll().track() >= tracks.size())
     {
         return std::nullopt;
     }
     // A chord object is heard as a note is (asked for on trial, 15 December 2026).
-    if (const auto object = pianoRoll_->currentChordObject())
+    if (const auto object = pianoRoll().currentChordObject())
     {
-        const auto id = tracks[pianoRoll_->track()]->id();
+        const auto id = tracks[pianoRoll().track()]->id();
         const auto voicings = core::chordObjectVoicings(song.chordObjects(id));
         return Heard{.track = id,
                      .tick = song.chordObjects(id)[*object].start,
                      .pitch = static_cast<std::uint8_t>(voicings[*object].front()),
                      .chordObject = object};
     }
-    const auto index = pianoRoll_->currentNote();
+    const auto index = pianoRoll().currentNote();
     if (!index)
     {
         return std::nullopt;
     }
-    const auto target = pianoRoll_->editTarget();
+    const auto target = pianoRoll().editTarget();
     if (!target)
     {
         return std::nullopt;
     }
     const auto id = target->track;
-    const auto events = pianoRoll_->targetEvents();
+    const auto events = pianoRoll().targetEvents();
     const auto& event = (*events)[*index];
     return Heard{.track = id, .tick = event.tick, .pitch = std::get<core::Note>(event.data).pitch};
 }
@@ -979,11 +965,11 @@ void Workspace::auditionHere(std::uint64_t versionBefore)
     heard_ = here;
     if (landed && here->chordObject)
     {
-        pianoRoll_->hearChordObject(*here->chordObject);
+        pianoRoll().hearChordObject(*here->chordObject);
     }
     else if (landed)
     {
-        auditionNote(here->track, (*pianoRoll_->targetEvents())[*pianoRoll_->currentNote()]);
+        auditionNote(here->track, (*pianoRoll().targetEvents())[*pianoRoll().currentNote()]);
     }
 }
 
@@ -1684,7 +1670,7 @@ Where Workspace::where() const
     case ViewKind::Arrangement:
         return arrange_->onStrip() ? Where::Strip : Where::Tracks;
     case ViewKind::PianoRoll:
-        return pianoRoll_->inLane() ? Where::Lane : Where::PianoRoll;
+        return pianoRoll().inLane() ? Where::Lane : Where::PianoRoll;
     case ViewKind::Tracks:
         return Where::TrackList;
     case ViewKind::Ports:
@@ -2243,7 +2229,7 @@ std::optional<bool> Workspace::runEditCommand(std::string_view command, int coun
     if (command == "visual" || command == "visual-rows" || command == "visual-box")
     {
         const auto kind = selectionKind(command);
-        if (kind == SelectionKind::Box && where() == Where::Lane && pianoRoll_->isSwitchLane())
+        if (kind == SelectionKind::Box && where() == Where::Lane && pianoRoll().isSwitchLane())
         {
             // A box of values means nothing among a pedal's regions, which are down or up.
             refuse("A pedal's regions are down or up, so there's no box of values: v selects "
@@ -2280,7 +2266,7 @@ std::optional<bool> Workspace::runEditCommand(std::string_view command, int coun
                                                                : ViewKind::Arrangement);
         if (here == Where::Lane)
         {
-            pianoRoll_->enterLane();
+            pianoRoll().enterLane();
         }
         selection_ = saved.selection;
         beforeObject_ = saved.beforeObject;
@@ -2355,7 +2341,7 @@ std::optional<bool> Workspace::runEditCommand(std::string_view command, int coun
         // Escape from the controller lane goes back to the notes.
         if (where() == Where::Lane)
         {
-            pianoRoll_->leaveLane();
+            pianoRoll().leaveLane();
             return true;
         }
         return false;
@@ -2880,9 +2866,9 @@ std::optional<bool> Workspace::runShowCommand(std::string_view command, int coun
             refuse("No view to go back to", MessageKind::Information);
             return true;
         }
-        auto* back = history_.back();
+        const auto back = history_.back();
         history_.pop_back();
-        switchTo(*back, false);
+        switchTo(back, false);
         return true;
     }
     return std::nullopt;
@@ -3092,7 +3078,7 @@ std::optional<bool> Workspace::runVisual(std::string_view command, int count)
         {
             endVisual();
         }
-        else if (kind == SelectionKind::Box && where() == Where::Lane && pianoRoll_->isSwitchLane())
+        else if (kind == SelectionKind::Box && where() == Where::Lane && pianoRoll().isSwitchLane())
         {
             refuse("A pedal's regions are down or up, so there's no box of values: v selects "
                    "them, and , c v shows its values",
@@ -3129,8 +3115,8 @@ std::optional<bool> Workspace::runVisual(std::string_view command, int count)
             return std::nullopt;
         }
         cursor.tick = span->first;
-        switchTo(*pianoRoll_, true, true);
-        pianoRoll_->openBars(cursor, span->first, span->second);
+        switchTo(ViewKind::PianoRoll, true, true);
+        pianoRoll().openBars(cursor, span->first, span->second);
         return true;
     }
     if (command == "visual-other-end")

@@ -756,9 +756,9 @@ void Workspace::openFilter(const OperatorTarget& target)
     // Without one, the type of the lane the cursor's in, whose controller is offered first.
     std::optional<int> controller;
     std::optional<Kind> laneKind;
-    if (shown() == ViewKind::PianoRoll && pianoRoll_->inLane())
+    if (shown() == ViewKind::PianoRoll && pianoRoll().inLane())
     {
-        const auto& lane = pianoRoll_->lane();
+        const auto& lane = pianoRoll().lane();
         if (lane.kind == core::Lane::Kind::Controller)
         {
             laneKind = Kind::Controller;

@@ -25,6 +25,7 @@
 #include <modal/ui/layout.hpp>
 #include <modal/ui/list_chooser.hpp>
 #include <modal/ui/palette.hpp>
+#include <modal/ui/piano_roll_panes.hpp>
 #include <modal/ui/piano_roll_view.hpp>
 #include <modal/ui/ports_view.hpp>
 #include <modal/ui/registers.hpp>
@@ -189,8 +190,9 @@ public:
     const ArrangeView& arrangement() const { return *arrange_; }
     // Cancels any draft open in a view, as closing the window does first.
     void cancelDrafts();
-    PianoRollView& pianoRoll() { return *pianoRoll_; }
-    const PianoRollView& pianoRoll() const { return *pianoRoll_; }
+    // The piano roll of the pane with the focus.
+    PianoRollView& pianoRoll() { return pianoRolls_->focused(); }
+    const PianoRollView& pianoRoll() const { return pianoRolls_->focused(); }
     // The take chooser open, if one is.
     const TakeChoice* takeChooser() const { return takeChoice_ ? &*takeChoice_ : nullptr; }
 
@@ -689,11 +691,13 @@ private:
             portControl_.look();
     }
 
-    View& view() const { return *current_; }
+    View& view() const { return viewOf(shown_); }
+    // The view of a kind, the piano roll's being the pane with the focus.
+    View& viewOf(ViewKind kind) const;
 
     // Shows a view at the cursor, remembering the one before for Backspace, or not when going
     // back; and lays it out in the window.
-    void switchTo(View& view, bool remember, bool fresh = false);
+    void switchTo(ViewKind kind, bool remember, bool fresh = false);
     void layOut();
 
     bool runAll(const std::vector<Action>& actions);
@@ -1085,12 +1089,12 @@ private:
     core::RecordingSession recording_{document_};
     std::unique_ptr<EventListView> eventList_;
     std::unique_ptr<ArrangeView> arrange_;
-    std::unique_ptr<PianoRollView> pianoRoll_;
+    std::unique_ptr<PianoRollPanes> pianoRolls_;
     std::unique_ptr<TracksView> tracks_;
     std::unique_ptr<PortsView> ports_;
     PortControl portControl_;
-    View* current_ = nullptr;
-    std::vector<View*> history_; // the views shown before, for Backspace
+    ViewKind shown_ = ViewKind::EventList;
+    std::vector<ViewKind> history_; // the views shown before, for Backspace
     struct SongPlace;
     // What changing song resets, whether to a song new to the window or one returned to.
     void resetForSong();
@@ -1294,7 +1298,7 @@ private:
     bool walkingJumps_ = false;
     bool keyHandled_ = false;
     std::uint64_t songNumber_ = 1;
-    JumpPlace here() const { return place(shown(), current_->cursor()); }
+    JumpPlace here() const { return place(shown(), view().cursor()); }
     JumpPlace place(ViewKind view, const SongCursor& cursor) const;
     std::string songName() const;
     // A jump from a place in the view shown: for '' and the jump list.

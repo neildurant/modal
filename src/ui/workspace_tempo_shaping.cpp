@@ -321,7 +321,7 @@ std::optional<std::pair<core::Tick, core::Tick>> Workspace::tempoEditSpan() cons
         return span;
     // Events selected one by one, rather than time, end at the last one's start.
     const auto last = span->second - 1;
-    const bool tempos = lane ? pianoRoll_->tempoLane() : !view().cursor().track;
+    const bool tempos = lane ? pianoRoll().tempoLane() : !view().cursor().track;
     if (tempos)
     {
         // Tempo changes: as long as the last of them holds.

@@ -183,7 +183,7 @@ std::variant<Workspace::TakeTarget, CommandResult> Workspace::takeTarget(bool wh
 
 bool Workspace::editingTake() const
 {
-    const auto target = current_->editTarget();
+    const auto target = view().editTarget();
     return target && target->take;
 }
 
@@ -237,7 +237,7 @@ CommandResult Workspace::inspectJoin()
     endVisual();
     // From the arrangement, in the piano roll, as gr goes there (decided 2 December 2026).
     show(ViewKind::PianoRoll);
-    pianoRoll_->inspectJoin(std::get<JoinInspector>(std::move(opened)),
+    pianoRoll().inspectJoin(std::get<JoinInspector>(std::move(opened)),
                             song.sectionStart(place.section) + place.join.at);
     return {true};
 }

@@ -399,7 +399,7 @@ CommandResult Workspace::bakeChords()
     const auto here = view().cursor();
     const bool onOne =
         !selection_ &&
-        ((where() == Where::PianoRoll && pianoRoll_->currentChordObject().has_value()) ||
+        ((where() == Where::PianoRoll && pianoRoll().currentChordObject().has_value()) ||
          (where() == Where::EventList && eventList_->onChordObject()));
     // The chord objects taken, by track.
     std::vector<std::pair<core::TrackId, std::vector<std::size_t>>> taken;

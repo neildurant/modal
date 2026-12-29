@@ -195,12 +195,12 @@ void Workspace::openTempoRamp()
     if (settingsDraft_)
         return;
     const auto here = selection_ ? tempoRampAcrossSelection() : tempoRampHere();
-    if (where() == Where::Lane && pianoRoll_->tempoLane())
+    if (where() == Where::Lane && pianoRoll().tempoLane())
     {
         if (here)
             endVisual();
         // The lane's own inspector, which can move the ramp's ends too.
-        pianoRoll_->run(here ? "inspector-edit" : "lane-ramp", 0);
+        pianoRoll().run(here ? "inspector-edit" : "lane-ramp", 0);
         return;
     }
     if (document_.hasPreview())

@@ -663,8 +663,8 @@ Bar Workspace::statusBar() const
     if (zenLayout())
     {
         state.compactPosition = view().position(view().cursor().tick);
-        if (current_ == pianoRoll_.get())
-            if (const auto target = pianoRoll_->editedTake())
+        if (shown_ == ViewKind::PianoRoll)
+            if (const auto target = pianoRoll().editedTake())
                 state.editedTake = target->take->take;
     }
     return modal::ui::statusBar(state, width_, cell_);

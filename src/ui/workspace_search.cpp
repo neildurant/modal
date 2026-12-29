@@ -114,7 +114,7 @@ CommandResult Workspace::foldPianoRoll(bool toggle)
     if (where() != Where::PianoRoll)
         return CommandResult::error("Folding works only in the piano roll's notes");
     if (toggle)
-        return {true, pianoRoll_->toggleFold() ? "Folded pitches" : "All pitches", false};
+        return {true, pianoRoll().toggleFold() ? "Folded pitches" : "All pitches", false};
 
     using FoldMode = PianoRollView::FoldMode;
     const std::array options{std::pair{FoldMode::Occupied, "Occupied"},
@@ -124,7 +124,7 @@ CommandResult Workspace::foldPianoRoll(bool toggle)
     std::vector<std::pair<FoldMode, bool>> choices;
     for (const auto& [mode, text] : options)
     {
-        if (mode != FoldMode::Occupied && !pianoRoll_->hasDrumMap())
+        if (mode != FoldMode::Occupied && !pianoRoll().hasDrumMap())
             continue;
         labels.push_back(std::string{text} + " · Whole track");
         choices.emplace_back(mode, false);
@@ -135,7 +135,7 @@ CommandResult Workspace::foldPianoRoll(bool toggle)
               [this, choices = std::move(choices)](std::size_t at)
               {
                   const auto [mode, section] = choices[at];
-                  pianoRoll_->setFold(mode, section);
+                  pianoRoll().setFold(mode, section);
               });
     return {true};
 }
