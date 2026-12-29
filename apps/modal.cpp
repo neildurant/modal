@@ -540,13 +540,11 @@ std::string apply(ui::Settings& settings, ui::sdl::Window& window, ui::Workspace
             error = "leader is one key, such as , or <Space>";
         }
     }
-    view.eventList().setChordWindow(std::chrono::milliseconds{settings.integer("chordwindow")});
-    view.pianoRoll().setChordWindow(std::chrono::milliseconds{settings.integer("chordwindow")});
     view.setChordWindow(std::chrono::milliseconds{settings.integer("chordwindow")});
     view.setPedalTiming(std::chrono::milliseconds{settings.integer("pedallift")},
                         std::chrono::milliseconds{settings.integer("pedaldown")});
-    view.pianoRoll().setNudge(std::chrono::milliseconds{settings.integer("nudge")});
-    view.pianoRoll().setGridAdvance(settings.flag("gridadvance"));
+    view.setNudge(std::chrono::milliseconds{settings.integer("nudge")});
+    view.setGridAdvance(settings.flag("gridadvance"));
     view.setHumanize(std::chrono::milliseconds{settings.integer("humanizetime")},
                      static_cast<int>(settings.integer("humanizevel")));
     const auto clip = settings.text("velclip");
@@ -573,7 +571,7 @@ std::string apply(ui::Settings& settings, ui::sdl::Window& window, ui::Workspace
     view.setNoteNames(settings.flag("notenames"));
     view.setScaleRows(settings.flag("scalerows"));
     view.setGhosts(settings.flag("ghosts"));
-    view.pianoRoll().setGhostDrums(static_cast<int>(settings.integer("ghostdrums")));
+    view.setGhostDrums(static_cast<int>(settings.integer("ghostdrums")));
     view.setChordNames(settings.flag("chordnames"));
     view.setSustainShown(settings.flag("sustaintails"), settings.flag("sustaintint"));
     if (auto own = playback.openOwnPorts(); error.empty())

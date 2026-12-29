@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <bitset>
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -293,6 +294,15 @@ public:
     {
         return core::GhostPercussion::Pitches;
     }
+    // The most drums the band they show in has rows for (ghostdrums).
+    virtual int ghostDrums() const { return 6; }
+    // How far apart events can start and still be one chord (chordwindow).
+    virtual std::chrono::milliseconds chordWindow() const { return std::chrono::milliseconds{30}; }
+    // How far Alt-H and Alt-L nudge a note, and + and _ lengthen and shorten it (nudge).
+    virtual std::chrono::milliseconds nudge() const { return std::chrono::milliseconds{5}; }
+    // Whether O in the piano roll moves the cursor on by the grid step rather than the note's
+    // length (gridadvance).
+    virtual bool gridAdvance() const { return false; }
     // The song as it was before the settings being tried, while a settings panel is open.
     virtual const core::Song* songBeforeDraft() const { return nullptr; }
     // Shows ghosts again if they're hidden, as choosing one does.

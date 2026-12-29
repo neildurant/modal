@@ -305,8 +305,16 @@ public:
         pedalLift_ = lift;
         pedalPress_ = press;
     }
-    // How far apart notes can start and still be a chord, for the chord tools.
+    // Settings the views and the chord tools ask for: kept here, so that a view made later, as
+    // each song's are, has them too.
     void setChordWindow(std::chrono::milliseconds window) { chordWindow_ = window; }
+    std::chrono::milliseconds chordWindow() const override { return chordWindow_; }
+    void setNudge(std::chrono::milliseconds nudge) { nudge_ = nudge; }
+    std::chrono::milliseconds nudge() const override { return nudge_; }
+    void setGridAdvance(bool grid) { gridAdvance_ = grid; }
+    bool gridAdvance() const override { return gridAdvance_; }
+    void setGhostDrums(int most) { ghostDrums_ = most; }
+    int ghostDrums() const override { return ghostDrums_; }
     // Shows or hides the chord-name lane (chordnames).
     void setChordNames(bool shown);
     // How velocity changes keep within their limits: the velclip and velfloor settings.
@@ -1601,6 +1609,9 @@ private:
     bool applyTensions(std::string_view name, const OperatorTarget& target,
                        const std::string& text);
     std::chrono::milliseconds chordWindow_{30};
+    std::chrono::milliseconds nudge_{5};
+    bool gridAdvance_ = false;
+    int ghostDrums_ = 6;
     // Keys, asked for each time (decided November 2026), the last used offered again, with a
     // history of their own for Up and Down.
     std::vector<core::Scale> userScales_;

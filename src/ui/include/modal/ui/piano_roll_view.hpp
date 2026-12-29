@@ -66,17 +66,6 @@ public:
     // The document and the host outlive the view.
     PianoRollView(core::Document& document, ViewHost& host);
 
-    // How far apart notes can start and still be one chord, for ( and ) (chordwindow).
-    void setChordWindow(std::chrono::milliseconds window) { chordWindow_ = window; }
-    // How far Alt-H and Alt-L nudge a note, and + and _ lengthen and shorten it (nudge).
-    void setNudge(std::chrono::milliseconds nudge) { nudge_ = nudge; }
-    // Whether O moves the cursor on by the grid step rather than the note's length
-    // (gridadvance).
-    void setGridAdvance(bool grid) { gridAdvance_ = grid; }
-    bool gridAdvance() const { return gridAdvance_; }
-    // The most drums the band percussion ghosts show in has rows for (ghostdrums).
-    void setGhostDrums(int most) { ghostDrums_ = most; }
-
     enum class FoldMode : std::uint8_t
     {
         Occupied,
@@ -674,10 +663,6 @@ private:
         PitchMask pitches{};
     };
     mutable std::optional<FoldCache> foldCache_;
-    std::chrono::milliseconds chordWindow_{30};
-    std::chrono::milliseconds nudge_{5};
-    int ghostDrums_ = 6;
-    bool gridAdvance_ = false;
     bool inLane_ = false;
     bool pedalValues_ = false; // a pedal's lane showing its values, not its regions (, c v)
     bool zeroTyped_ = false;   // 0 typed in a controller's lane, for Enter to set 0

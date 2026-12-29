@@ -398,7 +398,7 @@ TEST_CASE("a chord's late note's bar is at its own time in the lane, not with th
 {
     Lane l;
     // A third note a 32nd after the chord, within a chordwindow of 100 ms, zoomed in to a bar.
-    l.ws.pianoRoll().setChordWindow(std::chrono::milliseconds{100});
+    l.ws.setChordWindow(std::chrono::milliseconds{100});
     const auto late = l.ppqn.quarter() / 8;
     l.document.edit("Late", {},
                     [&](core::Song& song)

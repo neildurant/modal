@@ -2728,10 +2728,10 @@ std::optional<bool> Workspace::runToggleCommand(std::string_view command)
         }
         else
         {
-            pianoRoll().setGridAdvance(!pianoRoll().gridAdvance());
+            setGridAdvance(!gridAdvance());
         }
-        setMessage(pianoRoll().gridAdvance() ? "O moves on by the grid step"
-                                             : "O moves on by the note's length",
+        setMessage(gridAdvance() ? "O moves on by the grid step"
+                                 : "O moves on by the note's length",
                    MessageKind::Information);
         return true;
     }

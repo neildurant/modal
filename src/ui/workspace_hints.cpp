@@ -205,8 +205,7 @@ std::optional<std::string> Workspace::toggleTitle(std::string_view command) cons
         return "Chord names: " + onOff(chordNames_);
     if (command == "grid-advance-toggle")
     {
-        return std::string{"O moves on by: "} +
-               (pianoRoll().gridAdvance() ? "grid step" : "note length");
+        return std::string{"O moves on by: "} + (gridAdvance() ? "grid step" : "note length");
     }
     if (command == "audition-toggle")
         return "Audition notes: " + onOff(audition_);

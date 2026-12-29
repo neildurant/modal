@@ -87,9 +87,6 @@ public:
     std::optional<bool> runTyping(std::string_view command) override;
     void cancelEditing() override;
 
-    // How far apart events can start and still be one chord, for ( and ) (chordwindow).
-    void setChordWindow(std::chrono::milliseconds window) { chordWindow_ = window; }
-
     // The track shown: 0 for the conductor, then 1 for the first track.
     std::size_t track() const { return track_; }
     const EventList& list() const { return list_; }
@@ -220,7 +217,6 @@ private:
     std::size_t row_ = 0;
     Column wanted_ = Column::Position;    // the field the cursor keeps to, as rows change
     std::optional<core::Tick> barOffset_; // where in the bar { and } keep to, while repeated
-    std::chrono::milliseconds chordWindow_{30};
     std::size_t top_ = 0;
     struct FieldPrompt
     {

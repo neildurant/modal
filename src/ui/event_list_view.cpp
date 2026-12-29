@@ -432,7 +432,7 @@ std::vector<std::size_t> EventListView::chordStarts() const
         {
             continue;
         }
-        if (!first || !together(song, *first, rows[i].tick, chordWindow_))
+        if (!first || !together(song, *first, rows[i].tick, host_.chordWindow()))
         {
             starts.push_back(i);
             first = rows[i].tick;
@@ -826,7 +826,7 @@ std::vector<std::size_t> EventListView::chordHere(int count)
         return {};
     }
     const auto& song = document_.song();
-    return chordNotes(song, song.events(*id), row.index, count, chordWindow_);
+    return chordNotes(song, song.events(*id), row.index, count, host_.chordWindow());
 }
 
 bool EventListView::onChordObject() const
@@ -960,7 +960,7 @@ std::optional<std::vector<std::size_t>> EventListView::selectedChord() const
     }
     const auto& song = document_.song();
     return chordNotes(song, song.events(*list_.track()), first.index, selection->object->count,
-                      chordWindow_);
+                      host_.chordWindow());
 }
 
 std::optional<std::variant<CopySelection, std::string>> EventListView::copySelection() const

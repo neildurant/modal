@@ -970,7 +970,7 @@ std::vector<std::size_t> PianoRollView::chordOfCurrent() const
         return {};
     }
     const auto& song = document_.song();
-    return chordNotes(song, *targetEvents(), *index, 1, chordWindow_);
+    return chordNotes(song, *targetEvents(), *index, 1, host_.chordWindow());
 }
 
 void PianoRollView::addChord(Region& inspector) const
@@ -1049,7 +1049,7 @@ std::vector<std::size_t> PianoRollView::chordHere(int count) const
         return {};
     }
     const auto& song = document_.song();
-    return chordNotes(song, *targetEvents(), *index, count, chordWindow_);
+    return chordNotes(song, *targetEvents(), *index, count, host_.chordWindow());
 }
 
 std::optional<std::size_t> PianoRollView::noteHere(std::string_view what) const
@@ -1094,7 +1094,7 @@ bool PianoRollView::addNote(int count, bool advance)
             break;
         }
         events.insert(note);
-        tick = gridAdvance_ ? gridAfter(tick) : tick + length;
+        tick = host_.gridAdvance() ? gridAfter(tick) : tick + length;
     }
     if (added == 0)
     {
@@ -1964,7 +1964,7 @@ bool PianoRollView::changeNote(std::string_view verb,
 core::Tick PianoRollView::nudged(core::Tick tick, int nudges) const
 {
     const auto& tempo = document_.song().tempo();
-    const auto to = tempo.toTickExtended(tempo.toTime(tick) + nudge_ * nudges);
+    const auto to = tempo.toTickExtended(tempo.toTime(tick) + host_.nudge() * nudges);
     if (nudges > 0)
     {
         return std::max(to, tick + 1);
@@ -2112,7 +2112,7 @@ std::vector<GhostDrum> PianoRollView::bandRows() const
     const int rows =
         (layout_.main.height - rulerRows() * cell_.height - laneHeight()) / cell_.height;
     return ghostDrums(document_.song(), host_.ghostsShown(*id),
-                      static_cast<std::size_t>(std::clamp(rows / 2, 0, ghostDrums_)));
+                      static_cast<std::size_t>(std::clamp(rows / 2, 0, host_.ghostDrums())));
 }
 
 int PianoRollView::bandRowHeight() const
@@ -2600,7 +2600,7 @@ std::vector<core::Tick> PianoRollView::chordStarts() const
     std::optional<core::Tick> first;
     for (const auto events = targetEvents(); const auto& event : events->all())
     {
-        if (event.isNote() && (!first || !together(song, *first, event.tick, chordWindow_)))
+        if (event.isNote() && (!first || !together(song, *first, event.tick, host_.chordWindow())))
         {
             starts.push_back(event.tick);
             first = event.tick;
@@ -2987,7 +2987,7 @@ std::vector<PianoRollView::LaneEntry> PianoRollView::laneEntries() const
     {
         if (const auto* note = std::get_if<core::Note>(&events[i].data))
         {
-            if (!first || !together(song, *first, events[i].tick, chordWindow_))
+            if (!first || !together(song, *first, events[i].tick, host_.chordWindow()))
             {
                 first = events[i].tick;
             }
@@ -3056,7 +3056,7 @@ std::vector<int> PianoRollView::laneBarXs(const TimeScale& scale) const
         {
             continue;
         }
-        if (!chord.empty() && !together(song, first, events[i].tick, chordWindow_))
+        if (!chord.empty() && !together(song, first, events[i].tick, host_.chordWindow()))
         {
             spread();
         }
@@ -4857,7 +4857,7 @@ std::optional<bool> PianoRollView::runNoteJump(std::string_view command, int cou
         {
             const auto* note = std::get_if<core::Note>(&event.data);
             if (note != nullptr && event.tick >= *to &&
-                together(song, *to, event.tick, chordWindow_))
+                together(song, *to, event.tick, host_.chordWindow()))
             {
                 lowest = std::min(lowest.value_or(note->pitch), note->pitch);
             }

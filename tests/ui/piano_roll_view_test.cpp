@@ -1485,7 +1485,7 @@ TEST_CASE("Alt-H and Alt-L nudge the piano roll's current note, + and _ its end,
     Rolling r{ppqn};
     const auto& t = r.t;
     const auto& tempo = r.document.song().tempo();
-    r.ws.pianoRoll().setNudge(std::chrono::milliseconds{50}); // a tenth of a quarter at 120 BPM
+    r.ws.setNudge(std::chrono::milliseconds{50}); // a tenth of a quarter at 120 BPM
     const auto nudge = t.quarters(1) / 10;
     const auto alt = [&](char32_t key) { r.press(Key::typed(key, kAlt | kShift)); };
     r.type(U"5G");
@@ -1515,10 +1515,43 @@ TEST_CASE("Alt-H and Alt-L nudge the piano roll's current note, + and _ its end,
     CHECK(r.ws.message() == "A note can't be shortened below a nudge");
 
     // A nudge is at least a tick, however short.
-    r.ws.pianoRoll().setNudge(std::chrono::milliseconds{0});
+    r.ws.setNudge(std::chrono::milliseconds{0});
     const auto at = bassNote(r, 36)->first;
     alt(U'l');
     CHECK(bassNote(r, 36)->first == at + 1);
+}
+
+TEST_CASE("another song's views keep to the settings, not their defaults")
+{
+    Rolling r{GENERATE(core::kPpqn, core::Ppqn{96})};
+    const auto& tempo = r.document.song().tempo();
+    r.ws.setNudge(std::chrono::milliseconds{50});
+    r.ws.setGridAdvance(true);
+    r.ws.setChordWindow(std::chrono::milliseconds{1000});
+    const auto kept = r.ws.leaveSong();
+    r.ws.returnToSong(nullptr); // new to the window, so with views of its own
+
+    r.type(U"5G");
+    r.press(Key::of(NamedKey::Tab));
+    const auto start = r.view().time();
+    r.press(Key::typed(U'l', kAlt | kShift));
+    CHECK(r.view().time() == tempo.toTick(tempo.toTime(start) + std::chrono::milliseconds{50}));
+
+    // A quarter from bar 6 with a step of a sixteenth.
+    r.registry.runLine("len 1/4");
+    r.registry.runLine("grid 1/16");
+    r.type(U"6GO");
+    CHECK(r.view().time() == r.t.bar(6) + r.t.sixteenth());
+
+    // Two notes half a second apart, one chord by the window.
+    r.type(U"8GO");
+    r.registry.runLine("grid 1/4");
+    r.type(U"8GlO8G");
+    r.type(U")");
+    CHECK(r.view().time() >= r.t.bar(9));
+    r.ws.show(ViewKind::EventList);
+    r.type(U"8G)");
+    CHECK(r.ws.eventList().cursor().tick >= r.t.bar(9));
 }
 
 TEST_CASE("O adds notes one after another, moving on by the note's length or the grid step")
@@ -3278,15 +3311,19 @@ TEST_CASE("the ghosts' band takes rows from the notes, leaving the cursor in vie
     CHECK(bandTicks(r.ws).size() <= 6);
     CHECK(lit(U"C0"));
     // Never all ten in so short a window, however many are asked for.
-    r.ws.pianoRoll().setGhostDrums(24);
+    r.ws.setGhostDrums(24);
     CHECK(bandTicks(r.ws).size() < 10);
     CHECK(lit(U"C0"));
     // In a tall one, six until asked for more or fewer.
     r.ws.resize(120 * kCell.width, 120 * kCell.height, kCell);
     CHECK(bandTicks(r.ws).size() == 10);
-    r.ws.pianoRoll().setGhostDrums(6);
+    r.ws.setGhostDrums(6);
     CHECK(bandTicks(r.ws).size() == 6);
-    r.ws.pianoRoll().setGhostDrums(2);
+    r.ws.setGhostDrums(2);
+    CHECK(bandTicks(r.ws).size() == 2);
+    // A song opened later has as many.
+    const auto kept = r.ws.leaveSong();
+    r.ws.returnToSong(nullptr);
     CHECK(bandTicks(r.ws).size() == 2);
 }
 

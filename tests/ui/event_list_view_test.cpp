@@ -321,7 +321,7 @@ TEST_CASE("( and ) go by chords: events starting within the chord window of each
     CHECK(chord.view.list().rows()[chord.view.row()].tick == 0);
     type(chord.ws, U")");
     CHECK(chord.view.list().rows()[chord.view.row()].tick == q);
-    chord.view.setChordWindow(std::chrono::milliseconds{5});
+    chord.ws.setChordWindow(std::chrono::milliseconds{5});
     type(chord.ws, U"gg))");
     CHECK(chord.view.list().rows()[chord.view.row()].tick == 20);
 }
