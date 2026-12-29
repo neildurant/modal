@@ -25,6 +25,26 @@ name suggested, so changing a word or adding a number is quick. From then on
 the song belongs to the new file, and `:w` saves there; the old file stays as
 it was last saved.
 
+## Songs and versions of Modal {#sec-song-versions}
+
+A song you write today should still open years from now. A newer Modal always
+opens the songs of older ones, so updating Modal never puts your songs out of
+reach.
+
+The other way round has limits. When Modal gains something new to keep in a
+song, an older Modal can't know what it means. Opening the song without that
+part would seem to work, but the next save would lose it for good. So an older
+Modal refuses instead, and says which version wrote the song. Installing the
+latest Modal opens it. This matters most if you use Modal on two computers:
+update both.
+
+To tell songs apart, each file says on its first line which **format** it's
+in, a number that goes up when songs gain something new. Saving an older song
+can take it to a later format, and Modal tells you the first time:
+`Saved x.modal, now in format 3, which older versions of Modal can't read`.
+If you still need the song in the older Modal, the file as it was is the newest
+of its backups, described next.
+
 ## Backups: the versions a save replaces
 
 Saving is quick, so it's easy to save over something you wanted to keep: a
@@ -299,9 +319,6 @@ refused with the reason, as in `No track 9: the file has 5`. Like the
 other file commands, importing is refused while recording, and the whole
 import is one undo step.
 
-The native `.modal` file format is still under development. Compatibility
-between files written by different development versions is not yet guaranteed.
-Keep separate copies of important work before trying a newer build.
 Undo history is a working-session facility, not a substitute for saved copies.
 
 ## Choosing a file {#sec-file-picker}

@@ -361,9 +361,7 @@ public:
     {
         if (auto refusal = recording_.fileOperationRefusal())
             return CommandResult::error(std::move(*refusal));
-        std::size_t count = 0;
-        std::string last;
-        std::string warning;
+        Saves saves;
         std::vector<std::size_t> unnamed;
         for (std::size_t i = 0; i < songs_.size(); ++i)
         {
@@ -376,18 +374,20 @@ public:
                 continue;
             }
             const auto file = *song.file();
-            std::string noBackup;
-            if (auto error = keep(song, file, noBackup); !error.empty())
-                return CommandResult::error(savedSoFar(count, last) + "Can't save " + named(file) +
-                                            ": " + error);
-            ++count;
-            last = named(file);
-            if (!noBackup.empty() && warning.empty())
-                warning = "no backup was made of " + named(file) + ": " + noBackup;
+            const auto kept = keep(song, file);
+            if (!kept.error.empty())
+                return CommandResult::error(savedSoFar(saves) + "Can't save " + named(file) + ": " +
+                                            kept.error);
+            ++saves.count;
+            saves.last = named(file);
+            if (kept.newFormat)
+                ++saves.newFormat;
+            if (!kept.noBackup.empty() && saves.warning.empty())
+                saves.warning = "no backup was made of " + named(file) + ": " + kept.noBackup;
         }
         if (unnamed.empty())
-            return allSaved(count, last, warning, thenQuit);
-        return nameNext(std::move(unnamed), count, last, warning, thenQuit);
+            return allSaved(saves, thenQuit);
+        return nameNext(std::move(unnamed), std::move(saves), thenQuit);
     }
 
     // A copy of a file as a new song, without the file, as a backup is opened: saving asks
@@ -436,21 +436,29 @@ public:
     }
 
 private:
+    // What saving every song has done so far.
+    struct Saves
+    {
+        std::size_t count = 0;
+        std::string last;          // the last one's name
+        std::string warning;       // the first
+        std::size_t newFormat = 0; // how many went up to the present format
+    };
+
     // Asks for a file for the first new song with changes, shown while it's asked, and goes on
     // to the next once it's saved; stopping where a dialog is cancelled or a save fails.
-    CommandResult nameNext(std::vector<std::size_t> unnamed, std::size_t count, std::string last,
-                           std::string warning, bool thenQuit)
+    CommandResult nameNext(std::vector<std::size_t> unnamed, Saves saves, bool thenQuit)
     {
         const auto index = unnamed.front();
         unnamed.erase(unnamed.begin());
         if (auto switched = activate(index, false); switched.refused)
-            return CommandResult::error(savedSoFar(count, last) + switched.message);
+            return CommandResult::error(savedSoFar(saves) + switched.message);
         const auto& imported = document_.importedFrom();
         auto suggested = imported ? std::filesystem::path{*imported}.replace_extension(".modal")
                                   : std::filesystem::path{"Untitled.modal"};
         host_.chooseSave(
             FileHost::FileKind::Song, suggested,
-            [this, unnamed = std::move(unnamed), count, last, warning, thenQuit,
+            [this, unnamed = std::move(unnamed), saves = std::move(saves), thenQuit,
              activation = activation_](auto file) mutable
             {
                 if (activation != activation_)
@@ -460,50 +468,64 @@ private:
                 }
                 if (!file)
                 {
-                    host_.report({false,
-                                  savedSoFar(count, last) + "This song isn't saved: :wa asks again",
-                                  true});
+                    host_.report(
+                        {false, savedSoFar(saves) + "This song isn't saved: :wa asks again", true});
                     return;
                 }
                 auto result = saved(*file, false);
                 if (result.refused)
                 {
-                    result.message = savedSoFar(count, last) + result.message;
+                    result.message = savedSoFar(saves) + result.message;
                     host_.report(result);
                     return;
                 }
-                ++count;
-                last = named(*file);
-                if (result.warning && warning.empty())
-                    warning = result.message;
+                ++saves.count;
+                saves.last = named(*file);
+                if (result.warning && saves.warning.empty())
+                    saves.warning = result.message;
                 host_.report(unnamed.empty()
-                                 ? allSaved(count, last, warning, thenQuit)
-                                 : nameNext(std::move(unnamed), count, last, warning, thenQuit));
+                                 ? allSaved(saves, thenQuit)
+                                 : nameNext(std::move(unnamed), std::move(saves), thenQuit));
             });
         return {};
     }
 
-    CommandResult allSaved(std::size_t count, const std::string& last, const std::string& warning,
-                           bool thenQuit)
+    CommandResult allSaved(const Saves& saves, bool thenQuit)
     {
         if (thenQuit)
         {
             host_.quit();
             return {true};
         }
-        if (count == 0)
+        if (saves.count == 0)
             return {false, "No songs have unsaved changes", false};
-        auto message = count == 1 ? "Saved " + last : "Saved " + std::to_string(count) + " songs";
+        const auto what = saves.count == 1 ? saves.last : std::to_string(saves.count) + " songs";
+        return savedMessage(what,
+                            saves.newFormat == 0 ? std::string{}
+                            : saves.count == 1   ? "now"
+                                                 : std::to_string(saves.newFormat) + " now",
+                            saves.warning);
+    }
+
+    static std::string savedSoFar(const Saves& saves)
+    {
+        return saves.count == 0   ? std::string{}
+               : saves.count == 1 ? "Saved " + saves.last + ". "
+                                  : "Saved " + std::to_string(saves.count) + " songs. ";
+    }
+
+    // What was saved, whether that took it to the present format ("now", or "2 now" of several),
+    // and what went wrong besides.
+    static CommandResult savedMessage(const std::string& what, const std::string& now,
+                                      const std::string& warning)
+    {
+        auto message = "Saved " + what;
+        if (!now.empty())
+            message += ", " + now + " in format " + std::to_string(core::kSongFormat) +
+                       ", which older versions of Modal can't read";
         if (!warning.empty())
             return {true, message + ", but " + warning, true};
         return {true, std::move(message), false};
-    }
-
-    static std::string savedSoFar(std::size_t count, const std::string& last)
-    {
-        return count == 0   ? std::string{}
-               : count == 1 ? "Saved " + last + ". "
-                            : "Saved " + std::to_string(count) + " songs. ";
     }
 
     core::Document& at(std::size_t index)
@@ -680,36 +702,45 @@ private:
         }
         if (const auto existing = openedFile(file, false); existing && *existing != active_)
             return CommandResult::error(named(file) + " is already open in another song");
-        std::string noBackup;
-        if (auto error = keep(document_, file, noBackup); !error.empty())
-            return CommandResult::error("Can't save " + named(file) + ": " + error);
+        const auto kept = keep(document_, file);
+        if (!kept.error.empty())
+            return CommandResult::error("Can't save " + named(file) + ": " + kept.error);
         if (thenQuit)
         {
             if (otherModified())
                 return CommandResult::error("Saved " + named(file) + ". " + kOthersUnsaved);
             host_.quit();
         }
-        if (!noBackup.empty())
-            return {true, "Saved " + named(file) + ", but no backup was made: " + noBackup, true};
-        return {true, "Saved " + named(file), false};
+        return savedMessage(named(file), kept.newFormat ? "now" : "",
+                            kept.noBackup.empty() ? "" : "no backup was made: " + kept.noBackup);
     }
 
     // Saves a song, open or not, to a file: the file as it was kept as a backup first, the
     // save going ahead without one so a full state directory can't stop work being kept.
-    // Returns why it couldn't be saved, or nothing, and sets noBackup to why no backup was made.
-    std::string keep(core::Document& song, const std::filesystem::path& file, std::string& noBackup)
+    struct Kept
     {
+        std::string error;      // why it couldn't be saved, or nothing
+        std::string noBackup;   // why no backup was made, or nothing
+        bool newFormat = false; // the song's own file was in an earlier format
+    };
+
+    Kept keep(core::Document& song, const std::filesystem::path& file)
+    {
+        Kept kept;
         if (std::error_code error; std::filesystem::is_regular_file(file, error))
-            noBackup = host_.backUp(file);
-        if (auto error = core::writeSongFile(song.underlying(), file); !error.empty())
-            return error;
+            kept.noBackup = host_.backUp(file);
+        const auto before = song.file() == file ? core::songFileFormat(file) : std::nullopt;
+        kept.error = core::writeSongFile(song.underlying(), file);
+        if (!kept.error.empty())
+            return kept;
+        kept.newFormat = before && *before < core::kSongFormat;
         // A MIDI file imported and now saved as a song gives the song its place in the list.
         std::optional<std::filesystem::path> imported;
         if (!song.file())
             imported = song.importedFrom();
         song.markSaved(file);
         host_.songUsed(file, imported, song.underlying().title);
-        return {};
+        return kept;
     }
 
     CommandResult exported(const std::filesystem::path& file)

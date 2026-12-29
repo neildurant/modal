@@ -62,7 +62,7 @@ TEST_CASE("A register of events goes onto the clipboard as song text and comes b
     const auto text = clipboardText(reg, ppqn);
     REQUIRE(text);
     CHECK(text->starts_with("modal-clip 1 events ppqn=" + std::to_string(ppqn.value)));
-    CHECK(text->find("\nmodal-song 1\n") != std::string::npos);
+    CHECK(text->find("\nmodal-song 3 ") != std::string::npos);
     CHECK(isClipboardCopy(*text));
 
     const auto read = readClipboard(*text, ppqn);

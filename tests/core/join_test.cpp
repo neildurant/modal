@@ -772,7 +772,6 @@ TEST_CASE("choices at joins are saved with the version of the rules, and read ba
     j.choose({JoinStream::Kind::PitchBend, 0}, JoinRule::Carry);
     j.choose({JoinStream::Kind::Program, 0}, JoinRule::Next);
     const auto text = writeSong(j.song);
-    CHECK(text.find(" join-rules=1") != std::string::npos);
     CHECK(text.find("    join 3:1:0 1 2 note C4 tie\n"
                     "    join 3:1:0 1 2 cc 64 outgoing-release\n"
                     "    join 3:1:0 1 2 program next\n"
@@ -785,23 +784,11 @@ TEST_CASE("choices at joins are saved with the version of the rules, and read ba
           j.song.performedEvents(j.track));
 }
 
-TEST_CASE("a song made by later rules at joins is refused, and one without them follows rules 1")
+TEST_CASE("a join choice naming no join is refused")
 {
     TwoTakes j{kPpqn};
     j.takes({j.note(0, 60, j.beat)}, {j.note(j.at, 62, j.beat)});
     const auto text = writeSong(j.song);
-    const std::string field = " join-rules=1";
-    const auto rules = text.find(field);
-    REQUIRE(rules != std::string::npos);
-    auto later = text;
-    later.replace(rules, field.size(), " join-rules=2");
-    const auto refused = readSong(later, kPpqn);
-    CHECK_FALSE(refused.song);
-    CHECK(refused.error.find("needs a newer Modal") != std::string::npos);
-    auto without = text;
-    without.erase(rules, field.size());
-    CHECK(readSong(without, kPpqn).song);
-    // A choice naming no join is refused.
     auto stray = text;
     const auto comp = stray.find("    comp ");
     REQUIRE(comp != std::string::npos);

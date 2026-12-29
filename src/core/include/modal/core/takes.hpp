@@ -84,12 +84,6 @@ std::optional<PerformedComp> performComp(const TrackContent& part, const Resolve
 // What the part performs, as performComp, or the comp where that changes nothing.
 EventList performedEvents(const TrackContent& part);
 
-// The version of the default rules at joins, saved with a song with takes (decided 2 December
-// 2026), so a song keeps playing as it did if the defaults ever change: only the choices made
-// are saved, and a song with a later version than this is refused. A song saved without one
-// follows version 1, songs with takes from before the rules having been trial songs.
-inline constexpr int kJoinRules = 1;
-
 // A join in a part: where what plays changes from one source to another, a take or None (zero),
 // a gap no take covers being None too. A section's start isn't one.
 struct Join

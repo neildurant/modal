@@ -4,6 +4,7 @@
 #include "support/temp_directory.hpp"
 
 #include <modal/core/song_file.hpp>
+#include <modal/core/version.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -177,7 +178,7 @@ TEST_CASE("the song format")
     song.renameSection(0, "Intro");
     song.fitToContent();
 
-    CHECK(writeSong(song) == R"(modal-song 1
+    CHECK(writeSong(song) == "modal-song 3 modal=" + std::string{version()} + R"(
 song "Untitled" ppqn=960 next-take=3
 metronome when=recording ch=10 downbeat=E5 downbeatvel=110 beat=F5 beatvel=80 len=1/32
 countin mode=countin bars=1 beats=0 preroll=1
@@ -205,6 +206,32 @@ section "Verse 1" bars=1
   track 2 take=2 colour=1
     meter 1:1:0 7/8
 )");
+}
+
+TEST_CASE("songs in every format so far are read, with nothing lost")
+{
+    const std::filesystem::path samples = std::filesystem::path{MODAL_FIXTURE_DIR} / "formats";
+    for (int format = 1; format <= kSongFormat; ++format)
+    {
+        CAPTURE(format);
+        const auto file = samples / ("format-" + std::to_string(format) + ".modal");
+        CHECK(songFileFormat(file) == format);
+        std::ifstream in{file, std::ios::binary};
+        const std::string text{std::istreambuf_iterator<char>{in}, {}};
+        const auto read = readSongFile(file);
+        INFO(read.error);
+        REQUIRE(read.song);
+        CHECK(read.warnings.empty());
+
+        // Written again, only the first line changes, and the join rules' version of format 2.
+        auto expected = "modal-song " + std::to_string(kSongFormat) +
+                        " modal=" + std::string{version()} + text.substr(text.find('\n'));
+        const std::string rules = " join-rules=1";
+        if (const auto at = expected.find(rules); at != std::string::npos)
+            expected.erase(at, rules.size());
+        CHECK(writeSong(*read.song) == expected);
+    }
+    CHECK_FALSE(songFileFormat(samples / "missing.modal"));
 }
 
 TEST_CASE("a muted event says so after its values, and reads back muted")
@@ -597,7 +624,10 @@ TEST_CASE("anything wrong in a song file stops it being read, saying where")
     const std::vector<Bad> cases{
         {"", "line 1", "empty"},
         {"MThd\n", "line 1", "not a Modal song"},
-        {"modal-song 3\n", "line 1", "newer Modal"},
+        {"modal-song 4\n", "line 1", "needs a newer Modal: it's in format 4, and this one reads"},
+        {"modal-song 4 modal=0.2.0 and=more\n", "line 1", "format 4, written by Modal 0.2.0, and"},
+        {"modal-song 3 modal=0.1.0 and=more\n", "line 1", "unknown setting \"and=more\""},
+        {"modal-song 3\nsong \"S\" ppqn=960 join-rules=1\n", "line 2", "unknown song setting"},
         {"modal-song 1\nsection \"A\" bars=1\n", "line 2", "song line"},
         {"modal-song 1\nsong \"S\"\n", "line 2", "ppqn"},
         {header, "line 4", "no sections"},

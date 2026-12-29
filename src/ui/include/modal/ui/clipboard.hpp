@@ -19,7 +19,7 @@ namespace modal::ui
 // the tracks they were taken from; whole tracks are those tracks with all their parts.
 //
 //   modal-clip 1 events ppqn=960 span=3840 bars meters=1
-//   modal-song 1
+//   modal-song 3 modal=0.1.0
 //   ...
 //
 // Nothing for an empty register, or one whose parts don't fit together as a song.

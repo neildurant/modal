@@ -541,7 +541,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 4: splitting, closing, moving and going round, with shared time, playback, selections, undo and jumps, and the least height; and a `, w` leader group for the pane commands, `Ctrl-w t`'s included. Accepted on trial 29 December 2026.
     - [x] **Done** — Step 5: changing heights, evening them, and windows too short for them all, their keys in `, w` too. Accepted on trial 29 December 2026.
     - [x] **Done** — Step 6: design, decisions, grammar, README and the manual, with a figure. Accepted on review 29 December 2026.
-- [ ] **To do** — Song-format compatibility policy between versions, and how the format is versioned (brought forward from milestone 16, 18 December 2026). See design.md's [To decide](design.md#to-decide).
+- [ ] **Doing** — Song-format compatibility policy between versions, and how the format is versioned (brought forward from milestone 16, 18 December 2026). See design.md's [Versions of the format](design.md#file-formats).
 - [ ] **To do** — Voice-leading: take a sequence of chords, or chord-track symbols, and re-voice them so each moves as little as possible to the next, within a range you set.
 - [ ] **To do** — Pedalling that follows chord changes over a range. Adjust the lift and re-pedal gap, hear it follow changes to the music, and bake the result into explicit sustain events.
 - [ ] **To do** — Polyrhythm spans: fill a range with n evenly spaced notes against the bar, e.g. 5 against 4 or 7 over two bars, as a starting rhythm.

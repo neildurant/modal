@@ -8,11 +8,13 @@
 #include <modal/core/ramp.hpp>
 #include <modal/core/song_file.hpp>
 #include <modal/core/takes.hpp>
+#include <modal/core/version.hpp>
 
 #include <algorithm>
 #include <array>
 #include <charconv>
 #include <cstdint>
+#include <fstream>
 #include <iterator>
 #include <limits>
 #include <map>
@@ -37,8 +39,9 @@ using textFormat::quotedText;
 using textFormat::Token;
 using textFormat::tokenize;
 
+// The formats before the compatibility policy: songs without takes, and with them.
 constexpr int kPlainVersion = 1;
-constexpr int kVersion = 2;
+constexpr int kTakesVersion = 2;
 // After an event's values, for one that's muted.
 constexpr std::string_view kMuted = "muted";
 constexpr auto kOldTakes = "this song uses the old take format, which cannot be opened";
@@ -509,19 +512,36 @@ bool Reader::readLine(std::span<const Token> tokens)
 
 bool Reader::readVersion(std::span<const Token> tokens)
 {
-    if (tokens.size() != 2 || tokens[0].text != "modal-song")
+    if (tokens.size() < 2 || tokens[0].text != "modal-song")
     {
         return fail("not a Modal song: it should start with \"modal-song " +
-                    std::to_string(kVersion) + "\"");
+                    std::to_string(kSongFormat) + "\"");
     }
     const auto version = parseInteger(tokens[1].text, 1, std::numeric_limits<int>::max());
     if (!version)
     {
         return fail("unknown format version \"" + tokens[1].text + "\"");
     }
-    if (*version > kVersion)
+    // Which Modal wrote it, from format 3. Looked for before the rest of the line is checked, as
+    // a later format may have more on it.
+    std::string writer;
+    for (const auto& token : tokens.subspan(2))
     {
-        return fail("the song was written by a newer Modal (format " + tokens[1].text + ")");
+        const auto [name, value] = settingOf(token);
+        if (name == "modal" && value)
+        {
+            writer = *value;
+        }
+        else if (*version <= kSongFormat)
+        {
+            return fail("unknown setting \"" + token.text + "\" after the format");
+        }
+    }
+    if (*version > kSongFormat)
+    {
+        return fail("this song needs a newer Modal: it's in format " + tokens[1].text +
+                    (writer.empty() ? std::string{} : ", written by Modal " + writer) +
+                    ", and this one reads formats up to " + std::to_string(kSongFormat));
     }
     version_ = static_cast<int>(*version);
     stage_ = Stage::Song;
@@ -539,21 +559,9 @@ bool Reader::readSong(std::span<const Token> tokens)
     for (const auto& token : tokens.subspan(2))
     {
         const auto [name, value] = settingOf(token);
-        if (name == "join-rules" && value)
+        // Format 2 said which rules at joins a song was made by. Songs play by the current ones.
+        if (version_ == kTakesVersion && name == "join-rules" && value)
         {
-            const auto rules = parseInteger(*value, 1, std::numeric_limits<int>::max());
-            if (!rules)
-            {
-                return fail(
-                    "join-rules is the version of the rules at joins between takes, from 1");
-            }
-            if (*rules > kJoinRules)
-            {
-                return fail(
-                    "this song needs a newer Modal: it plays joins between takes by rules " +
-                    std::to_string(*rules) + ", and this one knows rules up to " +
-                    std::to_string(kJoinRules));
-            }
             continue;
         }
         if (name == "next-take" && value)
@@ -2648,22 +2656,9 @@ std::string writeSong(const Song& song)
         out += '\n';
     };
 
-    const bool hasTakes = std::ranges::any_of(
-        song.sections(),
-        [&](const auto& section)
-        {
-            return std::ranges::any_of(song.tracks(),
-                                       [&](const auto& track)
-                                       {
-                                           const auto* part = section->content(track->id());
-                                           return part && !part->takes.empty() &&
-                                                  !plainTake(*part, section->length());
-                                       });
-        });
-    line(0, "modal-song " + std::to_string(hasTakes ? kVersion : kPlainVersion));
+    line(0, "modal-song " + std::to_string(kSongFormat) + " modal=" + std::string{version()});
     line(0, "song " + quotedText(song.title) + " ppqn=" + std::to_string(ppqn.value) +
-                (song.nextTakeId() > 1 ? " next-take=" + std::to_string(song.nextTakeId()) : "") +
-                (hasTakes ? " join-rules=" + std::to_string(kJoinRules) : ""));
+                (song.nextTakeId() > 1 ? " next-take=" + std::to_string(song.nextTakeId()) : ""));
 
     const auto& metronome = song.metronome;
     std::string metronomeLine =
@@ -3107,6 +3102,23 @@ std::string writeSongFile(const Song& song, const std::filesystem::path& path)
     const auto text = writeSong(song);
     return writeFileAtomically(path,
                                {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()});
+}
+
+std::optional<int> songFileFormat(const std::filesystem::path& path)
+{
+    constexpr std::string_view kHeader = "modal-song ";
+    std::array<char, 32> start{};
+    std::ifstream file{path, std::ios::binary};
+    file.read(start.data(), start.size());
+    std::string_view text{start.data(), static_cast<std::size_t>(file.gcount())};
+    if (!text.starts_with(kHeader))
+    {
+        return std::nullopt;
+    }
+    text.remove_prefix(kHeader.size());
+    const auto format = parseInteger(text.substr(0, text.find_first_of(" \r\n")), 1,
+                                     std::numeric_limits<int>::max());
+    return format ? std::optional{static_cast<int>(*format)} : std::nullopt;
 }
 
 SongReadResult readSongFile(const std::filesystem::path& path, Ppqn ppqn)

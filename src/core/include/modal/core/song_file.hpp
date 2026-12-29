@@ -18,7 +18,7 @@ namespace modal::core
 // line, grouped by section, with every position relative to its section in the bars that
 // apply there (see docs/design.md, File formats).
 //
-//   modal-song 1
+//   modal-song 3 modal=0.1.0
 //   song "Untitled" ppqn=960
 //   track 1 "Bass" ch=1 port="Pro-800"
 //
@@ -28,6 +28,13 @@ namespace modal::core
 //     label 3:1:0 "fix this fill"
 //     track 1
 //       1:1:0 note E1 v=96 len=1/8
+
+// The format songs are written in. It goes up when a song may hold something the Modal before
+// couldn't read, and every earlier format is still read, a sample of each being kept in
+// tests/fixtures/formats. A song in a later one is refused, as opening it without what isn't
+// known would lose that on saving. Once there's a format 4, a song is to be written in the
+// lowest format that has what it uses, from 3 (decided 29 December 2026).
+inline constexpr int kSongFormat = 3;
 
 struct SongReadResult
 {
@@ -58,6 +65,9 @@ EventParseResult parseEvent(std::string_view text);
 // Writes a song to a file, writing a temporary file beside it first and then renaming it, so
 // a failed save never leaves half a file. Returns an error message, or an empty string.
 std::string writeSongFile(const Song& song, const std::filesystem::path& path);
+
+// The format a file says it's in, without reading the rest; none if it isn't a Modal song.
+std::optional<int> songFileFormat(const std::filesystem::path& path);
 
 SongReadResult readSongFile(const std::filesystem::path& path, Ppqn ppqn = kPpqn);
 

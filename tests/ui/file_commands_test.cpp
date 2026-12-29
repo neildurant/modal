@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <utility>
@@ -380,6 +381,45 @@ TEST_CASE(":wa saves every changed song, asking for a file for each new one in t
           CommandResult{false, "Saved four.modal. This song isn't saved: :wa asks again", true});
     CHECK(f.document.modified());
     CHECK_FALSE(f.host.quitted);
+}
+
+TEST_CASE("the first save of a song in an earlier format says it's in a new one")
+{
+    Files f;
+    const auto earlier = [&](const std::string& name)
+    {
+        std::ifstream in{f.directory / name, std::ios::binary};
+        std::string text{std::istreambuf_iterator<char>{in}, {}};
+        in.close();
+        text.replace(0, text.find('\n'), "modal-song 1");
+        std::ofstream{f.directory / name, std::ios::binary} << text;
+    };
+    f.change("One");
+    REQUIRE(f.run("w one").changed);
+    earlier("one.modal");
+    CHECK(f.run("w") ==
+          CommandResult{
+              true, "Saved one.modal, now in format 3, which older versions of Modal can't read",
+              false});
+    CHECK(f.run("w") == CommandResult{true, "Saved one.modal", false});
+
+    // Saved as another file, the song's own is still as it was.
+    earlier("one.modal");
+    CHECK(f.run("w two") == CommandResult{true, "Saved two.modal", false});
+    CHECK(core::songFileFormat(f.directory / "one.modal") == 1);
+
+    // Among several, how many.
+    earlier("two.modal");
+    f.change("Two");
+    REQUIRE(f.run("new").changed);
+    f.change("Three");
+    REQUIRE(f.run("w three").changed);
+    f.change("Three again");
+    CHECK(f.run("wa") ==
+          CommandResult{true,
+                        "Saved 2 songs, 1 now in format 3, which older versions of Modal can't "
+                        "read",
+                        false});
 }
 
 TEST_CASE(":wqa saves every changed song and quits, :qa quits as :q does")
