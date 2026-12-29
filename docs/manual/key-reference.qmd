@@ -135,6 +135,10 @@ after counts multiply.
 | `]g`, `[g` | Next / previous track as a ghost behind the notes |
 | `, g` | Choose the track's ghosts from a list: Space ticks, `a` all or none, `b` percussion in a band or at its pitches |
 | `, T G` | Hide or show the ghosts |
+| `, w s`, `, w t` | Split the piano roll's pane; choose the pane's track from a list. `Ctrl-w` begins every pane key as `, w` does |
+| `, w j`, `, w k`, `, w w` | Pane below, above (or Down, Up), the next round; also ``Ctrl-` `` and ``Ctrl-Shift-` `` |
+| `, w +`, `, w -`, `, w e` | Pane taller (or `=`), shorter, all even |
+| `, w c`, `, w 1` | Close this pane (or `0`), every other |
 | `, x f` | Filter: delete the notes, controllers or bends its panel's fields match, then a target |
 | `, x m` | Remap controllers, notes or program-change events, then a target |
 | `, x C k/j/2/3/c/o/n` | Voice chords: invert up / down, drop-2, drop-3, close, spread, nearest the one before, then a target |

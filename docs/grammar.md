@@ -269,6 +269,20 @@ On a Visual selection, the moving and length keys act on every note it takes, re
 
 Each track keeps its own, saved in the song. Percussion ghosts are in a band along the bottom, a row for each of the drums played most, up to `ghostdrums` (6) and a third of the space; behind a percussion track they're at their pitches, until `b` says otherwise. Notes a transform's settings panel takes away, as Split's and Filter's do, show as ghosts where they were until it's kept or cancelled, whatever `, T G` says.
 
+**Panes,** the piano roll split one above another, each key after `Ctrl-w` or `, w`, in Visual mode too:
+
+| Keys | Does |
+| --- | --- |
+| `s` | Split: the new pane opens below on the same track at the same place, with the focus; refused where a pane would have under 12 rows |
+| `t` | Choose the pane's track from a list, with a single pane too: `Up` `Down` show each, typing narrows it, `Enter` keeps and `Escape` puts back the one before |
+| `j` `k` (`Down` `Up`) | The pane below, above, with counts |
+| `w` | The next pane, round to the top, with counts; ``Ctrl-` `` alone too, and ``Ctrl-Shift-` `` the other way |
+| `+` (or `=`) `-` | Taller, shorter by three rows, with counts, as far as every pane keeps 12 |
+| `e` | Even heights, as opening or closing a pane makes them |
+| `c` (or `0`), `1` | Close this pane, every other |
+
+They share the time, page, zoom and playhead, and each has its track, pitch, fold, lane and Visual selection, which waits while another has the focus and resumes on coming back. Undo, the jump list, marks, `gv` and coming from another view go to a pane showing the track, or if none does change the focused one's. In a window too short for them all some are hidden, the focused one's title saying `Pane 2 of 3`. Kept for the session, not in the song.
+
 **Notes out of view** above or below, the track's own and its ghosts', are marked by thin lines along the top and bottom edges of the notes, for the time they last: grey for ghosts and muted notes. Those on rows a fold hides aren't.
 
 **The controller lane** below the notes shows velocity at first; `, c c` chooses what it shows from a list, Velocity first, then Tempo, then the lanes chosen most lately (remembered across songs), then the track's own controllers, most events first, then Volume, Modulation, pitch bend and aftertouch, typing a number or name narrowing it, Enter choosing and Escape leaving it; `:lane cc74`, `:lane bend`, `:lane pressure`, `:lane tempo` or `:lane velocity` choose at the prompt, and `]c` / `[c` step through Velocity, Tempo and the controllers the track has. `, c h` makes the lane taller for precise work: a quarter of the view, then half, then its three rows again, kept with the track. Each track keeps its own, saved in the song; its name on the left says which: `vel`, `cc1`, `bend`, `pres`. The `, c` group, Controllers, also holds the pedalling tools, `, c P`, as `, x P` does.
@@ -403,6 +417,7 @@ The leader is `,` (the `leader` setting). Its groups:
 | `, S` | Select |
 | `, x` | Transforms |
 | `, v` | Views: `t` Tracks, `a` arrangement, `r` piano roll (as `gr`), `e` event list |
+| `, w` | Panes of the piano roll, by the same letters as `Ctrl-w` (see Notes in the piano roll) |
 | `, T` | Toggles: `Space` rewind, `a` audition notes, `g` grid advance, `q` bypass playback quantise, `m` quantise marks, `b` the tint of bars in a track's own meter, `n` names inside piano-roll notes, `z` Zen mode |
 | `, n` | Default note: `n` from this note, `1` `2` `4` `8` `6` `3` a length (1/16 and 1/32 by their last digit), `.` dotted, `t` triplet, `g` follow the grid, `v` velocity, `s` both in the settings panel |
 | `, :` | The command palette (also `Ctrl-p`) |

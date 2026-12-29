@@ -999,4 +999,18 @@ TEST_CASE("render the manual's worked examples offscreen", "[.manual-images]")
     ghosts.piano();
     window->draw(ghosts.ws.frame(), theme);
     CHECK(window->saveFrame(utf8Text(directory / "ghost-notes.bmp")));
+
+    // The melody above the bass, in panes, the bass with the focus, in the taller window.
+    Manual panes{modal::core::kPpqn};
+    player.update(panes.document.song());
+    panes.ws.setPlayer(&player);
+    panes.ws.resize(tall->pixelWidth(), tall->pixelHeight(), tall->cellSize());
+    panes.piano();
+    panes.ws.handle(Key::typed(U'w', kCtrl), 0);
+    panes.type(U"s");
+    panes.press(NamedKey::PageDown, kCtrl);
+    REQUIRE(panes.ws.pianoRolls().all().size() == 2);
+    REQUIRE(panes.ws.pianoRoll().track() == 1);
+    tall->draw(panes.ws.frame(), theme);
+    CHECK(tall->saveFrame(utf8Text(directory / "split-panes.bmp")));
 }

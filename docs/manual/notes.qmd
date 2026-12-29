@@ -469,6 +469,71 @@ When the track you are editing is itself percussion, a shared pitch does mean
 the same drum, so percussion ghosts show at their pitches instead. `b` in the
 `, g` list changes between the two, and each track remembers its choice.
 
+## Editing parts one above another {#sec-panes}
+
+Ghosts show how one line sits against another. When you are writing two parts that
+answer each other, you want to work on both, going from one to the other and
+back. For that, the piano roll splits into **panes**, one above another, each showing
+a track of its own.
+
+The pane keys begin with `Ctrl-w` (w for window), as Vim's do. The same letters work after
+`, w`, where Modal lists them if you pause. This chapter writes them the second way.
+
+`, w s` splits the pane. The new one opens below on the same track, at the same place,
+and you are in it. `, w t` then chooses its track from a list: each track is shown as you reach
+it, typing part of a name or a number narrows the list, Enter keeps the track and Escape goes back to
+the one before. `, w t` is just as useful with a single pane, as a quicker way to a distant
+track than Ctrl-PageDown. Leaving both panes on one track is useful too, to
+see its low and high notes together.
+
+`, w j` and `, w k`, or the arrows, go to the pane below and above, and `, w w` goes round
+them all. The commands you give act on the pane you are in.
+
+![The Melody above the Bass. The Bass has the focus: its title is lit, the cursor is in it, and the other pane is faded with a faint line at the cursor's time.](images/split-panes.png){#fig-split-panes width="90%" fig-alt="The piano roll split into two panes under one ruler. The upper pane is titled 1 Melody and is faded. The lower is titled 2 Bass, its title highlighted, with the cursor in its notes. Each pane has its own keyboard on the left and velocity lane below, and their bar lines line up."}
+
+### What the panes share
+
+Every pane shows the same bars. Zoom, turn the page or play, and they all go
+together, so a bar line in one is always above the same bar line in the next. The cursor's
+time is shared as well: find a moment in the bass, press `, w k`, and you are at that same
+moment in the melody, ready to write against it.
+
+The rest is each pane's own: its track, the pitches in view and the pitch the
+cursor is on, its fold and its controller lane. A Visual selection belongs to its pane too.
+Go to another pane and it waits, dimmed; come back and it carries on, with the cursor at
+its end.
+
+Undo goes to a pane showing the track it changes, and so do Ctrl-o, marks and arriving from
+the arrangement. Only when no pane shows that track does the one you are in change to it.
+
+### Room for each part
+
+`, w +` makes the pane three rows taller and `, w -` three rows shorter, with a count for more:
+`3 , w +` is nine rows. `=` does the same as `+`, to save reaching for Shift. `, w e` makes
+the heights even again, as opening or closing a pane also does.
+
+A pane needs at least twelve rows to be of use, so Modal refuses a split there is no room
+for. Smaller text (`Ctrl--`) or a larger window makes room. If you
+make the window too short for the panes you have, some are hidden, and the title of the one you are in
+says so: `Pane 1 of 3`. Going to a hidden pane brings it into view, and they all return with the
+space.
+
+`, w c` (c for close) closes the pane, and `, w 1` closes every other one. The panes last until you close
+them or leave Modal; they are a way of looking at the song, so they are not saved with it.
+
+| After `Ctrl-w` or `, w` | Panes |
+| --- | --- |
+| `s` | Split |
+| `t` | Choose this pane's track |
+| `j`, `k` or Down, Up | The pane below or above |
+| `w` | The next pane, round to the top |
+| `+` or `=`, `-` | Taller, shorter |
+| `e` | Even heights |
+| `c` or `0` | Close this pane |
+| `1` | Close every other pane |
+
+``Ctrl-` `` alone goes round the panes as well, and ``Ctrl-Shift-` `` goes round the other way.
+
 ## Seeing the right amount of music
 
 `zi`, `zo` and `z0` zoom in, out and back to the normal scale. `zz` centres

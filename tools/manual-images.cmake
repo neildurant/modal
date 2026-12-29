@@ -14,7 +14,7 @@ file(MAKE_DIRECTORY "${modalRoot}/docs/manual/images")
 foreach(name arrangement piano-roll selection operator-hints palette arrangement-guide piano-roll-guide
         velocity-lane tracks metronome punch-range loop-range controller-ramp drum-map drum-map-review
         takes-arrangement takes-piano-roll takes-join quantise-inspector remap-panel muted-bars tempo-ramp
-        chord-objects chords-played chords-found chord-lane ghost-notes filter-panel)
+        chord-objects chords-played chords-found chord-lane ghost-notes split-panes filter-panel)
     execute_process(COMMAND "${MAGICK_EXECUTABLE}" "${imageBuild}/${name}.bmp"
         "${modalRoot}/docs/manual/images/${name}.png" COMMAND_ERROR_IS_FATAL ANY)
 endforeach()
