@@ -597,9 +597,13 @@ TEST_CASE("Chord selections show and transform only their notes through keys or 
             CHECK(selected == (event.isNote() && (!count.empty() || event.tick < q)));
         }
 
-        s.type(colon ? U":filter " : U"!f");
+        // The keys open the panel, for notes; controllers are typed in full.
+        const bool panel = !colon && query != U"cc1";
+        s.type(panel ? U"!f" : U":filter ");
+        if (panel)
+            s.press(NamedKey::Tab); // from Pitch to Velocity
         s.type(query);
-        s.press(NamedKey::Enter);
+        s.ws.handle(panel ? Key::of(NamedKey::Enter, kCtrl) : Key::of(NamedKey::Enter), 0);
         const std::size_t expected = query == U"cc1" ? 6 : count.empty() ? 4 : 2;
         CHECK(s.document.song().events(track).size() == expected);
         return s.document.song();

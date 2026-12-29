@@ -2277,9 +2277,9 @@ TEST_CASE("Filter deletes the search's matches, split moves notes to a track, ne
     Operating o{ppqn};
     const auto& song = o.document.song();
     o.type(U"gr");
-    search(o, U"a"); // the A2 in bar 2 and the A1 in bar 8
-    o.type(U"gg4!!f");
-    o.press(NamedKey::Enter); // the search's, at Enter
+    search(o, U"a");   // the A2 in bar 2 and the A1 in bar 8
+    o.type(U"gg4!!f"); // the search's, filled in
+    o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
     CHECK(o.notes().size() == 4);
     CHECK(o.notes()[2].second == 36);
     o.type(U"u");
@@ -2315,6 +2315,118 @@ TEST_CASE("Filter deletes the search's matches, split moves notes to a track, ne
     o.type(U"cc64");
     o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
     CHECK(o.ws.message().starts_with("cc64 is a switch"));
+}
+
+TEST_CASE("Filter's panel shows what its fields delete, and deletes nothing until told")
+{
+    Operating o{GENERATE(core::kPpqn, core::Ppqn{96})};
+    const auto field = [&](std::u32string_view text)
+    {
+        for (const auto& region : o.ws.frame())
+            for (const auto& run : region.text)
+                if (run.text.find(text) != std::u32string::npos)
+                    return true;
+        return false;
+    };
+    const auto keep = [&] { o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0); };
+    o.type(U"gr");
+    const auto all = o.notes();
+    const auto version = o.document.version();
+    // The first bar's E1 and G1, with no search: every field any, and nothing to keep.
+    o.type(U"!!f");
+    CHECK(field(U"Filter · "));
+    CHECK(field(U"0 of 2"));
+    CHECK(o.notes() == all);
+    keep();
+    CHECK(o.ws.message().starts_with("Say what to delete first"));
+    // A pitch goes from the song shown, while the document keeps it.
+    o.type(U"G1");
+    o.press(NamedKey::Tab);
+    CHECK(field(U"1 of 2"));
+    CHECK(o.notes().size() == all.size() - 1);
+    CHECK(o.document.version() == version);
+    // What isn't a velocity stays in its field to put right; then with the pitch, none match.
+    o.type(U"loud");
+    o.press(NamedKey::Tab);
+    CHECK(o.ws.message().starts_with("Velocity takes"));
+    o.press(NamedKey::Escape);
+    o.type(U"<1");
+    o.press(NamedKey::Enter);
+    CHECK(field(U"0 of 2"));
+    CHECK(o.notes() == all);
+    keep();
+    CHECK(o.ws.message().starts_with("No notes match"));
+    // Up keeps the comparison; any takes the field out again.
+    o.press(NamedKey::Up);
+    CHECK(field(U"<2"));
+    o.type(U"any");
+    o.press(NamedKey::Enter);
+    CHECK(field(U"1 of 2"));
+    keep();
+    CHECK(o.notes().size() == all.size() - 1);
+    CHECK(o.document.version() != version);
+    o.type(U"u");
+    CHECK(o.notes() == all);
+    // Escape leaves the song alone.
+    o.type(U"!!fG1");
+    o.press(NamedKey::Tab);
+    CHECK(o.notes().size() == all.size() - 1);
+    o.press(NamedKey::Escape);
+    CHECK(o.notes() == all);
+}
+
+TEST_CASE("Filter's fields step from where the notes are, start from the search, and repeat")
+{
+    Operating o{GENERATE(core::kPpqn, core::Ppqn{96})};
+    const auto field = [&](std::u32string_view text)
+    {
+        for (const auto& region : o.ws.frame())
+            for (const auto& run : region.text)
+                if (run.text.find(text) != std::u32string::npos)
+                    return true;
+        return false;
+    };
+    o.type(U"gr");
+    const auto all = o.notes();
+    const auto softest = std::ranges::min(o.velocities());
+    // From any to the softest, taking none, then up to take it.
+    o.type(U"100!!f");
+    o.press(NamedKey::Tab);
+    o.press(NamedKey::Up);
+    CHECK(field(decodeUtf8("<" + std::to_string(softest))));
+    CHECK(o.notes() == all);
+    o.press(NamedKey::Up);
+    CHECK(o.notes().size() < all.size());
+    // The lengths by the usual ones.
+    o.type(U"any");
+    o.press(NamedKey::Tab);
+    o.type(U"<1/16");
+    o.press(NamedKey::Enter);
+    o.press(NamedKey::Down);
+    CHECK(field(U"<1/16t"));
+    // A key, with the space typed in it.
+    o.press(NamedKey::Tab);
+    o.type(U"D dorian");
+    o.press(NamedKey::Tab);
+    CHECK(o.ws.message().starts_with("Key takes inside or outside"));
+    o.press(NamedKey::Escape);
+    o.type(U"outside D dorian");
+    o.press(NamedKey::Enter);
+    CHECK(field(U"outside D dorian"));
+    o.press(NamedKey::Escape);
+    CHECK(o.notes() == all);
+
+    // The search's terms each in their field, and . deleting the same in another bar.
+    search(o, U"vel>0 inside C major");
+    o.type(U"gg!!f");
+    CHECK(field(U">0"));
+    CHECK(field(U"inside C major"));
+    CHECK(field(U"2 of 2"));
+    o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+    const auto left = o.notes().size();
+    CHECK(left == all.size() - 2);
+    o.type(U"]b.");
+    CHECK(o.notes().size() < left);
 }
 
 TEST_CASE("The pedalling tools act on the range's time in the piano roll, where it takes notes")
@@ -2423,7 +2535,8 @@ TEST_CASE("Every transform takes the defaults it offers")
             {
                 INFO(spec.name << ": " << o.ws.message());
                 CHECK((o.ws.message().ends_with("needs a value") ||
-                       o.ws.message().starts_with("No notes")));
+                       o.ws.message().starts_with("No notes") ||
+                       o.ws.message().starts_with("Say what to delete first")));
                 o.press(NamedKey::Escape);
                 o.press(NamedKey::Escape);
                 CHECK(o.ws.mode() == Mode::Normal);

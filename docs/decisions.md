@@ -1597,3 +1597,13 @@ A stretch in the piano roll moved the notes alone, leaving carefully timed pedal
 ## Notes out of view (28 December 2026)
 
 Asked for on the trial of ghosts, as a bass ghost behind a high part can be wholly below the rows shown, and a track's own notes can be missed in the same way. Of three looks rendered, a line for each note's time was chosen as tidy and saying all that's needed: an arrow by the note names as well added little, and an arrow at each note's start crowded busy bars and lost the lengths. Muted notes look the same as ghosts there, as the marks are only to say that something is out of view. The lines sit a little in from the edge, as grey ones ran into the grey line above the lane.
+
+## Filter's settings panel (29 December 2026)
+
+Agreed after the trial of ghosts for Split's draft: Filter deleted blind, from a query typed at the prompt, though it's the transform whose effect most needs seeing first. Its panel has a field for each kind of term, so a query's writing needn't be remembered.
+
+- **It starts deleting nothing,** or with the search's terms. Other panels start from the settings last kept, but one that deletes shouldn't open with notes already gone.
+- **Every field `any` deletes nothing** and can't be kept, rather than meaning every note.
+- **`:filter vel<20` still deletes at once,** as a query typed in full has been thought about.
+- **What's typed is taken on leaving the field,** as in the other panels, rather than at each key: a `<` alone isn't a comparison yet.
+- **Stepping velocity from `any` goes to the softest note's own velocity,** which takes none, so each step up from there takes the next softest.

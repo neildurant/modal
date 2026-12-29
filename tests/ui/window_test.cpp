@@ -1219,6 +1219,11 @@ TEST_CASE("a sample of ghost notes", "[.sample]")
     // MODAL_GHOST_LIST opens the list they're chosen from.
     if (std::getenv("MODAL_GHOST_LIST") != nullptr)
         view.report(registry.runLine("ghosts-choose"));
+    // MODAL_GHOST_KEYS types keys, a tab as Tab, as "!!f\t<60\t" for Filter's panel.
+    if (const char* keys = std::getenv("MODAL_GHOST_KEYS"))
+        for (const char key : std::string_view{keys})
+            view.handle(
+                key == '\t' ? Key::of(NamedKey::Tab) : Key::typed(static_cast<char32_t>(key)), 0);
     for (const auto* theme : {"darker", "light"})
     {
         window->draw(view.frame(), *builtInTheme(theme));

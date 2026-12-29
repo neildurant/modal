@@ -757,6 +757,9 @@ private:
     bool applyStretch(std::string_view name, const OperatorTarget& target, const std::string& text);
     bool applyLength(std::string_view name, const OperatorTarget& target, const std::string& text);
     bool applyFilter(std::string_view name, const OperatorTarget& target, const std::string& text);
+    // Filter's settings panel, or what . repeats of it; false where it's asked at the prompt
+    // instead, as controllers are (see workspace_filter.cpp).
+    bool openFilter(const OperatorTarget& target);
     bool prepareLaneTimingTarget(std::string_view command, OperatorTarget& target);
     bool applyRetrograde(std::string_view name, const OperatorTarget& target,
                          const std::string& text);
@@ -1449,6 +1452,7 @@ private:
     friend class QuantizeDraft;
     friend class MetronomeDraft;
     friend class TransformDraft;
+    friend class FilterDraft;
     friend class DefaultNoteDraft;
     friend class ChordFindDraft;
     friend class ChordSubstituteDraft;

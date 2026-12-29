@@ -47,6 +47,9 @@ struct InspectorField
     // Its choices shown as a list down the panel's left, the one chosen lit, the fields
     // beside it following; Up and Down choose at once (decided 4 December 2026, for Remap).
     bool column = false;
+    // How many columns its value needs in the settings panel, where the usual 14 are too few,
+    // as for Filter's keys (29 December 2026); the panel's fields are all as wide as the widest.
+    int columns = 0;
 
     friend bool operator==(const InspectorField&, const InspectorField&) = default;
 };

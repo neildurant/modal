@@ -769,6 +769,8 @@ bool Workspace::askTransform(const TransformSpec& spec, const OperatorTarget& ta
         askSettings(std::string{spec.name}, target, {});
         return true;
     case TransformSpec::Asks::Once:
+        if (spec.name == "transform-filter" && openFilter(target))
+            return true;
         break;
     }
     const auto answer = defaultAnswer(spec.answer, target, {});

@@ -977,10 +977,14 @@ struct UngroupedWidths
 UngroupedWidths ungroupedWidths(const Inspection& inspection)
 {
     int label = 10;
+    int value = 14;
     for (const auto& field : inspection.fields)
+    {
+        value = std::max(value, field.columns);
         if (!field.column) // whose heading is over its list
             label = std::max(label, static_cast<int>(decodeUtf8(field.heading).size()) + 2);
-    return {.label = label, .group = label + 17};
+    }
+    return {.label = label, .group = label + value + 3};
 }
 
 // A field shown as a list down the left, and how many columns it takes, its widest choice or

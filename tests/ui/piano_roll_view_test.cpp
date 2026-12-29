@@ -3319,6 +3319,19 @@ TEST_CASE("notes the settings being tried take away show as ghosts until they're
     CHECK(ghostsDrawn(r.ws).empty());
 }
 
+TEST_CASE("the notes Filter's fields match show as ghosts until they're settled")
+{
+    Rolling r{GENERATE(core::kPpqn, core::Ppqn{96})};
+    r.ws.resize(120 * kCell.width, 120 * kCell.height, kCell);
+    r.type(U"!!f");
+    CHECK(ghostsDrawn(r.ws).empty());
+    r.type(U"G1");
+    r.press(Key::of(NamedKey::Tab));
+    CHECK(ghostsDrawn(r.ws).size() == 1);
+    r.press(Key::of(NamedKey::Escape));
+    CHECK(ghostsDrawn(r.ws).empty());
+}
+
 TEST_CASE("a folded view keeps the rows of notes the settings being tried take away")
 {
     Rolling r;
