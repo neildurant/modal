@@ -7,18 +7,66 @@
 namespace modal::ui
 {
 
-PianoRollView& PianoRollPanes::add()
+int PianoRollPanes::rulerHeight() const
 {
-    panes_.push_back(std::make_unique<PianoRollView>(document_, host_));
-    layOut();
-    return *panes_.back();
+    // As many rows as the height of the whole view allows.
+    return std::min(focused().songRulerRows() * std::max(cell_.height, 1), layout_.main.height);
+}
+
+bool PianoRollPanes::roomFor(std::size_t count) const
+{
+    const int rows = (layout_.main.height - rulerHeight()) / std::max(cell_.height, 1);
+    return rows / static_cast<int>(count) >= kLeastRows;
+}
+
+PianoRollView& PianoRollPanes::split()
+{
+    auto added = focused().split();
+    panes_.insert(panes_.begin() + static_cast<std::ptrdiff_t>(focus_) + 1, std::move(added));
+    focus(focus_ + 1);
+    return focused();
 }
 
 void PianoRollPanes::focus(std::size_t pane)
 {
-    focused().keepSelection();
+    catchUp();
+    auto& from = focused();
+    from.keepSelection();
     focus_ = std::min(pane, panes_.size() - 1);
+    if (&focused() != &from)
+        focused().takeView(from);
     layOut();
+}
+
+void PianoRollPanes::close()
+{
+    if (panes_.size() == 1)
+        return;
+    const auto closed = focus_;
+    focus(closed == 0 ? 1 : closed - 1);
+    panes_.erase(panes_.begin() + static_cast<std::ptrdiff_t>(closed));
+    if (focus_ > closed)
+        --focus_;
+    layOut();
+}
+
+void PianoRollPanes::closeOthers()
+{
+    auto kept = std::move(panes_[focus_]);
+    panes_.clear();
+    panes_.push_back(std::move(kept));
+    focus_ = 0;
+    layOut();
+}
+
+void PianoRollPanes::catchUp() const
+{
+    if (version_ == document_.version())
+        return;
+    version_ = document_.version();
+    for (const auto& pane : panes_)
+        if (pane.get() != &focused())
+            pane->refresh();
 }
 
 void PianoRollPanes::resize(const WindowLayout& layout, int width, CellSize cell)
@@ -46,9 +94,8 @@ void PianoRollPanes::layOut()
     shared.viewHeight = layout_.main.height;
     shared.keyColumns = keyColumns;
     const int line = std::max(cell_.height, 1);
-    // The song's rows, as many as the height of the whole view allows.
     focused().setPane(shared);
-    const int ruler = std::min(focused().songRulerRows() * line, layout_.main.height);
+    const int ruler = rulerHeight();
     shared.songRuler = {layout_.main.x, layout_.main.y, layout_.main.width, ruler};
     // The rest between the panes in whole lines, the last having what's over.
     const int count = static_cast<int>(panes_.size());
@@ -79,7 +126,10 @@ void PianoRollPanes::share() const
 void PianoRollPanes::addRegions(Frame& frame) const
 {
     if (panes_.size() > 1)
+    {
+        catchUp();
         share();
+    }
     for (const auto& pane : panes_)
         if (pane.get() != &focused())
             pane->addRegions(frame);

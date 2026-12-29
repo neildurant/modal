@@ -187,6 +187,12 @@ bool Workspace::editingTake() const
     return target && target->take;
 }
 
+bool Workspace::takeInAnyPane() const
+{
+    return std::ranges::any_of(pianoRolls_->all(),
+                               [](const auto& pane) { return pane->editedTake().has_value(); });
+}
+
 CommandResult Workspace::chooseTakeRange()
 {
     // Editing a take hides the comp the chooser chooses for.

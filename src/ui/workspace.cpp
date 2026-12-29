@@ -118,7 +118,7 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
             {
                 // Editing a take, the song's time and sections stay as they are, as a take's
                 // span would move under it (agreed 29 November 2026).
-                if (editingTake() &&
+                if (takeInAnyPane() &&
                     (name == "bar-insert" || name == "bar-delete" || name == "rebar" ||
                      name == "visual-delete-time" || name == "label-to-section" ||
                      (name.starts_with("section-") && name != "section-rename" &&
@@ -248,6 +248,12 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                     return importTracks(call);
                 if (name == "pane-track")
                     return choosePaneTrack();
+                if (name.starts_with("pane-"))
+                {
+                    if (!offered(name))
+                        return {sayWhereFor(name)};
+                    return paneCommand(name, call.count);
+                }
                 if (name == "ghosts-choose")
                     return chooseGhosts();
                 if (name == "song-recent")
@@ -847,7 +853,10 @@ void Workspace::switchTo(ViewKind kind, bool remember, bool fresh)
     closeSettingsDraft();
     // Leaving the piano roll leaves the take it edits (agreed 29 November 2026).
     if (shown_ == ViewKind::PianoRoll)
-        pianoRoll().editTake(std::nullopt);
+    {
+        for (const auto& pane : pianoRolls_->all())
+            pane->editTake(std::nullopt);
+    }
     const auto cursor = view().cursor();
     recordJump(here()); // changing view is a jump, for Ctrl-o
     if (selection_)

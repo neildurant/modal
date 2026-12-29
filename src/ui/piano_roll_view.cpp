@@ -2493,10 +2493,55 @@ void PianoRollView::moveToPitch(int pitch)
     follow();
 }
 
+std::unique_ptr<PianoRollView> PianoRollView::split() const
+{
+    auto other = std::make_unique<PianoRollView>(document_, host_);
+    other->track_ = track_;
+    other->shownTrack_ = shownTrack_;
+    other->take_ = take_;
+    other->time_ = time_;
+    other->viewStart_ = viewStart_;
+    other->viewLength_ = viewLength_;
+    other->pitch_ = pitch_;
+    other->topPitch_ = topPitch_;
+    other->pageSize_ = pageSize_;
+    other->openedBars_ = openedBars_;
+    other->opened_ = opened_;
+    other->pitches_ = pitches_;
+    other->pageSizes_ = pageSizes_;
+    other->folds_ = folds_;
+    other->inLane_ = inLane_;
+    other->pedalValues_ = pedalValues_;
+    return other;
+}
+
+void PianoRollView::keepPageEnd(core::Tick end)
+{
+    viewLength_.reset();
+    if (viewEnd(viewStart_) != end && end > viewStart_)
+        viewLength_ = end - viewStart_;
+}
+
+void PianoRollView::takeView(PianoRollView& from)
+{
+    const auto end = from.viewEnd(from.viewStart_);
+    time_ = from.time_;
+    pageSize_ = from.pageSize_;
+    openedBars_ = from.openedBars_;
+    viewStart_ = from.viewStart_;
+    keepPageEnd(end);
+    playhead_ = std::exchange(from.playhead_, std::nullopt);
+    barOffset_.reset();
+    heldChord_.reset();
+}
+
 void PianoRollView::showTrack(std::size_t track, std::optional<std::uint8_t> pitch)
 {
-    openedBars_.reset(); // another track's pages
     const auto tracks = document_.song().tracks();
+    // Among several panes the page and zoom are all of theirs, so they stay.
+    const auto end = pane_ ? std::optional{viewEnd(viewStart_)} : std::nullopt;
+    if (!pane_)
+        openedBars_.reset(); // another track's pages
     if (tracks.empty())
     {
         return;
@@ -2509,8 +2554,16 @@ void PianoRollView::showTrack(std::size_t track, std::optional<std::uint8_t> pit
     opened_ = true;
     track_ = std::min(track, tracks.size() - 1);
     const auto id = tracks[track_]->id();
-    const auto size = pageSizes_.find(id);
-    pageSize_ = size != pageSizes_.end() ? size->second : kDefaultPageSize;
+    shownTrack_ = id;
+    if (end)
+    {
+        keepPageEnd(*end);
+    }
+    else
+    {
+        const auto size = pageSizes_.find(id);
+        pageSize_ = size != pageSizes_.end() ? size->second : kDefaultPageSize;
+    }
     const auto known = pitches_.find(id);
     pitch_ = pitch ? *pitch : known != pitches_.end() ? known->second : middlePitch();
     // The view centred on the track's notes, as far as the cursor's pitch stays in it.
@@ -4938,8 +4991,7 @@ std::optional<bool> PianoRollView::runNoteJump(std::string_view command, int cou
         const auto steps = static_cast<std::size_t>(n) % tracks;
         const auto to = command == "track-next" ? (track_ + steps) % tracks
                                                 : (track_ + tracks - steps) % tracks;
-        showTrack(to, std::nullopt);
-        align();
+        chooseTrack(to);
     }
     else
     {
@@ -7995,7 +8047,7 @@ void PianoRollView::setCursor(const SongCursor& cursor)
         moveToPitch(*cursor.pitch);
     }
     time_ = tick;
-    if (fresh || tick < viewStart_ || tick >= viewEnd(viewStart_))
+    if ((fresh && !pane_) || tick < viewStart_ || tick >= viewEnd(viewStart_))
     {
         align();
     }
@@ -8052,10 +8104,18 @@ void PianoRollView::refresh()
 {
     foldCache_.reset();
     const auto tracks = document_.song().tracks();
+    // The same track, wherever it is now, or if it's gone the one in its place.
+    const auto same =
+        std::ranges::find_if(tracks, [&](const auto& t) { return t->id() == shownTrack_; });
+    if (same != tracks.end())
+        track_ = static_cast<std::size_t>(same - tracks.begin());
     track_ = tracks.empty() ? 0 : std::min(track_, tracks.size() - 1);
+    if (opened_)
+        shownTrack_ = trackId();
     if (!editedTake())
         editTake(std::nullopt);
-    followChordObject();
+    if (focused())
+        followChordObject();
     moveTo(time_);
     follow();
     chordsShown_.reset();
@@ -8102,6 +8162,8 @@ void PianoRollView::followChordObject()
 void PianoRollView::showSong()
 {
     track_ = 0;
+    shownTrack_.reset();
+    waiting_.reset();
     editTake(std::nullopt);
     time_ = 0;
     viewStart_ = 0;

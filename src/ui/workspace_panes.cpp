@@ -4,7 +4,9 @@
 #include <modal/ui/workspace.hpp>
 
 #include <algorithm>
+#include <functional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -53,6 +55,59 @@ CommandResult Workspace::choosePaneTrack()
                              layOut();
                              heard_ = noteHeardHere();
                          });
+    return {true};
+}
+
+void Workspace::changePanes(const std::function<void(PianoRollPanes&)>& change)
+{
+    closeTakeChoice();
+    closeSettingsDraft();
+    document_.breakMerge();
+    if (selection_)
+        endVisual();
+    change(*pianoRolls_);
+    layOut();
+    if (wasPlaying_)
+        showPlayhead();
+    heard_ = noteHeardHere(); // come back to, not landed on, so not heard
+}
+
+CommandResult Workspace::paneCommand(std::string_view command, int count)
+{
+    const auto no = [](std::string why)
+    { return CommandResult{true, std::move(why), false, true}; };
+    const auto panes = pianoRolls_->all().size();
+    const auto focus = pianoRolls_->focus();
+    const auto n = static_cast<std::size_t>(std::max(count, 1));
+    if (command == "pane-split")
+    {
+        if (!pianoRolls_->roomFor(panes + 1))
+            return no("No room for another pane: each needs " +
+                      std::to_string(PianoRollPanes::kLeastRows) + " rows");
+        changePanes([](PianoRollPanes& all) { all.split(); });
+        return {true};
+    }
+    if (panes == 1)
+        return no("There's only one pane: " + keysOf("pane-split") + " splits it");
+    if (command == "pane-close")
+        changePanes([](PianoRollPanes& all) { all.close(); });
+    else if (command == "pane-only")
+        changePanes([](PianoRollPanes& all) { all.closeOthers(); });
+    else if (command == "pane-below" || command == "pane-above")
+    {
+        const bool below = command == "pane-below";
+        const auto room = below ? panes - 1 - focus : focus;
+        if (room == 0)
+            return no(below ? "This is the bottom pane" : "This is the top pane");
+        const auto by = std::min(n, room);
+        changePanes([&](PianoRollPanes& all) { all.focus(below ? focus + by : focus - by); });
+    }
+    else
+    {
+        const auto by = n % panes;
+        const auto to = (command == "pane-next" ? focus + by : focus + panes - by) % panes;
+        changePanes([&](PianoRollPanes& all) { all.focus(to); });
+    }
     return {true};
 }
 

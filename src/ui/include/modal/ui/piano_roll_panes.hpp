@@ -6,6 +6,7 @@
 #include <modal/ui/piano_roll_view.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <vector>
@@ -21,12 +22,15 @@ class PianoRollPanes
 public:
     PianoRollPanes(core::Document& document, ViewHost& host)
         : document_(document)
-        , host_(host)
     {
         panes_.push_back(std::make_unique<PianoRollView>(document, host));
     }
 
+    // The least a pane is any use at, in rows: its title, eight of notes and three of lane.
+    static constexpr int kLeastRows = 12;
+
     PianoRollView& focused() const { return *panes_[focus_]; }
+    std::size_t focus() const { return focus_; } // counting from 0 at the top
 
     std::span<const std::unique_ptr<PianoRollView>> all() const { return panes_; }
 
@@ -34,12 +38,19 @@ public:
     {
         for (const auto& pane : panes_)
             pane->refresh();
+        version_ = document_.version();
         layOut();
     }
 
-    // Adds a pane at the bottom, and moves the focus.
-    PianoRollView& add();
+    // Whether so many panes would each have the least height.
+    bool roomFor(std::size_t count) const;
+    // Splits the focused pane, the new one below it like it and taking the focus; moves the
+    // focus, the time and page going with it; and closes the focused pane, the one above taking
+    // the focus, or below from the top one, or every other. The last pane stays.
+    PianoRollView& split();
     void focus(std::size_t pane);
+    void close();
+    void closeOthers();
 
     void resize(const WindowLayout& layout, int width, CellSize cell);
     void addRegions(Frame& frame) const;
@@ -47,20 +58,25 @@ public:
     // A song new to the window starts with one pane.
     void showSong()
     {
-        panes_.front()->showSong();
         panes_.resize(1);
+        panes_.front()->showSong();
         focus_ = 0;
     }
 
 private:
     void layOut();
+    // The song's ruler's height, above the panes.
+    int rulerHeight() const;
+    // The panes without the focus don't hear of changes made in the focused one, so they're
+    // brought up to date before they're drawn or gone to.
+    void catchUp() const;
     // Tells the panes without the focus the page and times to show.
     void share() const;
 
     core::Document& document_;
-    ViewHost& host_;
     std::vector<std::unique_ptr<PianoRollView>> panes_;
     std::size_t focus_ = 0;
+    mutable std::uint64_t version_ = 0; // of the song, when they were last up to date
     WindowLayout layout_;
     int width_ = 0;
     CellSize cell_{1, 1};

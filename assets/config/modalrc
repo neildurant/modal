@@ -140,12 +140,50 @@ nmap <leader>g  ghosts-choose     "Choose the ghosts"
 vmap ]g         ghost-next        "Next track as a ghost"
 vmap [g         ghost-previous    "Track before as a ghost"
 
-" Panes of the piano roll, on Vim's window keys. t chooses the track shown from a list, each shown
-" as it's reached.
+" Panes of the piano roll, one above another at the same time, on Vim's window keys, and the same
+" letters after , w. s splits a pane, t chooses the track shown from a list, each shown as it's
+" reached, and 0 and 1 close panes as Emacs's C-x 0 and C-x 1 do.
 keysection "Piano-roll panes"
 ngroup <C-w> "Panes"
+nmap <C-w>s     pane-split        "Split the pane"
 nmap <C-w>t     pane-track        "Choose this pane's track"
+nmap <C-w>j     pane-below        "Pane below"
+nmap <C-w>k     pane-above        "Pane above"
+nmap <C-w>w     pane-next         "Next pane, round to the top"
+nmap <C-w>c     pane-close        "Close this pane"
+nmap <C-w>0     pane-close
+nmap <C-w>1     pane-only         "Close every other pane"
+nmap <C-`>      pane-next         "Next pane, round to the top"
+nmap <C-S-`>    pane-previous     "Pane before, round to the bottom"
+ngroup <leader>w "Panes"
+nmap <leader>ws pane-split        "Split the pane"
+nmap <leader>wt pane-track        "Choose this pane's track"
+nmap <leader>wj pane-below        "Pane below"
+nmap <leader>wk pane-above        "Pane above"
+nmap <leader>ww pane-next         "Next pane, round to the top"
+nmap <leader>wc pane-close        "Close this pane"
+nmap <leader>w0 pane-close
+nmap <leader>w1 pane-only         "Close every other pane"
+vgroup <C-w> "Panes"
+vmap <C-w>s     pane-split        "Split the pane"
 vmap <C-w>t     pane-track        "Choose this pane's track"
+vmap <C-w>j     pane-below        "Pane below"
+vmap <C-w>k     pane-above        "Pane above"
+vmap <C-w>w     pane-next         "Next pane, round to the top"
+vmap <C-w>c     pane-close        "Close this pane"
+vmap <C-w>0     pane-close
+vmap <C-w>1     pane-only         "Close every other pane"
+vmap <C-`>      pane-next         "Next pane, round to the top"
+vmap <C-S-`>    pane-previous     "Pane before, round to the bottom"
+vgroup <leader>w "Panes"
+vmap <leader>ws pane-split        "Split the pane"
+vmap <leader>wt pane-track        "Choose this pane's track"
+vmap <leader>wj pane-below        "Pane below"
+vmap <leader>wk pane-above        "Pane above"
+vmap <leader>ww pane-next         "Next pane, round to the top"
+vmap <leader>wc pane-close        "Close this pane"
+vmap <leader>w0 pane-close
+vmap <leader>w1 pane-only         "Close every other pane"
 
 " Recording: arming tracks and sending MIDI input through to them
 keysection "Recording"

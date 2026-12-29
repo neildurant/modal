@@ -110,6 +110,7 @@ add_executable(modal_tests
     ui/operators_test.cpp
     ui/view_state_test.cpp
     ui/visual_test.cpp
+    ui/piano_roll_panes_test.cpp
     ui/piano_roll_view_test.cpp
     ui/velocity_lane_test.cpp
     ui/controller_lane_test.cpp

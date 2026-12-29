@@ -832,6 +832,22 @@ constexpr std::array kSharedCommands{
                 .modes = modeBit(Mode::Normal)},
     CommandInfo{.name = "pane-track",
                 .description = "Choose the track this piano-roll pane shows, from a list"},
+    CommandInfo{.name = "pane-split",
+                .description = "Split the piano roll's pane, another opening below on its track"},
+    CommandInfo{.name = "pane-close", .description = "Close this piano-roll pane"},
+    CommandInfo{.name = "pane-only", .description = "Close every piano-roll pane but this one"},
+    CommandInfo{.name = "pane-below",
+                .description = "Go to the piano-roll pane below, or {count} down",
+                .count = true},
+    CommandInfo{.name = "pane-above",
+                .description = "Go to the piano-roll pane above, or {count} up",
+                .count = true},
+    CommandInfo{.name = "pane-next",
+                .description = "Go to the next piano-roll pane down, round to the top",
+                .count = true},
+    CommandInfo{.name = "pane-previous",
+                .description = "Go to the piano-roll pane before, round to the bottom",
+                .count = true},
     CommandInfo{.name = "scale-rows-toggle",
                 .description = "Tint the piano roll's rows in the key's scale, or shade the "
                                "black keys'"},
@@ -1067,11 +1083,18 @@ std::span<const CommandInfo> Workspace::commands()
         // Where the views' commands do something, kept here beside each other, since a view
         // runs commands others describe; a test runs each binding offered in each place.
         using enum Where;
-        const std::array<std::pair<std::string_view, std::uint8_t>, 162> where{{
+        const std::array<std::pair<std::string_view, std::uint8_t>, 169> where{{
             {"track-import", onlyIn({Tracks, Strip, PianoRoll, EventList, TrackList, Lane})},
             {"ports-refresh", onlyIn({PortList})},
             {"ghosts-choose", onlyIn({PianoRoll, Lane})},
             {"pane-track", onlyIn({PianoRoll, Lane})},
+            {"pane-split", onlyIn({PianoRoll, Lane})},
+            {"pane-close", onlyIn({PianoRoll, Lane})},
+            {"pane-only", onlyIn({PianoRoll, Lane})},
+            {"pane-below", onlyIn({PianoRoll, Lane})},
+            {"pane-above", onlyIn({PianoRoll, Lane})},
+            {"pane-next", onlyIn({PianoRoll, Lane})},
+            {"pane-previous", onlyIn({PianoRoll, Lane})},
             {"tracks-mute-toggle", onlyIn({Tracks, TrackList})},
             {"bars-mute-toggle", onlyIn({Tracks})},
             {"tracks-solo-toggle", onlyIn({Tracks, TrackList})},

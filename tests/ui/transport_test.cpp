@@ -2255,6 +2255,32 @@ TEST_CASE("choosing the piano roll's track from its list plays none of the notes
     }
 }
 
+TEST_CASE("the piano roll's panes follow playback together, and going between them plays no notes")
+{
+    Playing p;
+    p.ws.resize(80 * kCell.width, 60 * kCell.height, kCell);
+    onTrackWithNotes(p);
+    p.press(Key::of(NamedKey::Tab));
+    REQUIRE(p.ws.pianoRoll().currentNote());
+    notesSent(p);
+    for (const char32_t key : {U's', U'k', U'j', U'w', U'c'})
+    {
+        p.press(Key::typed(U'w', kCtrl));
+        p.press(Key::typed(key));
+        CHECK(notesSent(p).empty());
+    }
+    p.press(Key::typed(U'w', kCtrl));
+    p.press(Key::typed(U's'));
+    p.press(Key::typed(U' '));
+    p.runFor(std::chrono::milliseconds{500});
+    const auto playhead = p.ws.pianoRoll().playhead();
+    REQUIRE(playhead);
+    p.press(Key::typed(U'w', kCtrl));
+    p.press(Key::typed(U'k'));
+    CHECK(p.ws.pianoRoll().playhead() >= playhead);
+    CHECK_FALSE(p.ws.pianoRolls().all()[1]->playhead());
+}
+
 TEST_CASE("audition plays a chord object the piano roll's cursor lands on, all its notes, once")
 {
     Playing p;

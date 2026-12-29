@@ -1184,7 +1184,7 @@ TEST_CASE("a sample of piano-roll panes", "[.sample]")
     for (std::string number; std::getline(numbers, number, ',');)
     {
         auto& panes = view.pianoRolls();
-        auto& pane = first ? panes.focused() : panes.add();
+        auto& pane = first ? panes.focused() : panes.split();
         const auto track = static_cast<std::size_t>(std::stoi(number) - 1);
         pane.open({.track = document.song().tracks()[track]->id(), .tick = tick, .pitch = {}});
         first = false;

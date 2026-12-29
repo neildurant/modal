@@ -1905,6 +1905,7 @@ private:
     // Whether the view edits one take, which changes to the song's time, its part's ramps and
     // freezing aren't made from (agreed 29 November 2026).
     bool editingTake() const;
+    bool takeInAnyPane() const; // the piano roll's, whichever has the focus
     // , k c: the lane's take, or the one a count names, chosen for the cursor's bar or the
     // Visual time selection.
     CommandResult chooseTakeHere(int count);
@@ -1967,6 +1968,9 @@ private:
     // The piano roll's panes (workspace_panes.cpp): a list to choose the focused one's track.
     CommandResult choosePaneTrack();
     void showPaneTrack(std::size_t track);
+    // Splitting, closing and going between them; and the focus moved to one.
+    CommandResult paneCommand(std::string_view command, int count);
+    void changePanes(const std::function<void(PianoRollPanes&)>& change);
     bool toggleGhosts();
     bool ghostChoiceKey(const Key& key);
     // Whether a percussion track is ticked, for b to say where it shows.

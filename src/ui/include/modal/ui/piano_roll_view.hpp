@@ -101,8 +101,14 @@ public:
     void chooseTrack(std::size_t track)
     {
         showTrack(track, std::nullopt);
-        align();
+        if (!pane_)
+            align();
     }
+    // Another of the same, for a pane split from this one: its track, place, folds and lane.
+    std::unique_ptr<PianoRollView> split() const;
+    // Takes over the time, page, zoom and playhead from the pane that had the focus, before
+    // it's laid out without it. The page keeps its length whatever this track's meter.
+    void takeView(PianoRollView& from);
     // Keeps the Visual selection here, to wait while another pane has the focus.
     void keepSelection() { waiting_ = host_.selection(); }
 
@@ -667,6 +673,9 @@ private:
     // short the nudge is at the tempo there.
     core::Tick nudged(core::Tick tick, int nudges) const;
 
+    // Keeps the page's end where it is, its bars now another track's.
+    void keepPageEnd(core::Tick end);
+
     core::Document& document_;
     ViewHost& host_;
     std::optional<Pane> pane_; // among several, how it's drawn; none alone
@@ -677,7 +686,8 @@ private:
     int songHeight() const { return pane_ ? pane_->viewHeight : layout_.main.height; }
     void addPaneTitle(Frame& frame) const;
     std::size_t track_ = 0;
-    std::optional<core::EditTarget> take_; // the take edited, if one is
+    std::optional<core::TrackId> shownTrack_; // which that was, to follow it as tracks move
+    std::optional<core::EditTarget> take_;    // the take edited, if one is
     // Reuse the projection while drawing and moving around the same take.
     struct TakeEvents
     {

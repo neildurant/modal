@@ -1617,8 +1617,9 @@ The keys and behaviour are in [design.md](design.md#views), Split view.
 - **A new pane shows the same track,** as Vim's shows the same file, rather than the next track, which is an arbitrary choice; the track is then chosen, with a chooser as well as Ctrl-PageDown and Ctrl-PageUp.
 - **The height decides how many.** Two panes are likely to be the most that's useful but on a large monitor or zoomed well out, so a limit on their number would say less than the least useful height does. Twelve rows, and three rows to a step in resizing, are to be judged in use.
 - **``Ctrl-` `` goes round the panes** rather than between the last two, which comes to the same with two and reaches every one with more.
-- **A `, w` leader group too,** for the pane operations beside `Ctrl-w` (asked for after trying the track chooser, 29 December 2026).
+- **A `, w` leader group too,** for the pane operations beside `Ctrl-w` (asked for after trying the track chooser, 29 December 2026). Its letters are `Ctrl-w`'s, so there's one set to learn, and `w` goes round the panes in both, as Vim's `Ctrl-w w` does.
 - **`Ctrl-w 0` and `Ctrl-w 1`** are after Emacs's `C-x 0` and `C-x 1`; `Ctrl-w c` is Vim's.
+- **Closing a pane goes to the one above,** as a new pane opens below the one it's split from, so closing it goes back there.
 - **Each pane keeps its own controller lane,** as showing only the focused pane's would move the notes at each change of pane.
 - **Changing pane doesn't end a Visual selection,** as changing view does: looking at another pane and coming back shouldn't lose it. Panes on one track were first to share a selection, but one with pitches (`V`, `Ctrl-v`) reaches to the cursor, whose pitch would have to follow from pane to pane, scrolling the pane arrived in away from the notes it was there to show.
 - **Titles on a strip, the other panes faded.** Of three looks rendered, a thin line above each title was easy to miss with three panes, and a strip with the focused name lit was clear; fading the other panes as well was liked for making the focus plain, their notes still reading.
