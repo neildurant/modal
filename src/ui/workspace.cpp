@@ -675,7 +675,10 @@ void Workspace::layOut()
                            : zen          ? 1
                                           : 2,
                            cell_.height / 2, songTablineHeight_);
-    view().resize(layout_, width_, cell_);
+    if (shown_ == ViewKind::PianoRoll)
+        pianoRolls_->resize(layout_, width_, cell_);
+    else
+        view().resize(layout_, width_, cell_);
 }
 
 void Workspace::refresh()

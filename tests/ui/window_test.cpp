@@ -1155,6 +1155,71 @@ TEST_CASE("a sample of the chord-name lane", "[.sample]")
     }
 }
 
+TEST_CASE("a sample of piano-roll panes", "[.sample]")
+{
+    // MODAL_PANES_FILE names a MIDI file, MODAL_PANES_TRACKS its tracks' numbers from the top,
+    // as 3,2, MODAL_PANES_BAR the bar, MODAL_PANES_FOCUS the pane with the focus, and
+    // MODAL_PANES_KEYS keys typed in the top pane, whose selection waits if it hasn't it.
+    const auto env = [](const char* name, const char* otherwise)
+    {
+        const char* value = std::getenv(name);
+        return std::string{value != nullptr ? value : otherwise};
+    };
+    auto window = offscreen(1500, std::stoi(env("MODAL_SAMPLE_HEIGHT", "1000")));
+    std::string base = env("MODAL_SAMPLE_BMP", "sample.bmp");
+    base = base.substr(0, base.rfind('.'));
+    std::optional<modal::core::Song> song = demoSong();
+    if (const auto file = env("MODAL_PANES_FILE", ""); !file.empty())
+        song = std::move(modal::core::importSmfFile(file).song);
+    REQUIRE(song);
+    modal::core::Document document{std::move(*song)};
+    CommandRegistry registry;
+    Workspace view{registry, document};
+    view.resize(window->pixelWidth(), window->pixelHeight(), window->cellSize());
+    view.run("view-piano-roll", 0);
+    const auto tick = document.song().meter().barStart(std::stoi(env("MODAL_PANES_BAR", "1")));
+    std::istringstream numbers{env("MODAL_PANES_TRACKS", "1,2")};
+    bool first = true;
+    for (std::string number; std::getline(numbers, number, ',');)
+    {
+        auto& panes = view.pianoRolls();
+        auto& pane = first ? panes.focused() : panes.add();
+        const auto track = static_cast<std::size_t>(std::stoi(number) - 1);
+        pane.open({.track = document.song().tracks()[track]->id(), .tick = tick, .pitch = {}});
+        first = false;
+    }
+    // Each centred on the notes about the bar, once they're all their size.
+    view.setChordNames(!env("MODAL_PANES_CHORDS", "").empty());
+    for (std::size_t i = view.pianoRolls().all().size(); i-- > 0;)
+    {
+        view.pianoRolls().focus(i);
+        auto& pane = view.pianoRolls().focused();
+        std::vector<int> pitches;
+        for (const auto& event : pane.targetEvents()->startingIn(pane.pageFrom(), pane.pageTo()))
+            if (const auto* note = std::get_if<modal::core::Note>(&event.data))
+                pitches.push_back(note->pitch);
+        std::ranges::sort(pitches);
+        if (!pitches.empty())
+            pane.setCursor({.track = pane.cursor().track,
+                            .tick = tick,
+                            .pitch = static_cast<std::uint8_t>(pitches[pitches.size() / 2])});
+        view.run("scroll-centre", 0);
+    }
+    for (const char key : env("MODAL_PANES_KEYS", ""))
+        view.handle(Key::typed(static_cast<char32_t>(key)), 0);
+    auto& panes = view.pianoRolls();
+    if (const auto focus = std::stoul(env("MODAL_PANES_FOCUS", "0")); focus > 0)
+    {
+        panes.focus(focus);
+        view.handle(Key::of(NamedKey::Escape), 0);
+    }
+    for (const auto* theme : {"darker", "light"})
+    {
+        window->draw(view.frame(), *builtInTheme(theme));
+        CHECK(window->saveFrame(base + "-panes-" + theme + ".bmp"));
+    }
+}
+
 TEST_CASE("a sample of ghost notes", "[.sample]")
 {
     // MODAL_CHORDS_FILE names a MIDI file, MODAL_CHORDS_TRACK part of a track's name,

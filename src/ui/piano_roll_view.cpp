@@ -289,9 +289,12 @@ std::string noteText(const core::Track& track)
            std::to_string(track.noteVelocity);
 }
 
-constexpr std::uint8_t kBand = 80;            // the opacity of the crosshair's row and column
-constexpr std::uint8_t kBlackKeys = 64;       // and of the black keys' rows, just apart
-constexpr std::uint8_t kFaint = 96;           // and of labels' lines, as in the arrangement
+constexpr std::uint8_t kBand = 80;              // the opacity of the crosshair's row and column
+constexpr std::uint8_t kPaneFade = 95;          // over a pane without the focus
+constexpr std::uint8_t kWaitingSelection = 110; // a selection waiting in one
+constexpr std::uint8_t kPaneTime = 120;         // the focused pane's time in the others
+constexpr std::uint8_t kBlackKeys = 64;         // and of the black keys' rows, just apart
+constexpr std::uint8_t kFaint = 96;             // and of labels' lines, as in the arrangement
 constexpr std::uint8_t kJoinLine = 200;       // a join between takes, in its incoming take's colour
 constexpr std::uint8_t kDimmed = 150;         // and of the shade over a note's part outside a range
 constexpr std::uint8_t kHeldLine = 110;       // and of the line a controller's values hold along
@@ -623,13 +626,13 @@ bool PianoRollView::editEvents(std::string title,
 
 bool PianoRollView::selecting() const
 {
-    const auto selection = host_.selection();
+    const auto selection = visual();
     return selection && selection->where == Where::PianoRoll;
 }
 
 std::optional<std::pair<core::Tick, core::Tick>> PianoRollView::selected() const
 {
-    const auto selection = host_.selection();
+    const auto selection = visual();
     if (!selection || selection->where != Where::PianoRoll || !trackId())
     {
         return std::nullopt;
@@ -664,7 +667,7 @@ std::optional<std::pair<core::Tick, core::Tick>> PianoRollView::selected() const
 
 std::optional<std::pair<std::uint8_t, std::uint8_t>> PianoRollView::selectedPitches() const
 {
-    const auto selection = host_.selection();
+    const auto selection = visual();
     if (!selection || selection->where != Where::PianoRoll ||
         selection->kind == SelectionKind::Range)
     {
@@ -679,7 +682,7 @@ bool PianoRollView::takes(core::Tick tick, std::uint8_t pitch) const
 {
     const auto span = selected();
     const auto pitches = selectedPitches();
-    const auto selection = host_.selection();
+    const auto selection = visual();
     if (selection && selection->movedNotes)
     {
         const auto id = trackId();
@@ -1546,7 +1549,7 @@ std::vector<std::size_t> PianoRollView::selectedNotes() const
     const auto& song = document_.song();
     const auto eventRead = targetEvents();
     const auto& events = *eventRead;
-    const auto selection = host_.selection();
+    const auto selection = visual();
     std::vector<std::size_t> which;
     for (std::size_t i = 0; i < events.size(); ++i)
     {
@@ -1587,7 +1590,7 @@ bool PianoRollView::muteNotes(std::string_view command)
         // Its chord objects with them, as the operators take them (decided 15 December 2026);
         // a selection of a search's matches takes only those.
         const auto span = selected();
-        if (span && !host_.selection()->filter)
+        if (span && !visual()->filter)
         {
             const auto chords = chordObjectsIn(span->first, span->second, true);
             if (!chords.empty())
@@ -2066,6 +2069,15 @@ void PianoRollView::zoomTo(std::size_t size)
 
 PianoRollView::Page PianoRollView::page() const
 {
+    if (!focused())
+    {
+        const auto& bars = meter();
+        return {.firstBar = bars.toBarBeatTick(pane_->start).bar,
+                .lastBar = bars.toBarBeatTick(pane_->end - 1).bar,
+                .start = pane_->start,
+                .end = pane_->end,
+                .section = document_.song().sectionAt(pane_->time)};
+    }
     const auto& m = meter();
     const auto end = viewEnd(viewStart_);
     return {.firstBar = m.toBarBeatTick(viewStart_).bar,
@@ -2134,19 +2146,19 @@ int PianoRollView::bandMargin() const
 
 int PianoRollView::rulerRows() const
 {
-    return kRulerRows + tempoRows() + keyRows() + chordRows() + takeBandRows();
+    return (pane_ ? 1 : songRulerRows()) + chordRows() + takeBandRows();
 }
 
 int PianoRollView::tempoRows() const
 {
     // None in a window too short for it, and large only where it leaves the lane and two rows
     // of notes.
-    if (layout_.main.height < (kRulerRows + 2) * cell_.height)
+    if (songHeight() < (kRulerRows + 2) * cell_.height)
         return 0;
     const auto& song = document_.song();
     const auto strip = shownTempoStrip(song, song.rollTempoStrip);
     if (strip == core::TempoStrip::Large &&
-        layout_.main.height < (kRulerRows + kLargeTempoStripRows + kLaneRows + 2) * cell_.height)
+        songHeight() < (kRulerRows + kLargeTempoStripRows + kLaneRows + 2) * cell_.height)
         return tempoStripRows(core::TempoStrip::Small);
     return tempoStripRows(strip);
 }
@@ -2170,7 +2182,7 @@ int PianoRollView::keyRows() const
 {
     // Left out, as the tempo strip is, of a window too short for it and two rows of notes.
     return !document_.song().keys().empty() &&
-                   layout_.main.height >= (kRulerRows + tempoRows() + 1 + 2) * cell_.height
+                   songHeight() >= (kRulerRows + tempoRows() + 1 + 2) * cell_.height
                ? 1
                : 0;
 }
@@ -2178,10 +2190,8 @@ int PianoRollView::keyRows() const
 int PianoRollView::chordRows() const
 {
     // Left out, as the key strip is, of a window too short for it and two rows of notes.
-    return host_.chordNames() && layout_.main.height >=
-                                     (kRulerRows + tempoRows() + keyRows() + 1 + 2) * cell_.height
-               ? 1
-               : 0;
+    const int above = pane_ ? 1 : songRulerRows();
+    return host_.chordNames() && layout_.main.height >= (above + 1 + 2) * cell_.height ? 1 : 0;
 }
 
 int PianoRollView::takeBandRows() const
@@ -2207,8 +2217,7 @@ int PianoRollView::takeRows() const
     const auto expanded = host_.expandedTakeTracks();
     if (!track || (!host_.takeChoice() && std::ranges::find(expanded, *track) == expanded.end()))
         return 0;
-    const int below =
-        layout_.main.height / cell_.height - kRulerRows - tempoRows() - keyRows() - chordRows() - 1;
+    const int below = layout_.main.height / cell_.height - (rulerRows() - takeBandRows()) - 1;
     return takeLaneDisplay(document_.song(), cursor(), host_.takeChoice()).rows(below / 2);
 }
 
@@ -2359,9 +2368,9 @@ PianoRollView::PitchMask PianoRollView::displayedPitches() const
     for (const auto& event : draftTakes())
         mask.set(std::get<core::Note>(event.data).pitch);
     const auto id = trackId();
-    if (const auto selection = host_.selection();
-        selection && selection->where == Where::PianoRoll &&
-        selection->kind == SelectionKind::Rows && selection->anchor.track == id)
+    if (const auto selection = visual(); selection && selection->where == Where::PianoRoll &&
+                                         selection->kind == SelectionKind::Rows &&
+                                         selection->anchor.track == id)
     {
         if (selection->anchor.pitch)
             mask.set(*selection->anchor.pitch);
@@ -2378,7 +2387,7 @@ std::optional<PianoRollView::PitchMask> PianoRollView::foldedSelectionPitches() 
 {
     if (!activeFold())
         return std::nullopt;
-    const auto selection = host_.selection();
+    const auto selection = visual();
     if (selection && selection->where == Where::PianoRoll && selection->kind == SelectionKind::Rows)
         return displayedPitches();
     return std::nullopt;
@@ -2513,6 +2522,8 @@ void PianoRollView::showTrack(std::size_t track, std::optional<std::uint8_t> pit
 
 std::optional<std::size_t> PianoRollView::currentNote() const
 {
+    if (!focused())
+        return std::nullopt;
     if (inLane_)
     {
         return velocityLane() ? laneNote() : std::nullopt;
@@ -2877,6 +2888,8 @@ void PianoRollView::enterLane()
 
 std::optional<std::size_t> PianoRollView::laneNote() const
 {
+    if (!focused())
+        return std::nullopt;
     const auto id = trackId();
     if (!id)
     {
@@ -3080,7 +3093,7 @@ std::optional<std::pair<std::size_t, std::size_t>> PianoRollView::laneRange() co
     {
         return std::nullopt;
     }
-    const auto selection = *host_.selection();
+    const auto selection = *visual();
     if (selection.span)
     {
         return std::nullopt;
@@ -3148,7 +3161,7 @@ std::optional<std::pair<std::size_t, std::size_t>> PianoRollView::laneRange() co
 
 bool PianoRollView::laneSelecting() const
 {
-    const auto selection = host_.selection();
+    const auto selection = visual();
     return selection && selection->where == Where::Lane && trackId();
 }
 
@@ -3158,7 +3171,7 @@ std::optional<std::pair<core::Tick, core::Tick>> PianoRollView::laneSpan() const
     {
         return std::nullopt;
     }
-    const auto selection = *host_.selection();
+    const auto selection = *visual();
     if (selection.span)
     {
         return selection.span;
@@ -3182,7 +3195,7 @@ std::optional<std::pair<core::Tick, core::Tick>> PianoRollView::laneSpan() const
 
 std::optional<std::pair<int, int>> PianoRollView::laneValues() const
 {
-    const auto selection = host_.selection();
+    const auto selection = visual();
     if (!laneSelecting() || selection->kind != SelectionKind::Box)
     {
         return std::nullopt;
@@ -3289,7 +3302,7 @@ std::vector<std::size_t> PianoRollView::laneTaken() const
     }
     const auto values = laneValues();
     // A box whose values have changed keeps those it took, though they've left it.
-    const auto selection = host_.selection();
+    const auto selection = visual();
     const auto kept = values ? selection->movedNotes : nullptr;
     const auto id = *trackId();
     const auto source = laneSource();
@@ -3524,7 +3537,7 @@ bool PianoRollView::chooseLane()
     {
         return false;
     }
-    if (host_.selection())
+    if (visual())
     {
         host_.refuse("The lane is chosen from Normal mode: Escape ends the selection",
                      MessageKind::Information);
@@ -3965,7 +3978,7 @@ bool PianoRollView::laneOperate(std::string_view op, std::string_view motion, in
         auto times = span;
         if (motion == "visual")
         {
-            const auto selection = *host_.selection();
+            const auto selection = *visual();
             times = selection.span ? *selection.span
                                    : std::pair{std::min(selection.anchor.tick, time_),
                                                std::max(selection.anchor.tick, time_) + 1};
@@ -4232,7 +4245,7 @@ std::optional<bool> PianoRollView::runLane(std::string_view command, int count)
         // k and j size a Ctrl-v box, moving its other edge, as moves size any selection; the
         // values change with Ctrl-a and Ctrl-x, as in the notes (decided 14 November 2026,
         // after use).
-        const auto selection = host_.selection();
+        const auto selection = visual();
         if (!laneSelecting() || selection->kind != SelectionKind::Box)
         {
             host_.refuse("k and j size a Ctrl-v box: Ctrl-a and Ctrl-x change the " +
@@ -4333,7 +4346,7 @@ std::optional<bool> PianoRollView::run(std::string_view command, int count)
     }
     if (command == "lane-go")
     {
-        if (host_.selection())
+        if (visual())
         {
             host_.refuse("gl goes into the lane from Normal mode: Escape ends the selection",
                          MessageKind::Information);
@@ -4528,7 +4541,7 @@ std::optional<bool> PianoRollView::run(std::string_view command, int count)
     // the box runs from event to event, k and j adjusting it from there (decided 14 November
     // 2026, after use, where it stayed at the value the box started at); once k or j have set
     // it, it stays as set (decided 15 November 2026, after use).
-    const auto selection = host_.selection();
+    const auto selection = visual();
     if (std::pair{time_, pitch_} != before && laneSelecting() &&
         selection->kind == SelectionKind::Box && !selection->valuesSet)
     {
@@ -5639,7 +5652,7 @@ std::optional<OperatorTarget> PianoRollView::target(std::string_view motion, int
     std::size_t notes = 0;
     std::optional<std::size_t> only;
     const auto pitches = motion == "visual" ? selectedPitches() : std::nullopt;
-    const auto selection = host_.selection();
+    const auto selection = visual();
     const bool moved = motion == "visual" && selection && selection->movedNotes;
     for (std::size_t i = 0; i < events.size(); ++i)
     {
@@ -6183,7 +6196,7 @@ void PianoRollView::addRuler(Region& ruler, const TimeScale& scale, const Page& 
     }
 
     // The track's chords, while the chord-name lane shows.
-    const int chords = chordRows();
+    const int chords = pane_ ? 0 : chordRows(); // a pane draws its own
     if (chords > 0)
     {
         const auto track = trackId();
@@ -6236,6 +6249,34 @@ void PianoRollView::addRuler(Region& ruler, const TimeScale& scale, const Page& 
         { return scale.toX(tick); }, width, (kRulerRows + tempo + keys + chords) * h, cell_);
 }
 
+int PianoRollView::keyColumnsNeeded() const
+{
+    constexpr int kDrumColumns = 20;
+    return hasDrumMap() ? kDrumColumns : kKeyColumns;
+}
+
+void PianoRollView::addPaneTitle(Frame& frame) const
+{
+    // The track by number and name, lit where the focus is, and whether the pane's folded.
+    const auto& main = layout_.main;
+    Region title{.bounds = {main.x, main.y, main.width, cell_.height},
+                 .background = Role::Bar,
+                 .text = {},
+                 .under = {},
+                 .over = {}};
+    const auto name =
+        decodeUtf8(trackId() ? std::to_string(track_ + 1) + "  " + trackName() : "No tracks");
+    title.text.push_back({0, 0, U" " + name + U" ",
+                          focused() ? Style{Role::CursorText, Role::Cursor, kBold}
+                                    : Style{Role::BarText, Role::Bar, kPlain}});
+    if (const auto* fold = activeFold())
+        title.text.push_back({(static_cast<int>(name.size()) + 4) * cell_.width,
+                              0,
+                              fold->section ? U"Fold: section" : U"Fold: track",
+                              {Role::Dim, Role::Bar, kPlain}});
+    frame.push_back(std::move(title));
+}
+
 void PianoRollView::addRegions(Frame& frame) const
 {
     const auto& song = document_.song();
@@ -6253,9 +6294,8 @@ void PianoRollView::addRegions(Frame& frame) const
         const auto* track = song.track(ghost);
         return banded && track != nullptr && track->percussion;
     };
-    constexpr int kDrumColumns = 20;
-    const int keyColumns =
-        std::min(map ? kDrumColumns : kKeyColumns, std::max(main.width / cell_.width - 1, 0));
+    const int keyColumns = std::min(std::max(keyColumnsNeeded(), pane_ ? pane_->keyColumns : 0),
+                                    std::max(main.width / cell_.width - 1, 0));
     const int keyWidth = keyColumns * cell_.width;
     const int rulerHeight = rulerRows() * h;
     const int laneHeight = this->laneHeight();
@@ -6267,6 +6307,7 @@ void PianoRollView::addRegions(Frame& frame) const
     const int width = std::max(main.width - keyWidth, 0);
     const int rows = (notesHeight + h - 1) / h; // the last perhaps only partly shown
     const int lineWidth = hairline(cell_);
+    const bool inLane = inLane_ && focused();
     const auto p = page();
     const auto rowsByPitch = pitchRows();
     // The cursor's row stays in view when a band of percussion ghosts takes some of the rows.
@@ -6288,6 +6329,7 @@ void PianoRollView::addRegions(Frame& frame) const
     {
         const auto pitch = static_cast<std::uint8_t>(pitchAt(row));
         const bool named = hasDrumName(pitch);
+        const bool lit = pitch == pitch_ && focused();
         // By the key at the cursor, as there's one set of names for all the time shown (decided 10
         // December 2026); a note's own name is by the key where it starts.
         auto name = nameOf(pitch, time_);
@@ -6298,15 +6340,14 @@ void PianoRollView::addRegions(Frame& frame) const
             if (!name.empty())
                 name.back() = U'…';
         }
-        const Style style = pitch == pitch_   ? Style{Role::CursorText, Role::Cursor, kBold}
+        const Style style = lit               ? Style{Role::CursorText, Role::Cursor, kBold}
                             : named           ? Style{Role::Text, Role::Background, kPlain}
                             : pitch % 12 == 0 ? Style{Role::Text, Role::Background, kBold}
                                               : Style{Role::Dim, Role::Background, kPlain};
         const int nameX = named ? 1 : keyColumns - 1 - static_cast<int>(name.size());
         keys.write(nameX, row, encodeUtf8(name), style);
         if (map && nameX > 0 && keyColumns > 1 && map->alwaysShow[static_cast<std::size_t>(pitch)])
-            keys.write(0, row, "•",
-                       pitch == pitch_ ? style : Style{Role::Accent, Role::Background, kPlain});
+            keys.write(0, row, "•", lit ? style : Style{Role::Accent, Role::Background, kPlain});
     }
     auto keyboard =
         gridRegion(keys, {main.x, notesTop, keyWidth, notesHeight}, cell_, Role::Background);
@@ -6320,7 +6361,7 @@ void PianoRollView::addRegions(Frame& frame) const
         for (int row = 0; row < drawnRows; ++row)
         {
             const int pitch = pitchAt(row);
-            if (keyboard && pitch == pitch_)
+            if (keyboard && pitch == pitch_ && focused())
                 continue;
             if (!byScale)
             {
@@ -6341,8 +6382,8 @@ void PianoRollView::addRegions(Frame& frame) const
                     .background = Role::Background,
                     .text = {{laneLabel().size() > 4 ? 0 : cell_.width, (laneHeight - h) / 2,
                               decodeUtf8(laneLabel()),
-                              inLane_ ? Style{Role::CursorText, Role::Cursor, kBold}
-                                      : Style{Role::Dim, Role::Background, kPlain}}},
+                              inLane ? Style{Role::CursorText, Role::Cursor, kBold}
+                                     : Style{Role::Dim, Role::Background, kPlain}}},
                     .under = {},
                     .over = {}};
     frame.push_back(std::move(laneName));
@@ -6403,22 +6444,30 @@ void PianoRollView::addRegions(Frame& frame) const
     }
     // The crosshair: a faint band along the cursor's row, and down the time it covers through
     // the lane, under the notes.
-    const bool onPage = time_ >= p.start && time_ < p.end;
+    const bool onPage = focused() && time_ >= p.start && time_ < p.end;
+    if (!focused() && pane_->time >= p.start && pane_->time < p.end)
+    {
+        // Where the focused pane's cursor is in time.
+        const int x = scale.toX(pane_->time);
+        notes.over.push_back({{x, 0, 2 * lineWidth, notesHeight}, Role::Cursor, kPaneTime});
+        lane.over.push_back({{x, 0, 2 * lineWidth, laneHeight}, Role::Cursor, kPaneTime});
+    }
     const auto [spanStart, spanEnd] = cursorSpan();
     const int cursorX = scale.toX(std::max(spanStart, p.start));
     const int cursorWidth = std::max(scale.toX(std::min(spanEnd, p.end)) - cursorX, 2 * lineWidth);
-    if (shown(pitch_))
+    if (focused() && shown(pitch_))
     {
         notes.under.push_back({{0, rowOf(pitch_) * h, width, h}, Role::Selection, kBand});
     }
     if (onPage)
     {
         notes.under.push_back({{cursorX, 0, cursorWidth, notesHeight}, Role::Selection, kBand});
-        if (!inLane_) // the lane's own tint shows where the cursor is there
+        if (!inLane) // the lane's own tint shows where the cursor is there
         {
             lane.under.push_back({{cursorX, 0, cursorWidth, laneHeight}, Role::Selection, kBand});
         }
     }
+    const std::uint8_t selectionAlpha = focused() ? 255 : kWaitingSelection;
     // A Visual selection: its time at every pitch, tinted through the notes and the lane; or
     // with V its rows, through the notes alone.
     if (const auto span = selected(); span && span->first < p.end && span->second > p.start)
@@ -6436,13 +6485,13 @@ void PianoRollView::addRegions(Frame& frame) const
             if (bottom > top)
             {
                 notes.under.push_back(
-                    {{x0, top * h, x1 - x0, (bottom - top) * h}, Role::Selection, 255});
+                    {{x0, top * h, x1 - x0, (bottom - top) * h}, Role::Selection, selectionAlpha});
             }
         }
         else
         {
-            notes.under.push_back({{x0, 0, x1 - x0, notesHeight}, Role::Selection, 255});
-            lane.under.push_back({{x0, 0, x1 - x0, laneHeight}, Role::Selection, 255});
+            notes.under.push_back({{x0, 0, x1 - x0, notesHeight}, Role::Selection, selectionAlpha});
+            lane.under.push_back({{x0, 0, x1 - x0, laneHeight}, Role::Selection, selectionAlpha});
         }
     }
     const int laneInset = std::max(h / 4, 1);
@@ -6550,7 +6599,7 @@ void PianoRollView::addRegions(Frame& frame) const
     const auto current = currentNote();
     const auto span = selected();
     const auto pitches = selectedPitches();
-    const auto selection = host_.selection();
+    const auto selection = visual();
     const bool cutting = span && selection && selection->cut;
     const auto search = host_.searchQuery();
     const auto laneTakes = laneTaken();
@@ -6774,7 +6823,7 @@ void PianoRollView::addRegions(Frame& frame) const
                                       (!selection || !selection->filter || selection->movedNotes ||
                                        core::matches(*selection->filter, event.data, song.ppqn()))
                                 : current == i;
-            const Role role = picked ? Role::NoteSelected : Role::Note;
+            const Role role = picked && focused() ? Role::NoteSelected : Role::Note;
             const bool matched = search && core::matches(*search, event.data, song.ppqn());
             auto played = end;
             const auto change = std::ranges::lower_bound(joined, std::pair{event.tick, note->pitch},
@@ -6913,7 +6962,7 @@ void PianoRollView::addRegions(Frame& frame) const
                 // (decided November 2026), unless it's the current note or selected. With the
                 // cursor in the lane, the note it's on in the brightest colour, not a selection's
                 // (decided 14 November 2026, after use).
-                const bool here = inLane_ && current == i;
+                const bool here = inLane && current == i;
                 // The others as strong as the notes' bodies above, so the current one stands
                 // out (decided 14 November 2026, after use).
                 const bool bright = here;
@@ -7040,7 +7089,7 @@ void PianoRollView::addRegions(Frame& frame) const
 
     // The cursor's cell boxed, over the notes, and the playhead, a line through the notes and
     // the lane.
-    if (inLane_)
+    if (inLane)
     {
         // The lane tinted along its length while the cursor's in it, as the cursor's pitch row
         // is in the notes, the bar it's on in the brightest colour; no other mark, which in a
@@ -7082,15 +7131,29 @@ void PianoRollView::addRegions(Frame& frame) const
                  .text = {},
                  .under = {},
                  .over = {}};
-    addRuler(ruler, scale, p);
+    Region songRuler = ruler;
+    if (pane_)
+    {
+        // The song's rows once, from the focused pane, above them all.
+        songRuler.bounds = {main.x + keyWidth, pane_->songRuler.y, width, pane_->songRuler.height};
+        if (chordRows() > 0 && selectedTrackId)
+            addChordStrip(
+                ruler, host_.laneChords(*selectedTrackId), song, *selectedTrackId, p.start, p.end,
+                h, [&](core::Tick tick) { return scale.toX(tick); }, cell_, host_.ownChords(),
+                false, host_.guessed(song));
+    }
+    if (focused())
+        addRuler(pane_ ? songRuler : ruler, scale, p);
     if (selectedTrackId && takeBandRows() > 0)
     {
         addTakeBands(ruler, song, *selectedTrackId, scale, p.start, p.end,
-                     (kRulerRows + tempoRows() + keyRows() + chordRows()) * h, cell_);
+                     (rulerRows() - takeBandRows()) * h, cell_);
     }
-    if (playhead_ && *playhead_ >= p.start && *playhead_ < p.end)
+    if (const auto playhead = focused() ? playhead_ : pane_->playhead;
+        playhead && *playhead >= p.start && *playhead < p.end)
     {
-        const int x = scale.toX(*playhead_);
+        const int x = scale.toX(*playhead);
+        songRuler.over.push_back({{x, 0, 2 * lineWidth, songRuler.bounds.height}, Role::Accent});
         notes.over.push_back({{x, 0, 2 * lineWidth, notesHeight}, Role::Accent, 255});
         lane.over.push_back({{x, 0, 2 * lineWidth, laneHeight}, Role::Accent, 255});
         ruler.over.push_back({{x, 0, 2 * lineWidth, rulerHeight}, Role::Accent, 255});
@@ -7242,6 +7305,12 @@ void PianoRollView::addRegions(Frame& frame) const
         frame.push_back(std::move(names));
         frame.push_back(std::move(hits));
     }
+    if (!focused())
+    {
+        // Faded, so the focused pane stands out (chosen from renders, 29 December 2026).
+        notes.over.push_back({{0, 0, width, notesHeight}, Role::Background, kPaneFade});
+        lane.over.push_back({{0, 0, width, laneHeight}, Role::Background, kPaneFade});
+    }
     frame.push_back(std::move(notes));
     frame.push_back(std::move(lane));
     Region keyRuler{.bounds = {main.x, main.y, keyWidth, rulerHeight},
@@ -7249,7 +7318,7 @@ void PianoRollView::addRegions(Frame& frame) const
                     .text = {},
                     .under = {},
                     .over = {}};
-    if (const auto* fold = activeFold(); fold && keyColumns >= 4)
+    if (const auto* fold = activeFold(); fold && !pane_ && keyColumns >= 4)
     {
         keyRuler.text.push_back({0, h, U"Fold", {Role::Accent, Role::Background, kPlain}});
         keyRuler.text.push_back({0,
@@ -7259,6 +7328,20 @@ void PianoRollView::addRegions(Frame& frame) const
     }
     frame.push_back(std::move(keyRuler));
     frame.push_back(std::move(ruler));
+    if (pane_)
+    {
+        if (focused())
+        {
+            frame.push_back(
+                {.bounds = {main.x, songRuler.bounds.y, keyWidth, songRuler.bounds.height},
+                 .background = Role::Background,
+                 .text = {},
+                 .under = {},
+                 .over = {}});
+            frame.push_back(std::move(songRuler));
+        }
+        addPaneTitle(frame);
+    }
     if (const int laneRows = takeRows(); laneRows > 0)
     {
         auto takeScale = scale;
@@ -7286,7 +7369,8 @@ void PianoRollView::addRegions(Frame& frame) const
                          .over = {}});
     }
 
-    addBars(frame, p);
+    if (focused())
+        addBars(frame, p);
     if (laneChooser_)
     {
         frame.push_back(laneChooser_->region({main.x, laneTopY, keyWidth, h}, main, cell_));
@@ -7368,7 +7452,7 @@ void PianoRollView::addPedalRegions(const LaneDrawing& d) const
     // The region the cursor's on, by its press, or kNone: not an optional, which GCC's release
     // build takes for uninitialised once this is a function of its own.
     constexpr auto kNone = std::numeric_limits<std::size_t>::max();
-    const std::size_t onRegion = inLane_ ? laneNote().value_or(kNone) : kNone;
+    const std::size_t onRegion = (inLane_ && focused()) ? laneNote().value_or(kNone) : kNone;
     std::optional<std::size_t> press; // the region being drawn, by its press
     const auto segment = [&](core::Tick to)
     {
@@ -7495,7 +7579,7 @@ void PianoRollView::addPedalRegions(const LaneDrawing& d) const
         }
     }
     // Between regions, a thin line where the cursor is, as between a controller's events.
-    if (inLane_ && onRegion == kNone && time_ >= d.page.start && time_ < d.page.end)
+    if ((inLane_ && focused()) && onRegion == kNone && time_ >= d.page.start && time_ < d.page.end)
     {
         d.lane.over.push_back({{d.scale.toX(time_), 0, d.lineWidth, d.height}, Role::Text, 255});
     }
@@ -7564,7 +7648,7 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
                 values.held = point.value;
             continue;
         }
-        const bool here = inLane_ && onEvent == point.index;
+        const bool here = (inLane_ && focused()) && onEvent == point.index;
         const bool picked = std::ranges::binary_search(d.taken, point.index);
         const bool matched = search && source->matches(*search, point);
         // A ramp's points in its colour, as its own (decided 17 November 2026).
@@ -7719,7 +7803,7 @@ void PianoRollView::addControllerValues(const LaneDrawing& d) const
     // Between events, where nothing's lit, a thin line in the brightest colour at the
     // cursor's time, where an event would go (decided 15 November 2026, after use, as H and
     // L moved nothing to be seen in the lane).
-    if (inLane_ && !onEvent && time_ >= d.page.start && time_ < d.page.end)
+    if ((inLane_ && focused()) && !onEvent && time_ >= d.page.start && time_ < d.page.end)
     {
         d.lane.over.push_back({{d.scale.toX(time_), 0, d.lineWidth, d.height}, Role::Text, 255});
     }
@@ -8068,6 +8152,8 @@ bool sameStream(const core::Lane& a, const core::Lane& b)
 
 std::optional<JoinPlace> PianoRollView::currentJoin() const
 {
+    if (!focused())
+        return std::nullopt;
     const auto id = trackId();
     if (!id || typing() || editedTake())
         return std::nullopt;
@@ -8091,6 +8177,8 @@ std::optional<JoinPlace> PianoRollView::currentJoin() const
 
 std::optional<std::size_t> PianoRollView::currentRamp() const
 {
+    if (!focused())
+        return std::nullopt;
     const auto id = trackId();
     if (!inLane_ || !id || velocityLane() || isSwitchLane())
     {
@@ -8110,6 +8198,8 @@ std::optional<std::size_t> PianoRollView::currentRamp() const
 
 std::optional<std::size_t> PianoRollView::currentChordObject() const
 {
+    if (!focused())
+        return std::nullopt;
     if (holdsChordObject())
     {
         return heldChord_;
@@ -8212,7 +8302,7 @@ bool PianoRollView::makeRamp()
     core::Tick end = 0;
     if (laneSelecting())
     {
-        const auto selection = *host_.selection();
+        const auto selection = *visual();
         start = selection.span ? selection.span->first : std::min(selection.anchor.tick, time_);
         end = selection.span ? selection.span->second - 1 : std::max(selection.anchor.tick, time_);
     }

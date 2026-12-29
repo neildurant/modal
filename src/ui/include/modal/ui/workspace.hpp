@@ -193,6 +193,7 @@ public:
     // The piano roll of the pane with the focus.
     PianoRollView& pianoRoll() { return pianoRolls_->focused(); }
     const PianoRollView& pianoRoll() const { return pianoRolls_->focused(); }
+    PianoRollPanes& pianoRolls() { return *pianoRolls_; }
     // The take chooser open, if one is.
     const TakeChoice* takeChooser() const { return takeChoice_ ? &*takeChoice_ : nullptr; }
 

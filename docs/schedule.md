@@ -536,7 +536,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 6: grammar, README and the manual, notes out of view and Filter's panel included. Accepted on review 29 December 2026.
 - [ ] **Doing** — Split piano-roll panes synchronised in time, with independent pitch scrolling (brought forward from milestone 15, 18 December 2026; plan agreed 29 December 2026). See [design.md](design.md#views), Split view.
     - [x] **Done** — Step 1: the workspace holding a list of piano rolls, and naming views by kind rather than by pointer; renders identical before and after. Internal.
-    - [ ] **To do** — Step 2: the look, chosen from renders: title line, divider, focus, a dimmed selection, two and three panes.
+    - [x] **Done** — Step 2: the look, chosen from renders: title line, divider, focus, a dimmed selection, two and three panes.
     - [ ] **To do** — Step 3: the track chooser, `Ctrl-w t`. Trial.
     - [ ] **To do** — Step 4: splitting, closing, moving and going round, with shared time, playback, selections, undo and jumps, and the least height. Trial.
     - [ ] **To do** — Step 5: changing heights, evening them, and windows too short for them all. Trial.

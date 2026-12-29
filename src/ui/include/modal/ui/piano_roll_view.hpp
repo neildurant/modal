@@ -66,6 +66,40 @@ public:
     // The document and the host outlive the view.
     PianoRollView(core::Document& document, ViewHost& host);
 
+    // How the view is drawn as one of several panes (agreed 29 December 2026): under a title
+    // line in place of the song's ruler, which the focused pane draws for them all, on the
+    // focused pane's page.
+    struct Pane
+    {
+        bool focused = true;
+        Rect songRuler;     // where the focused one draws the song's rows
+        int viewHeight = 0; // of all the panes and the ruler, which sizes the song's rows
+        int keyColumns = 0; // the widest pane's keyboard, so their times line up
+        // What the others take from the focused one.
+        core::Tick start = 0;
+        core::Tick end = 0;
+        core::Tick time = 0;
+        std::optional<core::Tick> playhead;
+    };
+    void setPane(std::optional<Pane> pane) { pane_ = std::move(pane); }
+    // Without the focus, the page and times the focused pane has.
+    void showWith(core::Tick start, core::Tick end, core::Tick time,
+                  std::optional<core::Tick> playhead)
+    {
+        pane_->start = start;
+        pane_->end = end;
+        pane_->time = time;
+        pane_->playhead = playhead;
+    }
+    // The rows the song's ruler takes above the panes, and the columns this one's keyboard needs.
+    int songRulerRows() const { return kRulerRows + tempoRows() + keyRows(); }
+    int keyColumnsNeeded() const;
+    core::Tick pageFrom() const { return page().start; }
+    core::Tick pageTo() const { return page().end; }
+    std::optional<core::Tick> playhead() const { return playhead_; }
+    // Keeps the Visual selection here, to wait while another pane has the focus.
+    void keepSelection() { waiting_ = host_.selection(); }
+
     enum class FoldMode : std::uint8_t
     {
         Occupied,
@@ -629,6 +663,13 @@ private:
 
     core::Document& document_;
     ViewHost& host_;
+    std::optional<Pane> pane_; // among several, how it's drawn; none alone
+    std::optional<Selection> waiting_;
+    bool focused() const { return !pane_ || pane_->focused; }
+    // The Visual selection here: the window's in the focused pane, or the one waiting.
+    std::optional<Selection> visual() const { return focused() ? host_.selection() : waiting_; }
+    int songHeight() const { return pane_ ? pane_->viewHeight : layout_.main.height; }
+    void addPaneTitle(Frame& frame) const;
     std::size_t track_ = 0;
     std::optional<core::EditTarget> take_; // the take edited, if one is
     // Reuse the projection while drawing and moving around the same take.

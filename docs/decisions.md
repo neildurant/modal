@@ -1620,4 +1620,5 @@ The keys and behaviour are in [design.md](design.md#views), Split view.
 - **`Ctrl-w 0` and `Ctrl-w 1`** are after Emacs's `C-x 0` and `C-x 1`; `Ctrl-w c` is Vim's.
 - **Each pane keeps its own controller lane,** as showing only the focused pane's would move the notes at each change of pane.
 - **Changing pane doesn't end a Visual selection,** as changing view does: looking at another pane and coming back shouldn't lose it. Panes on one track were first to share a selection, but one with pitches (`V`, `Ctrl-v`) reaches to the cursor, whose pitch would have to follow from pane to pane, scrolling the pane arrived in away from the notes it was there to show.
+- **Titles on a strip, the other panes faded.** Of three looks rendered, a thin line above each title was easy to miss with three panes, and a strip with the focused name lit was clear; fading the other panes as well was liked for making the focus plain, their notes still reading.
 - **Not saved with the song,** being how it's looked at rather than what it is. Saving views is with the unscheduled saved sessions.

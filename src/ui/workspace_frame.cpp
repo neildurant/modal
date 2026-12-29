@@ -183,7 +183,10 @@ Region Workspace::songTabline() const
 Frame Workspace::frame() const
 {
     Frame frame;
-    view().addRegions(frame);
+    if (shown_ == ViewKind::PianoRoll)
+        pianoRolls_->addRegions(frame);
+    else
+        view().addRegions(frame);
     if (songTablineHeight_ != 0)
         frame.push_back(songTabline());
     if (keysPage_)
