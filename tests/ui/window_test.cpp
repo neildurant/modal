@@ -1210,12 +1210,8 @@ TEST_CASE("a sample of piano-roll panes", "[.sample]")
         view.handle(key == '^' ? Key::typed(U'w', modal::ui::kCtrl)
                                : Key::typed(static_cast<char32_t>(key)),
                     0);
-    auto& panes = view.pianoRolls();
-    if (const auto focus = std::stoul(env("MODAL_PANES_FOCUS", "0")); focus > 0)
-    {
-        panes.focus(focus);
-        view.handle(Key::of(NamedKey::Escape), 0);
-    }
+    if (const auto focus = std::stoi(env("MODAL_PANES_FOCUS", "0")); focus > 0)
+        view.run("pane-below", focus);
     for (const auto* theme : {"darker", "light"})
     {
         window->draw(view.frame(), *builtInTheme(theme));

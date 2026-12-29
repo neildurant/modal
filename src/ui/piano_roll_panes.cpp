@@ -31,7 +31,6 @@ void PianoRollPanes::focus(std::size_t pane)
 {
     catchUp();
     auto& from = focused();
-    from.keepSelection();
     focus_ = std::min(pane, panes_.size() - 1);
     if (&focused() != &from)
         focused().takeView(from);

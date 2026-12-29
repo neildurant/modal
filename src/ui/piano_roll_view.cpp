@@ -8112,6 +8112,8 @@ void PianoRollView::refresh()
     track_ = tracks.empty() ? 0 : std::min(track_, tracks.size() - 1);
     if (opened_)
         shownTrack_ = trackId();
+    if (waiting_ && waiting_->selection.anchor.track != trackId())
+        waiting_.reset(); // on a track that's gone
     if (!editedTake())
         editTake(std::nullopt);
     if (focused())

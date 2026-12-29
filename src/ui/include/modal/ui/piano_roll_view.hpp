@@ -109,8 +109,18 @@ public:
     // Takes over the time, page, zoom and playhead from the pane that had the focus, before
     // it's laid out without it. The page keeps its length whatever this track's meter.
     void takeView(PianoRollView& from);
-    // Keeps the Visual selection here, to wait while another pane has the focus.
-    void keepSelection() { waiting_ = host_.selection(); }
+    // A Visual selection waiting here while another pane has the focus: where the cursor was,
+    // its other end; and the song's version then, as an edit elsewhere leaves it over the same
+    // time and pitches, rather than the notes it was following.
+    struct Waiting
+    {
+        Selection selection;
+        std::optional<Selection> beforeObject;
+        SongCursor cursor;
+        std::uint64_t version = 0;
+    };
+    void keepWaiting(Waiting waiting) { waiting_ = std::move(waiting); }
+    std::optional<Waiting> takeWaiting() { return std::exchange(waiting_, std::nullopt); }
 
     enum class FoldMode : std::uint8_t
     {
@@ -679,10 +689,15 @@ private:
     core::Document& document_;
     ViewHost& host_;
     std::optional<Pane> pane_; // among several, how it's drawn; none alone
-    std::optional<Selection> waiting_;
+    std::optional<Waiting> waiting_;
     bool focused() const { return !pane_ || pane_->focused; }
     // The Visual selection here: the window's in the focused pane, or the one waiting.
-    std::optional<Selection> visual() const { return focused() ? host_.selection() : waiting_; }
+    std::optional<Selection> visual() const
+    {
+        if (focused())
+            return host_.selection();
+        return waiting_ ? std::optional{waiting_->selection} : std::nullopt;
+    }
     int songHeight() const { return pane_ ? pane_->viewHeight : layout_.main.height; }
     void addPaneTitle(Frame& frame) const;
     std::size_t track_ = 0;

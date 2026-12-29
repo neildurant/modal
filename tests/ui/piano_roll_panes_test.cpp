@@ -246,3 +246,85 @@ TEST_CASE("the piano roll's panes stay through visits to other views, whose keys
     CHECK(p.count() == 3);
     CHECK(p.focus() == 2);
 }
+
+TEST_CASE("a Visual selection waits in its own pane while another has the focus")
+{
+    Panes p{GENERATE(core::kPpqn, core::Ppqn{96})};
+    p.keys("<C-w>s<C-PageDown><C-w>k");
+    p.keys("3Gv5G");
+    const auto span = p.view().selectionSpan();
+    REQUIRE(span);
+    CHECK(span->first == p.bar(3));
+    REQUIRE(p.ws.mode() == Mode::Visual);
+
+    // Elsewhere there's none, and commands act on the pane with the focus alone.
+    p.keys("<C-w>j");
+    CHECK(p.ws.mode() == Mode::Normal);
+    CHECK_FALSE(p.view().selectionSpan());
+    CHECK(p.view().time() == p.bar(5));
+    p.keys("x");
+    CHECK(p.document.song().events(p.document.song().tracks()[0]->id()).size() == 12);
+    CHECK(p.document.song().events(p.document.song().tracks()[1]->id()).size() == 11);
+
+    // Come back to from another page, it's as it was, the page turning to its end.
+    p.keys("12G<C-w>k");
+    CHECK(p.ws.mode() == Mode::Visual);
+    CHECK(p.view().selectionSpan() == span);
+    CHECK(p.view().time() == p.bar(5));
+    CHECK(p.view().pageFrom() <= p.bar(5));
+    CHECK(p.view().pageTo() > p.bar(5));
+    p.keys("d");
+    CHECK(p.document.song().events(p.document.song().tracks()[0]->id()).size() == 9);
+    CHECK(p.ws.mode() == Mode::Normal);
+}
+
+TEST_CASE("each piano-roll pane has a Visual selection of its own, on the same track too")
+{
+    Panes p;
+    p.keys("3Gv");
+    const auto first = p.view().selectionSpan();
+    REQUIRE(first);
+    p.keys("<C-w>s");
+    CHECK(p.ws.mode() == Mode::Normal);
+    p.keys("7GV");
+    const auto second = p.view().selectionSpan(); // the page, V taking whole rows
+    REQUIRE(second);
+    REQUIRE(second != first);
+    p.keys("<C-w>w");
+    CHECK(p.ws.mode() == Mode::Visual);
+    CHECK(p.view().selectionSpan() == first);
+    p.keys("<C-w>w");
+    CHECK(p.view().selectionSpan() == second);
+
+    // Closing the others leaves this one's going; closing its own pane ends it, gv going back.
+    p.keys("<C-w>1");
+    CHECK(p.ws.mode() == Mode::Visual);
+    p.keys("<Esc><C-w>s3Gv<C-w>c");
+    CHECK(p.count() == 1);
+    CHECK(p.ws.mode() == Mode::Normal);
+    p.keys("gv");
+    CHECK(p.ws.mode() == Mode::Visual);
+    CHECK(p.view().selectionSpan() == first);
+}
+
+TEST_CASE("a selection waiting in a pane stays over its time and pitches when its notes change")
+{
+    Panes p;
+    // An object's, over bar 3, whose note the other pane on the track moves to bar 4's end.
+    p.keys("<C-w>s<C-w>k3Gvib");
+    const auto span = p.view().selectionSpan();
+    REQUIRE(span);
+    p.keys("<C-w>j3Gx<C-w>k");
+    CHECK(p.ws.mode() == Mode::Visual);
+    CHECK(p.view().selectionSpan() == span);
+    p.keys("<C-w>j2Gx<C-w>k");
+    CHECK(p.view().selectionSpan() == span);
+
+    // Deleting its track ends it.
+    p.keys("<C-w>j<C-PageDown>");
+    p.document.edit("Delete", {},
+                    [](core::Song& song) { song.removeTrack(song.tracks()[0]->id()); });
+    p.ws.refresh();
+    p.keys("<C-w>k");
+    CHECK(p.ws.mode() == Mode::Normal);
+}

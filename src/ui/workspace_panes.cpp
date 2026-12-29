@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <functional>
+#include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -58,15 +60,56 @@ CommandResult Workspace::choosePaneTrack()
     return {true};
 }
 
+void Workspace::leaveSelection()
+{
+    regionGrowth_.reset();
+    if (!selection_)
+        return;
+    widenSelection(); // so an object the cursor has left isn't kept as one
+    pianoRoll().keepWaiting({.selection = *std::exchange(selection_, std::nullopt),
+                             .beforeObject = std::exchange(beforeObject_, std::nullopt),
+                             .cursor = view().cursor(),
+                             .version = document_.version()});
+    if (mode_ == Mode::Visual)
+        mode_ = Mode::Normal;
+}
+
+void Workspace::resumeSelection()
+{
+    auto waiting = pianoRoll().takeWaiting();
+    if (!waiting)
+        return;
+    view().setCursor(waiting->cursor);
+    if (wasPlaying_)
+        following_ = false; // the cursor's its other end, which playback isn't to move
+    selection_ = std::move(waiting->selection);
+    beforeObject_ = std::move(waiting->beforeObject);
+    mode_ = Mode::Visual;
+    const bool edited = waiting->version != document_.version();
+    // The view's place is its own again, perhaps on another page.
+    if (selection_->object)
+    {
+        selection_->object->after = view().place();
+        selection_->object->moved = selection_->object->moved || edited;
+    }
+    if (selection_->movedNotes)
+    {
+        auto notes = *selection_->movedNotes;
+        notes.after = view().place();
+        selection_->movedNotes =
+            edited ? nullptr : std::make_shared<const Selection::MovedNotes>(std::move(notes));
+    }
+}
+
 void Workspace::changePanes(const std::function<void(PianoRollPanes&)>& change)
 {
     closeTakeChoice();
     closeSettingsDraft();
     document_.breakMerge();
-    if (selection_)
-        endVisual();
+    leaveSelection();
     change(*pianoRolls_);
     layOut();
+    resumeSelection();
     if (wasPlaying_)
         showPlayhead();
     heard_ = noteHeardHere(); // come back to, not landed on, so not heard
@@ -90,7 +133,11 @@ CommandResult Workspace::paneCommand(std::string_view command, int count)
     if (panes == 1)
         return no("There's only one pane: " + keysOf("pane-split") + " splits it");
     if (command == "pane-close")
+    {
+        if (selection_)
+            endVisual(); // goes with it, but for gv
         changePanes([](PianoRollPanes& all) { all.close(); });
+    }
     else if (command == "pane-only")
         changePanes([](PianoRollPanes& all) { all.closeOthers(); });
     else if (command == "pane-below" || command == "pane-above")

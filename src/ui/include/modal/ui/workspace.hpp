@@ -1971,6 +1971,9 @@ private:
     // Splitting, closing and going between them; and the focus moved to one.
     CommandResult paneCommand(std::string_view command, int count);
     void changePanes(const std::function<void(PianoRollPanes&)>& change);
+    // The Visual selection left waiting in the focused pane, and the one waiting there resumed.
+    void leaveSelection();
+    void resumeSelection();
     bool toggleGhosts();
     bool ghostChoiceKey(const Key& key);
     // Whether a percussion track is ticked, for b to say where it shows.
