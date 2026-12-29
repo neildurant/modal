@@ -2429,6 +2429,121 @@ TEST_CASE("Filter's fields step from where the notes are, start from the search,
     CHECK(o.notes().size() < left);
 }
 
+TEST_CASE("Filter's panel deletes controllers and pitch bend, starting from the lane's")
+{
+    Operating o{GENERATE(core::kPpqn, core::Ppqn{96})};
+    const auto q = o.q;
+    const auto bass = o.document.song().tracks()[0]->id();
+    o.document.edit("Controllers", {},
+                    [&](core::Song& song)
+                    {
+                        song.updateEvents(bass,
+                                          [&](core::EventList& events)
+                                          {
+                                              events.insert({q, core::ControlChange{1, 10}});
+                                              events.insert({2 * q, core::ControlChange{1, 90}});
+                                              events.insert({3 * q, core::ControlChange{7, 100}});
+                                              events.insert({q, core::PitchBend{-500}});
+                                              events.insert({2 * q, core::PitchBend{0}});
+                                              events.insert({3 * q, core::PitchBend{700}});
+                                              events.insert({9 * q, core::ControlChange{7, 64}});
+                                          });
+                    });
+    const auto count = [&](auto wanted)
+    {
+        std::size_t found = 0;
+        for (const auto& event : o.document.song().events(bass).all())
+            found += std::holds_alternative<decltype(wanted)>(event.data) ? 1U : 0U;
+        return found;
+    };
+    const auto controllers = [&] { return count(core::ControlChange{}); };
+    const auto bends = [&] { return count(core::PitchBend{}); };
+    const auto field = [&](std::u32string_view text)
+    {
+        for (const auto& region : o.ws.frame())
+            for (const auto& run : region.text)
+                if (run.text.find(text) != std::u32string::npos)
+                    return true;
+        return false;
+    };
+    const auto keep = [&] { o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0); };
+    o.ws.setLineHandler([&](const std::string& line) { o.registry.runLine(line); });
+
+    // Bar 1, from notes to controllers: a value alone deletes nothing until it has a number.
+    o.type(U"gr!!f");
+    o.ws.handle(Key::of(NamedKey::Tab, kShift), 0);
+    o.press(NamedKey::Down);
+    CHECK(field(U"0 of 3"));
+    o.press(NamedKey::Tab);
+    o.press(NamedKey::Tab);
+    o.type(U"<50");
+    o.press(NamedKey::Enter);
+    keep();
+    CHECK(o.ws.message().starts_with("Say which controller"));
+    CHECK(controllers() == 5);
+    o.ws.handle(Key::of(NamedKey::Tab, kShift), 0);
+    o.type(U"1");
+    o.press(NamedKey::Tab);
+    CHECK(field(U"cc1"));
+    CHECK(field(U"1 of 3"));
+    CHECK(controllers() == 4);
+    // Going to another type and back leaves its fields as they were.
+    o.ws.handle(Key::of(NamedKey::Tab, kShift), 0);
+    o.ws.handle(Key::of(NamedKey::Tab, kShift), 0);
+    o.press(NamedKey::Down);
+    CHECK(controllers() == 5);
+    o.press(NamedKey::Up);
+    CHECK(controllers() == 4);
+    o.press(NamedKey::Escape);
+    CHECK(controllers() == 5);
+
+    // In a controller's lane, the lane's is offered first, but isn't deleted unasked.
+    o.type(U":lane cc7");
+    o.press(NamedKey::Enter);
+    o.type(U"gl!!f");
+    CHECK(controllers() == 5);
+    o.press(NamedKey::Up);
+    CHECK(field(U"cc7"));
+    CHECK(controllers() == 4);
+    keep();
+    CHECK(controllers() == 4);
+    // . deletes the same in bar 3.
+    o.type(U"]b]b.");
+    CHECK(controllers() == 3);
+    o.type(U"uu");
+    CHECK(controllers() == 5);
+
+    // Pitch bend in its lane, by value, then all of it.
+    o.type(U":lane bend");
+    o.press(NamedKey::Enter);
+    o.type(U"gg!!f");
+    keep();
+    CHECK(o.ws.message().starts_with("Say what to delete first: a value"));
+    o.press(NamedKey::Up);
+    CHECK(field(U"<-500"));
+    CHECK(bends() == 3);
+    o.press(NamedKey::Up);
+    CHECK(bends() == 2);
+    o.type(U"-600-100");
+    o.press(NamedKey::Enter);
+    CHECK(field(U"2 of 3"));
+    o.type(U"all");
+    o.press(NamedKey::Enter);
+    CHECK(bends() == 0);
+    keep();
+    CHECK(bends() == 0);
+    o.type(U"u");
+
+    // A search comes before the lane, here in a bar with no notes in it.
+    o.type(U"gr");
+    search(o, U"cc7=64");
+    o.type(U"!!f");
+    CHECK(field(U"cc7"));
+    CHECK(field(U"1 of 1"));
+    keep();
+    CHECK(controllers() == 4);
+}
+
 TEST_CASE("The pedalling tools act on the range's time in the piano roll, where it takes notes")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});

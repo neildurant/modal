@@ -380,7 +380,7 @@ Thin out dense controller, pitch bend and aftertouch data in a range or object, 
 
 ## :filter {#ref-transform-filter}
 
-Delete the events a range or object takes that match a query, as / writes them (vel\<20, cc7); given none, a panel's fields say which notes, the search's to start with.
+Delete the events a range or object takes that match a query, as / writes them (vel\<20, cc7); given none, a panel's fields say which, the search's to start with.
 
 **Syntax:** `` :filter [QUERY] ``.
 

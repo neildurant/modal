@@ -644,7 +644,7 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
              .usage = "[QUERY]",
              .description =
                  "Delete the events a range or object takes that match a query, as / writes them "
-                 "(vel<20, cc7); given none, a panel's fields say which notes, the search's to "
+                 "(vel<20, cc7); given none, a panel's fields say which, the search's to "
                  "start with",
              .asks = Asks::Once,
              .label = "Delete the events of {} matching",

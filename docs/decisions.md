@@ -1607,3 +1607,5 @@ Agreed after the trial of ghosts for Split's draft: Filter deleted blind, from a
 - **`:filter vel<20` still deletes at once,** as a query typed in full has been thought about.
 - **What's typed is taken on leaving the field,** as in the other panels, rather than at each key: a `<` alone isn't a comparison yet.
 - **Stepping velocity from `any` goes to the softest note's own velocity,** which takes none, so each step up from there takes the next softest.
+- **In a controller's lane, that controller is offered but not filled in,** as its number alone deletes all of it, which would break the first rule.
+- **Every pitch bend is `all`,** since bend has only a value to ask of, and `any` deletes nothing.

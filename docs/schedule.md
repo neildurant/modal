@@ -532,7 +532,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 5: a settings draft showing the notes a transform takes away (Split's) as ghosts where they were, so a draft that empties the view isn't disconcerting (asked for on trial, 4 December 2026). Accepted on trial 29 December 2026.
     - [ ] **Doing** — Step 5b: a settings panel for Filter, `, x f`, showing the notes it deletes as ghosts (agreed 29 December 2026). See [design.md](design.md#midi-transforms).
         - [x] **Done** — Notes: pitch, velocity, length and key. Accepted on trial 29 December 2026.
-        - [ ] **Doing** — Controllers and pitch bend.
+        - [ ] **Doing** — Controllers and pitch bend. Built, awaiting trial.
     - [ ] **To do** — Step 6: grammar, README and the manual, notes out of view and Filter's panel included. Review.
 - [ ] **To do** — Split piano-roll panes synchronised in time, with independent pitch scrolling (brought forward from milestone 15, 18 December 2026).
 - [ ] **To do** — Song-format compatibility policy between versions, and how the format is versioned (brought forward from milestone 16, 18 December 2026). See design.md's [To decide](design.md#to-decide).

@@ -769,8 +769,11 @@ bool Workspace::askTransform(const TransformSpec& spec, const OperatorTarget& ta
         askSettings(std::string{spec.name}, target, {});
         return true;
     case TransformSpec::Asks::Once:
-        if (spec.name == "transform-filter" && openFilter(target))
+        if (spec.name == "transform-filter")
+        {
+            openFilter(target);
             return true;
+        }
         break;
     }
     const auto answer = defaultAnswer(spec.answer, target, {});
@@ -930,7 +933,7 @@ CommandResult Workspace::transformLine(std::string_view name, std::string_view a
     {
         return {true};
     }
-    if (target->noNotes && name != "transform-remap")
+    if (target->noNotes && name != "transform-remap" && name != "transform-filter")
     {
         refuse("No notes there", MessageKind::Information);
         return {true};
@@ -2620,7 +2623,7 @@ bool Workspace::transform(std::string_view op, int amount, std::string_view moti
     {
         return openTransformMenu(std::move(*target));
     }
-    if (target->noNotes && op != "transform-remap")
+    if (target->noNotes && op != "transform-remap" && op != "transform-filter")
     {
         refuse("No notes there", MessageKind::Information);
         return true;
