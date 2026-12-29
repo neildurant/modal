@@ -8,9 +8,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace modal::ui
 {
@@ -34,6 +37,19 @@ public:
     {
     }
 
+    // How the rows read, where that's more than typing narrows them by.
+    void setLabels(std::vector<std::u32string> labels) { labels_ = std::move(labels); }
+    std::span<const std::u32string> labels() const { return labels_; }
+    // To show each choice as it's highlighted, and put things back on leaving without one.
+    void setPreview(Choose show, std::function<void()> putBack)
+    {
+        show_ = std::move(show);
+        putBack_ = std::move(putBack);
+        shown_ = list_.chosen();
+    }
+    void preview();
+    std::function<void()> putBack() { return std::move(putBack_); }
+
     const std::string& prompt() const { return prompt_; }
     const ChoiceList& list() const { return list_; }
 
@@ -56,6 +72,10 @@ private:
     std::string prompt_;
     ChoiceList list_;
     Choose choose_;
+    std::vector<std::u32string> labels_;
+    Choose show_;
+    std::function<void()> putBack_;
+    std::optional<std::size_t> shown_; // the choice last shown
 };
 
 } // namespace modal::ui

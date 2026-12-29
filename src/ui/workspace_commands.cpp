@@ -830,6 +830,8 @@ constexpr std::array kSharedCommands{
     CommandInfo{.name = "ghosts-choose",
                 .description = "Choose the tracks to show as ghosts behind this one's notes",
                 .modes = modeBit(Mode::Normal)},
+    CommandInfo{.name = "pane-track",
+                .description = "Choose the track this piano-roll pane shows, from a list"},
     CommandInfo{.name = "scale-rows-toggle",
                 .description = "Tint the piano roll's rows in the key's scale, or shade the "
                                "black keys'"},
@@ -1065,10 +1067,11 @@ std::span<const CommandInfo> Workspace::commands()
         // Where the views' commands do something, kept here beside each other, since a view
         // runs commands others describe; a test runs each binding offered in each place.
         using enum Where;
-        const std::array<std::pair<std::string_view, std::uint8_t>, 161> where{{
+        const std::array<std::pair<std::string_view, std::uint8_t>, 162> where{{
             {"track-import", onlyIn({Tracks, Strip, PianoRoll, EventList, TrackList, Lane})},
             {"ports-refresh", onlyIn({PortList})},
             {"ghosts-choose", onlyIn({PianoRoll, Lane})},
+            {"pane-track", onlyIn({PianoRoll, Lane})},
             {"tracks-mute-toggle", onlyIn({Tracks, TrackList})},
             {"bars-mute-toggle", onlyIn({Tracks})},
             {"tracks-solo-toggle", onlyIn({Tracks, TrackList})},

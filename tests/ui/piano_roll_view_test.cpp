@@ -1521,6 +1521,67 @@ TEST_CASE("Alt-H and Alt-L nudge the piano roll's current note, + and _ its end,
     CHECK(bassNote(r, 36)->first == at + 1);
 }
 
+TEST_CASE("Ctrl-w t chooses the piano roll's track from a list, showing each as it's reached")
+{
+    Rolling r{GENERATE(core::kPpqn, core::Ppqn{96})};
+    r.document.edit("Add", {}, [](core::Song& song) { song.addTrack("Strings"); });
+    const auto version = r.document.version();
+    const auto choose = [&] { r.press(Key::typed(U'w', kCtrl)), r.type(U"t"); };
+    r.type(U"5Gjj");
+    const auto place = r.view().place();
+
+    // From its own track, the next shown at the same time, and back as it was with Escape.
+    choose();
+    CHECK(r.view().track() == 0);
+    r.press(Key::of(NamedKey::Down));
+    CHECK(r.view().track() == 1);
+    CHECK(r.view().time() == r.t.bar(5));
+    r.press(Key::of(NamedKey::Down));
+    CHECK(r.view().track() == 2);
+    r.press(Key::of(NamedKey::Escape));
+    CHECK(r.view().place() == place);
+
+    // By part of its name or its number, kept with Enter; nothing matching changes nothing.
+    choose();
+    r.type(U"str");
+    CHECK(r.view().track() == 2);
+    r.type(U"zz");
+    CHECK(r.view().track() == 2);
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(r.ws.message() == "No track matches that");
+    r.press(Key::of(NamedKey::Backspace));
+    r.press(Key::of(NamedKey::Backspace));
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(r.view().track() == 2);
+    r.type(U"l"); // a key of the piano roll's again
+    CHECK(r.view().time() > r.t.bar(5));
+    choose();
+    r.type(U"2");
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(r.view().track() == 1);
+
+    // A selection stays with its track: ended by another, but not by leaving the list.
+    r.type(U"v");
+    choose();
+    r.press(Key::of(NamedKey::Up));
+    r.press(Key::of(NamedKey::Escape));
+    CHECK(r.ws.mode() == Mode::Visual);
+    choose();
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(r.ws.mode() == Mode::Visual);
+    choose();
+    r.press(Key::of(NamedKey::Up));
+    r.press(Key::of(NamedKey::Enter));
+    CHECK(r.view().track() == 0);
+    CHECK(r.ws.mode() == Mode::Normal);
+
+    CHECK(r.document.version() == version);
+    r.type(U"ga");
+    CHECK(r.ws.run("pane-track", 0).message ==
+          "Choosing a pane's track works only in the piano roll");
+    CHECK(r.ws.shown() == ViewKind::Arrangement);
+}
+
 TEST_CASE("another song's views keep to the settings, not their defaults")
 {
     Rolling r{GENERATE(core::kPpqn, core::Ppqn{96})};

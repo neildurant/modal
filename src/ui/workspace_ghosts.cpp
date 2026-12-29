@@ -68,6 +68,30 @@ bool Workspace::toggleGhosts()
     return true;
 }
 
+std::vector<std::u32string> Workspace::trackRows(std::span<const core::TrackId> tracks) const
+{
+    const auto& song = document_.song();
+    std::vector<NumberedName> names;
+    for (std::size_t i = 0; i < song.tracks().size(); ++i)
+    {
+        const auto& track = *song.tracks()[i];
+        if (std::ranges::find(tracks, track.id()) != tracks.end())
+            names.push_back({i + 1, track.name});
+    }
+    auto rows = numberedNames(names);
+    for (std::size_t i = 0; i < rows.size(); ++i)
+    {
+        // As the comp plays them, less muted ones.
+        const auto events = song.soundingEvents(tracks[i]);
+        const auto notes = std::ranges::count_if(
+            events.all(), [](const core::Event& event)
+            { return !event.muted && std::holds_alternative<core::Note>(event.data); });
+        rows[i] += decodeUtf8("  " + noteCountText(static_cast<std::size_t>(notes)) +
+                              (song.track(tracks[i])->percussion ? "  percussion" : ""));
+    }
+    return rows;
+}
+
 CommandResult Workspace::chooseGhosts()
 {
     const auto& song = document_.song();
@@ -80,7 +104,6 @@ CommandResult Workspace::chooseGhosts()
         return CommandResult::error("There's no other track to show as a ghost");
 
     std::vector<core::TrackId> others;
-    std::vector<NumberedName> names;
     std::vector<bool> ticked;
     std::size_t after = 0; // the first track after this one
     for (std::size_t i = 0; i < tracks.size(); ++i)
@@ -92,20 +115,9 @@ CommandResult Workspace::chooseGhosts()
             continue;
         }
         others.push_back(other);
-        names.push_back({i + 1, tracks[i]->name});
         ticked.push_back(std::ranges::find(track->ghosts, other) != track->ghosts.end());
     }
-    auto rows = numberedNames(names);
-    for (std::size_t i = 0; i < rows.size(); ++i)
-    {
-        // The notes that would show: as the comp plays them, less muted ones.
-        const auto events = song.soundingEvents(others[i]);
-        const auto notes = std::ranges::count_if(
-            events.all(), [](const core::Event& event)
-            { return !event.muted && std::holds_alternative<core::Note>(event.data); });
-        rows[i] += decodeUtf8("  " + noteCountText(static_cast<std::size_t>(notes)) +
-                              (song.track(others[i])->percussion ? "  percussion" : ""));
-    }
+    auto rows = trackRows(others);
     // From the first ghost there is, or the track after this one.
     const auto first = std::ranges::find(ticked, true);
     const auto current = first != ticked.end() ? static_cast<std::size_t>(first - ticked.begin())

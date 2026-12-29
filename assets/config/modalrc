@@ -140,6 +140,13 @@ nmap <leader>g  ghosts-choose     "Choose the ghosts"
 vmap ]g         ghost-next        "Next track as a ghost"
 vmap [g         ghost-previous    "Track before as a ghost"
 
+" Panes of the piano roll, on Vim's window keys. t chooses the track shown from a list, each shown
+" as it's reached.
+keysection "Piano-roll panes"
+ngroup <C-w> "Panes"
+nmap <C-w>t     pane-track        "Choose this pane's track"
+vmap <C-w>t     pane-track        "Choose this pane's track"
+
 " Recording: arming tracks and sending MIDI input through to them
 keysection "Recording"
 ngroup <leader>r "Recording"

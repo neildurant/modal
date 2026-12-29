@@ -302,8 +302,13 @@ bool Workspace::chooserKey(const Key& key)
     case ListChooser::Outcome::Panic:
         return run("panic", 0).changed;
     case ListChooser::Outcome::Closed:
+    {
+        const auto putBack = chooser_->putBack();
         chooser_.reset();
+        if (putBack)
+            putBack();
         break;
+    }
     case ListChooser::Outcome::Chosen:
     {
         // Closed first, so what's chosen can open another chooser or ask a question.
@@ -316,6 +321,7 @@ bool Workspace::chooserKey(const Key& key)
         refuse(chooser_->list().nothing(), MessageKind::Information);
         break;
     case ListChooser::Outcome::Kept:
+        chooser_->preview();
         break;
     }
     return true;

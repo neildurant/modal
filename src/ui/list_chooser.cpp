@@ -18,4 +18,14 @@ ListChooser::Outcome ListChooser::key(std::string_view command, const Key& key)
     return Outcome::Kept;
 }
 
+void ListChooser::preview()
+{
+    const auto chosen = list_.chosen();
+    if (show_ && chosen && chosen != shown_)
+    {
+        shown_ = chosen;
+        show_(*chosen);
+    }
+}
+
 } // namespace modal::ui

@@ -1962,6 +1962,11 @@ private:
     };
     std::optional<GhostChoice> ghostChoice_;
     CommandResult chooseGhosts();
+    // Tracks as a list's rows: number, name, how many notes play and whether it's percussion.
+    std::vector<std::u32string> trackRows(std::span<const core::TrackId> tracks) const;
+    // The piano roll's panes (workspace_panes.cpp): a list to choose the focused one's track.
+    CommandResult choosePaneTrack();
+    void showPaneTrack(std::size_t track);
     bool toggleGhosts();
     bool ghostChoiceKey(const Key& key);
     // Whether a percussion track is ticked, for b to say where it shows.

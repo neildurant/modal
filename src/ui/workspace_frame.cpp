@@ -228,7 +228,8 @@ Frame Workspace::frame() const
         const auto row = messageRow();
         const int margin = BarSpacing::forCell(cell_).margin;
         const Rect field{margin, row.y, 26 * cell_.width, row.height};
-        frame.push_back(chooser_->list().region(field, {0, 0, width_, row.y}, cell_));
+        frame.push_back(
+            chooser_->list().region(field, {0, 0, width_, row.y}, cell_, chooser_->labels()));
     }
     if (trackImportChoice_)
         frame.push_back(trackImportRegion());

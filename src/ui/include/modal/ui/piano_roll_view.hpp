@@ -97,6 +97,12 @@ public:
     core::Tick pageFrom() const { return page().start; }
     core::Tick pageTo() const { return page().end; }
     std::optional<core::Tick> playhead() const { return playhead_; }
+    // Shows another track at the same time, as Ctrl-PageDown does.
+    void chooseTrack(std::size_t track)
+    {
+        showTrack(track, std::nullopt);
+        align();
+    }
     // Keeps the Visual selection here, to wait while another pane has the focus.
     void keepSelection() { waiting_ = host_.selection(); }
 

@@ -1159,7 +1159,8 @@ TEST_CASE("a sample of piano-roll panes", "[.sample]")
 {
     // MODAL_PANES_FILE names a MIDI file, MODAL_PANES_TRACKS its tracks' numbers from the top,
     // as 3,2, MODAL_PANES_BAR the bar, MODAL_PANES_FOCUS the pane with the focus, and
-    // MODAL_PANES_KEYS keys typed in the top pane, whose selection waits if it hasn't it.
+    // MODAL_PANES_KEYS keys (^ for Ctrl-w) typed in the top pane, whose selection waits if it
+    // hasn't it.
     const auto env = [](const char* name, const char* otherwise)
     {
         const char* value = std::getenv(name);
@@ -1206,7 +1207,9 @@ TEST_CASE("a sample of piano-roll panes", "[.sample]")
         view.run("scroll-centre", 0);
     }
     for (const char key : env("MODAL_PANES_KEYS", ""))
-        view.handle(Key::typed(static_cast<char32_t>(key)), 0);
+        view.handle(key == '^' ? Key::typed(U'w', modal::ui::kCtrl)
+                               : Key::typed(static_cast<char32_t>(key)),
+                    0);
     auto& panes = view.pianoRolls();
     if (const auto focus = std::stoul(env("MODAL_PANES_FOCUS", "0")); focus > 0)
     {

@@ -2237,6 +2237,24 @@ TEST_CASE("audition plays the note the piano roll's cursor lands on, once, as pl
     CHECK(notesSent(p).size() == 1);
 }
 
+TEST_CASE("choosing the piano roll's track from its list plays none of the notes passed")
+{
+    Playing p;
+    onTrackWithNotes(p);
+    p.press(Key::of(NamedKey::Tab));
+    REQUIRE(p.ws.pianoRoll().currentNote());
+    notesSent(p);
+    for (const auto leave : {NamedKey::Escape, NamedKey::Enter})
+    {
+        p.press(Key::typed(U'w', kCtrl));
+        p.press(Key::typed(U't'));
+        for (std::size_t i = 0; i < p.document.song().tracks().size(); ++i)
+            p.press(Key::of(i % 2 == 0 ? NamedKey::Down : NamedKey::Up));
+        p.press(Key::of(leave));
+        CHECK(notesSent(p).empty());
+    }
+}
+
 TEST_CASE("audition plays a chord object the piano roll's cursor lands on, all its notes, once")
 {
     Playing p;

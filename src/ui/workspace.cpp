@@ -246,6 +246,8 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                     return togglePitchAlwaysShow();
                 if (name == "track-import")
                     return importTracks(call);
+                if (name == "pane-track")
+                    return choosePaneTrack();
                 if (name == "ghosts-choose")
                     return chooseGhosts();
                 if (name == "song-recent")

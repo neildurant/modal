@@ -41,6 +41,7 @@ add_library(modal_ui STATIC
     workspace_event_insert.cpp
     workspace_file_picker.cpp
     workspace_ghosts.cpp
+    workspace_panes.cpp
     workspace_track_import.cpp
     workspace_recent.cpp
     recent_songs.cpp
