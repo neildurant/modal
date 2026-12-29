@@ -534,7 +534,13 @@ Deliver in this order, building on linear recording:
         - [x] **Done** — Notes: pitch, velocity, length and key. Accepted on trial 29 December 2026.
         - [x] **Done** — Controllers and pitch bend. Accepted on trial 29 December 2026.
     - [x] **Done** — Step 6: grammar, README and the manual, notes out of view and Filter's panel included. Accepted on review 29 December 2026.
-- [ ] **To do** — Split piano-roll panes synchronised in time, with independent pitch scrolling (brought forward from milestone 15, 18 December 2026).
+- [ ] **Doing** — Split piano-roll panes synchronised in time, with independent pitch scrolling (brought forward from milestone 15, 18 December 2026; plan agreed 29 December 2026). See [design.md](design.md#views), Split view.
+    - [ ] **Doing** — Step 1: the workspace holding a list of piano rolls, and naming views by kind rather than by pointer; renders identical before and after. Internal.
+    - [ ] **To do** — Step 2: the look, chosen from renders: title line, divider, focus, a dimmed selection, two and three panes.
+    - [ ] **To do** — Step 3: the track chooser, `Ctrl-w t`. Trial.
+    - [ ] **To do** — Step 4: splitting, closing, moving and going round, with shared time, playback, selections, undo and jumps, and the least height. Trial.
+    - [ ] **To do** — Step 5: changing heights, evening them, and windows too short for them all. Trial.
+    - [ ] **To do** — Step 6: design, decisions, grammar, README and the manual, with a figure. Review.
 - [ ] **To do** — Song-format compatibility policy between versions, and how the format is versioned (brought forward from milestone 16, 18 December 2026). See design.md's [To decide](design.md#to-decide).
 - [ ] **To do** — Voice-leading: take a sequence of chords, or chord-track symbols, and re-voice them so each moves as little as possible to the next, within a range you set.
 - [ ] **To do** — Pedalling that follows chord changes over a range. Adjust the lift and re-pedal gap, hear it follow changes to the music, and bake the result into explicit sustain events.
