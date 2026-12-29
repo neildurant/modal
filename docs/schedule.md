@@ -522,7 +522,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 2: in the core: pedals stretched with their notes, a pedal left down taking its lift. Tests.
     - [x] **Done** — Step 3: the commands, in the piano roll, event list and arrangement. Accepted on trial 28 December 2026.
     - [x] **Done** — Step 4: design, decisions, grammar, README and the manual. Accepted on review 28 December 2026.
-- [ ] **Doing** — Ghost notes, with remembered per-track choices (brought forward from milestone 15, 18 December 2026; plan agreed 28 December 2026). See [design.md](design.md#views).
+- [x] **Done** — Ghost notes, with remembered per-track choices (brought forward from milestone 15, 18 December 2026; plan agreed 28 December 2026). See [design.md](design.md#views).
     - [x] **Done** — Step 1: in the core: each track's ghosts, and how percussion shows among them, saved with the song and kept through copying and deleting tracks. Tests. Internal.
     - [x] **Done** — Step 2: drawing them, the look chosen from renders, and `]g` / `[g`. Accepted on trial 28 December 2026.
     - [x] **Done** — Step 2b: notes above and below the rows in view, the track's own and ghosts', marked at the top and bottom edges of the notes (asked for on step 2's trial, 28 December 2026). The look chosen from renders. Accepted on trial 28 December 2026.
@@ -533,7 +533,7 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 5b: a settings panel for Filter, `, x f`, showing the notes it deletes as ghosts (agreed 29 December 2026). See [design.md](design.md#midi-transforms).
         - [x] **Done** — Notes: pitch, velocity, length and key. Accepted on trial 29 December 2026.
         - [x] **Done** — Controllers and pitch bend. Accepted on trial 29 December 2026.
-    - [ ] **Doing** — Step 6: grammar, README and the manual, notes out of view and Filter's panel included. Written, awaiting review.
+    - [x] **Done** — Step 6: grammar, README and the manual, notes out of view and Filter's panel included. Accepted on review 29 December 2026.
 - [ ] **To do** — Split piano-roll panes synchronised in time, with independent pitch scrolling (brought forward from milestone 15, 18 December 2026).
 - [ ] **To do** — Song-format compatibility policy between versions, and how the format is versioned (brought forward from milestone 16, 18 December 2026). See design.md's [To decide](design.md#to-decide).
 - [ ] **To do** — Voice-leading: take a sequence of chords, or chord-track symbols, and re-voice them so each moves as little as possible to the next, within a range you set.
