@@ -444,6 +444,9 @@ TEST_CASE("the piano roll's panes are made taller, shorter and even, none under 
     CHECK(p.titles() == std::vector{even[0], even[1], even[2] + 3 * row});
     pane("-");
     CHECK(p.titles() == even);
+    pane("="); // + without Shift
+    CHECK(p.titles() == std::vector{even[0], even[1], even[2] + 3 * row});
+    pane("-");
     pane("j");
     p.keys("1" + prefix + "+");
     CHECK(p.titles() == std::vector{even[0], even[1], even[2] - 3 * row});
@@ -466,7 +469,7 @@ TEST_CASE("the piano roll's panes are made taller, shorter and even, none under 
     CHECK(p.titles().size() == 3);
     p.ws.resize(120 * kCell.width, 70 * row, kCell);
     CHECK(p.titles() == set);
-    pane("=");
+    pane("e");
     CHECK(p.titles() == even);
     CHECK(p.focus() == 2);
 }

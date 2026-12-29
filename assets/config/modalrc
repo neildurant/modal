@@ -157,7 +157,8 @@ nmap <C-w>0     pane-close
 nmap <C-w>1     pane-only         "Close every other pane"
 nmap <C-w>+     pane-taller       "Taller"
 nmap <C-w>-     pane-shorter      "Shorter"
-nmap <C-w>=     pane-even         "Same heights"
+nmap <C-w>=     pane-taller
+nmap <C-w>e     pane-even         "Even heights"
 nmap <C-`>      pane-next         "Next pane, round to the top"
 nmap <C-S-`>    pane-previous     "Pane before, round to the bottom"
 ngroup <leader>w "Panes"
@@ -173,7 +174,8 @@ nmap <leader>w0 pane-close
 nmap <leader>w1 pane-only         "Close every other pane"
 nmap <leader>w+ pane-taller       "Taller"
 nmap <leader>w- pane-shorter      "Shorter"
-nmap <leader>w= pane-even         "Same heights"
+nmap <leader>w= pane-taller
+nmap <leader>we pane-even         "Even heights"
 vgroup <C-w> "Panes"
 vmap <C-w>s     pane-split        "Split the pane"
 vmap <C-w>t     pane-track        "Choose this pane's track"
@@ -187,7 +189,8 @@ vmap <C-w>0     pane-close
 vmap <C-w>1     pane-only         "Close every other pane"
 vmap <C-w>+     pane-taller       "Taller"
 vmap <C-w>-     pane-shorter      "Shorter"
-vmap <C-w>=     pane-even         "Same heights"
+vmap <C-w>=     pane-taller
+vmap <C-w>e     pane-even         "Even heights"
 vmap <C-`>      pane-next         "Next pane, round to the top"
 vmap <C-S-`>    pane-previous     "Pane before, round to the bottom"
 vgroup <leader>w "Panes"
@@ -203,7 +206,8 @@ vmap <leader>w0 pane-close
 vmap <leader>w1 pane-only         "Close every other pane"
 vmap <leader>w+ pane-taller       "Taller"
 vmap <leader>w- pane-shorter      "Shorter"
-vmap <leader>w= pane-even         "Same heights"
+vmap <leader>w= pane-taller
+vmap <leader>we pane-even         "Even heights"
 
 " Recording: arming tracks and sending MIDI input through to them
 keysection "Recording"

@@ -1622,6 +1622,7 @@ The keys and behaviour are in [design.md](design.md#views), Split view.
 - **Closing a pane goes to the one above,** as a new pane opens below the one it's split from, so closing it goes back there.
 - **Each pane keeps its own controller lane,** as showing only the focused pane's would move the notes at each change of pane.
 - **Changing pane doesn't end a Visual selection,** as changing view does: looking at another pane and coming back shouldn't lose it. Panes on one track were first to share a selection, but one with pitches (`V`, `Ctrl-v`) reaches to the cursor, whose pitch would have to follow from pane to pane, scrolling the pane arrived in away from the notes it was there to show.
+- **`Ctrl-w =` makes a pane taller, as `+` does,** so neither way needs Shift, as `=` and `-` lengthen and shorten notes (asked for on trial, 29 December 2026). Evening the heights, Vim's `Ctrl-w =`, is on `e`.
 - **Opening or closing a pane evens the heights,** as Vim does by default, rather than guessing whose rows to give or take (decided while building it, 29 December 2026).
 - **A window too short for every pane shows as many as fit,** not the focused one alone, with `Pane 3 of 3` in its title, as nothing else would say there are others (decided while building it, 29 December 2026).
 - **Marks, `gv` and coming from another view choose the pane as undo and jumps do** (decided while building it, 29 December 2026): otherwise coming from the arrangement on a track another pane shows would put it in both, losing the focused pane's.
