@@ -768,7 +768,7 @@ void ArrangePage::addRegions(Frame& frame, std::optional<core::Tick> playFrom,
         // Chord objects count as the notes they play, starting where they start (agreed
         // 15 December 2026), as a held note counts only in the bar where it starts.
         const auto chords = song_.chordObjects(track.id());
-        const auto voicings = core::chordObjectVoicings(chords);
+        const auto voicings = song_.chordVoicings(track.id());
         const bool empty = events.empty() && chords.empty();
         const auto& meter = meterOf(track);
         for (auto bar = meter.toBarBeatTick(leftTick_).bar;; ++bar)

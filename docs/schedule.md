@@ -545,9 +545,9 @@ Deliver in this order, building on linear recording:
 - [ ] **Doing** — Pasting and copying text in every line typed into, `Ctrl-v` and `Ctrl-c` (asked for and plan agreed 30 December 2026). See [design.md](design.md#customisation).
     - [ ] **Doing** — Step 1: the keys, built and committed locally, awaiting trial.
     - [ ] **To do** — Step 2: the manual, with the leading range's.
-- [ ] **Doing** — Voice-leading: take a sequence of chords, or chord-track symbols, and re-voice them so each moves as little as possible to the next, within a range you set. Leading `nearest` and `, x C n` do the first part already; what's left is the range, a setting of the track (plan agreed 30 December 2026).
-    - [ ] **To do** — Step 1: in the core: the range, saved with the song in format 4, and followed by led chord objects and chords of notes. Tests. Internal.
-    - [ ] **To do** — Step 2: `, t v` and `:voice-leading-range`.
+- [ ] **Doing** — Voice-leading: take a sequence of chords, or chord-track symbols, and re-voice them so each moves as little as possible to the next, within a range you set. Leading `nearest` and `, x C n` do the first part already; what's left is the range, a setting of the track (plan agreed 30 December 2026). See [design.md](design.md#midi-transforms).
+    - [x] **Done** — Step 1: in the core: the range, saved with the song in format 4, and followed by led chord objects and chords of notes. Tests. Internal.
+    - [ ] **Doing** — Step 2: `, t v` and `:voice-leading-range`, built and committed locally, awaiting trial.
     - [ ] **To do** — Step 3: grammar, README and the manual.
 - [ ] **To do** — Pedalling that follows chord changes over a range. Adjust the lift and re-pedal gap, hear it follow changes to the music, and bake the result into explicit sustain events.
 - [ ] **To do** — Polyrhythm spans: fill a range with n evenly spaced notes against the bar, e.g. 5 against 4 or 7 over two bars, as a starting rhythm.

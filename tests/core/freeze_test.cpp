@@ -399,3 +399,33 @@ TEST_CASE("Freeze keeps chord objects as they were heard")
     REQUIRE(song.addChordObject(id, object).done());
     CHECK(std::holds_alternative<FreezeRefusal>(freezeTrack(song, id, FreezePart::TimeOffset)));
 }
+
+TEST_CASE("Freeze moves a leading range with the chords it transposes, so they sound the same")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    const Tick q = ppqn.quarter();
+    Song song{ppqn};
+    const auto id = song.addTrack("Pad");
+    Tick at = 0;
+    for (const auto* name : {"C", "F", "Bb", "Eb", "Ab", "Db", "Gb", "B"})
+    {
+        ChordObject chord{.start = at, .length = q, .chord = *parseChord(name)};
+        chord.nearest = at > 0;
+        REQUIRE(song.addChordObject(id, chord).done());
+        at += q;
+    }
+    song.updateTrack(id,
+                     [](Track& track)
+                     {
+                         track.transpose = 5;
+                         track.leadingRange = {.lowest = 58, .highest = 72};
+                     });
+    const auto before = song.chordVoicings(id);
+    const auto frozen = prepared(song, id, FreezePart::Transpose);
+    CHECK(frozen.settings.leadingRange == PitchRange{.lowest = 63, .highest = 77});
+    const auto after = chordObjectVoicings(frozen.chords, frozen.settings.leadingRange);
+    REQUIRE(after.size() == before.size());
+    for (std::size_t i = 0; i < after.size(); ++i)
+        for (std::size_t n = 0; n < after[i].size(); ++n)
+            CHECK(after[i][n] == before[i][n] + 5);
+}

@@ -133,7 +133,7 @@ TEST_CASE("a chord object with leading nearest moves least from the one before")
     std::vector chain{object("C", 0, 1), object("F", 1, 1), object("G", 2, 1)};
     chain[1].nearest = true;
     chain[2].nearest = true;
-    const auto notes = chordObjectNotes(chain);
+    const auto notes = chordObjectNotes(chain, {});
     std::vector<int> g;
     for (const auto& note : notes)
     {
@@ -150,7 +150,7 @@ TEST_CASE("a chord object with leading nearest moves least from the one before")
         chain[1].muted = true;
         std::size_t muted = 0;
         g.clear();
-        for (const auto& note : chordObjectNotes(chain))
+        for (const auto& note : chordObjectNotes(chain, {}))
         {
             muted += note.tick == 1 ? 1 : 0;
             if (note.tick == 2)
@@ -163,7 +163,7 @@ TEST_CASE("a chord object with leading nearest moves least from the one before")
         CHECK(g == std::vector{59, 62, 67}); // from C E G
 
         // Shown as it would play, led from the C before it, without leading the G.
-        const auto voicings = chordObjectVoicings(chain);
+        const auto voicings = chordObjectVoicings(chain, {});
         REQUIRE(voicings.size() == 3);
         CHECK(voicings[0] == std::vector{60, 64, 67});
         CHECK(voicings[1] == std::vector{60, 65, 69});
@@ -175,7 +175,7 @@ TEST_CASE("a chord object's notes are held for its length at its velocity")
 {
     auto c = object("C", 10, 20);
     c.velocity = 70;
-    const auto notes = chordObjectNotes(std::vector{c});
+    const auto notes = chordObjectNotes(std::vector{c}, {});
     REQUIRE(notes.size() == 3);
     for (const auto& note : notes)
     {
@@ -877,4 +877,113 @@ TEST_CASE("a song file's chord objects on a track with a drum map are read as no
                                "have chord objects"});
     // And none to say for an ordinary song.
     CHECK(readSong(writeSong(f.song), ppqn).warnings.empty());
+}
+
+namespace
+{
+
+// Major chords twice round the cycle of fifths, each led from the one before.
+std::vector<ChordObject> cycleOfFifths()
+{
+    std::vector<ChordObject> chain;
+    for (int round = 0; round < 2; ++round)
+        for (const std::string_view name :
+             {"C", "F", "Bb", "Eb", "Ab", "Db", "Gb", "B", "E", "A", "D", "G"})
+            chain.push_back(object(name, static_cast<Tick>(chain.size()), 1));
+    chain.push_back(object("C", static_cast<Tick>(chain.size()), 1));
+    for (std::size_t i = 1; i < chain.size(); ++i)
+        chain[i].nearest = true;
+    return chain;
+}
+
+} // namespace
+
+TEST_CASE("chords led round the cycle of fifths climb, unless kept within a range")
+{
+    const auto chain = cycleOfFifths();
+    const auto free = chordObjectVoicings(chain, {});
+    CHECK(free.front() == std::vector{60, 64, 67});
+    CHECK(free.back() == std::vector{84, 88, 91}); // two octaves up
+
+    const PitchRange range{.lowest = 55, .highest = 79}; // G3 to G5
+    const auto kept = chordObjectVoicings(chain, range);
+    CHECK(kept.front() == free.front());
+    for (const auto& pitches : kept)
+    {
+        CHECK(pitches.front() >= range.lowest);
+        CHECK(pitches.back() <= range.highest);
+    }
+    CHECK(ledOutside(chain, range) == 0);
+    // The same until one would go over the top.
+    CHECK(kept[3] == free[3]);
+
+    // Notes led the same way go the same places.
+    EventList events;
+    for (const auto& chord : chain)
+        for (const int pitch : chordObjectPitches(chord, {}))
+            events.insert({chord.start, Note{static_cast<std::uint8_t>(pitch), 90, 1}});
+    std::vector<std::size_t> all(events.size());
+    for (std::size_t i = 0; i < all.size(); ++i)
+        all[i] = i;
+    const auto led = voiceChordsNearest(
+        events, all, [](Tick first, Tick tick) { return first == tick; }, {}, range);
+    CHECK(led.outside == 0);
+}
+
+TEST_CASE("a chord with no voicing in the range goes outside it least, and one not led stays")
+{
+    const PitchRange narrow{.lowest = 60, .highest = 64};
+    auto f = object("F", 1, 1);
+    f.nearest = true;
+    const std::vector chain{object("C", 0, 1), f};
+    const auto voicings = chordObjectVoicings(chain, narrow);
+    CHECK(voicings[0] == std::vector{60, 64, 67}); // where it was put
+    // A C F, from 57 to 65, reaches 4 semitones outside; C F A, which moves less, reaches 5.
+    CHECK(voicings[1] == std::vector{57, 60, 65});
+    CHECK(narrow.outside(voicings[1].front(), voicings[1].back()) == 4);
+    CHECK(ledOutside(chain, narrow) == 1);
+}
+
+TEST_CASE("a track's leading range is heard at once, and saved in song format 4")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Song song{ppqn};
+    const auto id = song.addTrack("Pad");
+    auto chain = cycleOfFifths();
+    for (auto& chord : chain)
+    {
+        chord.start *= ppqn.quarter();
+        chord.length = ppqn.quarter();
+        REQUIRE(song.addChordObject(id, chord).done());
+    }
+    const Tick last = chain.back().start;
+    CHECK(soundingAt(song, id, last) == std::vector{84, 88, 91});
+    CHECK(formatFor(song) == 3);
+    CHECK(writeSong(song).starts_with("modal-song 3 "));
+
+    song.updateTrack(id, [](Track& track) { track.leadingRange = {.lowest = 55, .highest = 79}; });
+    const auto sounding = soundingAt(song, id, last);
+    REQUIRE(sounding.size() == 3);
+    CHECK(sounding.back() <= 79);
+    CHECK(sounding == song.chordVoicings(id).back());
+
+    const auto text = writeSong(song);
+    CHECK(text.starts_with("modal-song 4 "));
+    CHECK(text.find(" leadingrange=G3,G5") != std::string::npos);
+    const auto back = readSong(text, ppqn);
+    INFO(back.error);
+    REQUIRE(back.song);
+    CHECK(*back.song == song);
+    CHECK(soundingAt(*back.song, id, last) == sounding);
+
+    for (const std::string wrong : {"G3", "G5,G3", "G3,", "x,G5", ""})
+    {
+        CAPTURE(wrong);
+        auto bad = text;
+        bad.replace(bad.find("G3,G5"), 5, wrong);
+        CHECK(readSong(bad, ppqn).error.find("leadingrange") != std::string::npos);
+    }
+
+    song.updateTrack(id, [](Track& track) { track.leadingRange = {}; });
+    CHECK(soundingAt(song, id, last) == std::vector{84, 88, 91});
 }

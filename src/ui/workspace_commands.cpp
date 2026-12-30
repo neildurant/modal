@@ -788,6 +788,12 @@ constexpr std::array kSharedCommands{
                 .usage = "[all|transpose|velocity|quantise|time]",
                 .range = true,
                 .choices = {Choices::FreezePart}},
+    CommandInfo{.name = "voice-leading-range",
+                .description = "Keep this track's chords, or the selected tracks', between two "
+                               "pitches when voice-leading places them, such as G3 G5; none for "
+                               "anywhere",
+                .usage = "[LOWEST HIGHEST|none]",
+                .range = true},
     CommandInfo{.name = "track-move-up",
                 .description = "Move this track or the selected tracks up, {count} places",
                 .count = true},
@@ -1092,7 +1098,7 @@ std::span<const CommandInfo> Workspace::commands()
         // Where the views' commands do something, kept here beside each other, since a view
         // runs commands others describe; a test runs each binding offered in each place.
         using enum Where;
-        const std::array<std::pair<std::string_view, std::uint8_t>, 172> where{{
+        const std::array<std::pair<std::string_view, std::uint8_t>, 173> where{{
             {"track-import", onlyIn({Tracks, Strip, PianoRoll, EventList, TrackList, Lane})},
             {"ports-refresh", onlyIn({PortList})},
             {"ghosts-choose", onlyIn({PianoRoll, Lane})},
@@ -1122,6 +1128,7 @@ std::span<const CommandInfo> Workspace::commands()
             {"event-insert", onlyIn({Tracks, PianoRoll, EventList, TrackList})},
             {"track-reorder", onlyIn({Tracks, TrackList})},
             {"track-freeze", onlyIn({Tracks, PianoRoll, EventList, TrackList})},
+            {"voice-leading-range", onlyIn({Tracks, PianoRoll, EventList, TrackList})},
             {"drum-map", onlyIn({Tracks, PianoRoll, EventList, TrackList})},
             {"drum-map-load", onlyIn({Tracks, PianoRoll, EventList, TrackList})},
             {"drum-map-save", onlyIn({Tracks, PianoRoll, EventList, TrackList})},

@@ -224,7 +224,7 @@ TEST_CASE("songs in every format so far are read, with nothing lost")
         CHECK(read.warnings.empty());
 
         // Written again, only the first line changes, and the join rules' version of format 2.
-        auto expected = "modal-song " + std::to_string(kSongFormat) +
+        auto expected = "modal-song " + std::to_string(std::max(format, 3)) +
                         " modal=" + std::string{version()} + text.substr(text.find('\n'));
         const std::string rules = " join-rules=1";
         if (const auto at = expected.find(rules); at != std::string::npos)
@@ -624,8 +624,8 @@ TEST_CASE("anything wrong in a song file stops it being read, saying where")
     const std::vector<Bad> cases{
         {"", "line 1", "empty"},
         {"MThd\n", "line 1", "not a Modal song"},
-        {"modal-song 4\n", "line 1", "needs a newer Modal: it's in format 4, and this one reads"},
-        {"modal-song 4 modal=0.2.0 and=more\n", "line 1", "format 4, written by Modal 0.2.0, and"},
+        {"modal-song 5\n", "line 1", "needs a newer Modal: it's in format 5, and this one reads"},
+        {"modal-song 5 modal=0.2.0 and=more\n", "line 1", "format 5, written by Modal 0.2.0, and"},
         {"modal-song 3 modal=0.1.0 and=more\n", "line 1", "unknown setting \"and=more\""},
         {"modal-song 3\nsong \"S\" ppqn=960 join-rules=1\n", "line 2", "unknown song setting"},
         {"modal-song 1\nsection \"A\" bars=1\n", "line 2", "song line"},

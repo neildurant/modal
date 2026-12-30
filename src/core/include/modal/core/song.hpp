@@ -641,6 +641,8 @@ public:
     // make sense, an object reaching past the song's end or into the next section, or one
     // overlapping another on the track (Collides); and on a percussion track (Percussion).
     std::span<const ChordObject> chordObjects(TrackId id) const;
+    // The pitches each of them plays, within the track's leading range (see chordObjectVoicings).
+    std::vector<std::vector<int>> chordVoicings(TrackId id) const;
     RampEdit addChordObject(TrackId id, ChordObject object);
     // Replaces one, by its index in chordObjects(id), as moving, resizing or re-voicing does.
     RampEdit replaceChordObject(TrackId id, std::size_t index, ChordObject object);
@@ -823,8 +825,8 @@ private:
 
     // What plays from the source and its ramps, with each event's take, and what sounds with
     // the chord objects.
-    void playRamps(Flattened& flat) const;
-    void playChords(Flattened& flat) const;
+    void playRamps(std::size_t trackIndex);
+    void playChords(std::size_t trackIndex);
 
     std::size_t indexOf(TrackId id) const;
     // A track's ghosts in order of ID, less any that aren't other tracks here.

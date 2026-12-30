@@ -73,23 +73,33 @@ std::vector<int> baseVoicing(const Chord& chord, int registerPitch);
 
 // The pitches an object plays, lowest first: its base voicing, then its inversion and shape, or
 // with nearest its shape and the voicing nearest those before (lowest first; none for the first),
-// as the voicing transforms make them. Where they can't be made in 0-127, its base voicing.
-std::vector<int> chordObjectPitches(const ChordObject& object, std::span<const int> before);
+// as the voicing transforms make them. Where they can't be made in 0-127, its base voicing. One led
+// from those before keeps within a range, as nearestVoicing() does; any other is where it was put.
+std::vector<int> chordObjectPitches(const ChordObject& object, std::span<const int> before,
+                                    PitchRange within = {});
 
 // An altered dominant with the usual tensions that move least from the chord before, its pitches
 // lowest first, as voicingDistance() measures it, each tried as the object would play it, led
 // where its Leading is on (agreed 15 December 2026); the first of them where two move as little.
 // Chosen once, unlike Leading, as tensions are the chord's notes and not only its voicing. None
 // where it isn't one, or there's no chord before.
-std::optional<Chord> nearestTensions(const ChordObject& object, std::span<const int> before);
+std::optional<Chord> nearestTensions(const ChordObject& object, std::span<const int> before,
+                                     PitchRange within = {});
 
 // Each object's pitches, lowest first, in their order: what chordObjectNotes plays for each, and
-// for a muted one what it would play, led from the unmuted one before, so it can be shown.
-std::vector<std::vector<int>> chordObjectVoicings(std::span<const ChordObject> objects);
+// for a muted one what it would play, led from the unmuted one before, so it can be shown. The
+// range is their track's leadingRange, asked for each time so that nothing shows a chord other
+// than as it plays.
+std::vector<std::vector<int>> chordObjectVoicings(std::span<const ChordObject> objects,
+                                                  PitchRange within);
+
+// How many of the objects led from one before reach outside the range, no voicing of theirs
+// fitting it.
+std::size_t ledOutside(std::span<const ChordObject> objects, PitchRange within);
 
 // The notes chord objects play, in order of start, at their own ticks: each unmuted object's,
 // held for its length at its velocity, each led from the unmuted one before where it's nearest.
-std::vector<Event> chordObjectNotes(std::span<const ChordObject> objects);
+std::vector<Event> chordObjectNotes(std::span<const ChordObject> objects, PitchRange within);
 
 // The object transposed by semitones, its symbol and its register together, as Alt-k and the
 // transforms move one; false, leaving it, where its register would leave 0-127.

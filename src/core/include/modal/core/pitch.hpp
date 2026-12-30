@@ -23,4 +23,25 @@ std::optional<std::uint8_t> parsePitch(std::string_view text);
 // is 6, "Bb" 10, "Cb" 11 and "B#" 0. Returns nothing for anything else.
 std::optional<int> parsePitchClass(std::string_view text);
 
+// The pitches from one to another, both among them; from the start every one there is.
+struct PitchRange
+{
+    static constexpr int kLowest = 0;
+    static constexpr int kHighest = 127;
+
+    int lowest = kLowest;
+    int highest = kHighest;
+
+    // Whether it's every pitch, leaving nothing out.
+    bool whole() const { return lowest <= kLowest && highest >= kHighest; }
+    bool valid() const { return kLowest <= lowest && lowest <= highest && highest <= kHighest; }
+    // How many semitones notes from one pitch to another reach outside it, both ends together.
+    int outside(int from, int to) const
+    {
+        return (from < lowest ? lowest - from : 0) + (to > highest ? to - highest : 0);
+    }
+
+    friend bool operator==(const PitchRange&, const PitchRange&) = default;
+};
+
 } // namespace modal::core

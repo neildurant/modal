@@ -479,6 +479,12 @@ std::span<const core::ChordObject> PianoRollView::shownChordObjects() const
     return document_.song().chordObjects(*trackId());
 }
 
+std::vector<std::vector<int>> PianoRollView::shownChordVoicings() const
+{
+    return editedTake() ? std::vector<std::vector<int>>{}
+                        : document_.song().chordVoicings(*trackId());
+}
+
 std::vector<core::ControllerRamp> PianoRollView::laneRamps() const
 {
     if (tempoLane())
@@ -854,7 +860,7 @@ void PianoRollView::selectObject(std::string_view object, int count, Selection& 
         {
             const auto objects = shownChordObjects();
             const auto& chord = objects[*index];
-            const auto pitches = core::chordObjectVoicings(objects)[*index];
+            const auto pitches = shownChordVoicings()[*index];
             if (!pitches.empty())
             {
                 const auto low = static_cast<std::uint8_t>(pitches.front());
@@ -1180,7 +1186,7 @@ std::vector<std::size_t> PianoRollView::chordObjectsIn(core::Tick from, core::Ti
 {
     std::vector<std::size_t> found;
     const auto objects = shownChordObjects();
-    const auto voicings = core::chordObjectVoicings(objects);
+    const auto voicings = shownChordVoicings();
     for (std::size_t i = 0; i < objects.size(); ++i)
     {
         if (objects[i].start < from || objects[i].start >= to)
@@ -4835,7 +4841,7 @@ std::optional<bool> PianoRollView::runNoteJump(std::string_view command, int cou
             }
         }
         const auto objects = shownChordObjects();
-        const auto voicings = core::chordObjectVoicings(objects);
+        const auto voicings = shownChordVoicings();
         for (std::size_t i = 0; i < objects.size(); ++i)
         {
             if (!voicings[i].empty())
@@ -5987,7 +5993,7 @@ Inspection PianoRollView::inspection() const
         object && *object < shownChordObjects().size())
     {
         const auto objects = shownChordObjects();
-        const auto voicings = core::chordObjectVoicings(objects);
+        const auto voicings = shownChordVoicings();
         const auto& chosen = objects[*object];
         return chordObjectInspection(chosen, voicings[*object], m, song.ppqn(),
                                      chordKeyAt(chosen.start), keyAt(chosen.start),
@@ -6758,7 +6764,7 @@ void PianoRollView::addRegions(Frame& frame) const
     if (trackId())
     {
         const auto objects = shownChordObjects();
-        const auto voicings = core::chordObjectVoicings(objects);
+        const auto voicings = shownChordVoicings();
         const auto links = core::chordLinks(objects);
         // None with only matches of a search selected, which are the track's own events.
         std::vector<std::size_t> standing;
@@ -7125,7 +7131,8 @@ void PianoRollView::addRegions(Frame& frame) const
                 for (const auto& [event, stored] : quantized->events)
                     mark(event, stored);
                 const auto objects = song.chordObjects(*id);
-                const auto voicings = core::chordObjectVoicings(quantized->chords);
+                const auto voicings =
+                    core::chordObjectVoicings(quantized->chords, song.track(*id)->leadingRange);
                 for (std::size_t i = 0; i < objects.size(); ++i)
                     for (const int pitch : voicings[i])
                         if (!objects[i].muted)
@@ -7280,7 +7287,7 @@ void PianoRollView::addRegions(Frame& frame) const
                        Role::Dim);
         }
         const auto objects = shownChordObjects();
-        const auto voicings = core::chordObjectVoicings(objects);
+        const auto voicings = shownChordVoicings();
         for (std::size_t i = 0; i < objects.size(); ++i)
         {
             for (const int pitch : voicings[i])
@@ -8134,7 +8141,7 @@ void PianoRollView::refresh()
         const auto objects = shownChordObjects();
         chordsShown_ = ChordsShown{.track = *id,
                                    .objects = {objects.begin(), objects.end()},
-                                   .voicings = core::chordObjectVoicings(objects)};
+                                   .voicings = shownChordVoicings()};
     }
 }
 
@@ -8161,7 +8168,7 @@ void PianoRollView::followChordObject()
     if (now == objects.end() || time_ >= now->end())
         return;
     const auto index = static_cast<std::size_t>(now - objects.begin());
-    const auto voicings = core::chordObjectVoicings(objects);
+    const auto voicings = shownChordVoicings();
     const auto& pitches = voicings[index];
     if (pitches.empty() || (pitches.front() <= pitch_ && pitch_ <= pitches.back()))
         return;
@@ -8295,7 +8302,7 @@ std::optional<std::size_t> PianoRollView::chordObjectUnderCursor() const
     {
         if (objects[i].start <= time_ && time_ < objects[i].end())
         {
-            const auto voicings = core::chordObjectVoicings(objects);
+            const auto voicings = shownChordVoicings();
             const auto& pitches = voicings[i];
             if (!pitches.empty() && pitches.front() <= pitch_ && pitch_ <= pitches.back())
             {
@@ -9210,7 +9217,7 @@ bool PianoRollView::changeChordObject(std::size_t index, const std::string& titl
     }
     const auto& song = document_.song();
     const auto old = song.chordObjects(id)[index];
-    const auto before = core::chordObjectVoicings(song.chordObjects(id))[index];
+    const auto before = song.chordVoicings(id)[index];
     auto object = old;
     if (!change(object))
     {
@@ -9242,8 +9249,7 @@ bool PianoRollView::changeChordObject(std::size_t index, const std::string& titl
     {
         // By as far as its lowest note moved, which Leading can make other than the step, and
         // then into it, so the next step finds it.
-        const auto objects = document_.song().chordObjects(id);
-        const auto after = core::chordObjectVoicings(objects)[tried.index];
+        const auto after = document_.song().chordVoicings(id)[tried.index];
         if (!before.empty() && !after.empty())
         {
             moveToPitch(
@@ -9289,7 +9295,7 @@ std::optional<bool> PianoRollView::operateOnChordObject(std::string_view op,
                      MessageKind::Information);
         return true;
     }
-    const auto voicings = core::chordObjectVoicings(objects);
+    const auto voicings = shownChordVoicings();
     host_.eventRegister() = chordObjectNotes(object, voicings[*index]);
     host_.eventRegister().pitch = pitch_;
     host_.took(Taken::Yank);
@@ -9340,7 +9346,7 @@ void PianoRollView::hearChordObject(std::size_t index) const
     const auto& object = objects[index];
     std::vector<core::Note> notes;
     // Kept whole: a range-for over an element of the temporary would outlive it.
-    const auto voicings = core::chordObjectVoicings(objects);
+    const auto voicings = shownChordVoicings();
     for (const int pitch : voicings[index])
     {
         notes.push_back({static_cast<std::uint8_t>(pitch),

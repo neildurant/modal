@@ -1305,6 +1305,7 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& given,
     // is, as far as an inversion goes, and leaving a led one, as Alt-k does, and a shape or
     // leading set. Those left are counted.
     std::size_t objectsLeft = 0;
+    std::size_t outside = 0; // those led that their track's leading range hasn't room for
     // One with none before it to lead from isn't led, keeping its inversion (decided 15 December
     // 2026).
     std::size_t unled = 0;
@@ -1369,13 +1370,33 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& given,
         title, target,
         [&](const core::EventList& events, const auto& part)
         {
-            auto voiced = nearest ? core::voiceChordsNearest(events, part.events, together, steps)
-                                  : core::voiceChords(events, part.events, together, steps);
+            auto voiced =
+                nearest ? core::voiceChordsNearest(events, part.events, together, steps,
+                                                   song.track(part.target.track)->leadingRange)
+                        : core::voiceChords(events, part.events, together, steps);
             left += voiced.left;
+            outside += voiced.outside;
             return std::move(voiced.events);
         },
         voiceObjects);
-    if ((left > 0 || objectsLeft > 0 || unled > 0) && messageKind() != MessageKind::Warning)
+    // And the chord objects taken, as they're now led.
+    for (const auto& part : target.parts)
+    {
+        if (!nearest || part.target.take)
+            continue;
+        const auto& now = songToChange();
+        const auto objects = now.chordObjects(part.target.track);
+        const auto voicings = now.chordVoicings(part.target.track);
+        const auto range = now.track(part.target.track)->leadingRange;
+        for (const auto i : part.chords)
+        {
+            if (i < objects.size() && objects[i].nearest && core::hasChordBefore(objects, i) &&
+                range.outside(voicings[i].front(), voicings[i].back()) > 0)
+                ++outside;
+        }
+    }
+    if ((left > 0 || objectsLeft > 0 || unled > 0 || outside > 0) &&
+        messageKind() != MessageKind::Warning)
     {
         auto message = document_.version() != version ? title : "Nothing changed in " + target.what;
         if (left > 0)
@@ -1398,6 +1419,10 @@ bool Workspace::applyVoicing(std::string_view name, const OperatorTarget& given,
                            ? std::string{"; no chord object before the first to lead it from"}
                            : "; " + std::to_string(unled) +
                                  " chord objects have none before them to lead them from";
+        if (outside > 0)
+            message += "; " + std::to_string(outside) +
+                       (outside == 1 ? " chord doesn't" : " chords don't") +
+                       " fit the track's voice-leading range";
         setMessage(message, MessageKind::Information);
     }
     return true;
@@ -1439,8 +1464,9 @@ bool Workspace::applyTensions(std::string_view name, const OperatorTarget& targe
             }
             --before;
             // As voiced now, those chosen already in this included.
-            const auto voicings = core::chordObjectVoicings(objects);
-            if (const auto chosen = core::nearestTensions(object, voicings[before]))
+            const auto within = song.track(part.target.track)->leadingRange;
+            const auto voicings = core::chordObjectVoicings(objects, within);
+            if (const auto chosen = core::nearestTensions(object, voicings[before], within))
                 object.chord = *chosen;
             const auto name = [&](const core::ChordObject& each)
             {

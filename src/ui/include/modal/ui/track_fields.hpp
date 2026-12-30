@@ -85,6 +85,12 @@ std::optional<std::string> stepTrackField(core::Track& track, TrackField field, 
 std::optional<std::string> percussionRefusal(const core::Song& song, core::TrackId id,
                                              std::string_view before);
 
+// A range of pitches in words: G3 to G5.
+std::string rangeText(core::PitchRange range);
+
+// The end of a message where chords led have no voicing in their track's range; nothing for none.
+std::string outsideText(std::size_t chords);
+
 // Tracks by name, in song order, or "track 3" for one without: "Bass, Piano".
 std::string trackNames(const core::Song& song, std::span<const core::TrackId> ids);
 

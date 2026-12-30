@@ -408,6 +408,20 @@ TEST_CASE("the first save of a song in an earlier format says it's in a new one"
     CHECK(f.run("w two") == CommandResult{true, "Saved two.modal", false});
     CHECK(core::songFileFormat(f.directory / "one.modal") == 1);
 
+    // A song that comes to need a later format goes up to it, and no further than it needs.
+    f.document.edit("Range", {},
+                    [](core::Song& song)
+                    {
+                        const auto id = song.addTrack("Pad");
+                        song.updateTrack(id, [](core::Track& track)
+                                         { track.leadingRange = {.lowest = 55, .highest = 79}; });
+                    });
+    CHECK(f.run("w").message ==
+          "Saved two.modal, now in format 4, which older versions of Modal can't read");
+    f.document.undo();
+    CHECK(f.run("w").message == "Saved two.modal");
+    CHECK(core::songFileFormat(f.directory / "two.modal") == 3);
+
     // Among several, how many.
     earlier("two.modal");
     f.change("Two");

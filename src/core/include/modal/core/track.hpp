@@ -5,6 +5,7 @@
 #include <modal/core/drum_map.hpp>
 #include <modal/core/event.hpp>
 #include <modal/core/note_fraction.hpp>
+#include <modal/core/pitch.hpp>
 #include <modal/core/tick.hpp>
 #include <modal/core/time_offset.hpp>
 
@@ -219,6 +220,10 @@ public:
         }
         percussion = on;
     }
+
+    // Where voice-leading keeps this track's chords, as an instrument has a range that suits it
+    // (decided 30 December 2026): those led nearest the one before, and no others.
+    PitchRange leadingRange;
 
     // Applied at playback only; the stored events never change.
     int transpose = 0;

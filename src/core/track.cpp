@@ -285,7 +285,7 @@ bool Track::hasValidSettings(Ppqn ppqn) const
 {
     return channel >= kMinChannel && channel <= kMaxChannel &&
            std::abs(transpose) <= kMaxTranspose && std::abs(velocityOffset) <= kMaxVelocityOffset &&
-           timeOffset.valid(ppqn) && quantize.valid();
+           timeOffset.valid(ppqn) && quantize.valid() && leadingRange.valid();
 }
 
 } // namespace modal::core

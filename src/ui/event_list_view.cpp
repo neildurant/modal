@@ -356,8 +356,7 @@ SongCursor EventListView::cursor() const
     // On a chord object, its lowest note, so the piano roll lands on it.
     if (r.kind == RowKind::Chord)
     {
-        const auto voicings =
-            core::chordObjectVoicings(document_.song().chordObjects(*cursor.track));
+        const auto voicings = document_.song().chordVoicings(*cursor.track);
         if (!voicings[r.index].empty())
             cursor.pitch = static_cast<std::uint8_t>(voicings[r.index].front());
     }
@@ -786,7 +785,7 @@ bool EventListView::operate(std::string_view op, std::string_view motion, int co
                        MessageKind::Information);
                 return true;
             }
-            const auto voicings = core::chordObjectVoicings(objects);
+            const auto voicings = song.chordVoicings(id);
             host_.eventRegister() = chordObjectNotes(object, voicings[row.index]);
             host_.took(Taken::Yank);
             setMessage("Yanked the " + name + "'s notes", MessageKind::Information);

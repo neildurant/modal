@@ -198,7 +198,7 @@ Inspection inspect(const EventList& list, std::size_t row, core::OwnChords own,
         // As the piano roll shows one.
         const auto id = *list.track();
         const auto objects = song.chordObjects(id);
-        const auto voicings = core::chordObjectVoicings(objects);
+        const auto voicings = song.chordVoicings(id);
         return chordObjectInspection(
             objects[r.index], voicings[r.index], meter, song.ppqn(),
             core::chordSpellingKey(song, id, r.tick, guessed ? guessed(r.tick) : nullptr),

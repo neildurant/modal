@@ -1867,7 +1867,8 @@ int voicingDistance(std::span<const int> from, std::span<const int> to)
 
 std::optional<std::vector<int>> nearestVoicing(std::span<const int> pitches,
                                                std::span<const int> before,
-                                               std::span<const VoicingStep> shape)
+                                               std::span<const VoicingStep> shape,
+                                               PitchRange within)
 {
     const auto inverted = [&](int inversions)
     {
@@ -1880,12 +1881,13 @@ std::optional<std::vector<int>> nearestVoicing(std::span<const int> pitches,
         steps.insert(steps.end(), shape.begin(), shape.end());
         return voiced(pitches, steps);
     };
-    return nearestVoicing(pitches, before, static_cast<int>(pitches.size()) - 1, inverted);
+    return nearestVoicing(pitches, before, static_cast<int>(pitches.size()) - 1, inverted, within);
 }
 
 std::optional<std::vector<int>>
 nearestVoicing(std::span<const int> pitches, std::span<const int> before, int most,
-               const std::function<std::optional<std::vector<int>>(int inversions)>& inverted)
+               const std::function<std::optional<std::vector<int>>(int inversions)>& inverted,
+               PitchRange within)
 {
     constexpr int octave = 12;
     if (pitches.size() < 2 || before.empty())
@@ -1896,6 +1898,7 @@ nearestVoicing(std::span<const int> pitches, std::span<const int> before, int mo
     struct Best
     {
         std::vector<int> pitches; // in the chord's order
+        int outside = 0;          // of the range
         int distance = 0;
         int fromPlayed = 0;
         int sum = 0;
@@ -1920,10 +1923,12 @@ nearestVoicing(std::span<const int> pitches, std::span<const int> before, int mo
             }
             auto sorted = candidate.pitches;
             std::ranges::sort(sorted);
+            candidate.outside = within.outside(sorted.front(), sorted.back());
             candidate.distance = voicingDistance(before, sorted);
             candidate.fromPlayed = voicingDistance(played, sorted);
-            if (!best || std::tie(candidate.distance, candidate.fromPlayed, candidate.sum) <
-                             std::tie(best->distance, best->fromPlayed, best->sum))
+            const auto order = [](const Best& each)
+            { return std::tie(each.outside, each.distance, each.fromPlayed, each.sum); };
+            if (!best || order(candidate) < order(*best))
             {
                 best = std::move(candidate);
             }
@@ -1938,7 +1943,7 @@ nearestVoicing(std::span<const int> pitches, std::span<const int> before, int mo
 
 Revoiced voiceChordsNearest(const EventList& events, std::span<const std::size_t> which,
                             const std::function<bool(Tick first, Tick tick)>& together,
-                            std::span<const VoicingStep> shape)
+                            std::span<const VoicingStep> shape, PitchRange within)
 {
     const auto chords = chordsOf(events, which, together);
     const auto pitchesOf = [&](std::span<const std::size_t> chord)
@@ -1979,6 +1984,7 @@ Revoiced voiceChordsNearest(const EventList& events, std::span<const std::size_t
     std::vector<std::pair<std::size_t, std::uint8_t>> to;
     std::size_t changed = 0;
     std::size_t left = 0;
+    std::size_t outside = 0;
     for (const auto& chord : chords)
     {
         const auto tooFew = [&](const VoicingStep& step)
@@ -1996,7 +2002,7 @@ Revoiced voiceChordsNearest(const EventList& events, std::span<const std::size_t
             before = pitches;
             continue;
         }
-        const auto now = nearestVoicing(pitches, before.empty() ? pitches : before, shape);
+        const auto now = nearestVoicing(pitches, before.empty() ? pitches : before, shape, within);
         if (!now)
         {
             ++left;
@@ -2013,8 +2019,12 @@ Revoiced voiceChordsNearest(const EventList& events, std::span<const std::size_t
         }
         before = *now;
         std::ranges::sort(before);
+        outside += within.outside(before.front(), before.back()) > 0 ? 1 : 0;
     }
-    return {.events = withPitches(events, which, to), .changed = changed, .left = left};
+    return {.events = withPitches(events, which, to),
+            .changed = changed,
+            .left = left,
+            .outside = outside};
 }
 
 std::optional<VelocityRamp> parseVelocityRange(std::string_view text, bool percentages)

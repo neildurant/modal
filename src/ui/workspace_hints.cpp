@@ -246,6 +246,10 @@ std::optional<std::string> Workspace::toggleTitle(std::string_view command) cons
     {
         return "Chase notes on this track: " + onOff(track->chaseNotes);
     }
+    if (command == "voice-leading-range" && !selection_ && !track->leadingRange.whole())
+    {
+        return "Voice-leading range: " + rangeText(track->leadingRange);
+    }
     if (command == "track-percussion-toggle")
     {
         return "Percussion (drums) track: " + onOff(track->percussion);

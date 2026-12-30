@@ -379,6 +379,10 @@ Workspace::Workspace(CommandRegistry& registry, core::Document& document, Keymap
                 {
                     return disarmTracks();
                 }
+                if (name == "voice-leading-range")
+                {
+                    return leadingRangeCommand(call.arguments);
+                }
                 if (name == "track-rename")
                 {
                     return renameTrack(call.arguments);
@@ -947,7 +951,7 @@ std::optional<Workspace::Heard> Workspace::noteHeardHere() const
     if (const auto object = pianoRoll().currentChordObject())
     {
         const auto id = tracks[pianoRoll().track()]->id();
-        const auto voicings = core::chordObjectVoicings(song.chordObjects(id));
+        const auto voicings = song.chordVoicings(id);
         return Heard{.track = id,
                      .tick = song.chordObjects(id)[*object].start,
                      .pitch = static_cast<std::uint8_t>(voicings[*object].front()),

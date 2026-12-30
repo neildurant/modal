@@ -741,7 +741,12 @@ bool Song::updateTrack(TrackId id, const std::function<void(Track&)>& edit)
         return false;
     }
     tidyGhosts(*copy);
+    const bool ranged = copy->leadingRange != tracks_[index]->leadingRange;
     tracks_[index] = std::move(copy);
+    if (ranged)
+    {
+        playChords(index);
+    }
     return true;
 }
 
@@ -1830,6 +1835,13 @@ std::span<const ChordObject> Song::chordObjects(TrackId id) const
                                   : std::span<const ChordObject>{};
 }
 
+std::vector<std::vector<int>> Song::chordVoicings(TrackId id) const
+{
+    const auto* settings = track(id);
+    return settings != nullptr ? chordObjectVoicings(chordObjects(id), settings->leadingRange)
+                               : std::vector<std::vector<int>>{};
+}
+
 std::shared_ptr<const EventList> Song::soundingSnapshot(TrackId id) const
 {
     static const auto kNone = std::make_shared<const EventList>();
@@ -2127,7 +2139,7 @@ std::optional<Song::BakedChords> Song::bakeChordObjects(TrackId id,
         return std::nullopt;
     }
     const auto chords = flattened_[index].chords;
-    const auto voicings = chordObjectVoicings(chords);
+    const auto voicings = chordObjectVoicings(chords, tracks_[index]->leadingRange);
     BakedChords done;
     std::vector<ChordObject> left;
     std::vector<Event> notes;
@@ -2658,18 +2670,19 @@ void Song::setRamps(std::size_t trackIndex, std::vector<ControllerRamp> ramps)
     }
     auto& flat = flattened_[trackIndex];
     flat.ramps = std::move(ramps);
-    playRamps(flat);
+    playRamps(trackIndex);
 }
 
-void Song::playRamps(Flattened& flat) const
+void Song::playRamps(std::size_t trackIndex)
 {
+    auto& flat = flattened_[trackIndex];
     const bool joined = flat.performedSource != flat.source;
     if (flat.ramps.empty())
     {
         flat.events = flat.source;
         flat.takes = flat.sourceTakes;
         flat.performed = flat.performedSource;
-        playChords(flat);
+        playChords(trackIndex);
         return;
     }
     // Ramps decide their controller at joins too, as over any event.
@@ -2705,18 +2718,19 @@ void Song::playRamps(Flattened& flat) const
     {
         flat.performed = flat.events;
     }
-    playChords(flat);
+    playChords(trackIndex);
 }
 
-void Song::playChords(Flattened& flat) const
+void Song::playChords(std::size_t trackIndex)
 {
+    auto& flat = flattened_[trackIndex];
     if (flat.chords.empty())
     {
         flat.sounding = flat.performed;
         return;
     }
     auto sounding = std::make_shared<EventList>(*flat.performed);
-    for (auto& note : chordObjectNotes(flat.chords))
+    for (auto& note : chordObjectNotes(flat.chords, tracks_[trackIndex]->leadingRange))
     {
         sounding->insert(std::move(note));
     }
@@ -2742,7 +2756,7 @@ void Song::rebuildChords(std::size_t trackIndex)
     if (chords != flat.chords)
     {
         flat.chords = std::move(chords);
-        playChords(flat);
+        playChords(trackIndex);
     }
 }
 
@@ -2756,7 +2770,7 @@ void Song::setChords(std::size_t trackIndex, std::vector<ChordObject> chords)
     }
     auto& flat = flattened_[trackIndex];
     flat.chords = std::move(chords);
-    playChords(flat);
+    playChords(trackIndex);
 }
 
 bool Song::setMeter(std::optional<TrackId> track, Tick from, Tick to, TimeSignature signature)
@@ -3286,7 +3300,7 @@ void Song::rebuildEvents(std::size_t trackIndex)
         flat.performedSource = flat.source;
         flat.joined = std::make_shared<const std::vector<JoinedNote>>();
     }
-    playRamps(flat);
+    playRamps(trackIndex);
 }
 
 void Song::rebuildAll()

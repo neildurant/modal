@@ -367,6 +367,7 @@ private:
     // The track's chord objects, as shown: none on a take, as they belong to the part, as ramps
     // do.
     std::span<const core::ChordObject> shownChordObjects() const;
+    std::vector<std::vector<int>> shownChordVoicings() const;
     // Where the track's events a query matches are, in order: a note at its time and pitch,
     // and others at their time and the cursor's pitch, which going to one keeps.
     std::vector<std::pair<core::Tick, std::uint8_t>>

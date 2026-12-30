@@ -381,7 +381,10 @@ public:
             ++saves.count;
             saves.last = named(file);
             if (kept.newFormat)
+            {
                 ++saves.newFormat;
+                saves.format = std::max(saves.format, *kept.newFormat);
+            }
             if (!kept.noBackup.empty() && saves.warning.empty())
                 saves.warning = "no backup was made of " + named(file) + ": " + kept.noBackup;
         }
@@ -442,7 +445,8 @@ private:
         std::size_t count = 0;
         std::string last;          // the last one's name
         std::string warning;       // the first
-        std::size_t newFormat = 0; // how many went up to the present format
+        std::size_t newFormat = 0; // how many went up to a later format
+        int format = 0;            // the latest of those
     };
 
     // Asks for a file for the first new song with changes, shown while it's asked, and goes on
@@ -504,7 +508,7 @@ private:
                             saves.newFormat == 0 ? std::string{}
                             : saves.count == 1   ? "now"
                                                  : std::to_string(saves.newFormat) + " now",
-                            saves.warning);
+                            saves.format, saves.warning);
     }
 
     static std::string savedSoFar(const Saves& saves)
@@ -514,14 +518,15 @@ private:
                                   : "Saved " + std::to_string(saves.count) + " songs. ";
     }
 
-    // What was saved, whether that took it to the present format ("now", or "2 now" of several),
+    // What was saved, whether that took it to a later format ("now", or "2 now" of several) and
+    // which, the latest where several went to different ones,
     // and what went wrong besides.
-    static CommandResult savedMessage(const std::string& what, const std::string& now,
+    static CommandResult savedMessage(const std::string& what, const std::string& now, int format,
                                       const std::string& warning)
     {
         auto message = "Saved " + what;
         if (!now.empty())
-            message += ", " + now + " in format " + std::to_string(core::kSongFormat) +
+            message += ", " + now + " in format " + std::to_string(format) +
                        ", which older versions of Modal can't read";
         if (!warning.empty())
             return {true, message + ", but " + warning, true};
@@ -711,7 +716,7 @@ private:
                 return CommandResult::error("Saved " + named(file) + ". " + kOthersUnsaved);
             host_.quit();
         }
-        return savedMessage(named(file), kept.newFormat ? "now" : "",
+        return savedMessage(named(file), kept.newFormat ? "now" : "", kept.newFormat.value_or(0),
                             kept.noBackup.empty() ? "" : "no backup was made: " + kept.noBackup);
     }
 
@@ -719,9 +724,9 @@ private:
     // save going ahead without one so a full state directory can't stop work being kept.
     struct Kept
     {
-        std::string error;      // why it couldn't be saved, or nothing
-        std::string noBackup;   // why no backup was made, or nothing
-        bool newFormat = false; // the song's own file was in an earlier format
+        std::string error;            // why it couldn't be saved, or nothing
+        std::string noBackup;         // why no backup was made, or nothing
+        std::optional<int> newFormat; // the one it's now in, its own file having been in an earlier
     };
 
     Kept keep(core::Document& song, const std::filesystem::path& file)
@@ -733,7 +738,8 @@ private:
         kept.error = core::writeSongFile(song.underlying(), file);
         if (!kept.error.empty())
             return kept;
-        kept.newFormat = before && *before < core::kSongFormat;
+        if (const int now = core::formatFor(song.underlying()); before && *before < now)
+            kept.newFormat = now;
         // A MIDI file imported and now saved as a song gives the song its place in the list.
         std::optional<std::filesystem::path> imported;
         if (!song.file())

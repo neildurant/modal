@@ -1510,8 +1510,8 @@ TEST_CASE("the leader then x, C and t chooses altered dominants' tensions, once"
     {
         set(0, "Dm7");
         set(1, "G7alt(b5)");
-        const auto expected = core::nearestTensions(
-            object(1), core::chordObjectVoicings(t.document.song().chordObjects(id))[0]);
+        const auto expected =
+            core::nearestTensions(object(1), t.document.song().chordVoicings(id)[0]);
         REQUIRE(expected);
         t.type(U"]b,xCtib");
         CHECK(object(1).chord == *expected);
@@ -2175,5 +2175,103 @@ TEST_CASE("time stretch and note lengths change chord objects with the notes")
         CHECK(spans() == Spans{{0, q / 2}, {2 * q, 2 * q + q / 2}});
         t.type(U",xsib2\n");
         CHECK(spans() == Spans{{0, q}, {4 * q, 5 * q}});
+    }
+}
+
+TEST_CASE("the leader then t and v keeps a track's led chords within a range")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    const auto range = [&] { return t.document.song().track(id)->leadingRange; };
+    t.type(U",tv");
+    REQUIRE(t.ws.mode() == Mode::CommandLine);
+    t.type(U"g3 G5\n");
+    CHECK(range() == core::PitchRange{.lowest = 55, .highest = 79});
+    CHECK(t.ws.message() == "Voice-leading range of Keys: G3 to G5");
+
+    // The range there is offered at Enter, and undo takes it back.
+    t.type(U",tv\n");
+    CHECK(range() == core::PitchRange{.lowest = 55, .highest = 79});
+    t.type(U"u");
+    CHECK(range().whole());
+
+    t.type(U":voice-leading-range G5 G3\n"); // either way round
+    CHECK(range() == core::PitchRange{.lowest = 55, .highest = 79});
+    t.type(U":voice-leading-range none\n");
+    CHECK(range().whole());
+    CHECK(t.said == "Voice-leading range of Keys: none");
+    for (const auto* wrong : {U":voice-leading-range G3\n", U":voice-leading-range G3 H5\n",
+                              U":voice-leading-range G3 G4 G5\n"})
+    {
+        t.type(wrong);
+        CHECK(t.said.starts_with("Not a range of pitches"));
+        CHECK(range().whole());
+    }
+}
+
+TEST_CASE("a led chord the range has no room for is said, and percussion has no range")
+{
+    Chords t{MODAL_ANY_PPQN()};
+    const auto id = t.document.song().tracks()[0]->id();
+    t.document.edit("Lead the F", t.ws.pianoRoll().place(),
+                    [&](core::Song& song)
+                    {
+                        auto f = song.chordObjects(id)[1];
+                        f.muted = false;
+                        f.nearest = true;
+                        REQUIRE(song.replaceChordObject(id, 1, f).done());
+                    });
+    t.ws.refresh();
+    t.type(U":voice-leading-range C4 E4\n");
+    CHECK(t.said == "Voice-leading range of Keys: C4 to E4; a chord doesn't fit it, so goes "
+                    "outside as little as it can");
+
+    t.document.edit("Drums", t.ws.pianoRoll().place(),
+                    [&](core::Song& song)
+                    {
+                        const auto drums = song.addTrack("Drums");
+                        song.updateTrack(drums,
+                                         [](core::Track& track) { track.setPercussion(true); });
+                    });
+    t.ws.refresh();
+    // Both tracks selected, the drums are left out.
+    t.type(U"gtggVj:voice-leading-range G3 G5\n");
+    CHECK(t.said == "Voice-leading range of Keys: G3 to G5");
+    CHECK(t.document.song().tracks()[1]->leadingRange.whole());
+    t.type(U"2gt:voice-leading-range G3 G5\n");
+    CHECK(t.said == "Chords aren't led on a percussion track");
+}
+
+TEST_CASE("voicing notes nearest keeps to the track's leading range")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Chords t{ppqn};
+    const auto id = t.document.song().tracks()[0]->id();
+    t.document.edit(
+        "Chords of notes", t.ws.pianoRoll().place(),
+        [&](core::Song& song)
+        {
+            while (!song.chordObjects(id).empty())
+                song.removeChordObject(id, 0);
+            song.updateEvents(
+                id,
+                [&](core::EventList& events)
+                {
+                    events = {};
+                    for (const int pitch : {60, 64, 67})
+                        events.insert({0, core::Note{static_cast<std::uint8_t>(pitch), 90, t.q}});
+                    for (const int pitch : {77, 81, 84})
+                        events.insert({t.q, core::Note{static_cast<std::uint8_t>(pitch), 90, t.q}});
+                });
+            song.updateTrack(id, [](core::Track& track)
+                             { track.leadingRange = {.lowest = 64, .highest = 79}; });
+        });
+    t.ws.refresh();
+    t.type(U"gg,xCnib");
+    for (const auto& event : t.document.song().events(id).all())
+    {
+        const auto& note = std::get<core::Note>(event.data);
+        CHECK(note.pitch >= 64);
+        CHECK(note.pitch <= 79);
     }
 }

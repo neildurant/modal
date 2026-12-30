@@ -1041,6 +1041,18 @@ bool Reader::readTrack(std::span<const Token> tokens)
             track.ghostPercussion =
                 *value == "band" ? GhostPercussion::Band : GhostPercussion::Pitches;
         }
+        else if (value && name == "leadingrange")
+        {
+            const auto comma = std::min(value->find(','), value->size());
+            const auto lowest = parsePitch(value->substr(0, comma));
+            const auto highest = comma < value->size() ? parsePitch(value->substr(comma + 1))
+                                                       : std::optional<std::uint8_t>{};
+            if (!lowest || !highest || *lowest > *highest)
+            {
+                return fail("leadingrange should be two pitches, the lower first, such as G3,G5");
+            }
+            track.leadingRange = {.lowest = *lowest, .highest = *highest};
+        }
         else if (value && name == "vel")
         {
             const auto velocity = parseInteger(*value, 1, 127);
@@ -2645,6 +2657,14 @@ const Take* plainTake(const TrackContent& part, Tick length)
 
 } // namespace
 
+int formatFor(const Song& song)
+{
+    constexpr int kFirstKept = 3; // the first with a promise that later Modals open it
+    const bool ranged = std::ranges::any_of(song.tracks(), [](const auto& track)
+                                            { return !track->leadingRange.whole(); });
+    return ranged ? 4 : kFirstKept;
+}
+
 std::string writeSong(const Song& song)
 {
     const auto ppqn = song.ppqn();
@@ -2656,7 +2676,7 @@ std::string writeSong(const Song& song)
         out += '\n';
     };
 
-    line(0, "modal-song " + std::to_string(kSongFormat) + " modal=" + std::string{version()});
+    line(0, "modal-song " + std::to_string(formatFor(song)) + " modal=" + std::string{version()});
     line(0, "song " + quotedText(song.title) + " ppqn=" + std::to_string(ppqn.value) +
                 (song.nextTakeId() > 1 ? " next-take=" + std::to_string(song.nextTakeId()) : ""));
 
@@ -2827,6 +2847,12 @@ std::string writeSong(const Song& song)
         {
             text += *track->ghostPercussion == GhostPercussion::Band ? " ghostpercussion=band"
                                                                      : " ghostpercussion=pitches";
+        }
+        if (!track->leadingRange.whole())
+        {
+            text += " leadingrange=" +
+                    pitchName(static_cast<std::uint8_t>(track->leadingRange.lowest)) + "," +
+                    pitchName(static_cast<std::uint8_t>(track->leadingRange.highest));
         }
         line(0, text);
         if (track->drumMap)

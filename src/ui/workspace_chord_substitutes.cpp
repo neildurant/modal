@@ -324,8 +324,7 @@ private:
 
     std::vector<int> pitches() const
     {
-        const auto all = core::chordObjectVoicings(
-            previewed()(workspace_.document_.underlying()).chordObjects(track_));
+        const auto all = previewed()(workspace_.document_.underlying()).chordVoicings(track_);
         return all[index_];
     }
 

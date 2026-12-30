@@ -2313,7 +2313,7 @@ TEST_CASE("audition plays a chord object the piano roll's cursor lands on, all i
         p.press(Key::typed(U'j'));
     REQUIRE_FALSE(roll.currentChordObject()); // below the C
     notesSent(p);
-    const auto voicings = core::chordObjectVoicings(p.document.song().chordObjects(id));
+    const auto voicings = p.document.song().chordVoicings(id);
     const auto sounds = [&](std::size_t chord)
     {
         std::vector<std::pair<int, int>> notes;
@@ -2340,7 +2340,7 @@ TEST_CASE("audition plays a chord object the piano roll's cursor lands on, all i
     // Chords tried in its place, each as it's chosen, and its voicing as it's changed.
     const auto tried = [&]
     {
-        const auto now = core::chordObjectVoicings(p.document.song().chordObjects(id));
+        const auto now = p.document.song().chordVoicings(id);
         std::vector<std::pair<int, int>> notes;
         for (const int pitch : now[0])
             notes.emplace_back(pitch + track.transpose, track.channel - 1);

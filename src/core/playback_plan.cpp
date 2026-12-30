@@ -312,7 +312,7 @@ PlaybackPlan compilePlan(const Song& song, const DestinationResolver& resolveDes
                 {
                     storedAt.emplace(quantized->chords[i].start, objects[i].start);
                 }
-                for (auto& note : chordObjectNotes(quantized->chords))
+                for (auto& note : chordObjectNotes(quantized->chords, track.leadingRange))
                 {
                     const auto at = storedAt.at(note.tick);
                     played.push_back({std::move(note), at});

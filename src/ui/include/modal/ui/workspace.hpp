@@ -1258,6 +1258,10 @@ private:
     // , h t and :key-transpose [SEMITONES] (agreed 15 December 2026): moves the keys alone, all
     // of the key the cursor is in, its section's on the strip, or those in the selection.
     CommandResult transposeKeysCommand(std::string_view text);
+    // , t v and :voice-leading-range [LOWEST HIGHEST|none] (agreed 30 December 2026): where
+    // Leading keeps the chords of the cursor's track, or of the tracks selected.
+    CommandResult leadingRangeCommand(std::string_view text);
+    CommandResult setLeadingRange(std::string_view text, const std::vector<core::TrackId>& ids);
     CommandResult transposeKeys(std::string_view text, core::Tick from, core::Tick to);
     std::optional<std::pair<core::Tick, core::Tick>> keyHere() const;
     // , h c and :chord [SYMBOL] (agreed 14 December 2026): a chord object on the cursor's track

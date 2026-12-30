@@ -32,9 +32,13 @@ namespace modal::core
 // The format songs are written in. It goes up when a song may hold something the Modal before
 // couldn't read, and every earlier format is still read, a sample of each being kept in
 // tests/fixtures/formats. A song in a later one is refused, as opening it without what isn't
-// known would lose that on saving. Once there's a format 4, a song is to be written in the
-// lowest format that has what it uses, from 3 (decided 29 December 2026).
-inline constexpr int kSongFormat = 3;
+// known would lose that on saving. This is the latest; a song is written in the lowest format that
+// has what it uses, from 3 (decided 29 December 2026), so that simple ones still open in an older
+// Modal. Format 4 adds a track's leading range.
+inline constexpr int kSongFormat = 4;
+
+// The format a song is written in.
+int formatFor(const Song& song);
 
 struct SongReadResult
 {

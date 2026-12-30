@@ -219,7 +219,19 @@ std::variant<FrozenTrack, FreezeRefusal> freezeTrack(const Song& song, TrackId i
                 playbackVelocity(static_cast<std::uint8_t>(object.velocity), track->velocityOffset);
     }
     if (applies(part, FreezePart::Transpose))
+    {
+        // The leading range goes with the chords it kept, so they're led as they were heard.
+        if (auto& range = frozen.settings.leadingRange; !range.whole())
+        {
+            const auto moved = [&](int pitch)
+            {
+                return std::clamp(pitch + track->transpose, PitchRange::kLowest,
+                                  PitchRange::kHighest);
+            };
+            range = {.lowest = moved(range.lowest), .highest = moved(range.highest)};
+        }
         frozen.settings.transpose = 0;
+    }
     if (applies(part, FreezePart::Velocity))
         frozen.settings.velocityOffset = 0;
     if (applies(part, FreezePart::TimeOffset))

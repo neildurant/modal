@@ -120,7 +120,8 @@ std::optional<std::vector<int>> invertedWithOctave(std::span<const int> base, in
 
 } // namespace
 
-std::vector<int> chordObjectPitches(const ChordObject& object, std::span<const int> before)
+std::vector<int> chordObjectPitches(const ChordObject& object, std::span<const int> before,
+                                    PitchRange within)
 {
     const auto base = baseVoicing(object.chord, object.registerPitch);
     const auto shape = shapeSteps(object.shape);
@@ -130,10 +131,10 @@ std::vector<int> chordObjectPitches(const ChordObject& object, std::span<const i
     std::optional<std::vector<int>> pitches;
     if (object.nearest && !before.empty())
     {
-        pitches = octave ? nearestVoicing(base, before, static_cast<int>(base.size()) - 2,
-                                          [&](int inversions)
-                                          { return invertedWithOctave(base, inversions, shape); })
-                         : nearestVoicing(base, before, shape);
+        pitches = octave ? nearestVoicing(
+                               base, before, static_cast<int>(base.size()) - 2, [&](int inversions)
+                               { return invertedWithOctave(base, inversions, shape); }, within)
+                         : nearestVoicing(base, before, shape, within);
     }
     else if (octave)
     {
@@ -158,7 +159,8 @@ std::vector<int> chordObjectPitches(const ChordObject& object, std::span<const i
     return *pitches;
 }
 
-std::optional<Chord> nearestTensions(const ChordObject& object, std::span<const int> before)
+std::optional<Chord> nearestTensions(const ChordObject& object, std::span<const int> before,
+                                     PitchRange within)
 {
     if (!object.chord.altered || before.empty())
     {
@@ -170,7 +172,7 @@ std::optional<Chord> nearestTensions(const ChordObject& object, std::span<const 
     {
         auto tried = object;
         tried.chord = withTensions(object.chord, tensions).value();
-        const int distance = voicingDistance(before, chordObjectPitches(tried, before));
+        const int distance = voicingDistance(before, chordObjectPitches(tried, before, within));
         if (!best || distance < least)
         {
             least = distance;
@@ -180,14 +182,15 @@ std::optional<Chord> nearestTensions(const ChordObject& object, std::span<const 
     return best;
 }
 
-std::vector<std::vector<int>> chordObjectVoicings(std::span<const ChordObject> objects)
+std::vector<std::vector<int>> chordObjectVoicings(std::span<const ChordObject> objects,
+                                                  PitchRange within)
 {
     std::vector<std::vector<int>> voicings;
     voicings.reserve(objects.size());
     std::vector<int> before;
     for (const auto& object : objects)
     {
-        voicings.push_back(chordObjectPitches(object, before));
+        voicings.push_back(chordObjectPitches(object, before, within));
         if (!object.muted)
         {
             before = voicings.back();
@@ -196,10 +199,25 @@ std::vector<std::vector<int>> chordObjectVoicings(std::span<const ChordObject> o
     return voicings;
 }
 
-std::vector<Event> chordObjectNotes(std::span<const ChordObject> objects)
+std::size_t ledOutside(std::span<const ChordObject> objects, PitchRange within)
+{
+    const auto voicings = chordObjectVoicings(objects, within);
+    std::size_t outside = 0;
+    for (std::size_t i = 0; i < objects.size(); ++i)
+    {
+        if (objects[i].nearest && hasChordBefore(objects, i) && !voicings[i].empty() &&
+            within.outside(voicings[i].front(), voicings[i].back()) > 0)
+        {
+            ++outside;
+        }
+    }
+    return outside;
+}
+
+std::vector<Event> chordObjectNotes(std::span<const ChordObject> objects, PitchRange within)
 {
     std::vector<Event> notes;
-    const auto voicings = chordObjectVoicings(objects);
+    const auto voicings = chordObjectVoicings(objects, within);
     for (std::size_t i = 0; i < objects.size(); ++i)
     {
         const auto& object = objects[i];

@@ -479,6 +479,7 @@ struct Revoiced
     Transformed events;
     std::size_t changed = 0; // the chords whose notes moved
     std::size_t left = 0;    // those left as they were, as a note would leave 0-127 or meet another
+    std::size_t outside = 0; // those led that no voicing kept within the range asked for
 };
 
 Revoiced voiceChords(const EventList& events, std::span<const std::size_t> which,
@@ -497,16 +498,20 @@ int voicingDistance(std::span<const int> from, std::span<const int> to);
 // inversions up or down, shaped by the steps and moved by octaves, the one moving least from the
 // chord before (lowest first), as voicingDistance() measures it; where two move as little, the
 // one nearer the chord as played, then the lower. Each note's new pitch, in the chord's order;
-// none where no voicing fits 0-127 or the chord has too few notes for its shape.
+// none where no voicing fits 0-127 or the chord has too few notes for its shape. Given a range,
+// those within it come first, however far they move, and where none is, those reaching outside it
+// least (decided 30 December 2026).
 std::optional<std::vector<int>> nearestVoicing(std::span<const int> pitches,
                                                std::span<const int> before,
-                                               std::span<const VoicingStep> shape);
+                                               std::span<const VoicingStep> shape,
+                                               PitchRange within = {});
 
 // As above, of the voicings a chord has by its own rules: each inversion's pitches, from most
 // down to most up, none where it hasn't one.
 std::optional<std::vector<int>>
 nearestVoicing(std::span<const int> pitches, std::span<const int> before, int most,
-               const std::function<std::optional<std::vector<int>>(int inversions)>& inverted);
+               const std::function<std::optional<std::vector<int>>(int inversions)>& inverted,
+               PitchRange within = {});
 
 // Each chord voiced nearest the one before it: the first from the last chord before the notes
 // taken, among the part's unmuted notes and outside them, or else from itself as played; each
@@ -514,7 +519,7 @@ nearestVoicing(std::span<const int> pitches, std::span<const int> before, int mo
 // over and lead nothing.
 Revoiced voiceChordsNearest(const EventList& events, std::span<const std::size_t> which,
                             const std::function<bool(Tick first, Tick tick)>& together,
-                            std::span<const VoicingStep> shape);
+                            std::span<const VoicingStep> shape, PitchRange within = {});
 
 // Two numbers with a dash between, each 1 to 127 (20-110), or percentages up to 1000
 // (80%-120%) where percentages are allowed; none if the text isn't one.

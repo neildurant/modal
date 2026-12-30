@@ -507,6 +507,20 @@ std::optional<std::string> percussionRefusal(const core::Song& song, core::Track
            std::string{before};
 }
 
+std::string rangeText(core::PitchRange range)
+{
+    return core::pitchName(static_cast<std::uint8_t>(range.lowest)) + " to " +
+           core::pitchName(static_cast<std::uint8_t>(range.highest));
+}
+
+std::string outsideText(std::size_t chords)
+{
+    return chords == 0   ? std::string{}
+           : chords == 1 ? "; a chord doesn't fit it, so goes outside as little as it can"
+                         : "; " + std::to_string(chords) +
+                               " chords don't fit it, so go outside as little as they can";
+}
+
 std::string trackNames(const core::Song& song, std::span<const core::TrackId> ids)
 {
     std::string text;

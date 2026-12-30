@@ -4,10 +4,13 @@
 // the selection, , h d deletes the key change here, , h c makes a chord object and , h b bakes them
 // into notes.
 
+#include <modal/core/chord_object.hpp>
 #include <modal/core/chords.hpp>
+#include <modal/core/pitch.hpp>
 #include <modal/core/scale.hpp>
 #include <modal/core/section_keys.hpp>
 #include <modal/ui/event_register.hpp>
+#include <modal/ui/track_fields.hpp>
 #include <modal/ui/workspace.hpp>
 
 #include <algorithm>
@@ -282,6 +285,79 @@ std::optional<std::pair<core::Tick, core::Tick>> Workspace::keyHere() const
         if (change.tick <= at)
             start = std::max(start, change.tick);
     return std::pair{start, keyEnd(song, at)};
+}
+
+CommandResult Workspace::leadingRangeCommand(std::string_view text)
+{
+    const auto cursor = view().cursor().track;
+    if (!cursor || where() == Where::Strip)
+        return CommandResult::error("A voice-leading range needs a track");
+    const auto& song = document_.song();
+    std::vector<core::TrackId> ids{*cursor};
+    if (const auto block = selection_ ? trackBlock() : std::nullopt)
+    {
+        if (selection_->kind == SelectionKind::Range)
+            return CommandResult::error(
+                "v selects time across every track: V or Ctrl-v selects tracks");
+        ids.clear();
+        for (std::size_t i = 0; i < block->second; ++i)
+            ids.push_back(song.tracks()[block->first + i]->id());
+    }
+    std::erase_if(ids, [&](core::TrackId id) { return song.track(id)->percussion; });
+    if (ids.empty())
+        return CommandResult::error("Chords aren't led on a percussion track");
+    if (text.find_first_not_of(' ') != std::string_view::npos)
+        return setLeadingRange(text, ids);
+    const auto now = song.track(ids.front())->leadingRange;
+    const bool alike = std::ranges::all_of(ids, [&](core::TrackId id)
+                                           { return song.track(id)->leadingRange == now; });
+    const bool set = alike && !now.whole();
+    const auto pitch = [](int each) { return core::pitchName(static_cast<std::uint8_t>(each)); };
+    const auto given = pitch(now.lowest) + " " + pitch(now.highest);
+    askFor(
+        "Keep led chords on " + trackNames(song, ids) + " between" +
+            (set ? " (" + given + "), or none: " : ", such as G3 G5: "),
+        [this, ids](const std::string& answer) { report(setLeadingRange(answer, ids)); },
+        set ? given : std::string{});
+    return {true};
+}
+
+CommandResult Workspace::setLeadingRange(std::string_view text,
+                                         const std::vector<core::TrackId>& ids)
+{
+    std::vector<std::string> words;
+    for (std::size_t at = 0; (at = text.find_first_not_of(' ', at)) != std::string_view::npos;)
+    {
+        const auto end = std::min(text.find(' ', at), text.size());
+        words.emplace_back(text.substr(at, end - at));
+        at = end;
+    }
+    core::PitchRange range;
+    if (words.size() != 1 || words.front() != "none")
+    {
+        const auto lowest = words.size() == 2 ? core::parsePitch(words[0]) : std::nullopt;
+        const auto highest = words.size() == 2 ? core::parsePitch(words[1]) : std::nullopt;
+        if (!lowest || !highest)
+            return CommandResult::error("Not a range of pitches: " + std::string{text} +
+                                        "; type the lowest and highest, such as G3 G5, or none");
+        const auto [low, high] = std::minmax(*lowest, *highest);
+        range = {.lowest = low, .highest = high};
+    }
+    const auto names = trackNames(document_.song(), ids);
+    const auto what = range.whole() ? std::string{"none"} : rangeText(range);
+    document_.edit("Voice-leading range of " + names + ": " + what, view().place(),
+                   [&](core::Song& song)
+                   {
+                       for (const auto id : ids)
+                           song.updateTrack(id, [&](core::Track& track)
+                                            { track.leadingRange = range; });
+                   });
+    endVisual();
+    refresh();
+    std::size_t outside = 0;
+    for (const auto id : ids)
+        outside += core::ledOutside(document_.song().chordObjects(id), range);
+    return {true, "Voice-leading range of " + names + ": " + what + outsideText(outside), false};
 }
 
 CommandResult Workspace::transposeKeysCommand(std::string_view text)

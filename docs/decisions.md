@@ -1648,3 +1648,14 @@ Asked for when a long phrase couldn't be pasted at `, p`'s prompt, and wanted ab
 - **Copying takes the whole line,** as lines have no selection and hardly need one.
 - **Line breaks become spaces** rather than running the line, so nothing copied from elsewhere can run a command unseen.
 - **A macro records the key, not the text,** so one with a paste in it pastes what's on the clipboard as it's played.
+
+## A voice-leading range (30 December 2026)
+
+Tried first: 25 major chords round the cycle of fifths, led, went from C4 to C6, and progressions written for songs wandered too, though less evenly.
+
+- **On the track,** not on each chord object or in the voicing panel, as it's a quality of the instrument.
+- **`:voice-leading-range`** rather than `:voicing-range`, as it's only about leading: a chord that isn't led ignores it.
+- **The nearest that fits, one chord at a time.** At the range's edge that can mean one larger move. Looking ahead over the whole progression could spread it out, and is left until this has been heard.
+- **A chord that fits nowhere goes outside least,** rather than refusing the passage or leaving the chord unled.
+- **Written pitches,** before Transpose, as those are what the piano roll shows.
+- **No column in the Tracks view,** which is wide already; `, t v` offers the range there is.
