@@ -653,6 +653,23 @@ void TracksView::type(char32_t character)
     }
 }
 
+void TracksView::paste(std::u32string_view text)
+{
+    if (portChoice_)
+    {
+        portChoice_->list.paste(text);
+    }
+    else
+    {
+        editor_.paste(text);
+    }
+}
+
+std::u32string TracksView::typedText() const
+{
+    return portChoice_ ? std::u32string{} : editor_.text();
+}
+
 std::optional<bool> TracksView::runPortChoice(std::string_view command)
 {
     auto& choice = *portChoice_;

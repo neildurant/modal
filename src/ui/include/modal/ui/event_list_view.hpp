@@ -84,6 +84,8 @@ public:
         return "Enter sets it, Tab goes on, Escape leaves it; Up and Down step it";
     }
     void type(char32_t character) override;
+    void paste(std::u32string_view text) override;
+    std::u32string typedText() const override;
     std::optional<bool> runTyping(std::string_view command) override;
     void cancelEditing() override;
 

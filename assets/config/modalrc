@@ -920,10 +920,11 @@ imap <BS>       insert-backspace  "Take back a key"
 imap <C-.>      panic             "Panic"
 
 " The command line: : opens it, and in it these keys edit, run and recall lines. Other
-" characters are typed. Ctrl-p (or , :) opens the command palette there: type part of a
-" command's name or what it does; Up and Down (or Ctrl-p and Ctrl-n) choose, Enter runs, Tab
-" puts the command on the line. A first @ searches the sections, # the tracks, ' the labels
-" and ? the settings.
+" characters are typed. Ctrl-v pastes the clipboard's text, a line break as a space, and Ctrl-c
+" copies the whole line, in questions and fields as well. Ctrl-p (or , :) opens the command
+" palette there: type part of a command's name or what it does; Up and Down (or Ctrl-p and
+" Ctrl-n) choose, Enter runs, Tab puts the command on the line. A first @ searches the
+" sections, # the tracks, ' the labels and ? the settings.
 keysection "The command line"
 nmap :          command-line            "Command line"
 nmap <C-p>      palette                 "Command palette"
@@ -937,6 +938,8 @@ cmap <Right>    command-line-right      "Right"
 cmap <Home>     command-line-start      "Start"
 cmap <End>      command-line-end        "End"
 cmap <C-u>      command-line-clear      "Clear"
+cmap <C-v>      command-line-paste      "Paste"
+cmap <C-c>      command-line-copy       "Copy the line"
 cmap <Up>       command-line-older      "Older line"
 cmap <Down>     command-line-newer      "Newer line"
 cmap <C-p>      command-line-older

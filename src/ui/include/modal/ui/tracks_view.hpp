@@ -38,6 +38,8 @@ public:
     bool typing() const override { return editor_.active() || portChoice_.has_value(); }
     std::optional<std::string> typingHint() const override;
     void type(char32_t character) override;
+    void paste(std::u32string_view text) override;
+    std::u32string typedText() const override;
     std::optional<bool> runTyping(std::string_view command) override;
     void cancelEditing() override;
     const InspectorEditor& inspectorEditor() const { return editor_; }

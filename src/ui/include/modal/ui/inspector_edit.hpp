@@ -97,6 +97,10 @@ public:
     const std::string& shown() const { return shown_; }
 
     void type(char32_t character);
+    // Text pasted into the field, replacing its value as typing does; a field with a short list
+    // of choices takes none. And the field's text, to copy, empty on a button.
+    void paste(std::u32string_view text);
+    std::u32string text() const;
 
     // Runs a command-line command on the field, as a view's runTyping does.
     std::optional<bool> run(std::string_view command, ViewHost& host, const Hooks& hooks);

@@ -232,6 +232,41 @@ void InspectorEditor::type(char32_t character)
     line_.insert(character);
 }
 
+void InspectorEditor::paste(std::u32string_view text)
+{
+    if (onButton() || pressable_ || column_)
+    {
+        return;
+    }
+    if (!list_ && panel() && !choices_.empty() && !suggestions_)
+    {
+        if (!narrowing_)
+        {
+            return;
+        }
+        openList();
+    }
+    if (list_)
+    {
+        list_->paste(text);
+        return;
+    }
+    if (std::exchange(fresh_, false))
+    {
+        line_.clear();
+    }
+    line_.paste(text);
+}
+
+std::u32string InspectorEditor::text() const
+{
+    if (!active() || onButton() || pressable_)
+    {
+        return {};
+    }
+    return list_ || column_ ? decodeUtf8(shown_) : line_.text();
+}
+
 bool InspectorEditor::setHere(ViewHost& host, const Hooks& hooks)
 {
     if (onButton())

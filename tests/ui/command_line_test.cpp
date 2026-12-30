@@ -88,3 +88,30 @@ TEST_CASE("lines run are recalled, newest first, back to the line being typed")
     CHECK(line.older());
     CHECK(line.text() == U"set fontsize=146");
 }
+
+TEST_CASE("pasted text goes in at the cursor, in place of a value offered")
+{
+    CommandLine line;
+    line.open(U"open now");
+    for (int i = 0; i < 3; ++i)
+        line.left();
+    line.paste(U"it ");
+    CHECK(line.text() == U"open it now");
+    CHECK(line.cursor() == 8);
+
+    // A value the line opened with goes, even where typing would have added to it.
+    line.openValue(U"120");
+    line.paste(U"+10");
+    CHECK(line.text() == U"+10");
+    line.paste(U"%");
+    CHECK(line.text() == U"+10%");
+}
+
+TEST_CASE("pasted line breaks are spaces, and those at the ends go")
+{
+    CHECK(pastedLine("Song.modal\r\n") == U"Song.modal");
+    CHECK(pastedLine("\n\nc4 d\r\n\r\ne f\n") == U"c4 d e f");
+    CHECK(pastedLine("a\tb\x1b\x07") == U"a b");
+    CHECK(pastedLine("Caf\xc3\xa9") == U"Caf\u00e9");
+    CHECK(pastedLine("\r\n").empty());
+}

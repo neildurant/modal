@@ -202,6 +202,17 @@ public:
         else
             editor_.type(character);
     }
+    void paste(std::u32string_view text) override
+    {
+        if (laneChooser_)
+            laneChooser_->paste(text);
+        else if (!joinInspector_)
+            editor_.paste(text);
+    }
+    std::u32string typedText() const override
+    {
+        return laneChooser_ || joinInspector_ ? std::u32string{} : editor_.text();
+    }
     std::optional<bool> runTyping(std::string_view command) override;
 
     // What's in view (see Piano roll pages in the design): where it starts and ends in time,

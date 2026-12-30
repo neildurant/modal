@@ -52,6 +52,8 @@ public:
     bool typing() const override { return editor_.active(); }
     std::optional<std::string> typingHint() const override;
     void type(char32_t character) override;
+    void paste(std::u32string_view text) override { editor_.paste(text); }
+    std::u32string typedText() const override { return editor_.text(); }
     std::optional<bool> runTyping(std::string_view command) override;
 
     // The port the cursor is on, if there are any, and the column.

@@ -36,6 +36,8 @@ public:
     const std::u32string& typed() const { return typed_; }
 
     void type(char32_t character);
+    // Text pasted, which narrows a long list as typing it would; a short one takes none.
+    void paste(std::u32string_view text);
     // Runs a command-line command on the list: moving, and for a narrowing list Backspace and
     // clearing what's typed. False for those it doesn't take, as Enter and Escape.
     bool run(std::string_view command);

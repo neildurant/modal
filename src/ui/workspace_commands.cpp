@@ -1010,6 +1010,8 @@ constexpr std::array kSharedCommands{
     atPrompt("command-line-start", "Move the cursor to the start"),
     atPrompt("command-line-end", "Move the cursor to the end"),
     atPrompt("command-line-clear", "Clear the command line"),
+    atPrompt("command-line-paste", "Paste the clipboard's text at the cursor"),
+    atPrompt("command-line-copy", "Copy the whole line to the clipboard"),
     atPrompt("command-line-next", "Set the field and go to the next, in the inspector"),
     atPrompt("command-line-previous", "Set the field and go to the one before, in the inspector"),
     atPrompt("command-line-page-down", "A screen on in the matches of completion"),

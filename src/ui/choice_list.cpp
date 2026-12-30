@@ -79,6 +79,16 @@ void ChoiceList::moveBy(std::ptrdiff_t by)
     top_ = chosen_ >= top_ + kShown ? chosen_ - kShown + 1 : top_;
 }
 
+void ChoiceList::paste(std::u32string_view text)
+{
+    if (narrowing_)
+    {
+        typed_ += text;
+        chosen_ = 0;
+        top_ = 0;
+    }
+}
+
 void ChoiceList::type(char32_t character)
 {
     if (narrowing_)

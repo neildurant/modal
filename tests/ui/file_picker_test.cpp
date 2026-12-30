@@ -1322,3 +1322,19 @@ TEST_CASE("each open song keeps its own punch range")
     p.type(U"]f");
     CHECK(p.workspace.punchSpan() == armedB);
 }
+
+TEST_CASE("a path pasted into the file picker opens, the quotes Windows puts round it gone")
+{
+    Pickers p;
+    p.makeSong("My Songs/Night Drive.modal", "Night Drive");
+    const auto path = utf8Text(p.temporary / "My Songs" / "Night Drive.modal");
+    const bool quoted = GENERATE(true, false);
+    p.workspace.setClipboard(
+        {.write = {},
+         .read = [&] { return std::optional{quoted ? '"' + path + "\"\r\n" : path}; }});
+    p.type(U":e\n");
+    p.workspace.handle(Key::typed(U'v', kCtrl), 0);
+    CHECK(encodeUtf8(p.workspace.commandLine().text()) == path);
+    p.type(U"\n");
+    CHECK(p.document.song().title == "Night Drive");
+}

@@ -46,6 +46,17 @@ void CommandLine::insert(char32_t character)
     text_.insert(cursor_++, 1, character);
 }
 
+void CommandLine::paste(std::u32string_view text)
+{
+    if (std::exchange(replaceable_, false))
+    {
+        text_.clear();
+        cursor_ = 0;
+    }
+    text_.insert(cursor_, text);
+    cursor_ += text.size();
+}
+
 bool CommandLine::backspace()
 {
     replaceable_ = false;
@@ -148,6 +159,31 @@ void CommandLine::replace(std::size_t from, std::size_t to, std::u32string_view 
     to = std::clamp(to, from, text_.size());
     text_.replace(from, to - from, text);
     cursor_ = from + text.size();
+}
+
+std::u32string pastedLine(std::string_view text)
+{
+    std::u32string line;
+    bool broken = false;
+    for (const char32_t character : decodeUtf8(text))
+    {
+        if (character == U'\n' || character == U'\r')
+        {
+            broken = !line.empty();
+            continue;
+        }
+        const bool control = character < 0x20 || (character >= 0x7f && character < 0xa0);
+        if (control && character != U'\t')
+        {
+            continue;
+        }
+        if (std::exchange(broken, false))
+        {
+            line += U' ';
+        }
+        line += control ? U' ' : character;
+    }
+    return line;
 }
 
 } // namespace modal::ui

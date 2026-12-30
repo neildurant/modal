@@ -616,6 +616,9 @@ public:
     virtual std::optional<std::string> typingHint() const { return std::nullopt; }
 
     virtual void type(char32_t /*character*/) {}
+    // Text pasted into the field, and the field's text to copy, empty if it has none.
+    virtual void paste(std::u32string_view /*text*/) {}
+    virtual std::u32string typedText() const { return {}; }
     // A digit typed in Normal mode with no count or keys before it, which a view may take to
     // start editing a number field with, rather than it starting a count (decided November
     // 2026); false to leave it as a count.

@@ -72,6 +72,8 @@ public:
     // Editing the section's fields in the inspector, with e on the strip.
     bool typing() const override { return editor_.active(); }
     void type(char32_t character) override { editor_.type(character); }
+    void paste(std::u32string_view text) override { editor_.paste(text); }
+    std::u32string typedText() const override { return editor_.text(); }
     std::optional<bool> runTyping(std::string_view command) override;
     void cancelEditing() override;
     const InspectorEditor& inspectorEditor() const { return editor_; }

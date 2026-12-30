@@ -1608,18 +1608,7 @@ bool Workspace::takeKey(const Key& key, std::int64_t now)
                     return true;
                 const bool listed = completions().has_value();
                 prompt_.line.insert(key.character);
-                if (prompt_.palette)
-                {
-                    prompt_.palette->chosen = 0; // the best of what now matches
-                }
-                if (filePicker_)
-                    filePickerEdited();
-                else if (listed)
-                {
-                    refilter(); // the matches follow what's typed
-                }
-                else
-                    suggest(); // back once what's typed matches again
+                lineTyped(listed);
             }
             return true;
         }

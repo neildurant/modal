@@ -1639,3 +1639,12 @@ Songs were being written in Modal, while its format had gained chord objects, gh
 - **A song in a later format is refused.** Opening it without what isn't known would lose that on saving, and installing the latest Modal is easy. Opening it to read only can be added if it's ever missed.
 - **Old playback behaviour isn't kept.** The rules at joins were to be versioned so that old songs kept the old ones (2 December 2026). Changes are unlikely to alter how songs sound by much, if at all, which isn't worth carrying old rules in the code for. So `join-rules` is no longer written, and is passed over in format 2.
 - **The first line names the Modal that wrote the song,** so a refusal can say which is needed. It's on that line, as a later format may change any other.
+
+## Pasting into lines (30 December 2026)
+
+Asked for when a long phrase couldn't be pasted at `, p`'s prompt, and wanted above all for filenames.
+
+- **`Ctrl-v` and `Ctrl-c`,** rather than Vim's `Ctrl-r +`: they're what every other program's text boxes use, and neither did anything in a line. `Ctrl-v` stays Visual box in Normal mode, where no text is being typed.
+- **Copying takes the whole line,** as lines have no selection and hardly need one.
+- **Line breaks become spaces** rather than running the line, so nothing copied from elsewhere can run a command unseen.
+- **A macro records the key, not the text,** so one with a paste in it pastes what's on the clipboard as it's played.

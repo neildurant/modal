@@ -85,11 +85,87 @@ std::optional<bool> editLine(CommandLine& line, std::string_view command)
     return true;
 }
 
+void Workspace::lineTyped(bool listed)
+{
+    if (prompt_.palette)
+    {
+        prompt_.palette->chosen = 0; // the best of what now matches
+    }
+    if (filePicker_)
+    {
+        filePickerEdited();
+    }
+    else if (listed)
+    {
+        refilter(); // the matches follow what's typed
+    }
+    else
+    {
+        suggest(); // back once what's typed matches again
+    }
+}
+
+bool Workspace::pasteIntoLine()
+{
+    const auto held = heldClipboard();
+    auto text = held ? pastedLine(*held) : std::u32string{};
+    if (text.empty())
+    {
+        return false;
+    }
+    if (settingsDraft_)
+    {
+        settingsEditor_.paste(text);
+        return true;
+    }
+    if (view().typing())
+    {
+        view().paste(text);
+        return true;
+    }
+    if (filePicker_)
+    {
+        if (filePicker_->choosingPlace)
+        {
+            return false;
+        }
+        // A whole path in quotes, as Windows' Copy as path gives, without them.
+        if (text.size() > 2 && text.front() == U'"' && text.back() == U'"')
+        {
+            text = text.substr(1, text.size() - 2);
+        }
+    }
+    const bool listed = completions().has_value();
+    prompt_.line.paste(text);
+    lineTyped(listed);
+    return true;
+}
+
+bool Workspace::copyLine()
+{
+    const auto text = settingsDraft_    ? settingsEditor_.text()
+                      : view().typing() ? view().typedText()
+                                        : prompt_.line.text();
+    if (!text.empty()) // an empty line leaves what's on the clipboard
+    {
+        writeClipboard(encodeUtf8(text));
+    }
+    return false;
+}
+
 std::optional<bool> Workspace::runCommandLine(std::string_view command)
 {
     if (mode_ != Mode::CommandLine)
     {
         return false;
+    }
+    if (command == "command-line-paste")
+    {
+        return pasteIntoLine();
+    }
+    if (command == "command-line-copy")
+    {
+        return copyLine();
     }
     if (settingsDraft_)
     {

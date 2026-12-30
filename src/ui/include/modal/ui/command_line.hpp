@@ -29,6 +29,8 @@ public:
     bool replaceable() const { return replaceable_; }
 
     void insert(char32_t character);
+    // Puts text in at the cursor, in place of a value the line was opened with.
+    void paste(std::u32string_view text);
     // Deletes the character before the cursor, or after it; false if there's none.
     bool backspace();
     bool erase();
@@ -59,5 +61,10 @@ private:
     std::u32string draft_;     // the line being typed, kept while recalling others
     bool replaceable_ = false; // the value it was opened with, until something's typed
 };
+
+// Text from another program as a line takes it: each run of line breaks a space, but for those
+// at its ends, which go, so that pasting never runs the line; a tab a space; and no other
+// control characters.
+std::u32string pastedLine(std::string_view text);
 
 } // namespace modal::ui

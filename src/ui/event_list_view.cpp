@@ -1991,6 +1991,25 @@ void EventListView::type(char32_t character)
     fieldLine_.insert(character);
 }
 
+void EventListView::paste(std::u32string_view text)
+{
+    if (editor_.active())
+    {
+        editor_.paste(text);
+        return;
+    }
+    if (std::exchange(field_->fresh, false))
+    {
+        fieldLine_.clear();
+    }
+    fieldLine_.paste(text);
+}
+
+std::u32string EventListView::typedText() const
+{
+    return editor_.active() ? editor_.text() : fieldLine_.text();
+}
+
 void EventListView::cancelEditing()
 {
     if (editor_.panel())

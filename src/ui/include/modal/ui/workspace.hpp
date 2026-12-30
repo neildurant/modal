@@ -729,6 +729,13 @@ private:
     bool fromKeys_ = false;      // running commands typed as keys, not from the command line
     std::vector<Key> typedKeys_; // and the keys, as the bindings have them
     std::optional<bool> runCommandLine(std::string_view command);
+    // The system clipboard's text put into the line or field being typed in, and the whole of
+    // that line or field copied to it.
+    bool pasteIntoLine();
+    bool copyLine();
+    // What follows the prompt's line once something's typed or pasted into it, given whether
+    // completion's matches were showing.
+    void lineTyped(bool listed);
 
     // The keymap in operator-pending mode: the Normal mode's motions, the operator's own keys
     // again for the cursor's place (dd), and Escape, unless omap binds those keys. Made when

@@ -654,3 +654,64 @@ TEST_CASE("a chord named in Insert mode that would overlap another waits for a s
     CHECK(chords()[0].length == q / 4);
     t.type(U"\x1b");
 }
+
+TEST_CASE("Ctrl-v pastes a phrase at its prompt without entering it, and Ctrl-c copies the line")
+{
+    Phrases p;
+    std::string clipboard = "\"C\"2 \"F\"\r\n\"Bb\"\r\n";
+    p.ws.setClipboard({.write = [&](const std::string& text) { clipboard = text; },
+                       .read = [&] { return std::optional{clipboard}; }});
+    const auto ctrl = [&](char32_t key) { p.ws.handle(Key::typed(key, kCtrl), 0); };
+
+    p.type(U",p");
+    ctrl(U'c'); // nothing typed, so the clipboard is left alone
+    ctrl(U'v');
+    CHECK(p.promptText() == "\"C\"2 \"F\" \"Bb\"");
+    CHECK(p.ws.mode() == Mode::CommandLine);
+    CHECK(p.document.song().chordObjects(p.track).empty());
+    ctrl(U'c');
+    CHECK(clipboard == "\"C\"2 \"F\" \"Bb\"");
+    p.type(U"\n");
+    CHECK(p.document.song().chordObjects(p.track).size() == 3);
+
+    // Elsewhere Ctrl-v still selects a box.
+    ctrl(U'v');
+    CHECK(p.ws.mode() == Mode::Visual);
+}
+
+TEST_CASE("pasting into the palette narrows it, and an empty clipboard pastes nothing")
+{
+    Phrases p;
+    std::optional<std::string> clipboard;
+    p.ws.setClipboard({.write = {}, .read = [&] { return clipboard; }});
+    p.ws.handle(Key::typed(U'p', kCtrl), 0);
+    p.ws.handle(Key::typed(U'v', kCtrl), 0);
+    CHECK(p.promptText().empty());
+    clipboard = "font-bigger";
+    p.ws.handle(Key::typed(U'v', kCtrl), 0);
+    CHECK(p.promptText() == "font-bigger");
+    CHECK(p.shows(U"font-bigger"));
+}
+
+TEST_CASE("pasting into the inspector replaces the field's value, and Ctrl-c copies it")
+{
+    Phrases p;
+    std::string clipboard = "33\n";
+    p.ws.setClipboard({.write = [&](const std::string& text) { clipboard = text; },
+                       .read = [&] { return std::optional{clipboard}; }});
+    p.goTo(12 * p.q);
+    p.type(U"e");
+    REQUIRE(p.ws.mode() == Mode::CommandLine);
+    const auto& editor = p.ws.pianoRoll().inspectorEditor();
+    for (int i = 0; i < 12 && editor.heading() != "Velocity"; ++i)
+        p.ws.handle(Key::of(NamedKey::Tab), 0);
+    REQUIRE(editor.heading() == "Velocity");
+    p.ws.handle(Key::typed(U'c', kCtrl), 0);
+    CHECK(clipboard == "70");
+    clipboard = "33\n";
+    p.ws.handle(Key::typed(U'v', kCtrl), 0);
+    CHECK(editor.line().text() == U"33");
+    p.type(U"\n");
+    const auto& events = p.document.song().events(p.track).all();
+    CHECK(std::get<core::Note>(events.back().data).velocity == 33);
+}
