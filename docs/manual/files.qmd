@@ -349,6 +349,9 @@ beside its own file instead, so working on a song keeps you near it. Modal
 doesn't create the folder: if it's missing, Places marks it
 `(songfolder, not found)`.
 
+A path copied from elsewhere can be pasted with Ctrl-V. Windows' "Copy as path"
+puts quotes round it, which are taken off.
+
 Typing narrows the list. Tab completes the common part of matching names
 and then cycles through the choices. Completed folders end in `/` so you
 can keep completing inside them. You can also type an absolute path, or a

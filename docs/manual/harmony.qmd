@@ -232,6 +232,45 @@ The chord voicing transforms, `, x C`, work on chord objects too. There they
 change these settings instead of moving notes. `, x C n` over a selected
 progression turns Leading on for every chord that has one before it.
 
+### Keeping led chords in range {#sec-leading-range}
+
+Leading looks back only one chord, and over a long progression small moves add up.
+Take major chords round the cycle of fifths, all led:
+
+| Chord | Its notes |
+| --- | --- |
+| C | C4 E4 G4 |
+| F | C4 F4 A4 |
+| Bb | D4 F4 Bb4 |
+| Eb | Eb4 G4 Bb4 |
+
+Every change is as small as it can be, one note staying and the others moving a
+semitone or a tone, yet after three of them the whole chord is a minor third higher.
+Once round all twelve keys, the next C is an octave above the first. Real
+progressions wander less steadily, but they can still end up somewhere you didn't mean.
+
+A track can have a **voice-leading range** to hold them. `, t v` (**t**rack,
+**v**oice-leading) asks for the lowest and highest notes, such as `G3 G5`, and led
+chords on that track then stay between them. When the nearest voicing would go over
+the edge, the nearest one that fits is taken instead, so now and then a chord moves
+further than its neighbours do. `none` removes the range, and `:voice-leading-range G3 G5`
+sets one directly.
+
+The range belongs to the track because it describes the part: where a pad sits
+under a tune, or what an instrument can reach. It decides where Leading may put a
+chord, and nothing else. The first chord, and any with Leading off, stay where you
+put them, and notes you play or enter are never moved. Chord objects follow a
+new range at once. Ordinary notes voiced with `, x C n` keep to it when you give the
+command, and don't move if you change the range later.
+
+A range too narrow for a chord doesn't stop it being led. It goes outside as little
+as it can, and the message row says how many chords did. An octave and a half
+or more leaves room for most.
+
+The pitches are those the piano roll shows, before the track's Transpose. In the
+Tracks view or the arrangement, `V` over several tracks and `, t v` gives them all the same
+range, leaving out percussion tracks.
+
 ## Altered dominants {#sec-altered}
 
 Most symbols name every note of a chord. `G7alt` does not. It says that the chord is a

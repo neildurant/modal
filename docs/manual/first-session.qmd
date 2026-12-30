@@ -220,6 +220,13 @@ Tab completes command names and arguments. Up and Down recall commands
 from the current session, and Escape abandons the line being typed. These
 facilities make the command line useful even when the spelling is unfamiliar.
 
+Ctrl-V pastes text copied from another program, and Ctrl-C copies the whole line.
+They work wherever you type into a line: here, at a question, in the
+palette and in the inspector's fields. Line breaks in what you paste become
+spaces, so nothing runs until you press Enter. When you aren't typing into a
+line, Ctrl-V has its other use, starting a box selection in the arrangement and
+the piano roll.
+
 Live application settings are not automatically saved as startup preferences.
 The `modalrc` configuration file holds commands to run at startup; the full
 manual will explain how to keep chosen settings there. MIDI port preferences

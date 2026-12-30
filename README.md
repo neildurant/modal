@@ -105,6 +105,7 @@ At the top of the ruler, above the tracks, is the section strip: `gs` (or `k` fr
 | `, x M` | Change mode: the notes and chord objects into another scale on the same tonic by degree, C major to C minor or dorian; `minor` offered from major, Tab listing the scales; asks whether the song's key follows; `:mode dorian key=C major harmony=yes` |
 | `, x v` then `a` `b` `C` `E` | Chords: accent the top note (10), balance by pitch from bottom to top (`70-95`, or `95-70` for the bass), compress or expand within each chord (50%); `:chord-accent`, `:chord-balance`, `:chord-compress`, `:chord-expand` |
 | `, x C` | Chord voicing, each chord's notes moved by octaves: `k` `j` invert up and down, `2` `3` drop-2 and drop-3, `c` close, `o` spread (open), `n` each chord nearest the one before; `s` the settings panel, Inversion, Shape and Leading heard as they're stepped; `:voice-invert 2`, `:voice-drop 3`, `:voice-nearest`, `:voice 1 shape=drop-2` |
+| `, t v` | The track's voice-leading range (`:voice-leading-range G3 G5`, or `none`): the lowest and highest notes that led chord objects, and chords voiced with `, x C n`, keep between |
 | `, h k` `t` `d` | The song's keys, shown in a strip of the ruler: set one, transpose it, delete its change; notes are named by them, and transposing every pitched track asks whether the key moves too |
 | `, s k` | Find a section's key from its notes and set it: at once where it's clear, asking with the likely keys first where it isn't, and saying where the key seems to change; in Visual mode, for each section selected |
 | `, T c` | The chord-name lane: a row in the ruler naming the chords the cursor's track plays |
@@ -172,6 +173,7 @@ Whole-track paste initially requires the same PPQN and section names/order/lengt
 | `Ctrl-Shift-h` `Ctrl-Shift-l` (or the arrows) | In the arrangement and the piano roll, a page earlier or later, the cursor staying in place on screen |
 | `zz` | Centre the cursor |
 | `Ctrl-p`, `, :` | The command palette: type part of a command's name, what it does or its keys, Enter runs it, Tab puts it on the `:` prompt; `@` first searches sections, `#` tracks (the conductor first), `'` labels, `?` settings |
+| `Ctrl-v` `Ctrl-c` in a line or field | Paste the clipboard's text, line breaks as spaces; copy the whole line |
 | `Ctrl-+` `Ctrl--` `Ctrl-0` | Text bigger, smaller, or back to its configured size |
 | Space, Shift-Space | Play from the play-from marker (the ▶ in the margin), or stop where it is, the cursor landing there; Shift-Space stops and goes back to where the cursor was |
 | `m Space`, `Ctrl-Space` | Put the play-from marker at the cursor; or put it there and play |

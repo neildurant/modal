@@ -221,8 +221,10 @@ A note on its own is left alone, so a melody over the chords is untouched.
   pianist would play them. The first chord
   follows the last one before the target; with none before it, it stays as
   played. Where two voicings move equally little, Nearest takes the one
-  nearer the chord as played, so a long progression does not drift up or down
-  the keyboard.
+  nearer the chord as played.
+
+Over a long progression, chords led this way can still climb or sink. A track's
+voice-leading range, `, t v`, holds them between two notes (@sec-leading-range).
 
 The voicings are in the transform menu's **C**hord voicing group, `, x C`:
 `k` inverts up and `j` down, as up and down elsewhere; `2` and `3` are drop-2
