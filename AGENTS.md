@@ -76,7 +76,7 @@ docs/           status.md (the handoff), schedule.md (the ongoing milestone plan
                 design.md (the design as it is),
                 decisions.md (how it was decided, dated), grammar.md, configuration.md
                 and tools.md (for users)
-assets/         fonts, the built-in modalrc and themes, built into the program
+assets/         fonts, the built-in modalrc and themes, built into the program, and its icon
 cmake/          the step that builds files from assets/ into the program
 src/core/       engine library: song model, scheduler, recorder, file I/O (no UI dependencies)
 src/platform/   MIDI backend interface and implementations, threads, timers, config directory

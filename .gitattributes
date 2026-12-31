@@ -2,3 +2,4 @@
 *.bat text eol=crlf
 *.mid binary
 *.ttf binary
+*.ico binary
