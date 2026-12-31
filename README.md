@@ -15,7 +15,7 @@ Early: it plays, opens, edits and saves songs, but it isn't yet ready for making
 
 ![The event list, playing](docs/screenshot.png)
 
-The ongoing milestone plan, progress checkboxes and unscheduled ideas are in [docs/schedule.md](docs/schedule.md). See [docs/design.md](docs/design.md) for behaviour and architecture, [docs/grammar.md](docs/grammar.md) for editing keys, and [docs/status.md](docs/status.md) for the current handoff and validation results.
+The ongoing milestone plan, progress checkboxes and unscheduled ideas are in [docs/schedule.md](docs/schedule.md), and completed milestones in [docs/schedule-archive.md](docs/schedule-archive.md). See [docs/design.md](docs/design.md) for behaviour and architecture, [docs/grammar.md](docs/grammar.md) for editing keys, and [docs/status.md](docs/status.md) for the current handoff and validation results.
 
 ## Building
 

@@ -3,7 +3,7 @@
 The manual is a Quarto book: the same `.qmd` chapter files produce a website and
 a continuous PDF. The initial draft follows the accepted sample chapters'
 explanatory style; remaining review and work states belong in
-[the schedule](../schedule.md#user-manual).
+[the schedule](../schedule.md).
 
 ## Build
 
