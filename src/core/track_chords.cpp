@@ -278,17 +278,15 @@ std::vector<Tick> harmonyChanges(const ChordSource& source, Tick from, Tick to,
     std::ranges::sort(all);
     const auto repeated = std::ranges::unique(all);
     all.erase(repeated.begin(), repeated.end());
-    const auto first = std::ranges::lower_bound(all, from);
-    std::vector<Tick> changes;
+    auto first = std::ranges::lower_bound(all, from);
     if (first != all.begin() &&
         std::ranges::any_of(
             sounds, [&](const auto& sound)
             { return sound.first >= *(first - 1) && sound.first < from && sound.second > from; }))
     {
-        changes.push_back(*(first - 1));
+        --first;
     }
-    changes.insert(changes.end(), first, std::ranges::lower_bound(all, to));
-    return changes;
+    return {first, std::ranges::lower_bound(all, std::max(from, to))};
 }
 
 bool TrackChordCache::Entry::operator==(const Entry& other) const
