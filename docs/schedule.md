@@ -189,6 +189,7 @@ Resolve the related [design questions](design.md#to-decide) before implementatio
 - [ ] **To do** — MIDI-export marker options, including labels as markers for programs that ignore cue points.
 - [ ] **To do** — Remaining settings, performance review and necessary improvements.
 - [ ] **To do** — Documentation, command reference and configuration examples.
+- [ ] **To do** — The program's icon on Linux: for its window, on X11 and Wayland, and in the desktop's menus, as Windows has it (asked for 31 December 2026). See [decisions.md](decisions.md#the-icon-31-december-2026).
 - [ ] **To do** — Complete outstanding desktop and hardware validation.
 
 The version-1 completion point is here. Backups are earlier, in milestone 10. Reliability fixes land when needed. Review command-line polling and separation of specification from historical notes during polish.
