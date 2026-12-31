@@ -6,11 +6,11 @@
 #include <modal/core/controllers.hpp>
 #include <modal/core/event_query.hpp>
 #include <modal/core/note_fraction.hpp>
-#include <modal/core/pedal_span.hpp>
 #include <modal/core/pedalling.hpp>
 #include <modal/core/pitch.hpp>
 #include <modal/core/ramp.hpp>
 #include <modal/core/section_keys.hpp>
+#include <modal/core/track_chords.hpp>
 #include <modal/core/transforms.hpp>
 #include <modal/ui/event_text.hpp>
 #include <modal/ui/frame.hpp>
@@ -3443,13 +3443,13 @@ bool Workspace::pedalAsked(std::string_view op, const OperatorTarget& target,
         {
             return std::vector<core::Tick>{};
         }
-        return core::pedalChanges({.start = from,
-                                   .length = to - from,
-                                   .follow = core::PedalSpan::Follow::Harmony,
-                                   .together = window},
-                                  {events, song.chordObjects(track->id()), song.meter(track->id()),
-                                   std::max<core::Tick>(track->grid.toTicks(song.ppqn()), 1),
-                                   sections, tempo});
+        return core::harmonyChanges(
+            {.events = events,
+             .objects = song.chordObjects(track->id()),
+             .meter = song.meter(track->id()),
+             .grid = std::max<core::Tick>(track->grid.toTicks(song.ppqn()), 1),
+             .sections = sections},
+            from, to, together);
     };
     // What it does, for the undo step, and to each track's events.
     std::string title;

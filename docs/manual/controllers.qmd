@@ -547,7 +547,31 @@ and leave the pedal alone. Pedalling is for what is heard, so Re-pedal takes
 its chord changes, and Each bar or beat the stretch it pedals, only from
 notes that play, leaving muted notes out (@sec-muting-events).
 
-Their **Lift at** and **Press at** are times in milliseconds from each
+Re-pedal also asks what to **Follow**, because not every note is a new
+chord:
+
+- **`struck`** changes the pedal at everything struck, a single note as much
+  as a full chord. It suits plain chords, and passages with a tune of their
+  own, whose notes would run together under one long pedal.
+- **`harmony`** changes it only where the chord changes, holding it through
+  passing notes and the same chord struck again. It suits chords with
+  occasional notes moving between them.
+
+Suppose C major is held for a bar while D, E and F pass above it, and F
+major follows in the next. `struck` lifts the pedal at each of the passing
+notes; `harmony` presses it once for the C and once for the F. Try both while
+the passage plays: press `, x P r`, choose the target, then use Up and Down on
+Follow. The panel remembers the one you keep.
+
+The harmony is found by the rules of thumb that name chords in the ruler
+(@sec-chord-lane), so it will sometimes hear a change you didn't mean, or
+miss one. The result is ordinary sustain events, which you can correct in
+the lane. If you edit the notes afterwards, re-pedal the bars you changed.
+Where no chord is found, `harmony` leaves the pedalling alone. Neither choice
+suits chords meant to be short: a pedal would hold them on.
+
+**Lift at** and **Press at**, which Re-pedal, Re-time and Each bar or beat
+all ask for, are times in milliseconds from each
 chord change, earlier ones negative. The defaults, from `pedallift` and
 `pedaldown`, are −10 ms and 60 ms: the pedal lifts just before the new
 chord, clearing the old harmony, and goes down again just after it, so the

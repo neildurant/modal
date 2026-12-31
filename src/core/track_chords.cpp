@@ -238,6 +238,59 @@ TrackChords findTrackChords(const ChordSource& source,
     return result;
 }
 
+std::vector<Tick> harmonyChanges(const ChordSource& source, Tick from, Tick to,
+                                 const std::function<bool(Tick first, Tick tick)>& together)
+{
+    // What's heard, a note or a chord object, from its start to its end, in order of start.
+    std::vector<std::pair<Tick, Tick>> sounds;
+    EventList notes; // without the sustain
+    for (const auto& event : source.events.all())
+    {
+        if (const auto* note = std::get_if<Note>(&event.data); note != nullptr && !event.muted)
+        {
+            notes.insert(event);
+            sounds.emplace_back(event.tick, event.tick + note->duration);
+        }
+    }
+    for (const auto& object : source.objects)
+    {
+        if (!object.muted)
+        {
+            sounds.emplace_back(object.start, object.end());
+        }
+    }
+    std::ranges::stable_sort(sounds, {}, &std::pair<Tick, Tick>::first);
+    const auto found = findTrackChords({.events = notes,
+                                        .objects = source.objects,
+                                        .meter = source.meter,
+                                        .grid = source.grid,
+                                        .sections = source.sections},
+                                       together);
+    std::vector<Tick> all;
+    for (const auto& chord : found.chords)
+    {
+        // The finder puts a chord on its grid line; this is when it's played.
+        const auto played = std::ranges::find_if(
+            sounds, [&](const auto& sound)
+            { return nearestGridLine(source.meter, sound.first, source.grid) == chord.start; });
+        all.push_back(played != sounds.end() ? played->first : chord.start);
+    }
+    std::ranges::sort(all);
+    const auto repeated = std::ranges::unique(all);
+    all.erase(repeated.begin(), repeated.end());
+    const auto first = std::ranges::lower_bound(all, from);
+    std::vector<Tick> changes;
+    if (first != all.begin() &&
+        std::ranges::any_of(
+            sounds, [&](const auto& sound)
+            { return sound.first >= *(first - 1) && sound.first < from && sound.second > from; }))
+    {
+        changes.push_back(*(first - 1));
+    }
+    changes.insert(changes.end(), first, std::ranges::lower_bound(all, to));
+    return changes;
+}
+
 bool TrackChordCache::Entry::operator==(const Entry& other) const
 {
     // All but the chords found from them.

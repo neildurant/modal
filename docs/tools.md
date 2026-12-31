@@ -95,7 +95,7 @@ build/windows-msvc/tests/Release/modal_tests.exe "[.timing]"
 
 Two hidden tests print the chords found in recorded music, for tuning the rules `, h f` and the chord-name lane share. Neither passes or fails by what it finds.
 
-`[.pedalling]` reads a MIDI file, named by `MODAL_PEDAL_FILE`, and compares the sustain pedalling played on each track with the changes followed pedalling would make, by harmony and by everything struck: how many pedal changes match, how many would by luck, and where the lifts and presses fall. A lift matches from `MODAL_PEDAL_FROM` to `MODAL_PEDAL_TO` milliseconds after a change (-250 to 50 unless given).
+`[.pedalling]` reads a MIDI file, named by `MODAL_PEDAL_FILE`, and compares the sustain pedalling played on each track with the changes re-pedalling would follow, by harmony and by everything struck: how many pedal changes match, how many would by luck, and where the lifts and presses fall. A lift matches from `MODAL_PEDAL_FROM` to `MODAL_PEDAL_TO` milliseconds after a change (-250 to 50 unless given).
 
 `[.chords]` reads a MIDI file and prints each track's chords bar by bar, as the lane names them, after each section's key as guessed from its notes and what `, s k` would say of it. It takes its settings from environment variables:
 

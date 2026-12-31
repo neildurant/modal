@@ -75,9 +75,10 @@ TrackChords findTrackChords(const Song& song, TrackId id,
                             const std::function<bool(Tick first, Tick tick)>& together,
                             OwnChords own = {}, const TrackChordBars* before = nullptr);
 
-// What chords are found in, for a caller with notes other than a track's stored ones, as followed
-// pedalling has: its events, the chord objects among them, the meter, the grid their starts go to,
-// and where the song's sections start, its end last. What it refers to must outlast the call.
+// What chords are found in, for a caller with notes other than a track's stored ones, as
+// harmonyChanges() has: its events, the chord objects among them, the meter, the grid their starts
+// go to, and where the song's sections start, its end last. What it refers to must outlast the
+// call.
 struct ChordSource
 {
     const EventList& events;
@@ -89,6 +90,14 @@ struct ChordSource
 TrackChords findTrackChords(const ChordSource& source,
                             const std::function<bool(Tick first, Tick tick)>& together,
                             OwnChords own = {}, const TrackChordBars* before = nullptr);
+
+// Where the harmony changes from one tick up to another, rising, for re-pedalling to follow
+// (decided 31 December 2026): where each chord found in the source starts, a chord struck again
+// as it was being none, after the one before the stretch where that still sounds as it starts.
+// Each is where its first note is played, not its grid line. The sustain already there is
+// ignored, as these changes are to decide it.
+std::vector<Tick> harmonyChanges(const ChordSource& source, Tick from, Tick to,
+                                 const std::function<bool(Tick first, Tick tick)>& together);
 
 // Each track's chords as last found, for the lane to draw without finding them again: a track's
 // are found again only when what they're found from changes, its events, chord objects, meter,

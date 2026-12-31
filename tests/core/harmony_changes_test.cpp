@@ -2,10 +2,11 @@
 
 #include "support/ppqn.hpp"
 
-#include <modal/core/pedal_span.hpp>
 #include <modal/core/pedalling.hpp>
 #include <modal/core/smf.hpp>
 #include <modal/core/song.hpp>
+#include <modal/core/track_chords.hpp>
+#include <modal/core/transforms.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -15,9 +16,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <initializer_list>
 #include <iostream>
-#include <utility>
-#include <variant>
+#include <iterator>
+#include <numeric>
 #include <vector>
 
 using namespace modal::core;
@@ -26,147 +28,65 @@ using namespace std::chrono_literals;
 namespace
 {
 
-Event note(Tick tick, int pitch, Tick length)
-{
-    return {tick, Note{static_cast<std::uint8_t>(pitch), 100, length}};
-}
-
-Event sustain(Tick tick, bool down)
-{
-    return {tick, ControlChange{64, static_cast<std::uint8_t>(down ? 127 : 0)}};
-}
-
-using Changes = std::vector<std::pair<Tick, bool>>;
-
-Changes sustainOf(const EventList& events)
-{
-    Changes found;
-    for (const auto& event : events.all())
-    {
-        if (const auto* change = std::get_if<ControlChange>(&event.data);
-            change != nullptr && change->controller == 64)
-        {
-            found.emplace_back(event.tick, change->value >= 64);
-        }
-    }
-    return found;
-}
-
-// Eight bars of 4/4 at 120, a quarter being 500 ms, so that 125 ms is a sixteenth.
+// Eight bars of 4/4, notes a sixty-fourth apart counting as struck together.
 struct Fixture
 {
     Ppqn ppqn;
     Tick q = ppqn.quarter();
     MeterMap meter{ppqn};
-    TempoMap tempo{ppqn};
     std::vector<Tick> sections{0, 32 * q};
     EventList events{};
     std::vector<ChordObject> objects{};
 
-    void add(std::initializer_list<Event> added)
+    void note(Tick tick, int pitch, Tick length)
     {
-        for (const auto& event : added)
-        {
-            events.insert(event);
-        }
+        events.insert({tick, Note{static_cast<std::uint8_t>(pitch), 100, length}});
     }
     void chord(Tick tick, std::initializer_list<int> pitches, Tick length)
     {
         for (const auto pitch : pitches)
         {
-            events.insert(note(tick, pitch, length));
+            note(tick, pitch, length);
         }
     }
-    PedalMusic music() const { return {events, objects, meter, q / 4, sections, tempo}; }
-    // From a tick to another, lifting on each change and pressing a sixteenth after it.
-    PedalSpan span(Tick from, Tick to, PedalSpan::Follow follow) const
+    std::vector<Tick> changes(Tick from, Tick to) const
     {
-        PedalSpan made{.start = from, .length = to - from, .follow = follow};
-        made.lift = 0ms;
-        made.press = 125ms;
-        return made;
-    }
-    Changes pedalled(std::vector<PedalSpan> spans) const
-    {
-        return sustainOf(withPedalSpans(music(), spans));
+        return harmonyChanges({.events = events,
+                               .objects = objects,
+                               .meter = meter,
+                               .grid = q / 4,
+                               .sections = sections},
+                              from, to,
+                              [&](Tick first, Tick tick) { return tick - first <= q / 16; });
     }
 };
 
-constexpr auto kHarmony = PedalSpan::Follow::Harmony;
-constexpr auto kStruck = PedalSpan::Follow::Struck;
+using Ticks = std::vector<Tick>;
 
 } // namespace
 
-TEST_CASE("followed pedalling holds through a chord struck again and a tune over it")
+TEST_CASE("the harmony doesn't change for a chord struck again or a tune over it")
 {
     Fixture f{MODAL_ANY_PPQN()};
     const auto q = f.q;
     f.chord(0, {48, 52, 55}, 2 * q); // C, struck twice under a tune
     f.chord(2 * q, {48, 52, 55}, 2 * q);
-    f.add({note(q, 76, q), note(3 * q, 79, q)});
+    f.note(q, 76, q);
+    f.note(3 * q, 79, q);
     f.chord(4 * q, {48, 53, 57}, 4 * q); // F/C
-
-    CHECK(f.pedalled({f.span(0, 8 * q, kHarmony)}) ==
-          Changes{{q / 4, true}, {4 * q, false}, {4 * q + q / 4, true}, {8 * q, false}});
-    // Each strike is a change for the other.
-    CHECK(pedalChanges(f.span(0, 8 * q, kStruck), f.music()) ==
-          std::vector<Tick>{0, q, 2 * q, 3 * q, 4 * q});
+    CHECK(f.changes(0, 8 * q) == Ticks{0, 4 * q});
 }
 
-TEST_CASE("followed pedalling goes by when a chord is played, not its grid line")
+TEST_CASE("a change of harmony is where its chord is played, not its grid line")
 {
     Fixture f{MODAL_ANY_PPQN()};
     const auto q = f.q;
-    const auto late = q / 16;
     f.chord(0, {48, 52, 55}, 4 * q);
-    f.chord(4 * q - late, {53, 57, 60}, 4 * q);
-    CHECK(pedalChanges(f.span(0, 8 * q, kHarmony), f.music()) ==
-          std::vector<Tick>{0, 4 * q - late});
+    f.chord(4 * q - q / 16, {53, 57, 60}, 4 * q);
+    CHECK(f.changes(0, 8 * q) == Ticks{0, 4 * q - q / 16});
 }
 
-TEST_CASE("followed pedalling hides the sustain beneath it and leaves what's around it")
-{
-    Fixture f{MODAL_ANY_PPQN()};
-    const auto q = f.q;
-    f.chord(4 * q, {48, 52, 55}, 4 * q);
-    f.add({sustain(q, true), sustain(5 * q, false), sustain(6 * q, true), sustain(10 * q, false)});
-    const auto follow = GENERATE(kHarmony, kStruck);
-    const auto span = f.span(4 * q, 8 * q, follow);
-    // Lifted where the span starts and pressed again where it ends, as what's around it had it.
-    CHECK(
-        f.pedalled({span}) ==
-        Changes{{q, true}, {4 * q, false}, {4 * q + q / 4, true}, {8 * q, true}, {10 * q, false}});
-    auto muted = span;
-    muted.muted = true;
-    CHECK(withPedalSpans(f.music(), std::vector{muted}) == f.events);
-}
-
-TEST_CASE("a muted pedal event is not taken for the pedal being down around a span")
-{
-    Fixture f{MODAL_ANY_PPQN()};
-    const auto q = f.q;
-    f.chord(4 * q, {48, 52, 55}, 2 * q);
-    auto press = sustain(q, true);
-    press.muted = true;
-    f.add({press});
-    CHECK(f.pedalled({f.span(4 * q, 8 * q, kStruck)}) ==
-          Changes{{q, true}, {4 * q + q / 4, true}, {6 * q, false}});
-}
-
-TEST_CASE("touching pedal spans run on, each change by its own span's settings")
-{
-    Fixture f{MODAL_ANY_PPQN()};
-    const auto q = f.q;
-    f.chord(0, {48, 52, 55}, 2 * q);
-    f.chord(4 * q, {53, 57, 60}, 2 * q);
-    auto second = f.span(4 * q, 8 * q, kStruck);
-    second.lift = -125ms;
-    second.press = 250ms;
-    CHECK(f.pedalled({f.span(0, 4 * q, kStruck), second}) ==
-          Changes{{q / 4, true}, {4 * q - q / 4, false}, {4 * q + q / 2, true}, {6 * q, false}});
-}
-
-TEST_CASE("followed pedalling takes a chord still sounding as it starts, and chord objects")
+TEST_CASE("changes of harmony take a chord still sounding as they start, and chord objects")
 {
     Fixture f{MODAL_ANY_PPQN()};
     const auto q = f.q;
@@ -176,42 +96,29 @@ TEST_CASE("followed pedalling takes a chord still sounding as it starts, and cho
     object.length = 4 * q;
     object.chord = *parseChord("F");
     f.objects.push_back(object);
-    const auto follow = GENERATE(kHarmony, kStruck);
-    CHECK(f.pedalled({f.span(2 * q, 8 * q, follow)}) ==
-          Changes{{2 * q, true}, {4 * q, false}, {4 * q + q / 4, true}, {8 * q, false}});
+    CHECK(f.changes(2 * q, 8 * q) == Ticks{0, 4 * q});
+    CHECK(f.changes(4 * q, 8 * q) == Ticks{4 * q}); // the C has ended
     f.objects.front().muted = true;
-    CHECK(pedalChanges(f.span(4 * q, 8 * q, follow), f.music()).empty());
+    CHECK(f.changes(4 * q, 8 * q).empty());
 }
 
-TEST_CASE("followed pedalling keeps its milliseconds when the tempo changes")
+TEST_CASE("changes of harmony are the same whatever the sustain already there")
 {
     Fixture f{MODAL_ANY_PPQN()};
     const auto q = f.q;
-    f.chord(0, {48, 52, 55}, 4 * q);
-    const auto span = f.span(0, 4 * q, kStruck);
-    CHECK(f.pedalled({span}).front() == std::pair{q / 4, true});
-    f.tempo = TempoMap{f.ppqn, Tempo{1'000'000}};
-    CHECK(f.pedalled({span}).front() == std::pair{q / 8, true});
+    f.chord(0, {48, 52, 55}, q);
+    f.chord(4 * q, {53, 57, 60}, q);
+    const auto without = f.changes(0, 8 * q);
+    CHECK(without == Ticks{0, 4 * q});
+    f.events.insert({0, ControlChange{64, 127}});
+    CHECK(f.changes(0, 8 * q) == without);
 }
 
-TEST_CASE("a pedal span's settings are checked")
-{
-    PedalSpan span{.start = 0, .length = 10};
-    CHECK(span.valid());
-    span.lift = span.press;
-    CHECK_FALSE(span.valid());
-    span.lift = -1001ms;
-    CHECK_FALSE(span.valid());
-    CHECK_FALSE(PedalSpan{.start = 0, .length = 0}.valid());
-    CHECK_FALSE(PedalSpan{.start = 0, .length = 4}.overlaps({.start = 4, .length = 4}));
-    CHECK(PedalSpan{.start = 0, .length = 5}.overlaps({.start = 4, .length = 4}));
-}
-
-// Compares followed pedalling with the pedalling played, for each track of a MIDI file that has
-// some: MODAL_PEDAL_FILE names the file. The span covers the whole track. A pedal change played,
+// Compares the changes re-pedalling follows, the harmony's or everything struck, with the
+// pedalling played on each track of a MIDI file: MODAL_PEDAL_FILE names it. A pedal change played,
 // a lift with a press soon after, matches a change it comes from MODAL_PEDAL_FROM to MODAL_PEDAL_TO
 // milliseconds after (-250 to 50 unless given).
-TEST_CASE("a MIDI file's pedalling as played beside followed pedalling", "[.pedalling]")
+TEST_CASE("a MIDI file's pedalling as played beside what re-pedalling follows", "[.pedalling]")
 {
     const char* file = std::getenv("MODAL_PEDAL_FILE");
     REQUIRE(file != nullptr);
@@ -244,8 +151,28 @@ TEST_CASE("a MIDI file's pedalling as played beside followed pedalling", "[.peda
         {
             continue;
         }
-        const PedalMusic music{
-            events, {}, song.meter(track->id()), track->grid.toTicks(song.ppqn()), sections, tempo};
+        const auto together = [&](Tick first, Tick tick)
+        { return tempo.toTime(tick) - tempo.toTime(first) <= 30ms; };
+        const auto harmony = [&]
+        {
+            return harmonyChanges({.events = events,
+                                   .objects = {},
+                                   .meter = song.meter(track->id()),
+                                   .grid = track->grid.toTicks(song.ppqn()),
+                                   .sections = sections},
+                                  0, song.end(), together);
+        };
+        const auto struck = [&]
+        {
+            std::vector<std::size_t> every(events.size());
+            std::iota(every.begin(), every.end(), std::size_t{0});
+            std::vector<Tick> starts;
+            for (const auto& chord : chordsOf(events, every, together))
+            {
+                starts.push_back(chordStart(events, chord));
+            }
+            return starts;
+        };
         std::cout << "\n== " << track->name << ": " << notes << " notes, pedal down "
                   << regions.size() << " times\n";
         // Where the pedal was changed: pressed again within a second of its lift.
@@ -257,12 +184,10 @@ TEST_CASE("a MIDI file's pedalling as played beside followed pedalling", "[.peda
                 changed.push_back(regions[i - 1].end);
             }
         }
-        for (const auto follow : {kHarmony, kStruck})
+        for (const bool byHarmony : {true, false})
         {
-            const PedalSpan span{.start = 0, .length = song.end(), .follow = follow};
-            const auto changes = pedalChanges(span, music);
             const auto began = std::chrono::steady_clock::now();
-            const auto made = withPedalSpans(music, std::vector{span});
+            const auto changes = byHarmony ? harmony() : struck();
             const std::chrono::duration<double, std::milli> took =
                 std::chrono::steady_clock::now() - began;
             // Whether the pedal lifted at a time goes with a change, a player often lifting before
@@ -314,10 +239,10 @@ TEST_CASE("a MIDI file's pedalling as played beside followed pedalling", "[.peda
                     extra.push_back(change);
                 }
             }
-            std::cout << "  " << (follow == kHarmony ? "harmony" : "struck ") << ": "
-                      << changes.size() << " changes in " << took.count() << " ms; " << matched
-                      << " of " << changed.size() << " pedal changes played matched; "
-                      << std::lround(lucky) << " by luck; " << through << " of " << during
+            std::cout << "  " << (byHarmony ? "harmony" : "struck ") << ": " << changes.size()
+                      << " changes in " << took.count() << " ms; " << matched << " of "
+                      << changed.size() << " pedal changes played matched; " << std::lround(lucky)
+                      << " by luck; " << through << " of " << during
                       << " changes where the pedal was held\n";
             // Where the lifts and presses played fall from the nearest change.
             const auto spread = [&](const char* what, const std::vector<Tick>& ticks)
@@ -353,7 +278,7 @@ TEST_CASE("a MIDI file's pedalling as played beside followed pedalling", "[.peda
             }
             spread("lifts", changed);
             spread("presses", presses);
-            if (follow == kHarmony)
+            if (byHarmony)
             {
                 const auto bars = [&](const char* what, const std::vector<Tick>& ticks)
                 {
@@ -376,7 +301,6 @@ TEST_CASE("a MIDI file's pedalling as played beside followed pedalling", "[.peda
                 bars("played but not followed", missed);
                 bars("followed but held through", extra);
             }
-            CHECK(made.size() > 0);
         }
     }
 }

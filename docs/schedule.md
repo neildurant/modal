@@ -549,13 +549,10 @@ Deliver in this order, building on linear recording:
     - [x] **Done** — Step 1: in the core: the range, saved with the song in format 4, and followed by led chord objects and chords of notes. Tests. Internal.
     - [x] **Done** — Step 2: `, t v` and `:voice-leading-range`. Accepted on trial 30 December 2026.
     - [x] **Done** — Step 3: grammar, README and the manual. Accepted on review 30 December 2026.
-- [ ] **Doing** — Pedalling that follows chord changes over a range. Adjust the lift and re-pedal gap, hear it follow changes to the music, and bake the result into explicit sustain events (plan agreed 31 December 2026, to be dropped if it proves impractical). See [design.md](design.md#midi-transforms) and [decisions.md](decisions.md#followed-pedalling-31-december-2026).
-    - [x] **Done** — Step 1: in the core: the span, the changes it follows and the sustain it makes, compared with pedalling as played in recorded songs, and timed. Tests. Internal.
-    - [ ] **Doing** — Step 1b: Follow, `struck` or `harmony`, in `, x P r`, to hear whether following the harmony is musical before building the rest. Awaiting trial; its manual to follow.
-    - [ ] **To do** — Step 2: in the song: section edits, copying, saving (format 5, only for songs with one), playback, MIDI export, Freeze and merging. Tests. Internal.
-    - [ ] **To do** — Step 3: its look in the sustain lane, chosen from renders.
-    - [ ] **To do** — Step 4: `, x P f` and `, x P F`, the settings, and editing it in the lane. Trial.
-    - [ ] **To do** — Step 5: grammar, README and the manual. Review.
+- [x] **Done** — Pedalling that follows chord changes: re-pedalling by harmony, the live version dropped after trial (31 December 2026). See [design.md](design.md#midi-transforms) and [decisions.md](decisions.md#re-pedalling-by-harmony-and-live-pedalling-dropped-31-december-2026).
+    - [x] **Done** — Step 1: in the core: where the harmony changes (`harmonyChanges`), compared with pedalling as played. Tests. Internal.
+    - [x] **Done** — Step 2: Follow, `struck` or `harmony`, in `, x P r`. Accepted on trial 31 December 2026.
+    - [x] **Done** — Step 3: grammar, README and the manual.
 - [ ] **To do** — Polyrhythm spans: fill a range with n evenly spaced notes against the bar, e.g. 5 against 4 or 7 over two bars, as a starting rhythm.
 - [ ] **To do** — Transpose by relative intervals: (+m3, +5, −M2) in place of chromatic intervals.
 
