@@ -139,7 +139,7 @@ Put each sub-step on its own indented checklist line with an explicit **To do**,
 - [x] **Done** — Pedalling that follows chord changes: re-pedalling by harmony, the live version dropped after trial (31 December 2026). See [design.md](design.md#midi-transforms) and [decisions.md](decisions.md#re-pedalling-by-harmony-and-live-pedalling-dropped-31-december-2026).
     - [x] **Done** — Step 1: in the core: where the harmony changes (`harmonyChanges`), compared with pedalling as played. Tests. Internal.
     - [x] **Done** — Step 2: Follow, `struck` or `harmony`, in `, x P r`. Accepted on trial 31 December 2026.
-    - [x] **Done** — Step 3: grammar, README and the manual.
+    - [x] **Done** — Step 3: grammar, README and the manual. Accepted on review 31 December 2026.
 - [ ] **To do** — Polyrhythm spans: fill a range with n evenly spaced notes against the bar, e.g. 5 against 4 or 7 over two bars, as a starting rhythm.
 - [ ] **To do** — Transpose by relative intervals: (+m3, +5, −M2) in place of chromatic intervals.
 
