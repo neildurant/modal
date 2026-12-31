@@ -51,13 +51,31 @@ TrackChords findTrackChords(const Song& song, TrackId id,
                             const std::function<bool(Tick first, Tick tick)>& together,
                             OwnChords own, const TrackChordBars* before)
 {
-    TrackChords result;
     const auto track = song.track(id);
     if (!track || track->percussion)
     {
-        return result;
+        return {};
     }
-    const auto& events = song.events(id);
+    // Where the song's sections start, and its end, as the finder keeps each chord within one.
+    std::vector<Tick> sections;
+    for (std::size_t s = 0; s <= song.sections().size(); ++s)
+    {
+        sections.push_back(song.sectionStart(s));
+    }
+    return findTrackChords({.events = song.events(id),
+                            .objects = song.chordObjects(id),
+                            .meter = song.meter(id),
+                            .grid = std::max<Tick>(track->grid.toTicks(song.ppqn()), 1),
+                            .sections = sections},
+                           together, own, before);
+}
+
+TrackChords findTrackChords(const ChordSource& source,
+                            const std::function<bool(Tick first, Tick tick)>& together,
+                            OwnChords own, const TrackChordBars* before)
+{
+    TrackChords result;
+    const auto& events = source.events;
     const auto all = events.all();
     std::vector<std::size_t> notes;
     for (std::size_t i = 0; i < all.size(); ++i)
@@ -67,7 +85,7 @@ TrackChords findTrackChords(const Song& song, TrackId id,
             notes.push_back(i);
         }
     }
-    const auto objects = song.chordObjects(id);
+    const auto objects = source.objects;
     std::vector<LaneChord> chords;
     std::vector<ChordVoicing> voicings; // how each is voiced where it starts
     for (const auto& object : objects)
@@ -80,14 +98,9 @@ TrackChords findTrackChords(const Song& song, TrackId id,
     }
     if (!notes.empty())
     {
-        // Where the song's sections start, and its end, as the finder keeps each chord within one.
-        std::vector<Tick> sections;
-        for (std::size_t s = 0; s <= song.sections().size(); ++s)
-        {
-            sections.push_back(song.sectionStart(s));
-        }
-        const auto& meter = song.meter(id);
-        const auto grid = std::max<Tick>(track->grid.toTicks(song.ppqn()), 1);
+        const auto sections = source.sections;
+        const auto& meter = source.meter;
+        const auto grid = source.grid;
         const auto snap = [&meter, grid](Tick tick) { return nearestGridLine(meter, tick, grid); };
         // Each note in the bar it was meant for, by its nearest grid line, as a downbeat's notes
         // are often played fractionally before the bar line (decided 23 December 2026). Snapping

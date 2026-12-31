@@ -1659,3 +1659,13 @@ Tried first: 25 major chords round the cycle of fifths, led, went from C4 to C6,
 - **A chord that fits nowhere goes outside least,** rather than refusing the passage or leaving the chord unled.
 - **Written pitches,** before Transpose, as those are what the piano roll shows.
 - **No column in the Tracks view,** which is wide already; `, t v` offers the range there is.
+
+## Followed pedalling (31 December 2026)
+
+Agreed as an experiment: no other sequencer is known to do it, and finding chords in real playing met difficulties enough in the chord-name lane. If it can't be made useful it's dropped, so the core is tried on recorded songs before the song format or any view changes.
+
+- **The harmony, not everything struck, by default.** Re-pedalling takes every note struck apart from the others as a chord change, so an arpeggio, or a tune over a held chord, lifts the pedal at each note. `struck` stays as the other choice, being exact where the harmony is found wrongly.
+- **Held through what has no name,** rather than lifted where the last named chord ends, which would leave dry gaps; it may blur a fast run.
+- **Changes from the notes as quantised,** rather than moving finished pedal events with the notes: a lift just before a chord would go with the chord before it.
+- **Its own times and chord window, and no chord names of the user's own,** so that a song doesn't sound different on another machine.
+- **Compared with pedalling as played** (31 December 2026), on the one recording to hand with any, *Behind The Lines*' keys: of its 223 pedal changes, 184 lift from 250 ms before to 50 ms after a harmony change, where luck would give 96, and 200 for `struck`, luck giving 117. Of the harmony changes where the pedal was in use, 119 of 303 were held through, and 175 of 375 for `struck`. So the harmony is followed well beyond luck and changes the pedal less needlessly than `struck`, but misses a few more. Half the lifts came more than 92 ms before the change, against Lift's default of -10, and half the presses more than 54 ms after it, near Press's 60. It's one player and one part, so the defaults stay until heard.

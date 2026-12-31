@@ -19,6 +19,7 @@ add_executable(modal_tests
     core/merge_test.cpp
     core/meter_map_test.cpp
     core/note_fraction_test.cpp
+    core/pedal_span_test.cpp
     core/pedalling_test.cpp
     core/chords_test.cpp
     core/pitch_test.cpp

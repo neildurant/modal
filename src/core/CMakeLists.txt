@@ -14,6 +14,7 @@ add_library(modal_core STATIC
     merge.cpp
     meter_map.cpp
     note_fraction.cpp
+    pedal_span.cpp
     pedalling.cpp
     armed_range.cpp
     controllers.cpp

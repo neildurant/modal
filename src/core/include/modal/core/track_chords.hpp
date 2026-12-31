@@ -75,6 +75,21 @@ TrackChords findTrackChords(const Song& song, TrackId id,
                             const std::function<bool(Tick first, Tick tick)>& together,
                             OwnChords own = {}, const TrackChordBars* before = nullptr);
 
+// What chords are found in, for a caller with notes other than a track's stored ones, as followed
+// pedalling has: its events, the chord objects among them, the meter, the grid their starts go to,
+// and where the song's sections start, its end last. What it refers to must outlast the call.
+struct ChordSource
+{
+    const EventList& events;
+    std::span<const ChordObject> objects;
+    const MeterMap& meter;
+    Tick grid = 1;
+    std::span<const Tick> sections;
+};
+TrackChords findTrackChords(const ChordSource& source,
+                            const std::function<bool(Tick first, Tick tick)>& together,
+                            OwnChords own = {}, const TrackChordBars* before = nullptr);
+
 // Each track's chords as last found, for the lane to draw without finding them again: a track's
 // are found again only when what they're found from changes, its events, chord objects, meter,
 // grid or percussion setting, the song's sections or tempo, the chord window or the user's own
