@@ -6,6 +6,7 @@
 #include <modal/core/controllers.hpp>
 #include <modal/core/event_query.hpp>
 #include <modal/core/note_fraction.hpp>
+#include <modal/core/pedal_span.hpp>
 #include <modal/core/pedalling.hpp>
 #include <modal/core/pitch.hpp>
 #include <modal/core/ramp.hpp>
@@ -1792,6 +1793,13 @@ bool Workspace::applyTransform(std::string_view name, const OperatorTarget& targ
         {
             answers.emplace_back("", said.amount);
         }
+        if (name == "transform-pedal-repedal" && givenAnswer(answers, "follow").empty() &&
+            !givenAnswer(answers, "lift").empty() && !givenAnswer(answers, "down").empty())
+        {
+            // Both times said everything before there was a choice of what to follow, so maps
+            // and macros giving them still run without being asked.
+            answers.emplace_back("follow", "struck");
+        }
         if (name == "transform-remap" && givenAnswer(answers, "type").empty())
         {
             // cc1, program 5 or C1 says which type it is, which isn't then asked.
@@ -3290,8 +3298,20 @@ bool Workspace::pedalAsked(std::string_view op, const OperatorTarget& target,
     auto pressAt = pedalPress_;
     std::chrono::milliseconds near{200};
     std::chrono::milliseconds flicker{30};
+    bool harmony = false; // re-pedalling where the harmony changes, not at everything struck
     for (const auto& [option, value] : said.options)
     {
+        if (option == "follow" && op == "transform-pedal-repedal")
+        {
+            if (value != "struck" && value != "harmony")
+            {
+                refuse("Not something to follow: " + value + "; type struck or harmony",
+                       MessageKind::Warning);
+                return true;
+            }
+            harmony = value == "harmony";
+            continue;
+        }
         const auto time = ms(value);
         const bool signedTime = option == "lift" || option == "down";
         if (!time || (!signedTime && (*time).count() < 0))
@@ -3408,6 +3428,29 @@ bool Workspace::pedalAsked(std::string_view op, const OperatorTarget& target,
         }
         return std::pair{from, to};
     };
+    // Where the harmony changes in a stretch, found in all the track's notes and chord objects,
+    // so that what's around the stretch is heard too; none on a percussion track.
+    std::vector<core::Tick> sections;
+    for (std::size_t s = 0; s <= song.sections().size(); ++s)
+    {
+        sections.push_back(song.sectionStart(s));
+    }
+    const auto harmonyChanges = [&](const core::EventList& events, const OperatorTarget::Part& part,
+                                    core::Tick from, core::Tick to)
+    {
+        const auto track = song.track(part.target.track);
+        if (!track || track->percussion || to <= from)
+        {
+            return std::vector<core::Tick>{};
+        }
+        return core::pedalChanges({.start = from,
+                                   .length = to - from,
+                                   .follow = core::PedalSpan::Follow::Harmony,
+                                   .together = window},
+                                  {events, song.chordObjects(track->id()), song.meter(track->id()),
+                                   std::max<core::Tick>(track->grid.toTicks(song.ppqn()), 1),
+                                   sections, tempo});
+    };
     // What it does, for the undo step, and to each track's events.
     std::string title;
     std::function<core::Transformed(const core::EventList&, const OperatorTarget::Part&)> change;
@@ -3421,7 +3464,8 @@ bool Workspace::pedalAsked(std::string_view op, const OperatorTarget& target,
             return true;
         }
         title = each ? "Pedal " + target.what + " afresh on each " + (beats ? "beat" : "bar")
-                     : "Re-pedal " + target.what + " at its chord changes";
+                     : "Re-pedal " + target.what +
+                           (harmony ? " where its harmony changes" : " at its chord changes");
         change = [&, each, beats](const core::EventList& events, const OperatorTarget::Part& taken)
         {
             // Pedalling follows what plays, so not muted notes (decided 7 December 2026).
@@ -3454,6 +3498,22 @@ bool Workspace::pedalAsked(std::string_view op, const OperatorTarget& target,
                 for (const auto i : notes)
                     end = std::max(end,
                                    events[i].tick + std::get<core::Note>(events[i].data).duration);
+                if (harmony)
+                {
+                    changes = harmonyChanges(events, part, from, to);
+                    if (changes.empty())
+                    {
+                        return core::Transformed{events}; // its pedalling left as it is
+                    }
+                    for (const auto& object : song.chordObjects(part.target.track))
+                    {
+                        if (!object.muted && object.start < to)
+                        {
+                            end = std::max(end, object.end());
+                        }
+                    }
+                    return core::repedal(events, from, to, changes, end, timing);
+                }
                 for (const auto& chord : core::chordsOf(events, notes, together))
                 {
                     changes.push_back(core::chordStart(events, chord));
@@ -3552,18 +3612,25 @@ bool Workspace::pedalAsked(std::string_view op, const OperatorTarget& target,
     // Chords to pedal for, or saying there are none, rather than clearing the pedal.
     if (op == "transform-pedal-repedal" || op == "transform-pedal-retime")
     {
-        const bool any = std::ranges::any_of(target.parts,
-                                             [&](const OperatorTarget::Part& part)
-                                             {
-                                                 const auto eventRead =
-                                                     core::targetEvents(song, part.target);
-                                                 const auto& events = *eventRead;
-                                                 const auto [from, to] = chordStretch(events, part);
-                                                 return !chordNotes(events, part, from, to).empty();
-                                             });
+        const bool any =
+            std::ranges::any_of(target.parts,
+                                [&](const OperatorTarget::Part& part)
+                                {
+                                    const auto eventRead = core::targetEvents(song, part.target);
+                                    const auto& events = *eventRead;
+                                    const auto [from, to] = chordStretch(events, part);
+                                    if (harmony)
+                                    {
+                                        return !harmonyChanges(events, part, from, to).empty();
+                                    }
+                                    return !chordNotes(events, part, from, to).empty();
+                                });
         if (!any)
         {
-            refuse("No chords in " + target.what + " to pedal", MessageKind::Warning);
+            refuse(harmony
+                       ? "No chords found in " + target.what + "; Follow struck pedals each note"
+                       : "No chords in " + target.what + " to pedal",
+                   MessageKind::Warning);
             return true;
         }
     }

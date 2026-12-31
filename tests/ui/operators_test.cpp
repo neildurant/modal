@@ -2544,6 +2544,65 @@ TEST_CASE("Filter's panel deletes controllers and pitch bend, starting from the 
     CHECK(controllers() == 4);
 }
 
+TEST_CASE("Re-pedalling can follow the harmony rather than everything struck")
+{
+    const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
+    Operating o{ppqn};
+    const auto q = o.q;
+    const auto lead = o.document.song().tracks()[1]->id();
+    // C struck twice under a tune in bar 1, F in bar 2.
+    o.document.edit(
+        "Chords", {},
+        [&](core::Song& song)
+        {
+            song.updateEvents(
+                lead,
+                [&](core::EventList& events)
+                {
+                    for (const auto& [at, pitches] : {std::pair{0 * q, std::array{48, 52, 55}},
+                                                      std::pair{2 * q, std::array{48, 52, 55}},
+                                                      std::pair{4 * q, std::array{53, 57, 60}}})
+                        for (const auto pitch : pitches)
+                            events.insert(
+                                {at, core::Note{static_cast<std::uint8_t>(pitch), 90, 2 * q}});
+                    events.insert({q, core::Note{76, 90, q}});
+                    events.insert({3 * q, core::Note{79, 90, q}});
+                });
+        });
+    o.ws.setLineHandler([&](const std::string& line) { o.registry.runLine(line); });
+    const auto pedal = [&]
+    {
+        std::vector<bool> downs;
+        for (const auto& event : o.document.song().events(lead).all())
+            if (const auto* cc = std::get_if<core::ControlChange>(&event.data))
+                downs.push_back(cc->value >= 64);
+        return downs;
+    };
+    // In place from opening, on Follow at struck: every chord and every note of the tune.
+    o.type(U"jgr2!!Pr");
+    CHECK(pedal().size() == 10);
+    o.press(NamedKey::Up);
+    CHECK(pedal() == std::vector{true, false, true, false}); // C, then F
+    o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
+    CHECK(pedal() == std::vector{true, false, true, false});
+    o.type(U"u");
+    CHECK(pedal().empty());
+    // Where no chord is found it says so, and leaves the pedalling as it was.
+    Operating other{ppqn};
+    other.ws.setLineHandler([&](const std::string& line) { other.registry.runLine(line); });
+    const auto bass = other.pedals();
+    other.type(U"gr4]b:repedal follow=harmony");
+    other.press(NamedKey::Enter);
+    CHECK(other.ws.message().starts_with("No chords found in "));
+    CHECK(other.pedals() == bass);
+    other.press(NamedKey::Escape);
+    other.press(NamedKey::Escape);
+    REQUIRE(other.ws.mode() == Mode::Normal);
+    other.type(U":repedal follow=chords lift=-10ms down=60ms");
+    other.press(NamedKey::Enter);
+    CHECK(other.ws.message() == "Not something to follow: chords; type struck or harmony");
+}
+
 TEST_CASE("The pedalling tools act on the range's time in the piano roll, where it takes notes")
 {
     const auto ppqn = GENERATE(core::kPpqn, core::Ppqn{96});
@@ -2565,7 +2624,8 @@ TEST_CASE("The pedalling tools act on the range's time in the piano roll, where 
     // pedal into the new chord, still lifted before it's pressed again; at or after the press,
     // refused.
     o.ws.setLineHandler([&](const std::string& line) { o.registry.runLine(line); });
-    o.type(U"2!!Pr"); // on Lift at
+    o.type(U"2!!Pr");       // on Follow
+    o.press(NamedKey::Tab); // on Lift at
     o.type(U"20ms");
     o.ws.handle(Key::of(NamedKey::Enter, kCtrl), 0);
     const auto held = o.pedals();
@@ -2575,6 +2635,7 @@ TEST_CASE("The pedalling tools act on the range's time in the piano roll, where 
     CHECK(held[2] == pedals[2]);
     // Stepping the lift up stops before the press, without a word; typed past it, refused.
     o.type(U"u2!!Pr");
+    o.press(NamedKey::Tab);
     for (int step = 0; step < 30; ++step)
         o.press(NamedKey::Up);
     CHECK(o.ws.message().empty());

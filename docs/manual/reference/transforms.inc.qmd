@@ -418,14 +418,15 @@ Remap a controller (cc1 to cc11), a note (C1 to D1) or program-change events (pr
 
 ## :repedal {#ref-transform-pedal-repedal}
 
-Re-pedal the range: its sustain replaced by a pedal down just after its first chord, lifted and pressed again around each chord change, and lifted as its last notes end; asking how long before and after.
+Re-pedal the range: its sustain replaced by a pedal down just after its first chord, lifted and pressed again around each chord change, and lifted as its last notes end; asking whether a change is anything struck or the harmony changing, and how long before and after.
 
-**Syntax:** `` :repedal [lift=-10ms] [down=60ms] ``.
+**Syntax:** `` :repedal [follow=struck|harmony] [lift=-10ms] [down=60ms] ``.
 
 **Choose before a target:** `` , c P r ``, `` , x P r ``.
 
 | Parameter | Enter takes | Form or choices |
 | --- | --- | --- |
+| `` follow `` | `` struck `` | `` struck / harmony `` |
 | `` lift `` | the pedallift setting | `` ms `` |
 | `` down `` | the pedaldown setting | `` ms `` |
 

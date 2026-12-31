@@ -718,16 +718,24 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
              .apply = &Workspace::remapAsked},
             {.name = "transform-pedal-repedal",
              .aliases = "repedal",
-             .usage = "[lift=-10ms] [down=60ms]",
+             .usage = "[follow=struck|harmony] [lift=-10ms] [down=60ms]",
              .description = "Re-pedal the range: its sustain replaced by a pedal down just after "
                             "its first chord, "
                             "lifted and pressed again around each chord change, and lifted as "
-                            "its last notes end; asking how long before and after",
+                            "its last notes end; asking whether a change is anything struck or the "
+                            "harmony changing, and how long before and after",
              .asks = Asks::InTurn,
              .label = "Re-pedal {} at its chord changes",
              .examples = "",
              .answer = "",
-             .settings = {lift, press},
+             .settings = {{.name = "follow",
+                           .question = "following",
+                           .answer = "struck",
+                           .form = "struck|harmony",
+                           .values = {"struck", "harmony"},
+                           .heading = "Follow"},
+                          lift,
+                          press},
              .apply = &Workspace::pedalAsked},
             {.name = "transform-pedal-each",
              .aliases = "pedal-each",
