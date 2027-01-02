@@ -733,6 +733,13 @@ std::optional<CutRange> PianoRollView::cutRange(std::string_view motion, int cou
                     .displayed = motion == "visual" ? foldedSelectionPitches() : std::nullopt};
 }
 
+std::optional<std::pair<core::Tick, core::Tick>> PianoRollView::timeOf(std::string_view motion,
+                                                                       int count)
+{
+    const auto range = cutRange(motion, count);
+    return range ? std::optional{std::pair{range->from, range->to}} : std::nullopt;
+}
+
 std::optional<std::pair<core::Tick, core::Tick>> PianoRollView::rowsSpan() const
 {
     // The whole track, as v takes every pitch, rather than the page's, which would make what V

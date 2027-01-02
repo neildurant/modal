@@ -386,6 +386,9 @@ inline bool isSectionObject(std::string_view motion)
 // (`Outside take 5, bars 3–4`, agreed 29 November 2026); for the comp, a ramp's point changed.
 std::optional<std::string> targetEditRefusal(const core::Song& song, const core::EditTarget& target,
                                              const core::EventList& changed);
+// The pitch for notes entered where the cursor has none of its own, as a phrase's first goes
+// nearest: the last note's before a time, the lowest of those struck together, or else middle C.
+int pitchBefore(const core::EventList& events, core::Tick at);
 // Events added to a take, at song ticks, as a put into it or Copy to take adds them (decided
 // 30 November 2026): its events with them merged in, over what's there, or why they can't go:
 // a note running into one of its pitch there (`Would overlap the E2 at 1:1:000`), or an event

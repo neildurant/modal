@@ -35,6 +35,7 @@ add_library(modal_ui STATIC
     workspace_chord_substitutes.cpp
     workspace_harmony.cpp
     workspace_phrase.cpp
+    workspace_polyrhythm.cpp
     workspace_labels.cpp
     workspace_merge.cpp
     workspace_drum_maps.cpp

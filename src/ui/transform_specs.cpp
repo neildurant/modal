@@ -4,6 +4,7 @@
 // how it asks and what it asks for, and the function that does it. The menu's keys are the
 // modalrc's; the commands are made from this table (see Workspace::commands), in every view.
 
+#include <modal/core/polyrhythm.hpp>
 #include <modal/ui/workspace.hpp>
 
 #include <algorithm>
@@ -651,6 +652,39 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
              .examples = "vel<20, cc7",
              .answer = "{search}",
              .apply = &Workspace::applyFilter},
+            {.name = "transform-polyrhythm",
+             .aliases = "polyrhythm",
+             .usage = "[NOTES] [over=range|each bar|each beat] [length=full]",
+             .description =
+                 "Fill a range or object with evenly spaced notes at the cursor's pitch, as 5 "
+                 "against 4 or 7 over two bars, adding to what's there; asking how many, whether "
+                 "over the range, each bar or each beat of it, and how long (full, up to the "
+                 "next, or a note length)",
+             .asks = Asks::InTurn,
+             .label = "Polyrhythm over {}",
+             .examples = "",
+             .answer = "",
+             .settings = {{.name = "",
+                           .question = "how many notes",
+                           .answer = "5",
+                           .form = "1 to 128",
+                           .heading = "Notes",
+                           .least = 1,
+                           .most = core::Polyrhythm::kMaxNotes},
+                          {.name = "over",
+                           .question = "spread over",
+                           .answer = "range",
+                           .form = "range|each bar|each beat",
+                           .values = {"range", "each bar", "each beat"},
+                           .heading = "Over"},
+                          {.name = "length",
+                           .question = "each lasting",
+                           .answer = "full",
+                           .form = "full|1/16",
+                           .values = {"full"},
+                           .lengths = true,
+                           .heading = "Length"}},
+             .apply = &Workspace::applyPolyrhythm},
             {.name = "transform-split",
              .aliases = "split",
              .usage = "[NOTE] [side=above] [to=TRACK]",

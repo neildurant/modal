@@ -1061,6 +1061,33 @@ void EventListView::selectObject(std::string_view object, int count, Selection& 
     follow();
 }
 
+std::optional<std::pair<core::Tick, core::Tick>> EventListView::timeOf(std::string_view motion,
+                                                                       int count)
+{
+    if (track_ == 0 || motion == "object-chord" || motion == "object-chord-object")
+        return std::nullopt;
+    const auto end = document_.song().end();
+    if (motion == "object-beat")
+    {
+        const auto [from, to] = beatSpan(list_.meter(), list_.rows()[row_].tick);
+        return std::pair{from, std::min(to, end)};
+    }
+    const auto taken = rowsFor(motion, count);
+    if (!taken)
+        return std::nullopt;
+    if (taken->bar)
+        return std::pair{*taken->bar, std::min(*taken->bar + taken->span, end)};
+    // Rows rather than bars: from the first's time up to the next event after them.
+    const auto rows = list_.rows();
+    const auto from = rows[std::min(taken->from, taken->to)].tick;
+    auto next = std::min(std::max(taken->from, taken->to), rows.size() - 1);
+    const auto last = rows[next].tick;
+    while (next < rows.size() && rows[next].tick <= last)
+        ++next;
+    const auto to = next < rows.size() ? rows[next].tick : end;
+    return from < to ? std::optional{std::pair{from, to}} : std::nullopt;
+}
+
 std::optional<EventListView::Rows> EventListView::rowsFor(std::string_view motion, int count)
 {
     if (motion == "visual")

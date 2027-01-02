@@ -230,6 +230,8 @@ struct OperatorTarget
     // The stretch of time chosen as time, whose keys may move with the notes transposed; none for
     // a note or chord, which is only itself (decided 15 December 2026).
     std::optional<std::pair<core::Tick, core::Tick>> keySpan = std::nullopt;
+    // The stretch of time as the view's timeOf() gives it, for a transform filling it.
+    std::optional<std::pair<core::Tick, core::Tick>> time = std::nullopt;
     // The active lane for controller timing transforms; other transforms keep their usual target.
     std::optional<core::Lane> controlLane = std::nullopt;
     // For a selection of a controller lane's events, which has no time of its own: where its
@@ -238,7 +240,8 @@ struct OperatorTarget
     std::optional<core::Tick> heldEnd = std::nullopt;
     // A range of the piano roll's notes holding other events but no notes: only remapping and
     // filtering take it, the other transforms saying there are no notes (decided 19 November
-    // 2026; filtering added 29 December 2026).
+    // 2026; filtering added 29 December 2026). A range with nothing at all, its parts empty, is
+    // only for filling (2 January 2027).
     bool noNotes = false;
 };
 
@@ -478,6 +481,13 @@ public:
     // Where a range, object or the selection (visual) cuts notes, when cutting at the edges,
     // or nothing where it can't, as in the event list, whose ranges are rows.
     virtual std::optional<CutRange> cutRange(std::string_view /*motion*/, int /*count*/)
+    {
+        return std::nullopt;
+    }
+    // The time a range, object or the selection (visual) covers on the one track shown, whether
+    // or not anything's there, for what fills it; nothing where the view shows several.
+    virtual std::optional<std::pair<core::Tick, core::Tick>> timeOf(std::string_view /*motion*/,
+                                                                    int /*count*/)
     {
         return std::nullopt;
     }

@@ -1893,6 +1893,22 @@ std::optional<std::string> targetEditRefusal(const core::Song& song, const core:
                           : "bars " + std::to_string(first) + "–" + std::to_string(last));
 }
 
+int pitchBefore(const core::EventList& events, core::Tick at)
+{
+    constexpr int kMiddleC = 60;
+    std::optional<std::pair<core::Tick, int>> last;
+    for (const auto& event : events.all())
+    {
+        const auto* note = std::get_if<core::Note>(&event.data);
+        if (note == nullptr || event.tick >= at)
+            continue;
+        if (!last || event.tick > last->first ||
+            (event.tick == last->first && note->pitch < last->second))
+            last = {event.tick, note->pitch};
+    }
+    return last ? last->second : kMiddleC;
+}
+
 std::variant<core::EventList, std::string>
 addedToTake(const core::Song& song, const core::EditTarget& take, std::vector<core::Event> added)
 {

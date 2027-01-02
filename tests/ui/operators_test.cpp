@@ -1304,7 +1304,7 @@ TEST_CASE("The transform menu has velocity, chord voicing, controllers and pedal
     };
     o.type(U"gr!ib");
     CHECK(keys() == std::vector<std::string>{"C", "I", "M", "P", "T", "c", "f", "h", "i", "m", "n",
-                                             "q", "s", "t", "v", "x", "y"});
+                                             "p", "q", "s", "t", "v", "x", "y"});
     o.type(U"v");
     CHECK(o.ws.pending() == ",xv");
     CHECK(keys() ==
@@ -2760,8 +2760,9 @@ TEST_CASE("Every transform keeps muted notes muted, and makes none it adds sound
         o.press(NamedKey::Escape);
         o.press(NamedKey::Escape);
         // Pedalling each bar or beat of a range pedals its bar lines whatever's in it, as it
-        // would an empty range: that isn't made from the notes.
-        if (spec.name == "transform-pedal-each")
+        // would an empty range: that isn't made from the notes. Nor is a polyrhythm, whose notes
+        // are new.
+        if (spec.name == "transform-pedal-each" || spec.name == "transform-polyrhythm")
             continue;
         const auto& song = o.document.song();
         for (const auto& track : song.tracks())

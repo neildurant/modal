@@ -777,6 +777,18 @@ private:
     bool applyStretch(std::string_view name, const OperatorTarget& target, const std::string& text);
     bool applyLength(std::string_view name, const OperatorTarget& target, const std::string& text);
     bool applyFilter(std::string_view name, const OperatorTarget& target, const std::string& text);
+    // Polyrhythms, which fill a stretch of one track's time, empty or not (workspace_polyrhythm
+    // .cpp): the target for a range; one from the transform menu made that; the menu's for an
+    // empty range; and whether anything of the track shown starts in a time.
+    static constexpr std::string_view kPolyrhythm = "transform-polyrhythm";
+    bool applyPolyrhythm(std::string_view name, const OperatorTarget& target,
+                         const std::string& text);
+    std::optional<OperatorTarget> timeTarget(std::string_view motion, int count);
+    std::optional<OperatorTarget> toFill(const OperatorTarget& target);
+    OperatorTarget emptyTarget() const;
+    bool nothingIn(std::pair<core::Tick, core::Tick> time) const;
+    // Whether a transform was refused, its range having no notes for it.
+    bool refusedEmpty(std::string_view op, const OperatorTarget& target);
     // Filter's settings panel, or what . repeats of it (see workspace_filter.cpp).
     void openFilter(const OperatorTarget& target);
     bool prepareLaneTimingTarget(std::string_view command, OperatorTarget& target);

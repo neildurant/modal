@@ -388,6 +388,20 @@ Delete the events a range or object takes that match a query, as / writes them (
 
 **Default:** the current search. **Examples of answers:** `` vel<20, cc7 ``.
 
+## :polyrhythm {#ref-transform-polyrhythm}
+
+Fill a range or object with evenly spaced notes at the cursor's pitch, as 5 against 4 or 7 over two bars, adding to what's there; asking how many, whether over the range, each bar or each beat of it, and how long (full, up to the next, or a note length).
+
+**Syntax:** `` :polyrhythm [NOTES] [over=range|each bar|each beat] [length=full] ``.
+
+**Choose before a target:** `` , x p ``.
+
+| Parameter | Enter takes | Form or choices |
+| --- | --- | --- |
+| first argument | `` 5 `` | `` 1 to 128 `` |
+| `` over `` | `` range `` | `` range / each bar / each beat `` |
+| `` length `` | `` full `` | `` full / 1/16 `` |
+
 ## :split {#ref-transform-split}
 
 Split the notes a range or object takes at a note, moving it and those above, or those below, to another track, asking at which note, which side and which track; a new name makes a new track.

@@ -119,7 +119,14 @@ Told told(std::string_view text, std::string_view name)
             result.options.emplace_back("to", track);
             break;
         }
-        const auto end = std::min(text.find_first_of(" \t,", start), text.size());
+        auto end = std::min(text.find_first_of(" \t,", start), text.size());
+        // A polyrhythm's each bar and each beat, the values of two words.
+        if (text.substr(start, end - start).ends_with("=each"))
+        {
+            const auto second = text.find_first_not_of(' ', end);
+            if (second != std::string_view::npos && second > end)
+                end = std::min(text.find_first_of(" \t,", second), text.size());
+        }
         const auto word = text.substr(start, end - start);
         if (const auto equals = word.find('='); equals != std::string_view::npos && equals > 0)
         {
@@ -929,14 +936,9 @@ CommandResult Workspace::transformLine(std::string_view name, std::string_view a
     // operator takes it; asking, as the keys do, when it's given nothing.
     const auto [motion, count] =
         selection_ ? selectionRange(name) : std::pair{std::string{"operator-line"}, 0};
-    auto target = view().target(motion, count);
-    if (!target)
+    auto target = name == kPolyrhythm ? timeTarget(motion, count) : view().target(motion, count);
+    if (!target || refusedEmpty(name, *target))
     {
-        return {true};
-    }
-    if (target->noNotes && name != "transform-remap" && name != "transform-filter")
-    {
-        refuse("No notes there", MessageKind::Information);
         return {true};
     }
     if (!target->keySpan)
@@ -2631,8 +2633,31 @@ bool Workspace::applyRamp(std::string_view /*name*/, const OperatorTarget& targe
 
 bool Workspace::transform(std::string_view op, int amount, std::string_view motion, int count)
 {
-    auto target =
-        presetTarget_ ? std::exchange(presetTarget_, std::nullopt) : view().target(motion, count);
+    std::optional<OperatorTarget> target;
+    if (presetTarget_)
+    {
+        target = std::exchange(presetTarget_, std::nullopt);
+        // From the transform menu, or the : prompt.
+        if (op == kPolyrhythm)
+            target = toFill(*target);
+    }
+    else if (op == kPolyrhythm)
+    {
+        target = timeTarget(motion, count);
+    }
+    else if (op == "operator-transform")
+    {
+        // The menu opens on an empty range too, which a polyrhythm can fill.
+        const auto time = view().timeOf(motion, count);
+        target =
+            time && nothingIn(*time) ? std::optional{emptyTarget()} : view().target(motion, count);
+        if (target)
+            target->time = time;
+    }
+    else
+    {
+        target = view().target(motion, count);
+    }
     if (!target)
     {
         return true;
@@ -2657,9 +2682,8 @@ bool Workspace::transform(std::string_view op, int amount, std::string_view moti
     {
         return openTransformMenu(std::move(*target));
     }
-    if (target->noNotes && op != "transform-remap" && op != "transform-filter")
+    if (refusedEmpty(op, *target))
     {
-        refuse("No notes there", MessageKind::Information);
         return true;
     }
     if (!prepareLaneTimingTarget(op, *target))

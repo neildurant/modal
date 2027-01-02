@@ -188,7 +188,7 @@ SPG-style transforms are first-class operators: each applies to any motion, obje
 - **The notes** are at the cursor's pitch in the piano roll, and in the event list at the last note's before the range, or else middle C, as a phrase's are; and at the track's default note velocity. `.` repeats the settings at the new place and pitch.
 - **Notes already there stay.** It's refused whole where a new note would overlap another of its pitch, as `p` is, or where the notes would be closer together than a tick. The range can be empty.
 - **Timing.** Each note is placed from the start of what it's spread over and rounded to the nearest tick, so roundings never add up. Bars and beats are the track's own meter's. With `each bar` or `each beat`, one only partly in the range has those of its notes that start there.
-- **Where.** One track, percussion included, in the piano roll and the event list; the arrangement refuses it, as it does a phrase. Where the track has playback quantise on, which would pull the notes back to the grid, the message says so and the setting is left alone.
+- **Where.** One track, percussion included, in the piano roll and the event list; the arrangement refuses it, as it does a phrase. Rows taken in the event list that aren't whole bars or a beat cover the time from the first up to the next event after them. Where the track has playback quantise on, which would pull the notes back to the grid, the message says so and the setting is left alone.
 
 **How transforms are reached and set (decided November 2026, for milestone 6's step 10).**
 

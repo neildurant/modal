@@ -139,6 +139,8 @@ public:
     std::optional<std::pair<core::Tick, core::Tick>> rowsSpan() const override;
     std::optional<std::pair<int, int>> boxValues() const override;
     std::optional<CutRange> cutRange(std::string_view motion, int count) override;
+    std::optional<std::pair<core::Tick, core::Tick>> timeOf(std::string_view motion,
+                                                            int count) override;
     void selectObject(std::string_view object, int count, Selection& selection) override;
     std::optional<std::pair<core::Tick, core::Tick>> objectSpan(std::string_view object,
                                                                 int count) override;

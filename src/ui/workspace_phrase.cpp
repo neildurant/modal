@@ -23,24 +23,6 @@ namespace modal::ui
 namespace
 {
 
-// The pitch a phrase's first note goes nearest where the cursor has none of its own: the last
-// note's before a time, the lowest of those struck together, or else middle C.
-int pitchBefore(const core::EventList& events, core::Tick at)
-{
-    constexpr int kMiddleC = 60;
-    std::optional<std::pair<core::Tick, int>> last;
-    for (const auto& event : events.all())
-    {
-        const auto* note = std::get_if<core::Note>(&event.data);
-        if (note == nullptr || event.tick >= at)
-            continue;
-        if (!last || event.tick > last->first ||
-            (event.tick == last->first && note->pitch < last->second))
-            last = {event.tick, note->pitch};
-    }
-    return last ? last->second : kMiddleC;
-}
-
 std::string notesText(std::size_t count)
 {
     return count == 1 ? std::string{"1 note"} : std::to_string(count) + " notes";
