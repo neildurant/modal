@@ -5,6 +5,7 @@
 #include "support/ppqn.hpp"
 
 #include <modal/core/document.hpp>
+#include <modal/ui/frame.hpp>
 #include <modal/ui/window_commands.hpp>
 #include <modal/ui/workspace.hpp>
 
@@ -75,6 +76,16 @@ struct Rhythms
                                         : Key::typed(each),
                       0);
     }
+    bool shows(std::u32string_view text) const
+    {
+        return std::ranges::any_of(ws.frame(),
+                                   [&](const Region& region)
+                                   {
+                                       return std::ranges::any_of(
+                                           region.text, [&](const auto& run)
+                                           { return run.text.find(text) != std::u32string::npos; });
+                                   });
+    }
     void keep() { press(NamedKey::Enter, kCtrl); }
 
     struct Made
@@ -121,6 +132,7 @@ TEST_CASE("a polyrhythm fills an empty bar from the settings panel", "[ui][polyr
     // Shown from opening, and nothing in the song until it's kept.
     CHECK(r.notes(r.document.song()).size() == 5);
     CHECK(r.notes().empty());
+    CHECK(r.shows(U"Polyrhythm · bar 1 in Lead"));
     // Five stepped down to four.
     r.press(NamedKey::Down);
     CHECK(r.notes(r.document.song()).size() == 4);

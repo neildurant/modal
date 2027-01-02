@@ -661,7 +661,7 @@ std::span<const Workspace::TransformSpec> Workspace::transformSpecs()
                  "over the range, each bar or each beat of it, and how long (full, up to the "
                  "next, or a note length)",
              .asks = Asks::InTurn,
-             .label = "Polyrhythm over {}",
+             .label = "Polyrhythm of {}",
              .examples = "",
              .answer = "",
              .settings = {{.name = "",

@@ -251,6 +251,9 @@ straight on. In the event list, where there may be no row at that time, the
 cursor rests on the last note instead, and the next phrase still starts after
 it unless you move the cursor first.
 
+A phrase's lengths are those of ordinary notation. For notes spaced evenly against
+the bar, such as five in the time of four, see @sec-polyrhythms.
+
 ## Cursor movement and note movement
 
 The ordinary arrow keys move the cursor, as do `h`, `j`, `k` and `l`.

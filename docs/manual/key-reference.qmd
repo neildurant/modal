@@ -141,6 +141,7 @@ after counts multiply.
 | `, w +`, `, w -`, `, w e` | Pane taller (or `=`), shorter, all even |
 | `, w c`, `, w 1` | Close this pane (or `0`), every other |
 | `, x f` | Filter: delete the notes, controllers or bends its panel's fields match, then a target |
+| `, x p` | Polyrhythm: fill with evenly spaced notes, its panel asking how many, over what and how long, then a target |
 | `, x m` | Remap controllers, notes or program-change events, then a target |
 | `, x C k/j/2/3/c/o/n` | Voice chords: invert up / down, drop-2, drop-3, close, spread, nearest the one before, then a target |
 | `, x C s` | Voice chords by ear in the settings panel: Inversion, Shape, Leading |

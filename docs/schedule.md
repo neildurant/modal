@@ -143,7 +143,7 @@ Put each sub-step on its own indented checklist line with an explicit **To do**,
 - [ ] **Doing** — Polyrhythm spans: fill a range with n evenly spaced notes against the bar, e.g. 5 against 4 or 7 over two bars, as a starting rhythm (plan agreed 2 January 2027). See [design.md](design.md#midi-transforms) and [decisions.md](decisions.md#polyrhythm-spans-2-january-2027).
     - [x] **Done** — Step 1: in the core: the notes, over the range, each bar or each beat (`polyrhythmNotes`). Tests. Internal.
     - [x] **Done** — Step 2: `, x p` and `:polyrhythm`, with the settings panel, on empty ranges too. Accepted on trial 2 January 2027.
-    - [ ] **Doing** — Step 3: grammar, README and the manual, with a worked example. Review.
+    - [ ] **Doing** — Step 3: grammar, README and the manual, with a worked example. Written, awaiting review.
 - [ ] **To do** — Transpose by relative intervals: (+m3, +5, −M2) in place of chromatic intervals.
 
 ## 14. Step entry and remaining input features

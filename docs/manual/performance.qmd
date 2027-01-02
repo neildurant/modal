@@ -284,6 +284,63 @@ and velocity. `humanizetime` and `humanizevel` set the limits, initially
 10 ms and 8 velocity units. Random variation is a tool for creating variation;
 it does not infer musical emphasis or replace a played performance's intention.
 
+## Rhythms against the bar {#sec-polyrhythms}
+
+A polyrhythm sets one even pulse against another: five notes in the time the rest
+of the band plays four beats, or seven stretched over two bars. The grid can't help
+much here, because most of the notes fall between its lines. **Polyrhythm**, `, x p`
+and a target, works out the spacing and fills the target with notes, as a starting
+rhythm to give pitches and accents to afterwards.
+
+You give only the number of notes. What they are played against is the target
+itself, so `, x p i b`, in this bar, with 5 notes is five against four in a 4/4
+bar and five against three in a 3/4 bar. `, x p 2 i b` with 7 notes is seven
+over two bars. The bars can be empty, as they often will be.
+
+![Five notes over bar 1, at C5, in the draft of the Polyrhythm panel. Only the first starts with a note of the melody below; the others fall between the beats.](images/polyrhythm.png){#fig-polyrhythm fig-alt="The Melody piano roll with the Polyrhythm panel open over bar 1, its fields Notes 5, Over range and Length full. Five equal notes at C5 fill the bar end to end, above the melody's C4, E4 and G4."}
+
+In the figure, the five notes are each four fifths of a beat apart. They start on
+beat 1 and then a little before beats 2, 3, 4 and the next bar, each earlier than
+the last: 0.2, 0.4, 0.6 and 0.8 of a beat. That steady drift against the beat, back
+together at the bar line, is the sound of five against four.
+
+The panel has three settings:
+
+| Field | What it says |
+| :--- | :--- |
+| Notes | How many, from 1 to 128 |
+| Over | What they are spread over: the whole `range`, `each bar` of it or `each beat` of it |
+| Length | `full`, each held until the next, or a note length such as `1/16` |
+
+: The Polyrhythm panel's fields {#tbl-polyrhythm tbl-colwidths="[18,82]"}
+
+**Over** matters when the target is longer than the pattern. With four bars
+selected, 5 over the `range` is five long notes, and 5 over `each bar` is the same
+five-against-four figure four times. `each beat` divides the beats themselves, so 5
+there gives quintuplets. Bars and beats are those of the track's own meter.
+
+With `each bar`, the rhythm keeps its place in the bar even where the target
+starts or ends partway through one. Imagine the notes laid over every bar the
+target touches, and then only those inside the target kept: 4 in each bar, from
+beat 3, begins with that bar's third and fourth notes.
+
+**Length** at `full` joins the notes end to end, which suits a legato line and shows
+the spacing clearly. A shorter length suits percussion and detached parts. A length
+too long for the spacing is cut short at the next note.
+
+In the piano roll, the notes go in at the cursor's pitch; in the event list, which
+has no pitch of its own to offer, at that of the last note before the target, or at
+middle C. They take the track's default velocity. Notes already there stay, so you
+can add a rhythm over a part, but if a new note would overlap one of the same pitch
+the whole change is refused. Move the cursor to another pitch and try again. Dot
+repeats the same rhythm at a new place and pitch. To hear two rhythms against each
+other on one track, add them in turn: three notes at one pitch, then four at another.
+
+Quantising would pull these notes back to the grid and undo the effect, so leave them
+out of a later `q`. If the track has playback quantise on, they are stored where they
+belong but heard on its grid, and Modal says so when you add them. Turn it off
+with `, t q` to hear them as written.
+
 ## Separating and redirecting material
 
 A **split** sends notes above or below a chosen pitch to another track. This

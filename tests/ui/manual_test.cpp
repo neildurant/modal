@@ -82,6 +82,10 @@ struct Manual
         press(NamedKey::Tab, kShift);
     }
 
+    // The performance chapter's five against four, at C5 over the melody's first bar, its panel
+    // open.
+    void fiveOverFour() { type(U"12k,xpib"); }
+
     // The controllers chapter's swell: expression across the opening phrase, its draft open on
     // To with 110 typed.
     void swell()
@@ -472,6 +476,25 @@ TEST_CASE("the notes chapter's chords by name say what they're said to", "[manua
     CHECK(held[0].length == 8 * q);
     // Anything , h c accepts.
     CHECK(entered(U"\"C7alt(b9 b13)\" \"C(1 3 4)/E\"").chords.size() == 2);
+}
+
+TEST_CASE("the performance chapter's polyrhythm says what it's said to", "[manual]")
+{
+    const auto ppqn = MODAL_ANY_PPQN();
+    Manual m{ppqn};
+    const auto q = ppqn.quarter();
+    const auto id = m.document.song().tracks()[0]->id();
+    m.piano();
+    m.fiveOverFour();
+    m.press(NamedKey::Enter, kCtrl);
+    std::vector<core::Tick> starts;
+    for (const auto& event : m.document.song().events(id).all())
+        if (const auto* note = std::get_if<core::Note>(&event.data); note && note->pitch == 72)
+            starts.push_back(event.tick);
+    REQUIRE(starts.size() == 5);
+    // Each four fifths of a beat after the last, to the nearest tick.
+    for (std::size_t i = 0; i < starts.size(); ++i)
+        CHECK(std::abs(5 * starts[i] - 4 * static_cast<core::Tick>(i) * q) <= 2);
 }
 
 TEST_CASE("the keys and chords chapter's progression, led, transposed and baked", "[manual]")
@@ -999,6 +1022,16 @@ TEST_CASE("render the manual's worked examples offscreen", "[.manual-images]")
     ghosts.piano();
     window->draw(ghosts.ws.frame(), theme);
     CHECK(window->saveFrame(utf8Text(directory / "ghost-notes.bmp")));
+
+    // Five notes at C5 over bar 1, in Polyrhythm's draft.
+    Manual five{modal::core::kPpqn};
+    player.update(five.document.song());
+    five.ws.setPlayer(&player);
+    five.ws.resize(window->pixelWidth(), window->pixelHeight(), window->cellSize());
+    five.piano();
+    five.fiveOverFour();
+    window->draw(five.ws.frame(), theme);
+    CHECK(window->saveFrame(utf8Text(directory / "polyrhythm.bmp")));
 
     // The melody above the bass, in panes, the bass with the focus, in the taller window.
     Manual panes{modal::core::kPpqn};

@@ -6,11 +6,11 @@ Where Modal stands, for whoever picks up the work next. Keep it current: update 
 
 ## Current handoff
 
-Updated 2 January 2027, on Windows. **Polyrhythm spans** are planned and agreed ([design.md](design.md#midi-transforms), [decisions.md](decisions.md#polyrhythm-spans-2-january-2027)), and their step 1 is done: `polyrhythmNotes` in `polyrhythm.cpp`, with its tests, pushed (`da412544`). Step 2, `, x p` and `:polyrhythm` with the settings panel (`workspace_polyrhythm.cpp`), is accepted on trial 2 January 2027 and pushed; `View::timeOf` gives the time a range covers, empty or not, and `!` on an empty range now opens the transform menu, the other transforms still saying `No notes there`. Its grammar, README and manual are pending, with step 3.
+Updated 2 January 2027, on Windows. **Polyrhythm spans** are planned and agreed ([design.md](design.md#midi-transforms), [decisions.md](decisions.md#polyrhythm-spans-2-january-2027)), and their step 1 is done: `polyrhythmNotes` in `polyrhythm.cpp`, with its tests, pushed (`da412544`). Step 2, `, x p` and `:polyrhythm` with the settings panel (`workspace_polyrhythm.cpp`), is accepted on trial 2 January 2027 and pushed; `View::timeOf` gives the time a range covers, empty or not, and `!` on an empty range now opens the transform menu, the other transforms still saying `No notes there`. Step 3, the grammar, README and manual ([rhythms against the bar](manual/performance.qmd#sec-polyrhythms), with a figure, `polyrhythm`, and its example tested), is written and committed locally, awaiting review, with the panel's title corrected to `Polyrhythm · bar 1 in Lead`.
 
-**Checks:** the whole Windows suite passes, 1,976 tests, two MIDI tests skipped; formatting and a Clang syntax check of the changed files are clean. CI passed on `e6983bfb`, GCC's release build of the rewritten `harmonyChanges` included.
+**Checks:** the whole Windows suite passes, 1,977 tests, two MIDI tests skipped; formatting and a Clang syntax check of the changed files are clean, and both manual formats build. CI passed on `e6983bfb`, GCC's release build of the rewritten `harmonyChanges` included.
 
-**Next:** step 3, its documents.
+**Next:** the review of step 3, then transposing by relative intervals, the last item of milestone 13, which needs a plan agreed first.
 
 **Trial of polyrhythm spans** (accepted 2 January 2027 and pushed). `just run debug`, `gr` on a track, an empty bar: `, x p i b`, stepping Notes with Up and Down and playing it in a loop, then Over and Length; `!ib p`; a `v` selection over several bars with `each bar`, starting mid-bar; `.` at another pitch; 7 over `2ib`; a part with notes at the cursor's pitch, refused; a track with playback quantise on, which says so; and the event list.
 
