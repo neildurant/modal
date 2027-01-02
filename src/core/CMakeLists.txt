@@ -22,6 +22,7 @@ add_library(modal_core STATIC
     chords.cpp
     chord_finding.cpp
     phrase.cpp
+    polyrhythm.cpp
     chord_object.cpp
     chord_substitutes.cpp
     pitch.cpp

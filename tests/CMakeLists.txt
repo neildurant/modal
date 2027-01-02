@@ -30,6 +30,7 @@ add_executable(modal_tests
     core/scale_test.cpp
     core/chord_finding_test.cpp
     core/phrase_test.cpp
+    core/polyrhythm_test.cpp
     core/chord_object_test.cpp
     core/chord_substitutes_test.cpp
     core/song_keys_test.cpp

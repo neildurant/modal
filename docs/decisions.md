@@ -1673,3 +1673,13 @@ The schedule had pedalling that follows chord changes over a range, live: a span
 
 - **Three white piano keys and two black ones, the middle white key shorter,** so that the outer two are an M's legs. Beamed notes joined as an M, an M whose last stroke is a note, one with a playhead through it, and the black keys leaning in to make the M's V were the others tried; the shorter key shows the M while leaving it plainly a keyboard, at 16 pixels too. It was made taller and narrower on trial, having looked squashed. The colours are the `darker` theme's background, text and selected note.
 - **`assets/icon/modal.svg` is the drawing,** and the Windows icon is made from it, after a change, with ImageMagick: `magick -background none -density 1536 assets/icon/modal.svg -define icon:auto-resize=256,128,64,48,40,32,24,20,16 assets/icon/modal.ico`. It's in the program through `apps/modal.rc`, and SDL gives the window a program's first icon. The window on Linux has none yet.
+
+## Polyrhythm spans (2 January 2027)
+
+See [design.md](design.md#midi-transforms).
+
+- **The range is what the notes are against,** so the number of notes is all that's asked: 5 over a bar of 4/4 is 5 against 4, and 7 over two bars needs nothing more said.
+- **Over, `range`, `each bar` or `each beat`,** as otherwise 5 in each of four bars is the command four times. Worded with "each", rather than `bar` and `beat`, to make plain what it will do.
+- **Notes already there stay,** a collision refusing the whole, as a rhythm may be added against a part. Clearing the pitch in the range first was the alternative.
+- **Length starts as `full`,** up to the next note, for legato passages and to show the spacing; standard lengths are in its list. The track's default note length was the alternative.
+- **A bar or beat partly in the range has the notes that start there** (agreed while building), as if the notes were placed on every bar the range overlaps and only those in it kept, so the rhythm keeps its place in the bar, rather than being squeezed into the part taken or the bar left out.
