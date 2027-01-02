@@ -140,10 +140,10 @@ Put each sub-step on its own indented checklist line with an explicit **To do**,
     - [x] **Done** — Step 1: in the core: where the harmony changes (`harmonyChanges`), compared with pedalling as played. Tests. Internal.
     - [x] **Done** — Step 2: Follow, `struck` or `harmony`, in `, x P r`. Accepted on trial 31 December 2026.
     - [x] **Done** — Step 3: grammar, README and the manual. Accepted on review 31 December 2026.
-- [ ] **Doing** — Polyrhythm spans: fill a range with n evenly spaced notes against the bar, e.g. 5 against 4 or 7 over two bars, as a starting rhythm (plan agreed 2 January 2027). See [design.md](design.md#midi-transforms) and [decisions.md](decisions.md#polyrhythm-spans-2-january-2027).
+- [x] **Done** — Polyrhythm spans: fill a range with n evenly spaced notes against the bar, e.g. 5 against 4 or 7 over two bars, as a starting rhythm (plan agreed 2 January 2027). See [design.md](design.md#midi-transforms) and [decisions.md](decisions.md#polyrhythm-spans-2-january-2027).
     - [x] **Done** — Step 1: in the core: the notes, over the range, each bar or each beat (`polyrhythmNotes`). Tests. Internal.
     - [x] **Done** — Step 2: `, x p` and `:polyrhythm`, with the settings panel, on empty ranges too. Accepted on trial 2 January 2027.
-    - [ ] **Doing** — Step 3: grammar, README and the manual, with a worked example. Written, awaiting review.
+    - [x] **Done** — Step 3: grammar, README and the manual, with a worked example. Accepted on review 2 January 2027.
 - [ ] **To do** — Transpose by relative intervals: (+m3, +5, −M2) in place of chromatic intervals.
 
 ## 14. Step entry and remaining input features
